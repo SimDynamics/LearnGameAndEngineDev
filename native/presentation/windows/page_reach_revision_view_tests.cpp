@@ -177,6 +177,7 @@ struct HiddenView {
         do {
             pump();
             if(windows::compiler_puzzle_completed(read_lesson_state(view),lesson,block))break;
+            if(IsWindowEnabled(control(index,11))&&text(control(index,14))!="Compilando…")break;
             MsgWaitForMultipleObjects(0,nullptr,FALSE,10,QS_ALLINPUT);
         }while(GetTickCount64()<deadline);
         require(windows::compiler_puzzle_completed(read_lesson_state(view),lesson,block),
@@ -320,7 +321,10 @@ int main(int argc,char** argv) {
         const auto metadata=windows::parse_lesson_progress_metadata(after_json,"es");
         require(before.id==after.id&&before.pages.size()==6&&after.pages.size()==6,
             "The navigation fixture lost its authentic six-page owner");
-        HiddenView original(directory/"qa-profiles",L"original",before);
+        // Real compiler runs append private probe directories. Keep QA at
+        // the authorized short root instead of nesting it under build fixtures.
+        const std::filesystem::path profile_root(L"C:/LGAED-QA");
+        HiddenView original(profile_root,L"original",before);
         traverse_new_profile(original);
         const auto historical=original.saved();original.close();
         for(const auto* model:{&after,&metadata}) {
@@ -332,7 +336,7 @@ int main(int argc,char** argv) {
         // Restore the entire native export into another isolated profile.
         // This retains the real Windows compiler proofs as well as the old
         // page map; it is not an Android export with fabricated MSVC receipts.
-        HiddenView restored(directory/"qa-profiles",L"native-restored",after);
+        HiddenView restored(profile_root,L"native-restored",after);
         {
             const auto bytes=state::encode(historical);
             const auto restored_data=state::decode(bytes);
@@ -347,12 +351,12 @@ int main(int argc,char** argv) {
         // binary codec. Android page history also retains access and its
         // bookmark, but cannot carry Windows-only compiler accreditation.
         auto exported=historical;exported.preferences.erase("native_windows");
-        const auto export_path=directory/"qa-exports"/
+        const auto export_path=profile_root/"page-reach-exports"/
             ("historical-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
         write_android_export(exported,export_path);
         const auto preview=state::inspect_android_export(export_path);
         require(preview.data==exported,"Import inspection changed historical preference values");
-        HiddenView imported(directory/"qa-profiles",L"imported",after);
+        HiddenView imported(profile_root,L"imported",after);
         state::commit_android_import(preview,imported.environment.paths.root);
         {
             state::StateStore imported_store(imported.environment.paths.root);auto data=imported_store.load();
@@ -368,7 +372,7 @@ int main(int argc,char** argv) {
         }
         require(state::inspect_android_export(export_path).data==exported,"Opening the imported profile modified its export source");
 
-        HiddenView fresh(directory/"qa-profiles",L"fresh-revision",after);
+        HiddenView fresh(profile_root,L"fresh-revision",after);
         traverse_new_profile(fresh);
         std::cout<<"PASS authentic U3L5: six-page real-control traversal, MSVC prerequisite, added paragraphs on pages 2/5, "
             "retired notes, full/progress loading, exact historical responses/attempts/drafts/compiler receipts, reopen and full native restore; "
