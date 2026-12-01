@@ -1000,7 +1000,7 @@ void console_queued_mouse_focus_and_hit_regions() {
     // covers the complete delivered mouse sequence, focus/capture and the
     // normal keyboard route, not desktop-global SendInput timing or hit-testing.
     // CS_DBLCLKS below independently verifies that the actual class opts in.
-    std::size_t compared_points=0,old_word_differences=0;
+    std::size_t compared_points=0,old_word_differences=0,native_scrolled_off_points=0;
     bool native_probe_done=false;
     std::vector<std::string> selection_failures;
     for(const int surface:{0,1,2,3,4}) {
@@ -1224,8 +1224,35 @@ void console_queued_mouse_focus_and_hit_regions() {
             check(GetFocus()==elsewhere&&current.cpMin==previous.cpMin&&current.cpMax==previous.cpMax,
                 "The queued gesture did not retain its prepared focus and selection");
         };
+        struct MousePhase {
+            LONG first{},last{},scroll_x{},scroll_y{},left{},top{},right{},bottom{},x{},y{},nearest{};
+            bool original_cell{},focused{};int capture{};
+            bool operator==(const MousePhase&) const=default;
+        };
+        struct NativeClick {CHARRANGE first{};std::string second;std::array<MousePhase,5> phases{};};
+        const auto mouse_phase=[&](HWND edit,POINT screen,LONG character) {
+            POINT local=screen;ScreenToClient(edit,&local);
+            CHARRANGE selected{};POINT scroll{};RECT cell{};
+            SendMessageW(edit,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selected));
+            SendMessageW(edit,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
+            if(character>=0&&character<static_cast<LONG>(native_text.size()))cell=character_cell(edit,character);
+            POINTL location{local.x,local.y};
+            const auto nearest=static_cast<LONG>(SendMessageW(edit,EM_CHARFROMPOS,0,reinterpret_cast<LPARAM>(&location)));
+            return MousePhase{selected.cpMin,selected.cpMax,scroll.x,scroll.y,cell.left,cell.top,cell.right,cell.bottom,
+                local.x,local.y,nearest,PtInRect(&cell,local)!=FALSE,GetFocus()==edit,
+                GetCapture()==nullptr?0:GetCapture()==edit?1:2};
+        };
+        const auto describe_phase=[](const MousePhase& state) {
+            return "selection="+std::to_string(state.first)+","+std::to_string(state.last)+
+                " scroll="+std::to_string(state.scroll_x)+","+std::to_string(state.scroll_y)+
+                " cell="+std::to_string(state.left)+","+std::to_string(state.top)+","+
+                    std::to_string(state.right)+","+std::to_string(state.bottom)+
+                " point="+std::to_string(state.x)+","+std::to_string(state.y)+" nearest="+std::to_string(state.nearest)+
+                " original_cell="+std::to_string(state.original_cell)+" focused="+std::to_string(state.focused)+
+                " capture="+std::to_string(state.capture);
+        };
         const auto click_sequence=[&](POINT point,bool on_text,
-                std::optional<LONG> character={},bool on_gutter=false) {
+                std::optional<LONG> character={},bool on_gutter=false,const NativeClick* native=nullptr) {
             const auto elsewhere=fixture.fullscreen()?fixture.view:fixture.control(107);
             const CHARRANGE previous{native_text.empty()?0:1,native_text.empty()?0:4};
             const auto current=selection();
@@ -1235,14 +1262,26 @@ void console_queued_mouse_focus_and_hit_regions() {
             POINT screen=point;ClientToScreen(display,&screen);
             wait_preserving_app(observed_character);
             app_trace.clear();trace(display,"before",point,app_trace);
+            const auto full=fixture.fullscreen();const auto text_scale=scale();std::size_t phase=0;
+            check(!native||character.has_value(),"A native text-phase comparison has no original character");
+            const auto compare_phase=[&](std::size_t index,std::string_view stage) {
+                const auto actual=mouse_phase(display,screen,*character);
+                check(actual==native->phases[index],std::string(stage)+" differs from native RichEdit:\nAPP "+
+                    describe_phase(actual)+"\nNATIVE "+describe_phase(native->phases[index]));
+            };
             const auto mouse=[&](UINT message,WPARAM keys) {
                 // Keep the physical screen point fixed across the complete
                 // native sequence and resolve the current client coordinates.
                 POINT local=screen;ScreenToClient(display,&local);
                 if(message==WM_LBUTTONDOWN||message==WM_LBUTTONDBLCLK) {
                     inside(local);
-                    if(character)verify_character_cell(display,local,*character);
-                    else if(on_gutter) {
+                    if(character) {
+                        // The first DOWN must hit the addressed cell. A native
+                        // first click may then scroll that cell off this fixed
+                        // point; require the oracle's exact next phase instead.
+                        if(message==WM_LBUTTONDOWN||!native)verify_character_cell(display,local,*character);
+                        if(native)compare_phase(phase,message==WM_LBUTTONDOWN?"Before DOWN":"Before DBLCLK");
+                    } else if(on_gutter) {
                         const auto band=windows::code_gutter_snapshot(display);
                         check(band.active&&local.x>=0&&local.x<band.width,
                             "The delivered line-number click left the actual gutter");
@@ -1253,6 +1292,15 @@ void console_queued_mouse_focus_and_hit_regions() {
                     "Cannot queue a real console mouse message");
                 pump(fixture.host);
                 trace(display,message==WM_LBUTTONDOWN?"DOWN":message==WM_LBUTTONDBLCLK?"DBLCLK":"UP",local,app_trace);
+                ++phase;
+                if(native) {
+                    check(fixture.fullscreen()==full&&scale()==text_scale,
+                        "A text-origin mouse sequence changed fullscreen or zoom");
+                    // Authored spaces retain the existing deferred first-click
+                    // pan arbitration. Its completed UP must still match native.
+                    if(on_text||phase>1)compare_phase(phase,message==WM_LBUTTONDOWN?"After DOWN":
+                        message==WM_LBUTTONDBLCLK?"After DBLCLK":"After UP");
+                }
             };
             mouse(WM_LBUTTONDOWN,MK_LBUTTON);
             if(on_text)check(GetFocus()==display,"A text DOWN was withheld from the native RichEdit and lost focus");
@@ -1369,12 +1417,17 @@ void console_queued_mouse_focus_and_hit_regions() {
                 "Waiting before the oracle moved its measured native snapshot");
             // Retain every oracle phase before the app's first DOWN.
             auto& recorded=native_trace;trace(native.value,"before",point,recorded);
+            POINT native_screen=point;ClientToScreen(native.value,&native_screen);
+            std::array<MousePhase,5> phases{};std::size_t phase=0;
+            phases[0]=mouse_phase(native.value,native_screen,character);
             for(const auto message:{WM_LBUTTONDOWN,WM_LBUTTONUP,WM_LBUTTONDBLCLK,WM_LBUTTONUP}) {
                 const WPARAM keys=message==WM_LBUTTONUP?0:MK_LBUTTON;
-                check(PostMessageW(native.value,message,keys,MAKELPARAM(point.x,point.y))!=FALSE,
+                POINT local=native_screen;ScreenToClient(native.value,&local);
+                check(PostMessageW(native.value,message,keys,MAKELPARAM(local.x,local.y))!=FALSE,
                     "Cannot queue a native-only double-click message");
                 pump(fixture.host);
-                trace(native.value,message==WM_LBUTTONDOWN?"DOWN":message==WM_LBUTTONDBLCLK?"DBLCLK":"UP",point,recorded);
+                trace(native.value,message==WM_LBUTTONDOWN?"DOWN":message==WM_LBUTTONDBLCLK?"DBLCLK":"UP",local,recorded);
+                phases[++phase]=mouse_phase(native.value,native_screen,character);
             }
             CHARRANGE result{};SendMessageW(native.value,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&result));
             check(GetFocus()==native.value&&GetCapture()==nullptr,
@@ -1390,7 +1443,7 @@ void console_queued_mouse_focus_and_hit_regions() {
                 final_glyph.x==app_glyph.x&&final_glyph.y==app_glyph.y&&EqualRect(&final_bounds,&app_bounds)&&
                 scale()==app_scale&&fixture.fullscreen()==app_fullscreen&&edit_text(display)==text,
                 "The native-only oracle mutated the app after its gesture point was measured");
-            return std::pair{result,recorded};
+            return NativeClick{result,recorded,phases};
         };
         const int base=scale();check(base==125,"The queued console fixture lost its requested curricular scale");
         const auto text_points=[&](bool full,int expected_scale) {
@@ -1406,11 +1459,18 @@ void console_queued_mouse_focus_and_hit_regions() {
                 const auto point=glyph_point(character,right_half);
                 point_context+=", point="+std::to_string(point.x)+","+std::to_string(point.y);
                 const auto native=native_selection(point,character);
-                click_sequence(point,true,character);
+                click_sequence(point,true,character,false,&native);
                 const auto selected=selection();
                 check(fixture.fullscreen()==full&&scale()==expected_scale,
                     "A delivered double click on a glyph changed fullscreen or zoom");
                 ++compared_points;
+                if(native.phases[0].original_cell&&!native.phases[2].original_cell&&
+                    (native.phases[0].scroll_x!=native.phases[2].scroll_x||native.phases[0].scroll_y!=native.phases[2].scroll_y)) {
+                    ++native_scrolled_off_points;
+                    std::cout<<"INFO native first-click viewport moved the original cell off the fixed point: surface="<<surface
+                        <<", "<<point_context<<"\nBEFORE "<<describe_phase(native.phases[0])
+                        <<"\nAFTER UP "<<describe_phase(native.phases[2])<<"\n";
+                }
                 const bool old_word=selected.cpMin<=character&&selected.cpMax>character&&selected.cpMax-selected.cpMin>1;
                 const bool same=selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax;
                 const auto detail="surface="+std::to_string(surface)+", "+point_context+
@@ -1455,7 +1515,7 @@ void console_queued_mouse_focus_and_hit_regions() {
             const auto native=native_selection(point,static_cast<LONG>(space));
             // Whitespace keeps the established first-click/pan arbitration;
             // compare its completed selection without requiring early focus.
-            click_sequence(point,false,static_cast<LONG>(space));
+            click_sequence(point,false,static_cast<LONG>(space),false,&native);
             const auto selected=selection();++compared_points;
             check(!fixture.fullscreen()&&scale()==base&&selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax,
                 "A double click on an authored source space entered fullscreen or changed native selection");
@@ -1532,10 +1592,13 @@ void console_queued_mouse_focus_and_hit_regions() {
             "Queued console gestures modified global text scale or unrelated profile data");
     }
     std::cout<<"INFO exact native-only double-click comparisons="<<compared_points
-        <<"; old glyph-word expectation differences="<<old_word_differences<<"\n";
+        <<"; old glyph-word expectation differences="<<old_word_differences
+        <<"; native first-click cells scrolled off the fixed point="<<native_scrolled_off_points<<"\n";
     if(!selection_failures.empty())throw std::runtime_error(
         "Queued console text selection differs from native RichEdit in "+std::to_string(selection_failures.size())+
         " points; first mismatch:\n"+selection_failures.front());
+    require(native_scrolled_off_points>0,
+        "The queued text matrix did not exercise a native first-click scroll moving its original cell off the fixed point");
     std::cout<<"PASS queued native mouse DOWN/UP/DBLCLK/UP: blank-space fullscreen entry, glyph halves and line/document ends matching native selection, retained fullscreen blank selection and line-number gutters; Ctrl+wheel normal/fullscreen to 150 percent, focus/capture/one Escape, readonly/output/CPP/CMake sources and Undo; no desktop-global input injection\n";
 }
 

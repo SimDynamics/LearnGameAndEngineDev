@@ -432,6 +432,8 @@ struct LessonView {
         DragAxis axis = DragAxis::pending;
         bool editor = false, text = false;
     } drag;
+    // Win32 identifies the second DOWN; retain the first click's text owner.
+    HWND text_click_origin = nullptr;
 
     LessonView(const WindowsEnvironment& env, curriculum::Lesson model)
         : environment(env), lesson(std::move(model)),
@@ -711,19 +713,29 @@ struct LessonView {
         if (owner && GetCapture() == owner) ReleaseCapture();
     }
     std::optional<LRESULT> drag_message(HWND item,UINT message,WPARAM wparam,LPARAM lparam) {
+        if(message==WM_CANCELMODE||(message==WM_NCDESTROY&&text_click_origin==item))
+            text_click_origin=nullptr;
         if (import_open) return {};
         if (message == WM_NCDESTROY || message == WM_CAPTURECHANGED || message == WM_CANCELMODE) {
             if (drag.origin == item) end_drag(); return {};
         }
         if (message == WM_LBUTTONDBLCLK) {
+            const bool began_on_text=text_click_origin==item;
+            text_click_origin=nullptr;
             if (drag.origin == item) end_drag();
-            if (enter_activity_fullscreen(item,wparam,lparam)) return 0;
+            // RichEdit can scroll its caret into view on the first DOWN.
+            // The second click still belongs to that native text gesture even
+            // when the original screen point is now over empty client space.
+            if (!began_on_text&&enter_activity_fullscreen(item,wparam,lparam)) return 0;
             return {};
         }
         if (message == WM_LBUTTONDOWN) {
-            if (!IsWindowEnabled(item) || (wparam & (MK_SHIFT | MK_CONTROL))) return {};
+            text_click_origin=nullptr;
             wchar_t gesture_class[64]{};GetClassNameW(item,gesture_class,64);
             const bool rich_control = std::wstring_view(gesture_class)==MSFTEDIT_CLASS;
+            if(rich_control&&rich_text_hit_test(item,{GET_X_LPARAM(lparam),GET_Y_LPARAM(lparam)},true))
+                text_click_origin=item;
+            if (!IsWindowEnabled(item) || (wparam & (MK_SHIFT | MK_CONTROL))) return {};
             const bool choice_label=choice_labels.contains(item);
             bool editor = false;
             if (rich_control) {
