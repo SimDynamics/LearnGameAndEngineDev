@@ -969,12 +969,14 @@ void console_queued_mouse_focus_and_hit_regions() {
         ShowWindow(fixture.host,SW_SHOWNORMAL);SetActiveWindow(fixture.host);pump(fixture.host);
         const auto display=fixture.control(0,editable?10:output?14:1);
         const auto source=compiler?fixture.control(0,10):nullptr;
-        std::string point_context,app_trace;
+        std::string point_context,app_trace,native_trace;
+        std::optional<ULONGLONG> last_mouse_delivery;
         const auto check=[&](bool condition,std::string_view message) {
             if(!condition)throw std::runtime_error(std::string(message)+": surface="+std::to_string(surface)+
                 ", focus="+std::to_string(GetFocus()?GetDlgCtrlID(GetFocus()):-1)+
                 ", capture="+std::to_string(GetCapture()?GetDlgCtrlID(GetCapture()):-1)+
-                "\n"+point_context+"\n"+app_trace);
+                "\n"+point_context+"\nAPP after queued-message pump:\n"+app_trace+
+                (native_trace.empty()?std::string{}:"NATIVE after queued-message pump:\n"+native_trace));
         };
         check(!(GetWindowLongPtrW(fixture.host,GWL_EXSTYLE)&WS_EX_NOACTIVATE),
             "The queued mouse fixture must allow normal activation");
@@ -1110,6 +1112,8 @@ void console_queued_mouse_focus_and_hit_regions() {
             check(GetCapture()==nullptr,"The completed console gesture retained mouse capture");
         };
         const auto trace=[&](HWND edit,std::string_view stage,POINT local,std::string& result) {
+            // Collected after pump(): message metadata may belong to a later
+            // queued message, rather than the injected mouse message itself.
             CHARRANGE range{};SendMessageW(edit,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&range));
             const auto packed=GetMessagePos();
             POINT message{static_cast<short>(LOWORD(packed)),static_cast<short>(HIWORD(packed))},cursor{};
@@ -1120,11 +1124,21 @@ void console_queued_mouse_focus_and_hit_regions() {
                 " focus="+std::to_string(GetFocus()?GetDlgCtrlID(GetFocus()):-1)+
                 " capture="+std::to_string(GetCapture()?GetDlgCtrlID(GetCapture()):-1)+
                 " point="+std::to_string(local.x)+","+std::to_string(local.y)+" cp="+std::to_string(character)+
-                " time="+std::to_string(GetMessageTime())+" msg="+std::to_string(message.x)+","+std::to_string(message.y)+
-                " cursor="+std::to_string(cursor.x)+","+std::to_string(cursor.y)+
-                " key="+std::to_string(GetKeyState(VK_LBUTTON))+" async="+std::to_string(GetAsyncKeyState(VK_LBUTTON))+"\n";
+                " postpump_time="+std::to_string(GetMessageTime())+" postpump_msg="+std::to_string(message.x)+","+std::to_string(message.y)+
+                " postpump_cursor="+std::to_string(cursor.x)+","+std::to_string(cursor.y)+
+                " postpump_key="+std::to_string(GetKeyState(VK_LBUTTON))+" postpump_async="+std::to_string(GetAsyncKeyState(VK_LBUTTON))+"\n";
         };
         const auto prepare_click=[&] {
+            native_trace.clear();
+            // The app HWND persists across independent samples, unlike the
+            // fresh native oracle. Let its previous multi-click interval expire
+            // before preparing/measuring this sample, while continuing to pump.
+            // No wait or state repair is inserted into DOWN/UP/DBLCLK/UP.
+            if(last_mouse_delivery) {
+                const auto interval=static_cast<ULONGLONG>(GetDoubleClickTime());
+                wait_for(fixture.host,[&] {return GetTickCount64()-*last_mouse_delivery>interval;},
+                    "The prior mouse sample did not leave the native double-click interval",interval+1000);
+            }
             // Selection/focus preparation can scroll RichEdit. Complete it
             // BEFORE measuring the target; never repair it between input events.
             const auto elsewhere=fixture.fullscreen()?fixture.view:fixture.control(107);
@@ -1162,6 +1176,9 @@ void console_queued_mouse_focus_and_hit_regions() {
                 check(PostMessageW(display,message,keys,MAKELPARAM(local.x,local.y))!=FALSE,
                     "Cannot queue a real console mouse message");
                 pump(fixture.host);
+                // Record after dispatch as a conservative delivery boundary;
+                // preparation of the next sample measures its idle interval.
+                last_mouse_delivery=GetTickCount64();
                 trace(display,message==WM_LBUTTONDOWN?"DOWN":message==WM_LBUTTONDBLCLK?"DBLCLK":"UP",local,app_trace);
             };
             mouse(WM_LBUTTONDOWN,MK_LBUTTON);
@@ -1208,7 +1225,9 @@ void console_queued_mouse_focus_and_hit_regions() {
             const auto glyph=native_position(native.value,character);
             check(edit_text(native.value)==text&&glyph.x==app_glyph.x&&glyph.y==app_glyph.y,
                 "The native-only baseline differs in text or the independently addressed glyph position");
-            std::string recorded;trace(native.value,"before",point,recorded);
+            // Retain every oracle phase in the failure context before the
+            // app's first DOWN, including failures at intermediate guards.
+            auto& recorded=native_trace;trace(native.value,"before",point,recorded);
             for(const auto message:{WM_LBUTTONDOWN,WM_LBUTTONUP,WM_LBUTTONDBLCLK,WM_LBUTTONUP}) {
                 const WPARAM keys=message==WM_LBUTTONUP?0:MK_LBUTTON;
                 check(PostMessageW(native.value,message,keys,MAKELPARAM(point.x,point.y))!=FALSE,

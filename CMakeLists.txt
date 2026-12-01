@@ -1091,6 +1091,12 @@ function(lgaed_add_window_placement_tests)
     endif()
 endfunction()
 
+# The queued native mouse matrix has 139 independent gestures on five HWNDs.
+# Its 134 inter-gesture gaps honor GetDoubleClickTime (at most 5 seconds),
+# requiring up to 670 seconds plus the existing UI work. Keep the same bounded
+# budget wherever that matrix runs; never change the system's mouse settings.
+set(LGAED_NATIVE_MOUSE_QA_TIMEOUT 900)
+
 # Exercise activity expansion through the production controls while retaining
 # text selection, local zoom and each mathematical canvas's own gestures.
 # ReaderBuild links the same math control without a narration-runtime build;
@@ -1105,7 +1111,9 @@ function(lgaed_add_activity_fullscreen_tests)
         COMMAND lgaed_lesson_view_tests --activity-fullscreen)
     add_test(NAME native.math_activity_fullscreen
         COMMAND lgaed_math_puzzle_view_tests --activity-fullscreen)
-    set_tests_properties(native.activity_fullscreen native.math_activity_fullscreen
+    set_tests_properties(native.activity_fullscreen
+        PROPERTIES TIMEOUT ${LGAED_NATIVE_MOUSE_QA_TIMEOUT} RUN_SERIAL TRUE)
+    set_tests_properties(native.math_activity_fullscreen
         PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
 endfunction()
 
@@ -1151,8 +1159,10 @@ if(LGAED_READER_BUILD_QA_ONLY)
     set_tests_properties(native.lesson_keyboard_navigation PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
     add_test(NAME native.lesson_optional_order_help
         COMMAND lgaed_lesson_view_tests --order-help)
-    set_tests_properties(native.lesson_menu native.lesson_scroll_render
-        native.lesson_optional_order_help PROPERTIES TIMEOUT 45 RUN_SERIAL TRUE)
+    set_tests_properties(native.lesson_menu
+        PROPERTIES TIMEOUT ${LGAED_NATIVE_MOUSE_QA_TIMEOUT} RUN_SERIAL TRUE)
+    set_tests_properties(native.lesson_scroll_render native.lesson_optional_order_help
+        PROPERTIES TIMEOUT 45 RUN_SERIAL TRUE)
     lgaed_add_catalog_test()
     lgaed_add_course_edition_tests()
     lgaed_add_general_choice_editorial_tests()
@@ -2885,7 +2895,7 @@ if(BUILD_TESTING)
     target_link_libraries(lgaed_curricular_inline_feedback_tests PRIVATE lgaed_presentation_windows)
     add_dependencies(lgaed_curricular_inline_feedback_tests lgaed_retirement_fixtures)
     add_test(NAME native.lesson_view COMMAND lgaed_lesson_view_tests)
-    set_tests_properties(native.lesson_view PROPERTIES TIMEOUT 180)
+    set_tests_properties(native.lesson_view PROPERTIES TIMEOUT ${LGAED_NATIVE_MOUSE_QA_TIMEOUT})
     add_test(NAME native.compiler_pointer_scroll COMMAND lgaed_lesson_view_tests --compiler-scroll)
     set_tests_properties(native.compiler_pointer_scroll PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
     add_test(NAME native.u12_file_roundtrip_view COMMAND lgaed_lesson_view_tests --u12-file-roundtrip)
@@ -2923,7 +2933,7 @@ if(BUILD_TESTING)
     add_test(NAME native.lesson_menu COMMAND lgaed_lesson_view_tests --lesson-menu)
     add_test(NAME native.lesson_keyboard_navigation COMMAND lgaed_lesson_view_tests --lesson-keyboard)
     set_tests_properties(native.lesson_keyboard_navigation PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
-    set_tests_properties(native.lesson_menu PROPERTIES TIMEOUT 45)
+    set_tests_properties(native.lesson_menu PROPERTIES TIMEOUT ${LGAED_NATIVE_MOUSE_QA_TIMEOUT})
     add_test(NAME native.u11_editorial COMMAND lgaed_lesson_view_tests --u11-editorial)
     set_tests_properties(native.u11_editorial PROPERTIES TIMEOUT 120)
     add_test(NAME native.narration_repaint COMMAND lgaed_lesson_view_tests --narration-repaint)

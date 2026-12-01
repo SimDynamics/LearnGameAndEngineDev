@@ -6,6 +6,8 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <winrt/Windows.Data.Json.h>
+#include <winrt/base.h>
 
 namespace {
 using namespace lgaed;
@@ -197,8 +199,23 @@ void headings_behind_partial_arrival(){
             check(std::ranges::find(*blocks,heading)==blocks->end(),"Navigation credited an unseen added heading");
         check(!all_pages_reached(candidate,revised),"New headings silently completed current reading coverage");
     };
-    prepare_lesson_state(data,revised);unchanged(historical,data);
+    const auto additions_key=base+"_state_additions_v2_es";
+    check(string_value(historical,"learning_progress",additions_key)=="[]",
+        "The historical heading fixture unexpectedly already contained added blocks");
+    // Adoption must append these exact identities and storage owners. Everything
+    // else, including historical page/block coverage, remains byte-for-byte intact.
+    const auto expected_additions=winrt::to_string(winrt::Windows::Data::Json::JsonArray::Parse(
+        LR"([["qa_heading_page_2_first","cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",1,1,"page_0001"],
+             ["qa_heading_page_2_second","cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",1,2,"page_0001"],
+             ["qa_heading_page_3","cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",2,1,"page_0002"]])").Stringify());
+    auto expected_revision=historical;
+    expected_revision.preferences["learning_progress"][additions_key]=expected_additions;
+    prepare_lesson_state(data,revised);
+    check(data==expected_revision,
+        "Heading adoption changed more than the exact three-row addition registry");
     const auto verify_partial=[&](const StateData& candidate){
+        check(string_value(candidate,"learning_progress",additions_key)==expected_additions,
+            "Reopen/import lost or changed the exact heading addition registry");
         const auto untouched=candidate;const auto reach=page_reachability(candidate,revised);
         check(reach.visited==std::vector<bool>({true,true,true,true,false,false})&&
             reach.reached==std::vector<bool>({true,false,false,true,false,false})&&
