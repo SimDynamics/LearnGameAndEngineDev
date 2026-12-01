@@ -2029,11 +2029,19 @@ struct MathPuzzleView::Impl {
             if(message==WM_LBUTTONUP&&content.dragging){content.dragging=false;if(GetCapture()==window)ReleaseCapture();return 0;}
             if(message==WM_CAPTURECHANGED||message==WM_CANCELMODE)content.dragging=false;
         }
+        // The reader owns fullscreen for an activity's passive background.
+        // Keep horizontal down/move/up and capture handling local; delegating
+        // only the double click also leaves nested controls and canvas zoom alone.
+        // The callback may reparent the activity, so do not touch its state after it.
+        if(message==WM_LBUTTONDBLCLK&&self->callbacks.passive_gesture){
+            const auto handled=self->callbacks.passive_gesture(window,message,wparam,lparam);
+            if(handled)return *handled;
+        }
         if(message==WM_MOUSEWHEEL)return SendMessageW(GetParent(window),message,wparam,lparam);
         return DefWindowProcW(window,message,wparam,lparam);
     }
     void initialize() {
-        WNDCLASSEXW cls{sizeof(cls)}; cls.lpfnWndProc = procedure; cls.hInstance = GetModuleHandleW(nullptr); cls.lpszClassName = view_class; cls.hCursor = LoadCursorW(nullptr,IDC_ARROW);
+        WNDCLASSEXW cls{sizeof(cls)}; cls.style=CS_DBLCLKS; cls.lpfnWndProc = procedure; cls.hInstance = GetModuleHandleW(nullptr); cls.lpszClassName = view_class; cls.hCursor = LoadCursorW(nullptr,IDC_ARROW);
         if (!RegisterClassExW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) throw std::runtime_error("Cannot register native math view");
         cls.lpfnWndProc = Canvas::procedure; cls.lpszClassName = canvas_class;cls.style=CS_DBLCLKS;
         if (!RegisterClassExW(&cls) && GetLastError() != ERROR_CLASS_ALREADY_EXISTS) throw std::runtime_error("Cannot register native math canvas");

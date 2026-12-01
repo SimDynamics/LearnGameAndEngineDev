@@ -53,7 +53,7 @@ struct CppFillView::Impl {
         windows::ensure_winrt_apartment();prepare_graphics();
         rich=LoadLibraryW(L"Msftedit.dll");
         if(!rich)throw std::runtime_error("RichEdit is unavailable");
-        WNDCLASSW cls{};cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=view_class;
+        WNDCLASSW cls{};cls.style=CS_DBLCLKS;cls.hInstance=GetModuleHandleW(nullptr);cls.lpszClassName=view_class;
         cls.lpfnWndProc=proc;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);
         if(!RegisterClassW(&cls)&&GetLastError()!=ERROR_CLASS_ALREADY_EXISTS)throw std::runtime_error("Cannot register code holes");
         host=CreateWindowExW(WS_EX_CONTROLPARENT,view_class,L"C++",WS_CHILD|WS_VISIBLE|WS_CLIPCHILDREN|WS_HSCROLL,
@@ -476,8 +476,12 @@ struct CppFillView::Impl {
     static LRESULT CALLBACK background_proc(HWND item,UINT message,WPARAM keys,LPARAM point,UINT_PTR,DWORD_PTR data){
         auto& self=*reinterpret_cast<Impl*>(data);
         if(message==WM_NCDESTROY)RemoveWindowSubclass(item,background_proc,2);
-        // Only an actual background hit reaches this host; holes, cards and
-        // selectable source pieces retain their existing input/selection.
+        // Numbering is painted on this host, so its band is not empty space.
+        // Preserve every existing single-click/drag route; only the new
+        // double-click shortcut excludes that text-bearing band.
+        if(message==WM_LBUTTONDBLCLK&&GET_X_LPARAM(point)<self.gutter_width)
+            return DefSubclassProc(item,message,keys,point);
+        // Holes, cards and selectable source pieces keep their own procedures.
         if(self.lesson_gesture)if(const auto result=self.lesson_gesture(item,message,keys,point))return *result;
         return DefSubclassProc(item,message,keys,point);
     }

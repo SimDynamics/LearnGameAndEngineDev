@@ -626,8 +626,11 @@ void console_fullscreen_zoom_escape() {
             require(!fixture.fullscreen()&&scale()==base,"A double click on real text opened fullscreen or changed scale");
         }
         double_click();
-        require(!fixture.fullscreen()&&scale()==base&&edit_text(display)==text,
-            "An empty-area double click opened fullscreen, zoomed or edited the normal console");
+        require(fixture.fullscreen()&&scale()==base&&edit_text(display)==text,
+            "An empty-area double click failed to enter fullscreen without zooming or editing the console");
+        fixture.escape();
+        require(!fixture.fullscreen()&&scale()==base,
+            "One Escape did not restore the normal console after its empty-area double click");
         control_wheel_to_scale(fixture.host,display,150);
         require(!fixture.fullscreen(),"Ctrl+wheel entered fullscreen from the normal console");
         control_wheel(fixture.host,display,WHEEL_DELTA);
@@ -1193,6 +1196,21 @@ void console_queued_mouse_focus_and_hit_regions() {
             pump(fixture.host);focused();retained();
         };
         text_points(false,base);gutter(false,base);
+        if(surface==3) {
+            const auto space=native_text.find(L' ');
+            check(space!=std::wstring::npos,"The C++ source fixture lost its authored int/main space");
+            point_context="authored document space between int and main";app_trace.clear();
+            const auto point=glyph_point(static_cast<LONG>(space),false);
+            check(rich_text_hit_test(display,point,true),
+                "The authored space was not included in the document's fullscreen-exclusion hit test");
+            const auto native=native_selection(point,static_cast<LONG>(space));
+            // Whitespace keeps the established first-click/pan arbitration;
+            // compare its completed selection without requiring early focus.
+            click_sequence(point,false);
+            const auto selected=selection();++compared_points;
+            check(!fixture.fullscreen()&&scale()==base&&selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax,
+                "A double click on an authored source space entered fullscreen or changed native selection");
+        }
         const auto blank_click=[&](bool below,bool full,int expected_scale) {
             point_context="blank below="+std::to_string(below)+", full="+std::to_string(full)+", scale="+std::to_string(expected_scale);
             app_trace.clear();const auto point=blank_point(below);
@@ -1201,10 +1219,17 @@ void console_queued_mouse_focus_and_hit_regions() {
             const auto native=native_selection(point,0);
             click_sequence(point,false);
             const auto selected=selection();
-            check(fixture.fullscreen()==full&&scale()==expected_scale,
-                "A complete blank double click changed fullscreen or zoom");
-            check(selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax,
-                "An empty-area double click changed the native RichEdit selection behavior");
+            check(fixture.fullscreen()&&scale()==expected_scale,
+                "A complete blank double click failed to enter or retain fullscreen at the existing zoom");
+            // Entry consumes the second DOWN to expand the same activity.
+            // Already expanded RichEdit keeps its independent native selection.
+            if(full)check(selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax,
+                "An already-expanded empty-area double click changed native RichEdit selection");
+            else {
+                escape();
+                check(!fixture.fullscreen()&&scale()==expected_scale,
+                    "One focused Escape did not restore the normal view after double-click entry");
+            }
         };
         const auto wheel_to=[&](int target) {
             const auto before=selection();const auto full=fixture.fullscreen();
@@ -1262,7 +1287,7 @@ void console_queued_mouse_focus_and_hit_regions() {
     if(!selection_failures.empty())throw std::runtime_error(
         "Queued console text selection differs from native RichEdit in "+std::to_string(selection_failures.size())+
         " points; first mismatch:\n"+selection_failures.front());
-    std::cout<<"PASS queued native mouse DOWN/UP/DBLCLK/UP without zoom: glyph halves, line/document ends, native trailing/below blank selection, line-number gutters; Ctrl+wheel normal/fullscreen to 150 percent, focus/capture/one Escape, readonly/output/CPP/CMake sources and Undo; no desktop-global input injection\n";
+    std::cout<<"PASS queued native mouse DOWN/UP/DBLCLK/UP: blank-space fullscreen entry, glyph halves and line/document ends matching native selection, retained fullscreen blank selection and line-number gutters; Ctrl+wheel normal/fullscreen to 150 percent, focus/capture/one Escape, readonly/output/CPP/CMake sources and Undo; no desktop-global input injection\n";
 }
 
 void lesson_header_context_is_complete_and_wraps() {
@@ -2948,8 +2973,11 @@ void simulated_code_and_choice_cards() {
         throw std::runtime_error("The readonly card fixture has no observed empty client area");
     };
     double_click_blank();
-    require(!fixture.fullscreen()&&rich_edit_scale(code)==initial_code_scale&&fixture.text(0,1)==original,
-        "Double click opened fullscreen, zoomed or changed the normal readonly card");
+    require(fixture.fullscreen()&&rich_edit_scale(code)==initial_code_scale&&fixture.text(0,1)==original,
+        "Double click failed to expand the same readonly card at its existing local scale");
+    fixture.escape();
+    require(!fixture.fullscreen()&&rich_edit_scale(code)==initial_code_scale,
+        "Escape failed to restore the readonly card after double-click entry");
     control_wheel_to_scale(fixture.host,code,150);
     control_wheel(fixture.host,code,WHEEL_DELTA);
     require(!fixture.fullscreen()&&rich_edit_scale(code)==150&&rich_edit_scale(editor)==initial_editor_scale&&
@@ -6613,13 +6641,265 @@ void lesson_keyboard_navigation(){
     std::cout<<"PASS native lesson keyboard navigation: PgUp/PgDn/Home/End with actual focus, five input controls, readonly and non-editable puzzles; held digit sequences, repeat/release, blocked and invalid pages, cancellation and reopen\n";
 }
 
+
+POINT activity_empty_client_point(HWND item) {
+    RECT client{};GetClientRect(item,&client);
+    wchar_t name[64]{};GetClassNameW(item,name,64);
+    const bool rich=_wcsicmp(name,MSFTEDIT_CLASS)==0;
+    int gutter_width=0;
+    if(rich){const auto gutter=windows::code_gutter_snapshot(item);if(gutter.active)gutter_width=gutter.width;}
+    for(LONG y=3;y<client.bottom-2;y+=3)for(LONG x=client.right-4;x>=3;x-=4) {
+        const POINT point{x,y};
+        const auto child=ChildWindowFromPointEx(item,point,CWP_SKIPINVISIBLE);
+        if(child&&child!=item)continue;
+        if(rich&&((x<gutter_width)||rich_text_hit_test(item,point)))continue;
+        return point;
+    }
+    throw std::runtime_error("The activity fixture has no observed empty client point");
+}
+void activity_double_click(Fixture& fixture,HWND item,POINT point) {
+    require((GetClassLongPtrW(item,GCL_STYLE)&CS_DBLCLKS)!=0,
+        "An activity surface is not registered for native double clicks");
+    POINT screen=point;ClientToScreen(item,&screen);
+    for(const auto message:{WM_LBUTTONDOWN,WM_LBUTTONUP,WM_LBUTTONDBLCLK,WM_LBUTTONUP}) {
+        require(IsWindow(item),"A delivered activity mouse sequence destroyed its original control");
+        POINT local=screen;ScreenToClient(item,&local);
+        require(PostMessageW(item,message,message==WM_LBUTTONUP?0:MK_LBUTTON,
+            MAKELPARAM(local.x,local.y))!=FALSE,"Cannot queue a real activity mouse message");
+        pump(fixture.host);
+    }
+    require(GetCapture()==nullptr,"A completed activity double click retained mouse capture");
+}
+void activity_drag_to(Fixture& fixture,HWND source,HWND destination) {
+    RECT client{},target{};GetClientRect(source,&client);GetWindowRect(destination,&target);
+    const POINT start{client.right/2,client.bottom/2};
+    const POINT screen{(target.left+target.right)/2,(target.top+target.bottom)/2};
+    const auto began=GetTickCount64();
+    SendMessageW(source,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(start.x,start.y));
+    require(GetCapture()==source,"The original draggable activity card did not acquire capture");
+    // CppFill's established drag threshold includes a short hold. Observe it
+    // without changing production timing or using desktop-global input.
+    wait_for(fixture.host,[&]{return GetTickCount64()-began>=25;},
+        "The native drag hold interval did not elapse",1000);
+    POINT local=screen;ScreenToClient(source,&local);
+    SendMessageW(source,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(local.x,local.y));pump(fixture.host);
+    local=screen;ScreenToClient(source,&local);
+    SendMessageW(source,WM_LBUTTONUP,0,MAKELPARAM(local.x,local.y));pump(fixture.host);
+    require(GetCapture()==nullptr,"The original draggable activity card did not release capture");
+}
+void activity_puzzle_double_click() {
+    const std::array<std::string_view,7> blocks{
+        R"({"type":"output_prediction","question":"Predice la salida.","code":"std::cout << 7;","answers":["7"]})",
+        R"({"type":"fill_code","question":"Completa la línea.","code":"std::cout [] 7;","answers":["<<"]})",
+        R"({"type":"inline_fill_code","question":"Completa el operador.","template":"std::cout [] 7;","answers":["<<"]})",
+        R"({"type":"drag_fill_code","question":"Coloca los bloques.","template":"int []() { return 0[] }","choices":["main",";","Main"],"correctOrder":[0,1]})",
+        R"({"type":"order_code","question":"Ordena las líneas.","fragments":["return 0;","int main() {","}"],"correctOrder":[1,0,2]})",
+        R"({"type":"multiple_choice","question":"Elige una opción.","options":["Primera","Segunda"],"correctIndex":1})",
+        R"({"type":"math_puzzle","prompt":"Conserva la respuesta numérica.","representations":[{"type":"math_table","headers":["Magnitud","Valor"],"rows":[["Longitud","12"],["Área","144"]]}],"responses":[{"id":"answer","type":"math_numeric_input","label":"Valor"}]})"
+    };
+    for(std::size_t kind=0;kind<blocks.size();++kind) {
+        std::cout<<"BEGIN activity_puzzle_double_click kind="<<kind<<"\n";
+        Fixture fixture({},[&](const curriculum::Lesson&) {
+            return windows::parse_lesson_json(
+                "{\"id\":\"qa_activity_fullscreen_"+std::to_string(kind)+
+                "\",\"title\":\"Pantalla completa de la actividad\",\"pages\":[{\"blocks\":["+
+                std::string(blocks[kind])+
+                ",{\"type\":\"paragraph\",\"text\":\"Párrafo independiente que permanece en la lección.\"}]}]}");
+        });
+        SetActiveWindow(fixture.host);pump(fixture.host);
+        const auto raw=fixture.lesson.raw_json;
+        HWND surface=nullptr,answer=nullptr,second_slot=nullptr,first_card=nullptr,second_card=nullptr;
+        if(kind<2) {
+            answer=fixture.control(0,2);fixture.replace(0,2,kind==0?"Respuesta personal":"<<");
+            surface=answer;
+        } else if(kind<5) {
+            surface=fixture.control(0,5);
+            if(kind==2) {
+                answer=GetDlgItem(surface,100);require(answer,"The inline fixture lost its real answer field");
+                SendMessageW(answer,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(L"<<"));pump(fixture.host);
+            } else if(kind==3) {
+                answer=GetDlgItem(surface,100);second_slot=GetDlgItem(surface,101);
+                const auto bank=GetDlgItem(surface,3000);
+                first_card=GetDlgItem(bank,2000);second_card=GetDlgItem(bank,2001);
+                require(answer&&second_slot&&first_card&&second_card,"The real drag-fill controls are missing");
+                activity_drag_to(fixture,first_card,answer);
+                require(edit_text(answer)=="main"&&!fixture.fullscreen(),
+                    "A normal code-card drag failed to place its answer or entered fullscreen");
+            } else {
+                first_card=GetDlgItem(surface,100);second_card=GetDlgItem(surface,101);
+                const auto last=GetDlgItem(surface,102);
+                require(first_card&&second_card&&last,"The real order-code rows are missing");
+                activity_drag_to(fixture,first_card,last);
+                const auto response=state::get_response(read_lesson_state(fixture.view),
+                    curriculum::exercise_key(fixture.lesson,fixture.lesson.pages[0].blocks[0]));
+                require(response&&response->order==std::vector<std::int64_t>{1,2,0}&&!fixture.fullscreen(),
+                    "A normal order-card drag failed to reorder the existing rows or entered fullscreen");
+            }
+        } else if(kind==5) {
+            surface=fixture.control(0,16);
+            const auto label=fixture.control(0,21);
+            activity_double_click(fixture,label,POINT{4,4});
+            require(!fixture.fullscreen()&&SendMessageW(fixture.control(0,20),BM_GETCHECK,0,0)==BST_CHECKED,
+                "An option-label double click expanded the activity or broke its ordinary selection");
+        } else {
+            surface=fixture.control(0,5);
+            struct InputSearch { HWND item=nullptr; } search;
+            EnumChildWindows(surface,[](HWND item,LPARAM value)->BOOL {
+                wchar_t name[64]{};GetClassNameW(item,name,64);
+                if(_wcsnicmp(name,L"RichEdit",8)==0&&
+                    (!(GetWindowLongPtrW(item,GWL_STYLE)&ES_READONLY)||!math_field_keyboard_context(item).empty())) {
+                    reinterpret_cast<InputSearch*>(value)->item=item;return FALSE;
+                }
+                return TRUE;
+            },reinterpret_cast<LPARAM>(&search));
+            answer=search.item;require(answer,"The mathematical fixture lost its real numeric input");
+            SendMessageW(answer,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(L"12.5"));pump(fixture.host);
+        }
+        const auto script=reading_script(fixture.view);
+        const auto saved_answer=answer?edit_text(answer):std::string{};
+        const auto independent=fixture.control(1,0);
+        const auto response=[&] {
+            return state::get_response(read_lesson_state(fixture.view),
+                curriculum::exercise_key(fixture.lesson,fixture.lesson.pages[0].blocks[0]));
+        };
+        const auto before=response();
+        const auto retained=[&] {
+            require(IsWindow(surface)&&IsChild(fixture.view,surface)&&
+                fixture.control(1,0)==independent&&fixture.lesson.raw_json==raw&&
+                reading_script(fixture.view)==script&&fixture.page()==0,
+                "Activity expansion recreated its surface, changed lesson content, narration or page");
+            if(answer)require(IsWindow(answer)&&IsChild(fixture.view,answer)&&edit_text(answer)==saved_answer,
+                "Activity expansion recreated or changed its existing answer");
+            if(first_card)require(IsWindow(first_card)&&IsChild(fixture.view,first_card)&&
+                IsWindow(second_card)&&IsChild(fixture.view,second_card),
+                "Activity expansion replaced its original draggable cards");
+            const auto after=response();
+            if(kind==4)require(before&&after&&after->order==before->order,
+                "Activity expansion changed the saved order of the real code rows");
+            if(kind==6)require(before&&after&&after->raw_json==before->raw_json,
+                "Activity expansion changed the saved mathematical response");
+        };
+        if(kind==2||kind==4) {
+            const auto row=kind==2?GetDlgItem(surface,1000):first_card;
+            require(row,"The numbering fixture lost its original source row");
+            RECT bounds{};GetWindowRect(row,&bounds);MapWindowPoints(nullptr,surface,reinterpret_cast<POINT*>(&bounds),2);
+            require(bounds.left>1&&bounds.bottom>bounds.top,"The source row does not expose its numbered left band");
+            const POINT number_band{1,(bounds.top+bounds.bottom)/2};
+            require(ChildWindowFromPointEx(surface,number_band,CWP_SKIPINVISIBLE)==surface,
+                "The measured numbered band unexpectedly hits a child control");
+            activity_double_click(fixture,surface,number_band);
+            require(!fixture.fullscreen(),"A double click in the painted line-number band expanded its puzzle");
+            retained();
+        }
+        if(kind==2) {
+            const auto piece=GetDlgItem(surface,1000);const auto text=edit_text(piece);
+            POINTL glyph{},next{};SendMessageW(piece,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&glyph),1);
+            SendMessageW(piece,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&next),2);
+            const POINT point{glyph.x+std::max<LONG>(1,(next.x-glyph.x)/2),glyph.y+1};
+            require(rich_text_hit_test(piece,point),"The inline source test did not address a real code glyph");
+            CHARRANGE expected{};
+            {
+                RECT bounds{};GetWindowRect(piece,&bounds);MapWindowPoints(nullptr,surface,reinterpret_cast<POINT*>(&bounds),2);
+                struct NativePiece { HWND item;~NativePiece(){if(item)DestroyWindow(item);} } native{
+                    CreateWindowExW(static_cast<DWORD>(GetWindowLongPtrW(piece,GWL_EXSTYLE)),MSFTEDIT_CLASS,L"",
+                        static_cast<DWORD>(GetWindowLongPtrW(piece,GWL_STYLE)),bounds.left,bounds.top,
+                        bounds.right-bounds.left,bounds.bottom-bounds.top,surface,reinterpret_cast<HMENU>(49998),GetModuleHandleW(nullptr),nullptr)};
+                require(native.item,"Cannot create the independent inline source selection control");
+                set_rich_text(native.item,text,{},true);auto format=character_format(piece,1);
+                SendMessageW(native.item,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&format));
+                int numerator=0,denominator=0;SendMessageW(piece,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
+                SendMessageW(native.item,EM_SETZOOM,numerator,denominator);
+                RECT area{};SendMessageW(piece,EM_GETRECT,0,reinterpret_cast<LPARAM>(&area));
+                SendMessageW(native.item,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&area));
+                POINTL original{};SendMessageW(native.item,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&original),1);
+                require(original.x==glyph.x&&original.y==glyph.y,"The independent inline source glyph geometry differs");
+                SetFocus(fixture.view);SendMessageW(native.item,EM_SETSEL,0,0);
+                activity_double_click(fixture,native.item,point);
+                SendMessageW(native.item,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&expected));
+            }
+            SetFocus(fixture.view);SendMessageW(piece,EM_SETSEL,0,0);
+            activity_double_click(fixture,piece,point);
+            CHARRANGE selected{};SendMessageW(piece,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selected));
+            require(!fixture.fullscreen()&&GetFocus()==piece&&edit_text(piece)==text&&
+                selected.cpMin==expected.cpMin&&selected.cpMax==expected.cpMax&&selected.cpMax>selected.cpMin,
+                "An inline source double click changed native word selection, text or focus, or entered fullscreen");
+            retained();
+        }
+        activity_double_click(fixture,surface,activity_empty_client_point(surface));
+        require(fixture.fullscreen()&&!IsWindowVisible(independent),
+            "An empty puzzle/editor area failed to expand only its activity");
+        retained();
+        activity_double_click(fixture,surface,activity_empty_client_point(surface));
+        require(fixture.fullscreen(),"A second empty-area double click unexpectedly left activity fullscreen");
+        retained();
+        fixture.escape();pump(fixture.host);
+        require(!fixture.fullscreen()&&IsWindowVisible(independent),
+            "One Escape did not restore the same activity and independent paragraph");
+        retained();
+        if(kind==5) {
+            activity_double_click(fixture,independent,activity_empty_client_point(independent));
+            require(!fixture.fullscreen(),"A blank double click in independent lesson prose expanded a puzzle");
+            retained();
+            const auto first_label=fixture.control(0,21),next_label=fixture.control(0,23);
+            const auto pane=GetParent(first_label);
+            require(GetParent(next_label)==pane,"The choice rows do not share their observed lesson pane");
+            RECT first_text{},first_radio{},next_text{},next_radio{},first_row{},next_row{},client{};
+            GetWindowRect(first_label,&first_text);GetWindowRect(fixture.control(0,20),&first_radio);
+            GetWindowRect(next_label,&next_text);GetWindowRect(fixture.control(0,22),&next_radio);
+            UnionRect(&first_row,&first_text,&first_radio);UnionRect(&next_row,&next_text,&next_radio);
+            MapWindowPoints(nullptr,pane,reinterpret_cast<POINT*>(&first_row),2);
+            MapWindowPoints(nullptr,pane,reinterpret_cast<POINT*>(&next_row),2);GetClientRect(pane,&client);
+            require(next_row.top>first_row.bottom,"The choice card has no measured inter-row padding");
+            const POINT padding{(std::max(first_row.left,next_row.left)+std::min(first_row.right,next_row.right))/2,
+                (first_row.bottom+next_row.top)/2};
+            require(PtInRect(&client,padding)&&ChildWindowFromPointEx(pane,padding,CWP_SKIPINVISIBLE)==pane,
+                "The measured choice-card padding is not exposed background of its real pane");
+            activity_double_click(fixture,pane,padding);
+            require(fixture.fullscreen()&&SendMessageW(fixture.control(0,20),BM_GETCHECK,0,0)==BST_CHECKED,
+                "A painted choice-card gap failed to expand its activity or changed the selected option");
+            retained();fixture.escape();retained();
+            require(!fixture.fullscreen(),"Escape failed after expansion from painted choice-card padding");
+        }
+        if(kind==3||kind==4) {
+            activity_double_click(fixture,surface,activity_empty_client_point(surface));
+            if(kind==3) {
+                activity_drag_to(fixture,second_card,second_slot);
+                require(edit_text(answer)=="main"&&edit_text(second_slot)==";"&&fixture.fullscreen(),
+                    "Fullscreen code-card dragging lost the prior answer, original slot or activity mode");
+            } else {
+                activity_drag_to(fixture,first_card,second_card);
+                const auto current=response();
+                require(current&&current->order==std::vector<std::int64_t>{0,1,2}&&fixture.fullscreen(),
+                    "Fullscreen order-card dragging failed to move the existing row or left its activity");
+            }
+            fixture.escape();require(!fixture.fullscreen(),"Escape failed after a fullscreen card drag");
+        }
+        if(kind==6) {
+            const auto content=descendant_class(surface,L"LearnGameAndEngineDev.MathContent");
+            require(content,"The mathematical fixture lost its real content-panel background");
+            activity_double_click(fixture,content,activity_empty_client_point(content));
+            require(fixture.fullscreen(),"A mathematical content-panel double click did not reach its owning activity");
+            retained();fixture.escape();retained();
+            require(!fixture.fullscreen(),"Escape failed after a mathematical content-panel double click");
+        }
+    }
+    std::cout<<"PASS real activity double-click entry and one Escape: prediction, fill, inline/drag composition, ordered code, choice toolbar and mathematical host/content; same controls, answers and narration; painted numbering exclusions and exact native inline-source selection; original code-card drags in normal and fullscreen views\n";
+}
+void activity_fullscreen_regressions() {
+    console_fullscreen_zoom_escape();
+    console_queued_mouse_focus_and_hit_regions();
+    activity_puzzle_double_click();
+}
+
+
 #ifdef LGAED_INLINE_FEEDBACK_ONLY
 int main(int argc,char* argv[]) {
     const bool lesson_header_only=argc==2&&std::string_view(argv[1])=="--lesson-header";
     const bool puzzle_wheel_only=argc==2&&std::string_view(argv[1])=="--puzzle-wheel";
     const bool native_assertions_only=argc==2&&std::string_view(argv[1])=="--native-assertions";
     const bool keyboard_only=argc==2&&std::string_view(argv[1])=="--lesson-keyboard";
-    if(argc!=2||(!lesson_header_only&&!puzzle_wheel_only&&!native_assertions_only&&!keyboard_only&&std::string_view(argv[1])!="--inline-feedback"))return 2;
+    const bool activity_fullscreen_only=argc==2&&std::string_view(argv[1])=="--activity-fullscreen";
+    if(argc!=2||(!lesson_header_only&&!puzzle_wheel_only&&!native_assertions_only&&!activity_fullscreen_only&&!keyboard_only&&std::string_view(argv[1])!="--inline-feedback"))return 2;
     std::cout<<std::unitbuf;std::cerr<<std::unitbuf;
     const auto ole=OleInitialize(nullptr);
     if(FAILED(ole))return 2;
@@ -6631,7 +6911,8 @@ int main(int argc,char* argv[]) {
     host.lpszClassName=L"LgaedLessonViewTests";
     if(!RegisterClassW(&host))return 2;
     try {
-        if(keyboard_only)lesson_keyboard_navigation();
+        if(activity_fullscreen_only)activity_fullscreen_regressions();
+        else if(keyboard_only)lesson_keyboard_navigation();
         else if(native_assertions_only)native_assertion_editors_preserve_historical_drafts_and_state();
         else if(puzzle_wheel_only){puzzle_hover_wheel_reaches_lesson_without_click();compiler_pointer_scroll_ownership();console_fullscreen_zoom_escape();}
         else if(lesson_header_only)lesson_header_context_is_complete_and_wraps();
@@ -6686,11 +6967,12 @@ int main(int argc,char* argv[]) {
     const bool puzzle_wheel_only=argc==2&&std::string_view(argv[1])=="--puzzle-wheel";
     const bool lesson_menu_only=argc==2&&std::string_view(argv[1])=="--lesson-menu";
     const bool keyboard_only=argc==2&&std::string_view(argv[1])=="--lesson-keyboard";
+    const bool activity_fullscreen_only=argc==2&&std::string_view(argv[1])=="--activity-fullscreen";
     const bool order_help_only=argc==2&&std::string_view(argv[1])=="--order-help";
     const bool feedback_font_only=argc==2&&std::string_view(argv[1])=="--feedback-font";
     const bool u1_editor_only=argc==2&&std::string_view(argv[1])=="--u1-compiler-edition";
     const bool main_u1_editor_only=argc==2&&std::string_view(argv[1])=="--u1-main-compiler-edition";
-    if(argc>1&&!scroll_repaint_only&&!scroll_motion_only&&!compiler_scroll_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_composed_feedback_only&&!caret_only&&!text_sequence_only&&!restoration_only&&!compiler_puzzles_only&&!u11_editorial_only&&!stderr_objective_only&&!native_assertions_only&&!dependent_puzzles_only&&!current_dependent_puzzles_only&&!editor_overflow_only&&!answer_overflow_only&&!narration_repaint_only&&!compiler_height_only&&!navigation_geometry_only&&!inline_feedback_only&&!lesson_header_only&&!puzzle_wheel_only&&!lesson_menu_only&&!keyboard_only&&!order_help_only&&!feedback_font_only&&!u1_editor_only&&!main_u1_editor_only)return 2;
+    if(argc>1&&!scroll_repaint_only&&!scroll_motion_only&&!compiler_scroll_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_composed_feedback_only&&!caret_only&&!text_sequence_only&&!restoration_only&&!compiler_puzzles_only&&!u11_editorial_only&&!stderr_objective_only&&!native_assertions_only&&!dependent_puzzles_only&&!current_dependent_puzzles_only&&!editor_overflow_only&&!answer_overflow_only&&!narration_repaint_only&&!compiler_height_only&&!navigation_geometry_only&&!inline_feedback_only&&!lesson_header_only&&!puzzle_wheel_only&&!lesson_menu_only&&!keyboard_only&&!order_help_only&&!feedback_font_only&&!u1_editor_only&&!main_u1_editor_only&&!activity_fullscreen_only)return 2;
     std::cout << std::unitbuf; std::cerr << std::unitbuf;
     const auto ole=OleInitialize(nullptr);if(FAILED(ole))return 2;
     struct OleScope{~OleScope(){OleUninitialize();}} apartment;
@@ -6698,6 +6980,7 @@ int main(int argc,char* argv[]) {
     WNDCLASSW host{}; host.lpfnWndProc = host_proc; host.hInstance = GetModuleHandleW(nullptr); host.lpszClassName = L"LgaedLessonViewTests";
     if (!RegisterClassW(&host)) return 2;
     try {
+        if(activity_fullscreen_only){activity_fullscreen_regressions();return 0;}
         if(native_assertions_only){native_assertion_editors_preserve_historical_drafts_and_state();return 0;}
         if(puzzle_wheel_only){puzzle_hover_wheel_reaches_lesson_without_click();compiler_pointer_scroll_ownership();console_fullscreen_zoom_escape();return 0;}
         if(lesson_header_only){lesson_header_context_is_complete_and_wraps();return 0;}

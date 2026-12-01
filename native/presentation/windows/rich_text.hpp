@@ -52,7 +52,9 @@ inline constexpr int curricular_body_sp = 18;
 void set_rich_text_paragraph_layout(HWND edit,bool centered);
 // Observes actual character geometry and zoom without changing selection,
 // scroll, text, focus or Undo. Whitespace remains available for lesson gestures.
-[[nodiscard]] bool rich_text_hit_test(HWND edit,POINT point);
+// Preserve the default pan policy; fullscreen entry also protects document
+// spaces/tabs while leaving genuinely empty client space available.
+[[nodiscard]] bool rich_text_hit_test(HWND edit,POINT point,bool include_whitespace=false);
 // Plain editing preserves the original characters and exposes paragraph breaks as LF.
 [[nodiscard]] std::string edit_text(HWND edit);
 void set_edit_text(HWND edit, std::string_view text);

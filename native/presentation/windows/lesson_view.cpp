@@ -186,6 +186,7 @@ struct LessonView;
 LRESULT CALLBACK view_proc(HWND, UINT, WPARAM, LPARAM);
 LRESULT CALLBACK pane_proc(HWND, UINT, WPARAM, LPARAM);
 LRESULT CALLBACK gesture_proc(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
+LRESULT CALLBACK activity_fullscreen_proc(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
 LRESULT CALLBACK console_icon_proc(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
 LRESULT CALLBACK quiz_answer_proc(HWND,UINT,WPARAM,LPARAM,UINT_PTR,DWORD_PTR);
 
@@ -359,11 +360,13 @@ struct LessonView {
     bool scroll_layout_valid=false;
     std::map<int,HWND> overflow_panes;
     std::map<HWND,int> overflow_view_origins;
-    struct SimulatedCardSurface { RECT bounds; int header_bottom; };
+    struct FullscreenTarget { std::size_t block; bool output=false; };
+    struct ActivitySurface { RECT bounds; FullscreenTarget target; };
+    struct SimulatedCardSurface { RECT bounds; int header_bottom; FullscreenTarget target; };
     std::vector<SimulatedCardSurface> simulated_card_surfaces;
-    std::vector<RECT> math_card_surfaces;
-    std::vector<RECT> toolbar_surfaces;
-    std::vector<RECT> console_surfaces;
+    std::vector<ActivitySurface> math_card_surfaces;
+    std::vector<ActivitySurface> toolbar_surfaces;
+    std::vector<ActivitySurface> console_surfaces;
     std::vector<Action> actions;
     std::vector<BlockControls> controls;
     std::size_t page = 0;
@@ -655,6 +658,54 @@ struct LessonView {
     bool hits_text(HWND item,POINT point) const {
         return rich_text_hit_test(item,point);
     }
+    std::optional<FullscreenTarget> activity_target(HWND item,POINT point) const {
+        // Only passive controls call this route. Canvas gestures, draggable
+        // cards, options and input fields keep their own mouse procedures.
+        for(std::size_t index=0;index<controls.size();++index){
+            const auto& vm=controls[index];
+            if(item==vm.console)return FullscreenTarget{index,true};
+            if(vm.order_view&&item==vm.order_view->window()){
+                if(vm.order_view->background_hit_test(point))return FullscreenTarget{index};
+                return {};
+            }
+            if(item==vm.source||item==vm.simulated_code||item==vm.answer||
+                (vm.fill&&item==vm.fill->window())||
+                (vm.math&&(item==vm.math->window()||IsChild(vm.math->window(),item))))
+                return FullscreenTarget{index};
+            // The blank part of an activity caption belongs to its toolbar;
+            // stdin and lesson prose deliberately have no fullscreen target.
+            if(item==find_item(control_id(index,16))||item==find_item(control_id(index,38)))
+                return FullscreenTarget{index};
+            if(item==find_item(control_id(index,30)))return FullscreenTarget{index,true};
+        }
+        if(item!=pane&&!overflow_view_origins.contains(item))return {};
+        point.y+=pane_paint_offset(item);
+        // Painted card padding is part of the activity, including the gaps
+        // between choice rows. Outside these bounds the lesson owns the click.
+        for(const auto& surface:simulated_card_surfaces)
+            if(PtInRect(&surface.bounds,point))return surface.target;
+        for(const auto& surfaces:{&math_card_surfaces,&toolbar_surfaces,&console_surfaces})
+            for(const auto& surface:*surfaces)
+                if(PtInRect(&surface.bounds,point))return surface.target;
+        return {};
+    }
+    bool enter_activity_fullscreen(HWND item,WPARAM keys,LPARAM location) {
+        if(fullscreen_block||!IsWindowEnabled(item)||(keys&(MK_SHIFT|MK_CONTROL))||
+            (GetKeyState(VK_MENU)&0x8000)||choice_labels.contains(item))return false;
+        const POINT point{GET_X_LPARAM(location),GET_Y_LPARAM(location)};
+        RECT client{};GetClientRect(item,&client);
+        if(!PtInRect(&client,point))return false;
+        wchar_t name[64]{};GetClassNameW(item,name,64);
+        if(_wcsicmp(name,MSFTEDIT_CLASS)==0){
+            // Native word/line selection wins over the blank-space shortcut.
+            const auto gutter=windows::code_gutter_snapshot(item);
+            if((gutter.active&&point.x<gutter.width)||rich_text_hit_test(item,point,true))return false;
+        }
+        if(const auto target=activity_target(item,point)){
+            toggle_fullscreen(target->block,target->output);return true;
+        }
+        return false;
+    }
     void end_drag() {
         const auto owner = drag.origin; drag = {};
         if (owner && GetCapture() == owner) ReleaseCapture();
@@ -664,7 +715,11 @@ struct LessonView {
         if (message == WM_NCDESTROY || message == WM_CAPTURECHANGED || message == WM_CANCELMODE) {
             if (drag.origin == item) end_drag(); return {};
         }
-        if (message == WM_LBUTTONDBLCLK) { if (drag.origin == item) end_drag(); return {}; }
+        if (message == WM_LBUTTONDBLCLK) {
+            if (drag.origin == item) end_drag();
+            if (enter_activity_fullscreen(item,wparam,lparam)) return 0;
+            return {};
+        }
         if (message == WM_LBUTTONDOWN) {
             if (!IsWindowEnabled(item) || (wparam & (MK_SHIFT | MK_CONTROL))) return {};
             wchar_t gesture_class[64]{};GetClassNameW(item,gesture_class,64);
@@ -2056,8 +2111,8 @@ struct LessonView {
     void paint_simulated_cards(HDC dc,int offset) const {
         const auto saved=SaveDC(dc);
         SelectObject(dc,GetStockObject(NULL_PEN));SelectObject(dc,reader_theme::brush(reader_theme::Surface::card));
-        for(auto surface:toolbar_surfaces){OffsetRect(&surface,0,-offset);FillRect(dc,&surface,reader_theme::brush(laboratory()?reader_theme::Surface::compiler_header:reader_theme::Surface::card_header));}
-        for(auto surface:console_surfaces){OffsetRect(&surface,0,-offset);FillRect(dc,&surface,reader_theme::brush(reader_theme::Surface::compiler_output));}
+        for(const auto& surface:toolbar_surfaces){auto bounds=surface.bounds;OffsetRect(&bounds,0,-offset);FillRect(dc,&bounds,reader_theme::brush(laboratory()?reader_theme::Surface::compiler_header:reader_theme::Surface::card_header));}
+        for(const auto& surface:console_surfaces){auto bounds=surface.bounds;OffsetRect(&bounds,0,-offset);FillRect(dc,&bounds,reader_theme::brush(reader_theme::Surface::compiler_output));}
         for(const auto& surface:simulated_card_surfaces){auto bounds=surface.bounds;OffsetRect(&bounds,0,-offset);
             RoundRect(dc,bounds.left,bounds.top,bounds.right,bounds.bottom,px(12),px(12));
             const auto clip=CreateRoundRectRgn(bounds.left,bounds.top,bounds.right+1,bounds.bottom+1,px(12),px(12));
@@ -2065,7 +2120,7 @@ struct LessonView {
             auto header=bounds;header.bottom=surface.header_bottom-offset;FillRect(dc,&header,reader_theme::brush(reader_theme::Surface::card_header));RestoreDC(dc,state);
         }
         const auto outline=CreateSolidBrush(reader_theme::palette(window).outline);
-        for(auto bounds:math_card_surfaces){OffsetRect(&bounds,0,-offset);
+        for(const auto& surface:math_card_surfaces){auto bounds=surface.bounds;OffsetRect(&bounds,0,-offset);
             const auto shape=CreateRoundRectRgn(bounds.left,bounds.top,bounds.right+1,bounds.bottom+1,px(20),px(20));
             FillRgn(dc,shape,reader_theme::brush(reader_theme::Surface::card));FrameRgn(dc,shape,outline,px(1),px(1));DeleteObject(shape);
         }
@@ -3718,6 +3773,7 @@ struct LessonView {
                 current.optional_order_separators);
             vm.order_started=!std::ranges::is_sorted(vm.order);
             SetWindowLongPtrW(vm.order_view->window(),GWLP_ID,control_id(index,5));
+            SetWindowSubclass(vm.order_view->window(),activity_fullscreen_proc,25,reinterpret_cast<DWORD_PTR>(this));
             vm.order_view->set_text_scale(content_text_scale());
             vm.order_view->set_wrap(code_wrap());
             rows.push_back({{vm.order_view->window()},{0},40,false});
@@ -4114,9 +4170,10 @@ struct LessonView {
             if(fullscreen_block&&block(*fullscreen_block).type==BlockType::code&&controls[*fullscreen_block].simulated_code==row.cells.front())
                 height=std::max(px(80),static_cast<int>(area.bottom)-top-px(24));
             x = left+inset;
-            if(row.toolbar&&!fixed)toolbar_surfaces.push_back({left,top,left+width,top+height});
+            if(row.toolbar&&!fixed)toolbar_surfaces.push_back({{left,top,left+width,top+height},
+                {block_index,GetDlgCtrlID(row.cells.front())==control_id(block_index,30)}});
             if(const auto index=row_block(row);index<controls.size()&&!laboratory()&&(row.cells.front()==controls[index].console||GetDlgCtrlID(row.cells.front())==control_id(index,30)))
-                console_surfaces.push_back({left,top,left+width,top+height+px(row.padding_after)});
+                console_surfaces.push_back({{left,top,left+width,top+height+px(row.padding_after)},{index,true}});
             for (std::size_t i = 0; i < row.cells.size(); ++i) {
                 const int cell_width = row.widths[i] ? px(row.widths[i]) : remaining;
                 int cell_height=height;
@@ -4150,7 +4207,7 @@ struct LessonView {
                 :row.card_end&&separate_response?(answer_body?18:readonly_body?32:0):0;
             if(row.simulated_card&&!fixed){
                 if(row.card_header){card_surfaces[*row.simulated_card]=simulated_card_surfaces.size();
-                    simulated_card_surfaces.push_back({{left,top,left+width,top+height},top+height});}
+                    simulated_card_surfaces.push_back({{left,top,left+width,top+height},top+height,{block_index}});}
                 if(const auto found=card_surfaces.find(*row.simulated_card);found!=card_surfaces.end())
                     simulated_card_surfaces[found->second].bounds.bottom=top+height+px(card_bottom);
             }
@@ -4204,14 +4261,14 @@ struct LessonView {
         // Measuring a mathematical composition deliberately does not position
         // its children. Commit its own layout after the final lesson placement;
         // resizing only its host leaves every rich label/radio at its origin.
-        for(auto& vm:controls)if(vm.math){
+        for(std::size_t index=0;index<controls.size();++index)if(auto& vm=controls[index];vm.math){
             const auto placed=std::ranges::find(placements,vm.math->window(),&Placement::item);
             if(placed!=placements.end()){
                 vm.math->layout(placed->x,placed->y-(placed->origin?placed->origin:scroll),placed->width);
                 RECT bounds{placed->x,placed->y,placed->x+placed->width,placed->y+placed->height};
                 const auto feedback=std::ranges::find(placements,vm.feedback,&Placement::item);
                 if(feedback!=placements.end())bounds.bottom=feedback->y+feedback->height+px(12);
-                math_card_surfaces.push_back(bounds);
+                math_card_surfaces.push_back({bounds,{index}});
                 // The host already pads its contents. Leave just the outer
                 // contour to the parent; inset check/feedback stay untouched.
                 const auto interior=CreateRoundRectRgn(px(1),px(1),bounds.right-bounds.left-px(1),
@@ -5425,6 +5482,15 @@ LRESULT CALLBACK quiz_answer_proc(HWND item,UINT message,WPARAM wparam,LPARAM lp
     if(message==WM_NCDESTROY){view.answer_disabled_readonly.erase(item);view.pending_answer_viewports.erase(item);RemoveWindowSubclass(item,quiz_answer_proc,24);}
     return DefSubclassProc(item,message,wparam,lparam);
 }
+LRESULT CALLBACK activity_fullscreen_proc(HWND item,UINT message,WPARAM keys,LPARAM point,UINT_PTR,DWORD_PTR value) {
+    auto* view=reinterpret_cast<LessonView*>(value);
+    // Ordering cards own all down/move/up gestures. Subscribe only their
+    // empty host to the entry shortcut, without introducing another pan owner.
+    if(message==WM_LBUTTONDBLCLK)
+        if(const auto result=view->drag_message(item,message,keys,point))return *result;
+    if(message==WM_NCDESTROY)RemoveWindowSubclass(item,activity_fullscreen_proc,25);
+    return DefSubclassProc(item,message,keys,point);
+}
 LRESULT CALLBACK gesture_proc(HWND item,UINT message,WPARAM wparam,LPARAM lparam,UINT_PTR,DWORD_PTR value) {
     auto* view = reinterpret_cast<LessonView*>(value);
     if(message==WM_MOUSEWHEEL&&(GET_KEYSTATE_WPARAM(wparam)&MK_CONTROL)&&
@@ -5662,7 +5728,7 @@ HWND create_lesson_view(HWND parent, const WindowsEnvironment& environment,
 HWND create_lesson_view(HWND parent, const WindowsEnvironment& environment, curriculum::Lesson lesson,LessonViewHooks hooks) {
     static const bool registered = [] {
         for (const auto& entry : std::array<std::pair<const wchar_t*, WNDPROC>, 2>{{{view_class, view_proc}, {pane_class, pane_proc}}}) {
-            WNDCLASSEXW definition{}; definition.cbSize = sizeof(definition);
+            WNDCLASSEXW definition{}; definition.cbSize = sizeof(definition);definition.style=CS_DBLCLKS;
             definition.hInstance = GetModuleHandleW(nullptr); definition.lpfnWndProc = entry.second;
             definition.hCursor = LoadCursorW(nullptr, IDC_ARROW); definition.hbrBackground = reader_theme::brush(reader_theme::Surface::canvas);
             definition.lpszClassName = entry.first;

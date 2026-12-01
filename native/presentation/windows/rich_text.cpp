@@ -959,7 +959,7 @@ void use_plain_text_input(HWND edit) {
     // The subclass keeps the initial reference; RichEdit added its own.
     // Both are released by native destruction, regardless of callback order.
 }
-bool rich_text_hit_test(HWND edit,POINT point) {
+bool rich_text_hit_test(HWND edit,POINT point,bool include_whitespace) {
     RECT client{};
     if(!IsWindow(edit)||!GetClientRect(edit,&client)||!PtInRect(&client,point))return false;
     GETTEXTLENGTHEX length_request{GTL_PRECISE|GTL_NUMCHARS,1200};
@@ -1003,7 +1003,8 @@ bool rich_text_hit_test(HWND edit,POINT point) {
     const auto contains=[&](LONG character){
         if(character<0||character>=length)return false;
         wchar_t value[3]{unit(character),L'\0',L'\0'};
-        if(!value[0]||value[0]==L'\r'||value[0]==L'\n'||value[0]==L' '||value[0]==L'\t')return false;
+        if(!value[0]||value[0]==L'\r'||value[0]==L'\n'||
+            (!include_whitespace&&(value[0]==L' '||value[0]==L'\t')))return false;
         if(IS_HIGH_SURROGATE(value[0]))value[1]=unit(character+1);
         const int units=IS_HIGH_SURROGATE(value[0])&&IS_LOW_SURROGATE(value[1])?2:1;
         constexpr auto absent=std::numeric_limits<LONG>::min();

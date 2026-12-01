@@ -1090,6 +1090,24 @@ function(lgaed_add_window_placement_tests)
     endif()
 endfunction()
 
+# Exercise activity expansion through the production controls while retaining
+# text selection, local zoom and each mathematical canvas's own gestures.
+# ReaderBuild links the same math control without a narration-runtime build;
+# normal BUILD_TESTING reuses its existing math target and dependencies.
+function(lgaed_add_activity_fullscreen_tests)
+    if(NOT TARGET lgaed_math_puzzle_view_tests)
+        add_executable(lgaed_math_puzzle_view_tests
+            native/presentation/windows/math_puzzle_view_tests.cpp)
+        target_link_libraries(lgaed_math_puzzle_view_tests PRIVATE lgaed_curricular_windows)
+    endif()
+    add_test(NAME native.activity_fullscreen
+        COMMAND lgaed_lesson_view_tests --activity-fullscreen)
+    add_test(NAME native.math_activity_fullscreen
+        COMMAND lgaed_math_puzzle_view_tests --activity-fullscreen)
+    set_tests_properties(native.activity_fullscreen native.math_activity_fullscreen
+        PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+endfunction()
+
 if(LGAED_READER_BUILD_QA_ONLY)
     include(CTest)
     if(NOT BUILD_TESTING)
@@ -1139,6 +1157,7 @@ if(LGAED_READER_BUILD_QA_ONLY)
     lgaed_add_general_choice_editorial_tests()
     lgaed_add_page_reach_revision_tests()
     lgaed_add_window_placement_tests()
+    lgaed_add_activity_fullscreen_tests()
     lgaed_add_optional_prose_format_tests()
     include("${CMAKE_SOURCE_DIR}/cmake/NestedCmakeFormatTests.cmake")
     lgaed_add_nested_cmake_format_tests("${CMAKE_SOURCE_DIR}")
@@ -2918,6 +2937,7 @@ if(BUILD_TESTING)
         add_test(NAME native.current_dependent_puzzles.${partition} COMMAND lgaed_lesson_view_tests --current-dependent-puzzles ${partition} 4)
         set_tests_properties(native.current_dependent_puzzles.${partition} PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     endforeach()
+    lgaed_add_activity_fullscreen_tests()
     add_executable(lgaed_programming_composition_tests native/presentation/windows/programming_composition_tests.cpp)
     target_link_libraries(lgaed_programming_composition_tests PRIVATE lgaed_presentation_windows)
     add_dependencies(lgaed_programming_composition_tests lgaed_narration_runtime)

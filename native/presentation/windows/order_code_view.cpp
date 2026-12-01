@@ -47,7 +47,7 @@ struct OrderCodeView::Impl {
         // Allocate every geometry slot before exposing the HWND, and publish
         // the ordered model only once every referenced text HWND exists.
         requested_heights.resize(fragments.size());cards.resize(fragments.size());rows.reserve(fragments.size());
-        WNDCLASSEXW cls{sizeof(cls)};cls.hInstance=GetModuleHandleW(nullptr);cls.lpfnWndProc=procedure;
+        WNDCLASSEXW cls{sizeof(cls)};cls.style=CS_DBLCLKS;cls.hInstance=GetModuleHandleW(nullptr);cls.lpfnWndProc=procedure;
         cls.lpszClassName=class_name;cls.hCursor=LoadCursorW(nullptr,IDC_ARROW);
         WNDCLASSEXW found{sizeof(found)};if(!GetClassInfoExW(cls.hInstance,class_name,&found)&&!RegisterClassExW(&cls))throw std::runtime_error("Cannot register code ordering");
         host=CreateWindowExW(WS_EX_CONTROLPARENT,class_name,L"C++",WS_CHILD|WS_VISIBLE|WS_CLIPCHILDREN|WS_HSCROLL,
@@ -302,6 +302,11 @@ OrderCodeView::OrderCodeView(HWND parent,std::vector<std::string> source,std::ve
         std::move(changed),optional_separators)){}
 OrderCodeView::~OrderCodeView()=default;
 HWND OrderCodeView::window()const{return impl_->host;}
+bool OrderCodeView::background_hit_test(POINT point)const{
+    RECT bounds{};GetClientRect(impl_->host,&bounds);
+    return PtInRect(&bounds,point)&&point.x>=impl_->gutter&&
+        ChildWindowFromPointEx(impl_->host,point,CWP_SKIPINVISIBLE)==impl_->host;
+}
 int OrderCodeView::height_for_width(int width){impl_->layout(width);return impl_->height;}
 std::vector<std::size_t> OrderCodeView::order()const{return impl_->scored_order();}
 std::vector<std::pair<HWND,std::string>> OrderCodeView::reading_regions()const{
