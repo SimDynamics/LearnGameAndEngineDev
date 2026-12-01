@@ -10,8 +10,11 @@ namespace lgaed::state {
 // Arrival is navigation bookkeeping, never an answer, completion or listening
 // certificate. Mapped lessons reuse their existing stable coverage and pin.
 struct PageReachability {
+    // Coverage of the current visible blocks remains separate from arrival.
+    // A new block can leave coverage pending without revoking an old visit.
     std::vector<bool> reached;
     std::size_t first_unreached=0;
+    std::vector<bool> visited;
 };
 [[nodiscard]] PageReachability page_reachability(const StateData&,const curriculum::Lesson&);
 [[nodiscard]] bool can_reach_page(const StateData&,const curriculum::Lesson&,std::size_t page);

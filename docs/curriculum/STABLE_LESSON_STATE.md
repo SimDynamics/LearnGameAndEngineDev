@@ -1893,14 +1893,24 @@ mantiene las reglas existentes de destino activo y conservación de datos.
 
 ## Lectura y alcance de la recuperación
 
-El acceso Windows también conserva qué páginas se han alcanzado, sin confundir
+El acceso Windows también conserva qué páginas se han visitado, sin confundir
 esa llegada con resolver una actividad o escucharla. En mapas v1/v2 se reutilizan
 los conjuntos `_read_pages_...` y `_read_blocks_...`, autenticados por la misma
-familia: una página está alcanzada cuando constan su identidad y sus bloques
-visibles actuales. La revisión de una página ya alcanzada permanece disponible;
-una primera llegada sólo se admite hasta la primera página aún no recorrida y
-con las puertas de ejercicios satisfechas. Un hueco teórico no permite finalizar
-la lección aunque una página posterior tenga datos históricos.
+familia. La identidad en `_read_pages_...` conserva la visita y permite volver a
+esa página aunque se añadan o trasladen bloques que todavía no tienen cobertura.
+La cobertura actual exige además que consten todos sus bloques visibles en
+`_read_blocks_...`. Preparar o importar el estado y consultar el acceso no
+incorporan los bloques nuevos a ese conjunto ni mueven el marcador de una página
+visitada. Entrar efectivamente en una página registra los bloques presentes sólo
+en esa página.
+
+Una primera llegada sólo se admite hasta la primera página cuya cobertura
+actual está incompleta y con las puertas de ejercicios satisfechas. Las páginas
+visitadas posteriores siguen disponibles para revisión, sin inventar visitas
+intermedias. Un hueco teórico o un bloque añadido aún no recorrido impide
+finalizar la lección aunque todas las identidades de página tengan visitas
+históricas. Los requisitos de los puzles continúan controlando la entrada y el
+avance; conservar una visita no equivale a resolverlos.
 
 Para lecciones sin mapa se guarda únicamente la frontera máxima de llegada en
 `learning_progress/lesson_<id>_reached_page_v1_<locale>`. Volver atrás no reduce

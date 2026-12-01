@@ -1023,6 +1023,37 @@ function(lgaed_add_boolean_battery_tests)
         PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
 endfunction()
 
+# Preserve navigation arrivals independently from newly added reading content.
+# The same core and real Win32 tests run in ordinary builds and focused CI.
+function(lgaed_add_page_reach_revision_tests)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+    add_executable(lgaed_lesson_page_reach_tests native/core/lesson_page_reach_tests.cpp)
+    target_link_libraries(lgaed_lesson_page_reach_tests PRIVATE lgaed_platform_windows lgaed_host_options)
+    add_test(NAME native.lesson_page_reach COMMAND lgaed_lesson_page_reach_tests)
+    set_tests_properties(native.lesson_page_reach PROPERTIES TIMEOUT 30)
+    set(_page_reach_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/u3l5-page-reach-revision")
+    set(_page_reach_files "${_page_reach_dir}/before.json" "${_page_reach_dir}/after.json")
+    add_custom_command(OUTPUT ${_page_reach_files}
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/page_reach_revision_fixture.py"
+            --output-dir "${_page_reach_dir}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/scripts/curriculum/page_reach_revision_fixture.py"
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/stable_state_layout.py"
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/text_semantics.py"
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/code_format_compat.py"
+        COMMENT "Authenticating the published U3L5 page map and additive paragraph revision"
+        VERBATIM)
+    add_custom_target(lgaed_page_reach_revision_fixture DEPENDS ${_page_reach_files})
+    add_executable(lgaed_page_reach_revision_view_tests
+        native/presentation/windows/page_reach_revision_view_tests.cpp)
+    target_link_libraries(lgaed_page_reach_revision_view_tests PRIVATE lgaed_curricular_windows)
+    add_dependencies(lgaed_page_reach_revision_view_tests
+        lgaed_page_reach_revision_fixture lgaed_cpp_tool_host)
+    add_test(NAME native.lesson_page_reach_revision
+        COMMAND lgaed_page_reach_revision_view_tests "${_page_reach_dir}")
+    set_tests_properties(native.lesson_page_reach_revision PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
+endfunction()
+
 if(LGAED_READER_BUILD_QA_ONLY)
     include(CTest)
     if(NOT BUILD_TESTING)
@@ -1070,6 +1101,7 @@ if(LGAED_READER_BUILD_QA_ONLY)
     lgaed_add_catalog_test()
     lgaed_add_course_edition_tests()
     lgaed_add_general_choice_editorial_tests()
+    lgaed_add_page_reach_revision_tests()
     lgaed_add_optional_prose_format_tests()
     include("${CMAKE_SOURCE_DIR}/cmake/NestedCmakeFormatTests.cmake")
     lgaed_add_nested_cmake_format_tests("${CMAKE_SOURCE_DIR}")
@@ -1622,10 +1654,7 @@ if(BUILD_TESTING)
     target_link_libraries(lgaed_lesson_entry_policy_tests PRIVATE lgaed_host_options)
     add_test(NAME native.lesson_entry_policy COMMAND lgaed_lesson_entry_policy_tests)
     set_tests_properties(native.lesson_entry_policy PROPERTIES TIMEOUT 30)
-    add_executable(lgaed_lesson_page_reach_tests native/core/lesson_page_reach_tests.cpp)
-    target_link_libraries(lgaed_lesson_page_reach_tests PRIVATE lgaed_platform_windows lgaed_host_options)
-    add_test(NAME native.lesson_page_reach COMMAND lgaed_lesson_page_reach_tests)
-    set_tests_properties(native.lesson_page_reach PROPERTIES TIMEOUT 30)
+    lgaed_add_page_reach_revision_tests()
     include(cmake/CompilerContractFixtures.cmake)
     add_executable(lgaed_u6_diagnostic_source_tests native/core/u6_diagnostic_source_tests.cpp)
     target_link_libraries(lgaed_u6_diagnostic_source_tests PRIVATE lgaed_platform_windows lgaed_host_options)

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('StateImport', 'CatalogU1', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope', 'NarrationPlayer', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'MathEditorial', 'NarrationWorker', 'U12Reader',
+    [ValidateSet('StateImport', 'CatalogU1', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope', 'NarrationPlayer', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'MathEditorial', 'NarrationWorker', 'U12Reader',
         'U11EditorialReader', 'CompilerHistoricalReader', 'U6DiagnosticReader', 'CurrentReaders')]
     [string] $Suite = 'StateImport',
     [ValidateSet('All', 'DeclarationsAssignments', 'Characters')]
@@ -33,8 +33,8 @@ if ($EditorialGroup -ne 'All' -and $Suite -ne 'U11EditorialReader') {
 if ($CurrentReaderGroup -ne 'All' -and $Suite -ne 'CurrentReaders') {
     throw 'A current-reader selection requires the CurrentReaders suite.'
 }
-if ($MsvcPreflightOnly -and $Suite -notin @('StateImport', 'CatalogU1', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope')) {
-    throw 'The early MSVC preflight is available only for hosted StateImport, CatalogU1, ReaderBuild, CotizacionesContinuity, FirstHintRevision, ReaderRevision, ReaderRevisionRegressions and CodeScope suites.'
+if ($MsvcPreflightOnly -and $Suite -notin @('StateImport', 'CatalogU1', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope')) {
+    throw 'The early MSVC preflight is available only for hosted StateImport, CatalogU1, ReaderBuild, CotizacionesContinuity, FirstHintRevision, PageReachRevision, ReaderRevision, ReaderRevisionRegressions and CodeScope suites.'
 }
 
 $qaRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -159,6 +159,8 @@ $qaSuiteConfig = switch ($Suite) {
                 'lgaed_lesson_reader_tests',
                 'lgaed_lesson_reader_edit_order_tests',
                 'lgaed_lesson_view_tests',
+                'lgaed_lesson_page_reach_tests',
+                'lgaed_page_reach_revision_view_tests',
                 'lgaed_lesson_tests',
                 'lgaed_compiler_guidance_state_tests',
                 'lgaed_u3l4_storage_recovery_tests',
@@ -219,6 +221,15 @@ $qaSuiteConfig = switch ($Suite) {
             Targets = @('lgaed_cpp_project_view_tests')
             Results = 'cotizaciones-continuity'
             Tests = @('native.cpp_project_u2_cotizaciones_continuity', 'native.cpp_project_u2_exact_eof')
+        }
+    }
+    'PageReachRevision' {
+        @{
+            Directory = 'page-reach-revision-ci'
+            CMakeOption = 'LGAED_READER_BUILD_QA_ONLY'
+            Targets = @('lgaed_lesson_page_reach_tests', 'lgaed_page_reach_revision_view_tests')
+            Results = 'page-reach-revision'
+            Tests = @('native.lesson_page_reach', 'native.lesson_page_reach_revision')
         }
     }
     'FirstHintRevision' {
@@ -784,6 +795,8 @@ if ($Suite -eq 'ReaderBuild') {
         'native.open_battery_runtime',
         'native.open_battery_active_runtime',
         'native.rich_text_hit_geometry',
+        'native.lesson_page_reach',
+        'native.lesson_page_reach_revision',
         'native.lesson_menu',
         'native.lesson_scroll_render',
         'native.lesson_keyboard_navigation'
@@ -826,12 +839,14 @@ if ($Suite -eq 'ReaderBuild') {
     return
 }
 
-# Reuse the full ReaderBuild CMake configuration, but explicitly select
-# the two real U2 project tests for test-only continuity iterations.
+# Reuse the full ReaderBuild CMake configuration for focused navigation,
+# continuity and editorial checks.
 # Ordinary ReaderBuild runs still verify and execute every registration.
 $qaFocusedRegistration = @()
 if ($Suite -eq 'CotizacionesContinuity') {
     $qaFocusedRegistration = @('-R', '^native\.cpp_project_u2_(cotizaciones_continuity|exact_eof)$')
+} elseif ($Suite -eq 'PageReachRevision') {
+    $qaFocusedRegistration = @('-R', '^native\.lesson_page_reach(_revision)?$')
 } elseif ($Suite -eq 'FirstHintRevision') {
     $qaFocusedRegistration = @('-R', '^native\.general_choice_editorial(_reader)?$')
 }
