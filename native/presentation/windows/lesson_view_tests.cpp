@@ -25,6 +25,7 @@
 #include "native_build_config.hpp"
 
 #include <commctrl.h>
+#include <windowsx.h>
 #include <richedit.h>
 #include <richole.h>
 #include <tom.h>
