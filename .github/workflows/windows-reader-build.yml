@@ -83,7 +83,7 @@ permissions:
 concurrency:
   # Explicit focal evaluations use separate queues and cannot replace a
   # waiting full ReaderBuild execution.
-  group: windows-reader-build-${{ github.ref }}${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-window-placement:') && '-window-placement' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-page-reach:') && '-page-reach-revision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-first-hints:') && '-first-hint-revision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-cotizaciones-continuity:') && '-cotizaciones-continuity' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-reader-revision-regressions:') && '-reader-revision-regressions' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope-history:') && '-code-scope-history' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope:') && '-code-scope' || github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-reader-revision:') || startsWith(github.event.head_commit.message, 'qa-native-headers:')) && '-reader-revision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-native-catalog-u1:') && '-catalog-u1' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-curricular-u2l5-archive:') && '-u2l5-archive' || '' }}
+  group: windows-reader-build-${{ github.ref }}${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-activity-fullscreen:') && '-activity-fullscreen' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-window-placement:') && '-window-placement' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-page-reach:') && '-page-reach-revision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-first-hints:') && '-first-hint-revision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-cotizaciones-continuity:') && '-cotizaciones-continuity' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-reader-revision-regressions:') && '-reader-revision-regressions' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope-history:') && '-code-scope-history' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope:') && '-code-scope' || github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-reader-revision:') || startsWith(github.event.head_commit.message, 'qa-native-headers:')) && '-reader-revision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-native-catalog-u1:') && '-catalog-u1' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-curricular-u2l5-archive:') && '-u2l5-archive' || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -130,7 +130,7 @@ jobs:
         run: python -B -m unittest discover -s scripts/curriculum -p test_simulation.py -v
 
   build:
-    name: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-window-placement:') && 'Verify saved window position, monitor and fullscreen restoration' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-page-reach:') && 'Verify U3L5 visited-page access after paragraph additions' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-first-hints:') && 'Verify current U3L5 first-hint native reader and historical choices' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-cotizaciones-continuity:') && 'Verify real U2 Cotizaciones continuity and EOF project' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-reader-revision-regressions:') && 'Verify seven reader revision regressions with real Windows playback' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope:') && 'Verify nested code scopes and authentic publication retirement chains' || github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-reader-revision:') || startsWith(github.event.head_commit.message, 'qa-native-headers:')) && 'Verify automatic reading order after a live content edit' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-native-catalog-u1:') && 'Verify the complete native catalog and four U1 editor regressions' || 'Compile original readers and verify catalog, choice revisions and project history' }}
+    name: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-activity-fullscreen:') && 'Verify activity double-click expansion and preserved text and graph zoom' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-window-placement:') && 'Verify saved window position, monitor and fullscreen restoration' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-page-reach:') && 'Verify U3L5 navigation after heading additions and preserved activity gestures' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-first-hints:') && 'Verify current U3L5 first-hint native reader and historical choices' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-cotizaciones-continuity:') && 'Verify real U2 Cotizaciones continuity and EOF project' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-reader-revision-regressions:') && 'Verify seven reader revision regressions with real Windows playback' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope:') && 'Verify nested code scopes and authentic publication retirement chains' || github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-reader-revision:') || startsWith(github.event.head_commit.message, 'qa-native-headers:')) && 'Verify automatic reading order after a live content edit' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-native-catalog-u1:') && 'Verify the complete native catalog and four U1 editor regressions' || 'Compile original readers and verify catalog, choice revisions and project history' }}
     # Archived-reader and Python-only history checks have dedicated jobs.
     # All ordinary pushes and manual dispatch keep their complete build.
     if: ${{ github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'qa-curricular-u2l5-archive:') && !startsWith(github.event.head_commit.message, 'qa-code-scope-history:')) }}
@@ -146,7 +146,7 @@ jobs:
     env:
       # Explicit prefixes select focused window, navigation, editorial, catalog/U1, reader or code-scope QA.
       # Normal pushes and manual dispatch retain the complete ReaderBuild suite.
-      LGAED_NATIVE_QA_SUITE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-window-placement:') && 'WindowPlacement' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-page-reach:') && 'PageReachRevision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-first-hints:') && 'FirstHintRevision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-cotizaciones-continuity:') && 'CotizacionesContinuity' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-reader-revision-regressions:') && 'ReaderRevisionRegressions' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope:') && 'CodeScope' || github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-reader-revision:') || startsWith(github.event.head_commit.message, 'qa-native-headers:')) && 'ReaderRevision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-native-catalog-u1:') && 'CatalogU1' || 'ReaderBuild' }}
+      LGAED_NATIVE_QA_SUITE: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-activity-fullscreen:') && 'ActivityFullscreen' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-window-placement:') && 'WindowPlacement' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-page-reach:') && 'PageReachRevision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-first-hints:') && 'FirstHintRevision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-cotizaciones-continuity:') && 'CotizacionesContinuity' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-reader-revision-regressions:') && 'ReaderRevisionRegressions' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope:') && 'CodeScope' || github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-reader-revision:') || startsWith(github.event.head_commit.message, 'qa-native-headers:')) && 'ReaderRevision' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-native-catalog-u1:') && 'CatalogU1' || 'ReaderBuild' }}
     defaults:
       run:
         shell: pwsh
@@ -235,6 +235,20 @@ jobs:
             out/qa/reader-build-ci/CTestTestfile.cmake
             out/qa/reader-build-ci/Testing/Temporary/*.log
             out/qa/reader-build-ci/simulation-captures/**
+      - name: Preserve native activity fullscreen and mathematical zoom evidence
+        if: always() && env.LGAED_NATIVE_QA_SUITE == 'ActivityFullscreen'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-activity-fullscreen-${{ github.sha }}
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            out/qa/activity-fullscreen-ci/CMakeFiles/CMakeConfigureLog.yaml
+            out/qa/activity-fullscreen-ci/native-build.log
+            out/qa/activity-fullscreen-ci/activity-fullscreen-results.xml
+            out/qa/activity-fullscreen-ci/activity-fullscreen-results.log
+            out/qa/activity-fullscreen-ci/CTestTestfile.cmake
+            out/qa/activity-fullscreen-ci/Testing/Temporary/*.log
       - name: Preserve native window placement and frame regression evidence
         if: always() && env.LGAED_NATIVE_QA_SUITE == 'WindowPlacement'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -249,7 +263,7 @@ jobs:
             out/qa/window-placement-ci/window-placement-results.log
             out/qa/window-placement-ci/CTestTestfile.cmake
             out/qa/window-placement-ci/Testing/Temporary/*.log
-      - name: Preserve the U3L5 historical navigation and import evidence
+      - name: Preserve U3L5 navigation, import and activity gesture evidence
         if: always() && env.LGAED_NATIVE_QA_SUITE == 'PageReachRevision'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -1,4 +1,4 @@
-"""Reproduce historical U3L5 page access after isolated paragraph additions.
+"""Reproduce historical U3L5 navigation after isolated paragraph/heading additions.
 
 Only disposable QA files are written. The authentic published lesson remains
 byte-for-byte intact; all exercises, relationships and historical IDs survive.
@@ -20,6 +20,12 @@ ASSET = ("app/src/main/assets/content/es/programming/cpp_fundamentals/"
 REPLACEMENTS = (
     (1, "block_0001_0004", "qa_added_paragraph_page_2", 3),
     (4, "block_0004_0004", "qa_added_paragraph_page_5", 4),
+)
+
+HEADING_ADDITIONS = (
+    (1, "qa_added_heading_page_2_start", 3, 0),
+    (1, "qa_added_heading_page_2_middle", 4, 2),
+    (2, "qa_added_heading_page_3_start", 5, 0),
 )
 
 
@@ -87,18 +93,72 @@ def build(before):
     return after
 
 
+def build_headings(before):
+    """Add three explicitly synthetic QA headings without changing any source block."""
+    layout.validate(before)
+    if len(before["pages"]) != 6 or before["stateLayout"]["version"] != 2:
+        raise ValueError("The heading fixture requires the authentic six-page U3L5 owner")
+    current = before["stateLayout"]["current"]
+    original_blocks = layout._blocks(before)
+    plan = deepcopy(current)
+    additions = []
+    for page, identity, slot, position in HEADING_ADDITIONS:
+        if current[page]["id"] != f"page_{page:04d}" or identity in original_blocks:
+            raise ValueError("The QA heading lost its historical page or acquired an existing identity")
+        if position > len(plan[page]["blocks"]):
+            raise ValueError("The QA heading insertion position is outside its original page")
+        additions.append({
+            "id": identity,
+            "storage": {"page": 6, "block": slot},
+            "progressPage": current[page]["id"],
+            "block": {
+                "type": "heading",
+                "text": f"Título sintético QA de navegación: {identity}.",
+            },
+        })
+        plan[page]["blocks"].insert(position, identity)
+    # This independent variant starts at the same authenticated predecessor.
+    # No real curricular title is invented, replaced, edited or retired.
+    after = layout.reorder(before, plan, additions)
+    layout.validate(after)
+    layout.validate_transition(before, after)
+    layout.validate_publication_transition(before, after)
+    active = layout._blocks(after)
+    if set(active) != set(original_blocks) | {item[1] for item in HEADING_ADDITIONS}:
+        raise ValueError("The heading-only QA revision changed another block identity")
+    for identity, block in original_blocks.items():
+        if active.get(identity) != block:
+            raise ValueError(f"A QA heading changed a historical block: {identity}")
+    if [page["id"] for page in after["stateLayout"]["current"]] != [page["id"] for page in current]:
+        raise ValueError("The QA headings changed historical page identities")
+    for field in ("origin", "family", "editorial", "retired"):
+        if after["stateLayout"].get(field) != before["stateLayout"].get(field):
+            raise ValueError(f"The QA headings changed the original {field}")
+    if after["stateLayout"]["additions"][:-len(HEADING_ADDITIONS)] != before["stateLayout"]["additions"]:
+        raise ValueError("The QA headings changed previously published addition slots")
+    for field in ("compilerPuzzlesRequired", "activityAfter", "referenceAfter"):
+        if after.get(field) != before.get(field):
+            raise ValueError(f"The QA headings changed puzzle requirements: {field}")
+    return after
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
     raw = pinned_bytes()
-    after = build(json.loads(raw))
+    before = json.loads(raw)
+    after = build(before)
+    headings = build_headings(before)
     args.output_dir.mkdir(parents=True, exist_ok=True)
     (args.output_dir / "before.json").write_bytes(raw)
     (args.output_dir / "after.json").write_text(
         json.dumps(after, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (args.output_dir / "headings.json").write_text(
+        json.dumps(headings, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     print("PASS authenticated U3L5 paragraph additions on pages 2 and 5, "
-          "note retirement, direct publication transition and unchanged puzzle contracts")
+          "note retirement, independent QA headings on pages 2/3 without retirement, "
+          "direct publication transitions and unchanged puzzle contracts")
 
 
 if __name__ == "__main__":

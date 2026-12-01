@@ -622,7 +622,14 @@ void slider_and_coordinate_draft_tests(HWND host){
 void canvas_viewport_tests(HWND host){
     const bool host_visible=IsWindowVisible(host)!=FALSE;if(!host_visible)ShowWindow(host,SW_SHOWNOACTIVATE);
     auto raw=simple_block(R"json({"id":"plot","type":"math_coordinate_graph_builder","bounds":{"xMin":-5,"xMax":5,"yMin":-5,"yMax":5},"snap":1,"points":[{"x":0,"y":0,"draggable":true}]})json");
-    MathPuzzleView view(host,winrt::to_string(raw.Stringify()),"es","");view.layout(0,0,700);
+    // Even a host that accepts every passive double click must never capture
+    // the mathematical canvas's existing expand, zoom or editing gestures.
+    int passive_double_clicks=0;MathPuzzleCallbacks callbacks;
+    callbacks.passive_gesture=[&](HWND,UINT message,WPARAM,LPARAM)->std::optional<LRESULT>{
+        if(message!=WM_LBUTTONDBLCLK)return std::nullopt;
+        ++passive_double_clicks;return std::optional<LRESULT>{77};
+    };
+    MathPuzzleView view(host,winrt::to_string(raw.Stringify()),"es","",callbacks);view.layout(0,0,700);
     HWND canvas=nullptr,expand=nullptr;for(const auto item:descendants(view.window())){wchar_t name[90]{};GetClassNameW(item,name,90);if(std::wstring_view(name)==L"LearnGameAndEngineDev.MathCanvas")canvas=item;
         wchar_t caption[100]{};GetWindowTextW(item,caption,100);if(std::wstring_view(caption)==L"Ampliar representación")expand=item;}
     require(canvas&&expand,"A real mathematical diagram omitted its accessible expand icon");
@@ -654,7 +661,7 @@ void canvas_viewport_tests(HWND host){
     require(review!=original_parent&&GetDlgItem(review,6401),"A checked mathematical response cannot be inspected in fullscreen");SendMessageW(GetDlgItem(review,6401),WM_KEYDOWN,VK_ESCAPE,0);
     require(GetParent(canvas)==original_parent&&!IsWindow(review)&&view.answers_json()==moved,"Escape did not close the reviewed mathematical viewport without changing its answer");
     const auto line_raw=simple_block(R"json({"id":"line","type":"math_number_line","min":0,"max":10,"value":2,"step":1})json");
-    MathPuzzleView number_line(host,winrt::to_string(line_raw.Stringify()),"es","");number_line.layout(0,0,700);
+    MathPuzzleView number_line(host,winrt::to_string(line_raw.Stringify()),"es","",callbacks);number_line.layout(0,0,700);
     HWND line=nullptr,line_expand=nullptr;for(const auto item:descendants(number_line.window())){wchar_t name[90]{},caption[100]{};GetClassNameW(item,name,90);GetWindowTextW(item,caption,100);if(std::wstring_view(name)==L"LearnGameAndEngineDev.MathCanvas")line=item;if(std::wstring_view(caption)==L"Ampliar representación")line_expand=item;}
     require(line&&line_expand,"A number line lost its real expand surface");RECT line_bounds{};GetClientRect(line,&line_bounds);
     require(std::abs(line_bounds.bottom-static_cast<int>(std::lround(line_bounds.right/2.4)))<=1,"Inline number line did not retain Android's 2.4 aspect ratio");
@@ -668,6 +675,7 @@ void canvas_viewport_tests(HWND host){
     SendMessageW(GetDlgItem(line_frame,6401),BM_CLICK,0,0);
     SendMessageW(line,WM_LBUTTONDOWN,MK_LBUTTON,inline_at);SendMessageW(line,WM_LBUTTONUP,0,inline_at);
     require(number_line.answers_json()!=line_before,"Input-neutral zoom disabled ordinary immediate number-line selection");
+    require(passive_double_clicks==0,"A host fullscreen callback intercepted the graph or number-line own double-click zoom");
     if(!host_visible)ShowWindow(host,SW_HIDE);
     std::cout<<"PASS same-canvas internal mathematical page, one visible root/client bounds, expand/X icons, pixel-verified double-click zoom/reset, inverse drag projection, Escape and retained responses\n";
 }
@@ -741,6 +749,8 @@ void passive_mouse_tests(HWND host) {
     HWND old_prompt=nullptr,old_host=nullptr;
     {
         MathPuzzleView view(host,winrt::to_string(raw.Stringify()),"es","",std::move(access));view.layout(0,0,650);old_host=view.window();
+        require((GetClassLongPtrW(old_host,GCL_STYLE)&CS_DBLCLKS)!=0,
+            "The mathematical activity host cannot receive real native double clicks");
         std::vector<HWND> cards;
         for(const auto& region:view.reading_regions()) {
             if(region.key=="prompt")old_prompt=region.target;
@@ -787,6 +797,70 @@ void passive_mouse_tests(HWND host) {
         std::ranges::any_of(events,[&](const Event& event){return event.origin==old_host&&event.message==WM_NCDESTROY;}),
         "Destroying mathematics omitted origin-specific gesture cleanup");
     std::cout<<"PASS passive mathematics mouse delegation: original subclass/coordinates, optional handling, no answer mutation, interactive isolation and origin lifecycle cleanup\n";
+}
+void content_background_gesture_tests(HWND host) {
+    auto raw=simple_block(R"({"id":"answer","type":"math_numeric_input"})");
+    JsonArray representations;
+    representations.Append(JsonObject::Parse(LR"({"type":"math_table","headers":["Magnitud conservada","Valor inicial","Valor final","Comprobación"],"rows":[["Longitud horizontal","12","24","2 × 12 = 24"],["Área total","144","576","4 × 144 = 576"]]})"));
+    raw.SetNamedValue(L"representations",representations);
+    struct Event {HWND origin;UINT message;WPARAM keys;LPARAM point;};
+    std::vector<Event> events;bool consume=true;
+    MathPuzzleCallbacks access;
+    access.passive_gesture=[&](HWND origin,UINT message,WPARAM keys,LPARAM point)->std::optional<LRESULT>{
+        events.push_back({origin,message,keys,point});
+        return consume?std::optional<LRESULT>{77}:std::nullopt;
+    };
+    MathPuzzleView view(host,winrt::to_string(raw.Stringify()),"es","",std::move(access));
+    view.layout(0,0,330);
+    const auto panels=class_targets(view.window(),L"LearnGameAndEngineDev.MathContent");
+    require(panels.size()==1,"The activity background fixture lost its horizontal table");
+    const auto content=panels.front();
+    require((GetClassLongPtrW(content,GCL_STYLE)&CS_DBLCLKS)!=0,
+        "The mathematical content background cannot receive real native double clicks");
+    SCROLLINFO before{sizeof(before),SIF_ALL};
+    require(GetScrollInfo(content,SB_HORZ,&before)&&before.nMax+1>static_cast<int>(before.nPage),
+        "The activity background fixture does not exercise horizontal overflow");
+    const auto heading=caption_target(view.window(),L"Magnitud conservada");
+    require(heading,"The activity background fixture lost its original table heading");
+    RECT first_before{},area{};GetWindowRect(heading,&first_before);GetClientRect(content,&area);
+    require(area.right>16,"The horizontal table has no usable native viewport");
+    const auto original=view.answers_json();
+    events.clear();
+    SendMessageW(content,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(area.right-8,2));
+    require(GetCapture()==content,"The content background lost its horizontal drag capture");
+    SendMessageW(content,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(8,2));
+    SendMessageW(content,WM_LBUTTONUP,0,MAKELPARAM(8,2));
+    SCROLLINFO dragged{sizeof(dragged),SIF_ALL};RECT first_dragged{};
+    require(GetScrollInfo(content,SB_HORZ,&dragged),"Cannot inspect the horizontally dragged activity");
+    GetWindowRect(heading,&first_dragged);
+    require(dragged.nPos>before.nPos&&first_dragged.left<first_before.left&&first_dragged.top==first_before.top&&
+            GetCapture()!=content&&events.empty()&&view.answers_json()==original,
+        "Horizontal content dragging delegated a gesture, lost its same cells or changed the answer");
+    const auto at=MAKELPARAM(2,2);
+    const auto double_click=[&]{
+        SendMessageW(content,WM_LBUTTONDOWN,MK_LBUTTON,at);
+        SendMessageW(content,WM_LBUTTONUP,0,at);
+        const auto result=SendMessageW(content,WM_LBUTTONDBLCLK,MK_LBUTTON,at);
+        SendMessageW(content,WM_LBUTTONUP,0,at);
+        return result;
+    };
+    require(double_click()==77&&events.size()==1&&events.front().origin==content&&
+            events.front().message==WM_LBUTTONDBLCLK&&events.front().keys==MK_LBUTTON&&events.front().point==at,
+        "The content background failed to delegate exactly its double click with the original local coordinates");
+    SCROLLINFO expanded{sizeof(expanded),SIF_ALL};RECT first_expanded{};
+    require(GetScrollInfo(content,SB_HORZ,&expanded),"Cannot inspect the activity after its fullscreen gesture");
+    GetWindowRect(heading,&first_expanded);
+    require(expanded.nPos==dragged.nPos&&EqualRect(&first_dragged,&first_expanded)&&
+            GetCapture()!=content&&view.answers_json()==original,
+        "The content fullscreen gesture changed horizontal scroll, cells, capture or the answer");
+    consume=false;events.clear();
+    require(double_click()!=77&&events.size()==1,
+        "Declining the content fullscreen gesture bypassed the original window procedure");
+    SendMessageW(content,WM_HSCROLL,SB_LINELEFT,0);
+    SCROLLINFO restored{sizeof(restored),SIF_ALL};
+    require(GetScrollInfo(content,SB_HORZ,&restored)&&restored.nPos<dragged.nPos&&view.answers_json()==original,
+        "A handled or declined background double click disabled ordinary horizontal scrolling");
+    std::cout<<"PASS real native double-click class styles and passive mathematical content: unchanged horizontal drag/cells, exact gesture delegation, optional handling and retained responses\n";
 }
 void mathematical_labels_keep_their_content_locale(HWND host){
     const std::string prompt="The main idea uses std::cout.";
@@ -852,6 +926,11 @@ int main(int argc,char** argv) {
         if(argc>1&&std::string_view(argv[1])=="--locale-technical"){mathematical_labels_keep_their_content_locale(host.window);return 0;}
         canvas_viewport_tests(host.window);
         if(argc>1&&std::string_view(argv[1])=="--internal-viewport")return 0;
+        if(argc>1&&std::string_view(argv[1])=="--activity-fullscreen"){
+            passive_mouse_tests(host.window);
+            content_background_gesture_tests(host.window);
+            return 0;
+        }
         structured_input_tests(host.window);
         android_control_parity_tests(host.window);
         mathematical_input_hint_tests(host.window);
@@ -868,6 +947,7 @@ int main(int argc,char** argv) {
         mathematical_labels_keep_their_content_locale(host.window);
         slider_and_coordinate_draft_tests(host.window);
         passive_mouse_tests(host.window);
+        content_background_gesture_tests(host.window);
         if (argc > 1 && std::string_view(argv[1]) == "--visual") {
             const auto module = LoadLibraryW(L"Msftedit.dll");
             const auto formula = CreateWindowExW(0,MSFTEDIT_CLASS,L"",WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_READONLY,20,20,800,180,host.window,nullptr,GetModuleHandleW(nullptr),nullptr);

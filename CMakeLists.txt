@@ -1032,7 +1032,8 @@ function(lgaed_add_page_reach_revision_tests)
     add_test(NAME native.lesson_page_reach COMMAND lgaed_lesson_page_reach_tests)
     set_tests_properties(native.lesson_page_reach PROPERTIES TIMEOUT 30)
     set(_page_reach_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/u3l5-page-reach-revision")
-    set(_page_reach_files "${_page_reach_dir}/before.json" "${_page_reach_dir}/after.json")
+    set(_page_reach_files "${_page_reach_dir}/before.json" "${_page_reach_dir}/after.json"
+        "${_page_reach_dir}/headings.json")
     add_custom_command(OUTPUT ${_page_reach_files}
         COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/page_reach_revision_fixture.py"
@@ -1041,7 +1042,7 @@ function(lgaed_add_page_reach_revision_tests)
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/stable_state_layout.py"
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/text_semantics.py"
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/code_format_compat.py"
-        COMMENT "Authenticating the published U3L5 page map and additive paragraph revision"
+        COMMENT "Authenticating the published U3L5 page map and additive paragraph/heading revisions"
         VERBATIM)
     add_custom_target(lgaed_page_reach_revision_fixture DEPENDS ${_page_reach_files})
     add_executable(lgaed_page_reach_revision_view_tests
@@ -1090,6 +1091,33 @@ function(lgaed_add_window_placement_tests)
     endif()
 endfunction()
 
+# The queued mouse checks isolate app, native-oracle and puzzle sequences.
+# Including the diagnostic controls, up to 295 gaps honor GetDoubleClickTime
+# (at most 5 seconds), requiring up to 1475 seconds plus the existing UI work.
+# Keep the same bounded budget wherever the matrix runs; the tests retain
+# the system's existing mouse settings.
+set(LGAED_NATIVE_MOUSE_QA_TIMEOUT 1800)
+
+# Exercise activity expansion through the production controls while retaining
+# text selection, local zoom and each mathematical canvas's own gestures.
+# ReaderBuild links the same math control without a narration-runtime build;
+# normal BUILD_TESTING reuses its existing math target and dependencies.
+function(lgaed_add_activity_fullscreen_tests)
+    if(NOT TARGET lgaed_math_puzzle_view_tests)
+        add_executable(lgaed_math_puzzle_view_tests
+            native/presentation/windows/math_puzzle_view_tests.cpp)
+        target_link_libraries(lgaed_math_puzzle_view_tests PRIVATE lgaed_curricular_windows)
+    endif()
+    add_test(NAME native.activity_fullscreen
+        COMMAND lgaed_lesson_view_tests --activity-fullscreen)
+    add_test(NAME native.math_activity_fullscreen
+        COMMAND lgaed_math_puzzle_view_tests --activity-fullscreen)
+    set_tests_properties(native.activity_fullscreen
+        PROPERTIES TIMEOUT ${LGAED_NATIVE_MOUSE_QA_TIMEOUT} RUN_SERIAL TRUE)
+    set_tests_properties(native.math_activity_fullscreen
+        PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
+endfunction()
+
 if(LGAED_READER_BUILD_QA_ONLY)
     include(CTest)
     if(NOT BUILD_TESTING)
@@ -1132,13 +1160,16 @@ if(LGAED_READER_BUILD_QA_ONLY)
     set_tests_properties(native.lesson_keyboard_navigation PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
     add_test(NAME native.lesson_optional_order_help
         COMMAND lgaed_lesson_view_tests --order-help)
-    set_tests_properties(native.lesson_menu native.lesson_scroll_render
-        native.lesson_optional_order_help PROPERTIES TIMEOUT 45 RUN_SERIAL TRUE)
+    set_tests_properties(native.lesson_menu
+        PROPERTIES TIMEOUT ${LGAED_NATIVE_MOUSE_QA_TIMEOUT} RUN_SERIAL TRUE)
+    set_tests_properties(native.lesson_scroll_render native.lesson_optional_order_help
+        PROPERTIES TIMEOUT 45 RUN_SERIAL TRUE)
     lgaed_add_catalog_test()
     lgaed_add_course_edition_tests()
     lgaed_add_general_choice_editorial_tests()
     lgaed_add_page_reach_revision_tests()
     lgaed_add_window_placement_tests()
+    lgaed_add_activity_fullscreen_tests()
     lgaed_add_optional_prose_format_tests()
     include("${CMAKE_SOURCE_DIR}/cmake/NestedCmakeFormatTests.cmake")
     lgaed_add_nested_cmake_format_tests("${CMAKE_SOURCE_DIR}")
@@ -2865,7 +2896,7 @@ if(BUILD_TESTING)
     target_link_libraries(lgaed_curricular_inline_feedback_tests PRIVATE lgaed_presentation_windows)
     add_dependencies(lgaed_curricular_inline_feedback_tests lgaed_retirement_fixtures)
     add_test(NAME native.lesson_view COMMAND lgaed_lesson_view_tests)
-    set_tests_properties(native.lesson_view PROPERTIES TIMEOUT 180)
+    set_tests_properties(native.lesson_view PROPERTIES TIMEOUT ${LGAED_NATIVE_MOUSE_QA_TIMEOUT})
     add_test(NAME native.compiler_pointer_scroll COMMAND lgaed_lesson_view_tests --compiler-scroll)
     set_tests_properties(native.compiler_pointer_scroll PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
     add_test(NAME native.u12_file_roundtrip_view COMMAND lgaed_lesson_view_tests --u12-file-roundtrip)
@@ -2903,7 +2934,7 @@ if(BUILD_TESTING)
     add_test(NAME native.lesson_menu COMMAND lgaed_lesson_view_tests --lesson-menu)
     add_test(NAME native.lesson_keyboard_navigation COMMAND lgaed_lesson_view_tests --lesson-keyboard)
     set_tests_properties(native.lesson_keyboard_navigation PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
-    set_tests_properties(native.lesson_menu PROPERTIES TIMEOUT 45)
+    set_tests_properties(native.lesson_menu PROPERTIES TIMEOUT ${LGAED_NATIVE_MOUSE_QA_TIMEOUT})
     add_test(NAME native.u11_editorial COMMAND lgaed_lesson_view_tests --u11-editorial)
     set_tests_properties(native.u11_editorial PROPERTIES TIMEOUT 120)
     add_test(NAME native.narration_repaint COMMAND lgaed_lesson_view_tests --narration-repaint)
@@ -2918,6 +2949,7 @@ if(BUILD_TESTING)
         add_test(NAME native.current_dependent_puzzles.${partition} COMMAND lgaed_lesson_view_tests --current-dependent-puzzles ${partition} 4)
         set_tests_properties(native.current_dependent_puzzles.${partition} PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
     endforeach()
+    lgaed_add_activity_fullscreen_tests()
     add_executable(lgaed_programming_composition_tests native/presentation/windows/programming_composition_tests.cpp)
     target_link_libraries(lgaed_programming_composition_tests PRIVATE lgaed_presentation_windows)
     add_dependencies(lgaed_programming_composition_tests lgaed_narration_runtime)

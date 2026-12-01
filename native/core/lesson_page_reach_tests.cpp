@@ -6,6 +6,8 @@
 #include <iostream>
 #include <stdexcept>
 #include <string>
+#include <winrt/Windows.Data.Json.h>
+#include <winrt/base.h>
 
 namespace {
 using namespace lgaed;
@@ -34,14 +36,14 @@ void sequence(bool mapped,int version=2){
     if(mapped)prepare_lesson_state(data,model);
     const auto initial=data;
     check(can_reach_page(data,model,0)&&!can_reach_page(data,model,1)&&!can_reach_page(data,model,2),"Fresh theory pages could be skipped");
-    check(clamp_reachable_page(data,model,99)==0&&!all_pages_reached(data,model)&&data==initial,"Reading reachability mutated data or inferred completion");
+    check(page_reachability(data,model).first_unvisited==0&&clamp_reachable_page(data,model,99)==0&&!all_pages_reached(data,model)&&data==initial,"Reading reachability mutated data or inferred completion");
     check(mark_page_reached(data,model,0),"First theory arrival was not recorded");
-    check(can_reach_page(data,model,1)&&!can_reach_page(data,model,2),"Theory-to-theory arrival admitted the puzzle too early");
+    check(page_reachability(data,model).first_unvisited==1&&can_reach_page(data,model,1)&&!can_reach_page(data,model,2),"Theory-to-theory arrival admitted the puzzle too early");
     check(mark_page_reached(data,model,1),"Second theory arrival was not recorded");
     check(can_reach_page(data,model,2)&&!all_pages_reached(data,model),"Unvisited puzzle was credited as a reached page");
     check(mark_page_reached(data,model,2)&&all_pages_reached(data,model),"Admitted puzzle page remained unreachable");
     const auto complete=page_reachability(data,model);
-    check(complete.visited==complete.reached&&std::ranges::all_of(complete.visited,[](bool value){return value;}),
+    check(complete.first_unvisited==model.pages.size()&&complete.visited==complete.reached&&std::ranges::all_of(complete.visited,[](bool value){return value;}),
         "Arrival and current coverage diverged without a content change");
     check(!mark_page_reached(data,model,0)&&can_reach_page(data,model,2),"Backward review reduced the frontier");
     check(!can_reach_page(data,model,3),"Out-of-range page was admitted");
@@ -69,11 +71,11 @@ void legacy_migration(){
 void mapped_holes_and_new_content(){
     auto original=lesson(true);StateData data;prepare_lesson_state(data,original);mark_page_reached(data,original,2);
     const auto saved=data;
-    check(can_reach_page(data,original,2)&&can_reach_page(data,original,0)&&!can_reach_page(data,original,1)&&!all_pages_reached(data,original),
+    check(page_reachability(data,original).first_unvisited==0&&can_reach_page(data,original,2)&&can_reach_page(data,original,0)&&!can_reach_page(data,original,1)&&!all_pages_reached(data,original),
         "An old isolated visit either unlocked its unseen gap or lost its review destination");
     auto reordered=original;std::swap(reordered.pages[0],reordered.pages[2]);std::swap(reordered.state_layout.current[0],reordered.state_layout.current[2]);
     prepare_lesson_state(data,reordered);unchanged(saved,data);
-    check(can_reach_page(data,reordered,0)&&can_reach_page(data,reordered,1)&&!can_reach_page(data,reordered,2),"Reordered stable arrivals used positional indexes");
+    check(page_reachability(data,reordered).first_unvisited==1&&can_reach_page(data,reordered,0)&&can_reach_page(data,reordered,1)&&!can_reach_page(data,reordered,2),"Reordered stable arrivals used positional indexes");
     mark_page_reached(data,reordered,1);mark_page_reached(data,reordered,2);check(all_pages_reached(data,reordered),"Filling historical gaps did not restore the complete reached set");
     auto revised=reordered;curriculum::Block added;added.type=curriculum::BlockType::paragraph;added.stable_id="new_theory";
     revised.pages[0].blocks.push_back(added);revised.state_layout.current[0].blocks.push_back(added.stable_id);
@@ -169,6 +171,114 @@ void multiple_reading_additions(){
     }
     check(all_pages_reached(fresh,revised),"Fresh sequential arrival did not cover all six pages");
 }
+
+void headings_behind_partial_arrival(){
+    const auto original=lesson(true,2,6);StateData data;prepare_lesson_state(data,original);
+    data.preferences["opaque"]["keep"]=std::string(" \tprevious\r\n");
+    data.preferences["lesson_narration_resume_bounded_v1"]["opaque_pause"]=std::string("preserve");
+    for(std::size_t page=0;page<4;++page)save_current_page(data,original,page);
+    const auto historical=data;
+    auto revised=original;
+    const std::vector<std::string> headings{"qa_heading_page_2_first","qa_heading_page_2_second","qa_heading_page_3"};
+    for(std::size_t index=0;index<headings.size();++index){
+        const auto page=index<2?std::size_t{1}:std::size_t{2};
+        curriculum::Block block;block.type=curriculum::BlockType::heading;block.stable_id=headings[index];
+        block.text="Título de prueba QA "+std::to_string(index+1);
+        block.address.page=page;block.address.block=revised.pages[page].blocks.size();
+        revised.pages[page].blocks.push_back(block);revised.state_layout.current[page].blocks.push_back(block.stable_id);
+        revised.state_layout.additions.push_back({block.stable_id,std::string(64,'c'),
+            {block.address.page,block.address.block},revised.pages[page].stable_id});
+    }
+    const auto base="lesson_"+original.id;
+    const auto pages_key=base+"_read_pages_v2_es",blocks_key=base+"_read_blocks_v2_es";
+    const auto pending=[&](const StateData& candidate){
+        const auto* value=find(candidate,"learning_progress",blocks_key);
+        const auto* blocks=value?std::get_if<std::vector<std::string>>(value):nullptr;
+        check(blocks,"The heading regression lost its current block-coverage set");
+        for(const auto& heading:headings)
+            check(std::ranges::find(*blocks,heading)==blocks->end(),"Navigation credited an unseen added heading");
+        check(!all_pages_reached(candidate,revised),"New headings silently completed current reading coverage");
+    };
+    const auto additions_key=base+"_state_additions_v2_es";
+    check(string_value(historical,"learning_progress",additions_key)=="[]",
+        "The historical heading fixture unexpectedly already contained added blocks");
+    // Adoption must append these exact identities and storage owners. Everything
+    // else, including historical page/block coverage, remains byte-for-byte intact.
+    const auto expected_additions=winrt::to_string(winrt::Windows::Data::Json::JsonArray::Parse(
+        LR"([["qa_heading_page_2_first","cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",1,1,"page_0001"],
+             ["qa_heading_page_2_second","cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",1,2,"page_0001"],
+             ["qa_heading_page_3","cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",2,1,"page_0002"]])").Stringify());
+    auto expected_revision=historical;
+    expected_revision.preferences["learning_progress"][additions_key]=expected_additions;
+    prepare_lesson_state(data,revised);
+    check(data==expected_revision,
+        "Heading adoption changed more than the exact three-row addition registry");
+    const auto verify_partial=[&](const StateData& candidate){
+        check(string_value(candidate,"learning_progress",additions_key)==expected_additions,
+            "Reopen/import lost or changed the exact heading addition registry");
+        const auto untouched=candidate;const auto reach=page_reachability(candidate,revised);
+        check(reach.visited==std::vector<bool>({true,true,true,true,false,false})&&
+            reach.reached==std::vector<bool>({true,false,false,true,false,false})&&
+            reach.first_unvisited==4&&reach.first_unreached==1,
+            "Added headings moved the historical arrival frontier or acquired reading coverage");
+        check(current_page(candidate,revised)==3&&clamp_reachable_page(candidate,revised,3)==3&&
+            can_reach_page(candidate,revised,4)&&!can_reach_page(candidate,revised,5)&&
+            clamp_reachable_page(candidate,revised,5)==4,
+            "Three headings behind a four-page visit prefix blocked its next page or allowed a jump");
+        check(*find(candidate,"learning_progress",pages_key)==*find(historical,"learning_progress",pages_key)&&
+            *find(candidate,"learning_progress",blocks_key)==*find(historical,"learning_progress",blocks_key),
+            "Reading the next-page frontier modified prior page/block coverage");
+        pending(candidate);check(candidate==untouched,"A partial-frontier query rewrote saved data");
+    };
+    verify_partial(data);
+    for(const bool import_previous:{false,true}){
+        auto restored=decode(encode(import_previous?historical:data));prepare_lesson_state(restored,revised);
+        verify_partial(restored);check(restored==data,"Reopen/import changed the partial historical frontier");
+    }
+    StateData legacy;const auto positional=lesson(false,2,6);save_current_page(legacy,positional,3);
+    const auto legacy_before=legacy;prepare_lesson_state(legacy,revised);unchanged(legacy_before,legacy);
+    verify_partial(legacy);
+    auto reordered=revised;std::swap(reordered.pages[1],reordered.pages[4]);
+    std::swap(reordered.state_layout.current[1],reordered.state_layout.current[4]);
+    auto reordered_state=data;prepare_lesson_state(reordered_state,reordered);
+    check(page_reachability(reordered_state,reordered).first_unvisited==1&&
+        can_reach_page(reordered_state,reordered,1)&&can_reach_page(reordered_state,reordered,4)&&
+        !can_reach_page(reordered_state,reordered,5)&&clamp_reachable_page(reordered_state,reordered,5)==1,
+        "Reordering used the furthest historical visit instead of the first never-visited gap");
+    check(reordered_state==data,"A stable page reorder rewrote historical navigation state");
+    save_current_page(data,revised,4);
+    check(page_reachability(data,revised).first_unvisited==5&&can_reach_page(data,revised,5),
+        "Visiting page five did not admit page six while earlier headings remain pending");
+    pending(data);
+    save_current_page(data,revised,5);
+    check(page_reachability(data,revised).first_unvisited==6&&
+        page_reachability(data,revised).first_unreached==1&&current_page(data,revised)==5,
+        "Finishing the historical arrival sequence erased its pending earlier reading");
+    pending(data);
+    check(!find(data,"learning_progress",base+"_completed")&&
+        *find(data,"opaque","keep")==*find(historical,"opaque","keep")&&
+        *find(data,"lesson_narration_resume_bounded_v1","opaque_pause")==
+            *find(historical,"lesson_narration_resume_bounded_v1","opaque_pause"),
+        "Continuing after headings fabricated completion or changed unrelated state/audio");
+    mark_page_reached(data,revised,1);
+    check(page_reachability(data,revised).reached[1]&&!page_reachability(data,revised).reached[2]&&
+        !all_pages_reached(data,revised),"Visiting page two credited the unseen page-three heading");
+    mark_page_reached(data,revised,2);
+    check(all_pages_reached(data,revised),"Visiting both revised pages did not complete current block coverage");
+    StateData fresh;prepare_lesson_state(fresh,revised);
+    for(std::size_t next=0;next<6;++next){
+        const auto before=fresh;const auto reach=page_reachability(fresh,revised);
+        check(reach.first_unvisited==next&&reach.first_unreached==next,
+            "Fresh arrival and current coverage diverged without an intervening edition");
+        for(std::size_t requested=0;requested<6;++requested)
+            check(can_reach_page(fresh,revised,requested)==(requested<=next),
+                "A fresh profile skipped an unvisited page in the heading edition");
+        check(fresh==before,"Querying fresh navigation mutated the heading edition's profile");
+        mark_page_reached(fresh,revised,next);
+    }
+    check(all_pages_reached(fresh,revised),"Fresh sequential visits left current heading coverage incomplete");
+}
+
 void v1_adoption_and_locale(){
     const auto v1=lesson(true,1);auto v2=lesson(true);StateData data;prepare_lesson_state(data,v1);
     save_current_page(data,v1,2);const auto old=data;prepare_lesson_state(data,v2);unchanged(old,data);
@@ -217,6 +327,6 @@ void malformed_and_no_invented_learning(){
 int main()try{
     sequence(false);sequence(true,1);sequence(true);legacy_migration();mapped_holes_and_new_content();
     historical_visit_with_pending_blocks(1);historical_visit_with_pending_blocks(2);multiple_reading_additions();
-    v1_adoption_and_locale();malformed_and_no_invented_learning();
-    std::cout<<"PASS reached-page sequence, historical review with pending reading, six-page additions/bookmark/reopen/import, v1/v2/legacy adoption, reorder, locale and state roundtrip; no UI/audio or student data.\n";return 0;
+    headings_behind_partial_arrival();v1_adoption_and_locale();malformed_and_no_invented_learning();
+    std::cout<<"PASS reached-page sequence, historical review with pending reading, six-page additions/bookmark/reopen/import, partial-frontier heading additions without borrowed coverage, v1/v2/legacy adoption, reorder, locale and state roundtrip; no UI/audio or student data.\n";return 0;
 }catch(const std::exception& error){std::cerr<<"FAIL page reach: "<<error.what()<<'\n';return 1;}

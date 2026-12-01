@@ -14,6 +14,8 @@ public:
         std::function<void()> changed,std::size_t optional_separators=0);
     ~OrderCodeView();
     [[nodiscard]] HWND window()const;
+    // Passive host space excludes painted line numbers and every code row.
+    [[nodiscard]] bool background_hit_test(POINT point)const;
     [[nodiscard]] int height_for_width(int width);
     [[nodiscard]] std::vector<std::size_t> order()const;
     [[nodiscard]] std::vector<std::pair<HWND,std::string>> reading_regions()const;

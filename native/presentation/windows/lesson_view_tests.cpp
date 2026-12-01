@@ -25,6 +25,7 @@
 #include "native_build_config.hpp"
 
 #include <commctrl.h>
+#include <windowsx.h>
 #include <richedit.h>
 #include <richole.h>
 #include <tom.h>
@@ -48,6 +49,7 @@
 #include <numeric>
 #include <set>
 #include <stdexcept>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -76,6 +78,33 @@ CHARFORMAT2W character_format(HWND edit,LONG character = 0) {
     CHARRANGE range{character,character+1};SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&range));
     CHARFORMAT2W format{};format.cbSize=sizeof(format);SendMessageW(edit,EM_GETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&format));
     SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&previous));return format;
+}
+void copy_native_character_font(HWND source,HWND destination,LONG character) {
+    // A TOM range observes formatting without selecting (and scrolling) source.
+    Microsoft::WRL::ComPtr<IRichEditOle> source_rich,target_rich;
+    SendMessageW(source,EM_GETOLEINTERFACE,0,reinterpret_cast<LPARAM>(source_rich.GetAddressOf()));
+    SendMessageW(destination,EM_GETOLEINTERFACE,0,reinterpret_cast<LPARAM>(target_rich.GetAddressOf()));
+    Microsoft::WRL::ComPtr<ITextDocument> source_document,target_document;
+    Microsoft::WRL::ComPtr<ITextRange> source_range,target_range;
+    Microsoft::WRL::ComPtr<ITextFont> source_font,target_font;
+    GETTEXTLENGTHEX request{GTL_PRECISE|GTL_NUMCHARS,1200};
+    const auto source_length=static_cast<LONG>(SendMessageW(source,EM_GETTEXTLENGTHEX,
+        reinterpret_cast<WPARAM>(&request),0));
+    const auto target_length=static_cast<LONG>(SendMessageW(destination,EM_GETTEXTLENGTHEX,
+        reinterpret_cast<WPARAM>(&request),0));
+    require(character>=0&&character<=source_length&&source_length==target_length&&
+        source_rich&&target_rich&&SUCCEEDED(source_rich.As(&source_document))&&
+        SUCCEEDED(target_rich.As(&target_document))&&
+        source_document->Range(character,std::min(character+1,source_length),&source_range)==S_OK&&
+        target_document->Range(0,target_length,&target_range)==S_OK&&
+        source_range&&target_range&&SUCCEEDED(source_range->GetFont(&source_font))&&
+        SUCCEEDED(target_range->GetFont(&target_font))&&source_font&&target_font,
+        "Cannot read the native-only font baseline without selecting the app text");
+    const auto readonly=(GetWindowLongPtrW(destination,GWL_STYLE)&ES_READONLY)!=0;
+    require(SendMessageW(destination,EM_SETREADONLY,FALSE,0)!=FALSE&&
+        SUCCEEDED(target_font->SetDuplicate(source_font.Get()))&&
+        SendMessageW(destination,EM_SETREADONLY,readonly,0)!=FALSE,
+        "Cannot copy the font to the independent native-only baseline");
 }
 RECT rich_edit_viewport(HWND field) {
     Microsoft::WRL::ComPtr<IRichEditOle> rich;
@@ -180,6 +209,53 @@ void wait_for(HWND host, const std::function<bool()>& completed, std::string_vie
     } while (GetTickCount64() < deadline);
     throw std::runtime_error(std::string(message));
 }
+ULONGLONG& last_queued_mouse_delivery() {
+    static ULONGLONG tick=GetTickCount64();return tick;
+}
+void record_queued_mouse_delivery() {last_queued_mouse_delivery()=GetTickCount64();}
+void wait_for_independent_mouse(HWND host) {
+    const auto interval=static_cast<ULONGLONG>(GetDoubleClickTime());
+    auto& last=last_queued_mouse_delivery();
+    wait_for(host,[&] {return GetTickCount64()-last>interval;},
+        "The preceding mouse sequence did not leave the native double-click interval",interval+1000);
+}
+auto rich_mouse_snapshot(HWND edit,LONG character) {
+    CHARRANGE selected{};POINT scroll{};POINTL glyph{};RECT bounds{},format{},client{};
+    SendMessageW(edit,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selected));
+    SendMessageW(edit,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
+    SendMessageW(edit,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&glyph),character);
+    SendMessageW(edit,EM_GETRECT,0,reinterpret_cast<LPARAM>(&format));
+    GetWindowRect(edit,&bounds);GetClientRect(edit,&client);
+    int numerator=0,denominator=0;
+    SendMessageW(edit,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
+    return std::make_tuple(GetFocus(),GetCapture(),selected.cpMin,selected.cpMax,scroll.x,scroll.y,glyph.x,glyph.y,
+        bounds.left,bounds.top,bounds.right,bounds.bottom,format.left,format.top,format.right,format.bottom,
+        client.right,client.bottom,numerator,denominator,GetWindowLongPtrW(edit,GWL_STYLE),
+        SendMessageW(edit,EM_GETOPTIONS,0,0),edit_text(edit));
+}
+struct QueuedMouseObserver {
+    HWND window;std::function<void(UINT,WPARAM,LPARAM,bool)> observe;
+    ULONGLONG down_enter=0,double_enter=0;
+    QueuedMouseObserver(HWND item,std::function<void(UINT,WPARAM,LPARAM,bool)> callback)
+        :window(item),observe(std::move(callback)) {
+        require(SetWindowSubclass(window,proc,reinterpret_cast<UINT_PTR>(this),reinterpret_cast<DWORD_PTR>(this)),
+            "Cannot observe native mouse-message delivery");
+    }
+    ~QueuedMouseObserver(){if(IsWindow(window))RemoveWindowSubclass(window,proc,reinterpret_cast<UINT_PTR>(this));}
+    QueuedMouseObserver(const QueuedMouseObserver&)=delete;
+    QueuedMouseObserver& operator=(const QueuedMouseObserver&)=delete;
+    static LRESULT CALLBACK proc(HWND item,UINT message,WPARAM keys,LPARAM point,UINT_PTR,DWORD_PTR data) {
+        auto* self=reinterpret_cast<QueuedMouseObserver*>(data);
+        const bool button=message==WM_LBUTTONDOWN||message==WM_LBUTTONUP||message==WM_LBUTTONDBLCLK;
+        if(!button&&message!=WM_SETFOCUS&&message!=WM_KILLFOCUS)return DefSubclassProc(item,message,keys,point);
+        if(message==WM_LBUTTONDOWN)self->down_enter=GetTickCount64();
+        if(message==WM_LBUTTONDBLCLK)self->double_enter=GetTickCount64();
+        self->observe(message,keys,point,true);
+        const auto result=DefSubclassProc(item,message,keys,point);
+        if(button)record_queued_mouse_delivery();
+        self->observe(message,keys,point,false);return result;
+    }
+};
 LRESULT CALLBACK host_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam) {
     return DefWindowProcW(window, message, wparam, lparam);
 }
@@ -626,8 +702,11 @@ void console_fullscreen_zoom_escape() {
             require(!fixture.fullscreen()&&scale()==base,"A double click on real text opened fullscreen or changed scale");
         }
         double_click();
-        require(!fixture.fullscreen()&&scale()==base&&edit_text(display)==text,
-            "An empty-area double click opened fullscreen, zoomed or edited the normal console");
+        require(fixture.fullscreen()&&scale()==base&&edit_text(display)==text,
+            "An empty-area double click failed to enter fullscreen without zooming or editing the console");
+        fixture.escape();
+        require(!fixture.fullscreen()&&scale()==base,
+            "One Escape did not restore the normal console after its empty-area double click");
         control_wheel_to_scale(fixture.host,display,150);
         require(!fixture.fullscreen(),"Ctrl+wheel entered fullscreen from the normal console");
         control_wheel(fixture.host,display,WHEEL_DELTA);
@@ -921,7 +1000,8 @@ void console_queued_mouse_focus_and_hit_regions() {
     // covers the complete delivered mouse sequence, focus/capture and the
     // normal keyboard route, not desktop-global SendInput timing or hit-testing.
     // CS_DBLCLKS below independently verifies that the actual class opts in.
-    std::size_t compared_points=0,old_word_differences=0;
+    std::size_t compared_points=0,old_word_differences=0,native_scrolled_off_points=0;
+    bool native_probe_done=false;
     std::vector<std::string> selection_failures;
     for(const int surface:{0,1,2,3,4}) {
         const bool compiler=surface!=0,output=surface==1||surface==2,editable=surface>=3;
@@ -939,12 +1019,15 @@ void console_queued_mouse_focus_and_hit_regions() {
         ShowWindow(fixture.host,SW_SHOWNORMAL);SetActiveWindow(fixture.host);pump(fixture.host);
         const auto display=fixture.control(0,editable?10:output?14:1);
         const auto source=compiler?fixture.control(0,10):nullptr;
-        std::string point_context,app_trace;
+        std::string point_context,app_trace,native_trace,app_delivery,native_delivery;
+        LONG observed_character=0;
         const auto check=[&](bool condition,std::string_view message) {
             if(!condition)throw std::runtime_error(std::string(message)+": surface="+std::to_string(surface)+
                 ", focus="+std::to_string(GetFocus()?GetDlgCtrlID(GetFocus()):-1)+
                 ", capture="+std::to_string(GetCapture()?GetDlgCtrlID(GetCapture()):-1)+
-                "\n"+point_context+"\n"+app_trace);
+                "\n"+point_context+"\nAPP after queued-message pump:\n"+app_trace+
+                (native_trace.empty()?std::string{}:"NATIVE after queued-message pump:\n"+native_trace)+
+                "\nAPP WndProc delivery:\n"+app_delivery+"NATIVE WndProc delivery:\n"+native_delivery);
         };
         check(!(GetWindowLongPtrW(fixture.host,GWL_EXSTYLE)&WS_EX_NOACTIVATE),
             "The queued mouse fixture must allow normal activation");
@@ -972,17 +1055,42 @@ void console_queued_mouse_focus_and_hit_regions() {
             SendMessageW(display,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
             return denominator?MulDiv(numerator,100,denominator):100;
         };
-        const auto position=[&](LONG character) {
+        const auto native_position=[](HWND edit,LONG character) {
             POINTL result{};
-            SendMessageW(display,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&result),character);
+            SendMessageW(edit,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&result),character);
             return result;
         };
-        const auto line_height=[&] {
+        const auto position=[&](LONG character) { return native_position(display,character); };
+        const auto native_line_height=[&](HWND edit) {
             const auto newline=native_text.find(L'\n');
             check(newline!=std::wstring::npos,"The nonempty queued mouse fixture needs two real document lines");
-            const auto first=position(0),second=position(static_cast<LONG>(newline+1));
+            const auto first=native_position(edit,0),second=native_position(edit,static_cast<LONG>(newline+1));
             check(second.y>first.y,"The document's independent line positions have no positive height");
             return second.y-first.y;
+        };
+        const auto line_height=[&] { return native_line_height(display); };
+        const auto character_cell=[&](HWND edit,LONG character) {
+            check(character>=0&&character<static_cast<LONG>(native_text.size()),
+                "The independent queued text cell has no document character");
+            const auto first=native_position(edit,character),next=native_position(edit,character+1);
+            LONG width=next.y==first.y?next.x-first.x:0;
+            if(width<=1&&character>0) {
+                const auto previous=native_position(edit,character-1);
+                if(previous.y==first.y)width=first.x-previous.x;
+            }
+            check(width>1,"The independent glyph endpoints have no usable advance");
+            return RECT{first.x,first.y,first.x+width,first.y+native_line_height(edit)};
+        };
+        const auto verify_character_cell=[&](HWND edit,POINT point,LONG character) {
+            const auto cell=character_cell(edit,character);
+            POINTL location{point.x,point.y};
+            const auto nearest=SendMessageW(edit,EM_CHARFROMPOS,0,reinterpret_cast<LPARAM>(&location));
+            check(PtInRect(&cell,point),
+                "The delivered text point no longer lies on its measured document cell: character="+
+                std::to_string(character)+", nearest="+std::to_string(nearest)+", point="+
+                std::to_string(point.x)+","+std::to_string(point.y)+", cell="+
+                std::to_string(cell.left)+","+std::to_string(cell.top)+","+
+                std::to_string(cell.right)+","+std::to_string(cell.bottom));
         };
         const auto inside=[&](POINT point) {
             RECT client{};GetClientRect(display,&client);
@@ -996,14 +1104,10 @@ void console_queued_mouse_focus_and_hit_regions() {
         };
         const auto glyph_point=[&](LONG character,bool right_half) {
             const auto measure=[&] {
-                const auto start=position(character),next=position(character+1);
-                LONG width=next.y==start.y?next.x-start.x:0;
-                if(width<=1&&character>0) {
-                    const auto previous=position(character-1);
-                    if(previous.y==start.y)width=start.x-previous.x;
-                }
-                check(width>1,"The independent glyph endpoints have no usable advance");
-                return POINT{start.x+std::max<LONG>(1,right_half?width*3/4:width/4),start.y+line_height()/2};
+                const auto cell=character_cell(display,character);
+                const auto width=cell.right-cell.left;
+                return POINT{cell.left+std::max<LONG>(1,right_half?width*3/4:width/4),
+                    cell.top+(cell.bottom-cell.top)/2};
             };
             auto point=measure();RECT client{};GetClientRect(display,&client);
             if(!PtInRect(&client,point)) {
@@ -1034,12 +1138,15 @@ void console_queued_mouse_focus_and_hit_regions() {
             if(native_text.empty())return inside({client.right-12,below?client.bottom-8:8});
             const auto height=line_height();
             if(!below) {
+                (void)glyph_point(0,false);
                 const auto newline=static_cast<LONG>(native_text.find(L'\n'));
                 const auto end=position(newline),start=position(0);
                 check(client.right-12>end.x+2,"The first document line has no independent trailing blank area");
                 return inside({client.right-12,start.y+height/2});
             }
-            const auto last=position(static_cast<LONG>(native_text.size()-1));
+            const auto last_character=static_cast<LONG>(native_text.size()-1);
+            (void)glyph_point(last_character,false);
+            const auto last=position(last_character);
             const LONG first_blank=last.y+height;
             check(first_blank<client.bottom-1,"The document has no visible blank area below its last line");
             return inside({position(0).x+4,first_blank+(client.bottom-first_blank)/2});
@@ -1056,6 +1163,8 @@ void console_queued_mouse_focus_and_hit_regions() {
             check(GetCapture()==nullptr,"The completed console gesture retained mouse capture");
         };
         const auto trace=[&](HWND edit,std::string_view stage,POINT local,std::string& result) {
+            // Collected after pump(): message metadata may belong to a later
+            // queued message, rather than the injected mouse message itself.
             CHARRANGE range{};SendMessageW(edit,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&range));
             const auto packed=GetMessagePos();
             POINT message{static_cast<short>(LOWORD(packed)),static_cast<short>(HIWORD(packed))},cursor{};
@@ -1066,27 +1175,132 @@ void console_queued_mouse_focus_and_hit_regions() {
                 " focus="+std::to_string(GetFocus()?GetDlgCtrlID(GetFocus()):-1)+
                 " capture="+std::to_string(GetCapture()?GetDlgCtrlID(GetCapture()):-1)+
                 " point="+std::to_string(local.x)+","+std::to_string(local.y)+" cp="+std::to_string(character)+
-                " time="+std::to_string(GetMessageTime())+" msg="+std::to_string(message.x)+","+std::to_string(message.y)+
-                " cursor="+std::to_string(cursor.x)+","+std::to_string(cursor.y)+
-                " key="+std::to_string(GetKeyState(VK_LBUTTON))+" async="+std::to_string(GetAsyncKeyState(VK_LBUTTON))+"\n";
+                " postpump_time="+std::to_string(GetMessageTime())+" postpump_msg="+std::to_string(message.x)+","+std::to_string(message.y)+
+                " postpump_cursor="+std::to_string(cursor.x)+","+std::to_string(cursor.y)+
+                " postpump_key="+std::to_string(GetKeyState(VK_LBUTTON))+" postpump_async="+std::to_string(GetAsyncKeyState(VK_LBUTTON))+"\n";
         };
-        const auto click_sequence=[&](POINT point,bool on_text) {
-            // Begin with another actual control focused and a selection already
-            // present. Never repair focus or selection between mouse messages.
+        const auto delivery=[&](HWND edit,LONG character,UINT message,WPARAM keys,LPARAM location,bool entering,std::string& log) {
+            const auto tick=GetTickCount64();const auto time=GetMessageTime();const auto packed=GetMessagePos();
+            const auto focus=GetFocus(),capture=GetCapture();
+            CHARRANGE selected{};POINT scroll{};POINTL glyph{};RECT format{};
+            SendMessageW(edit,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selected));
+            SendMessageW(edit,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
+            SendMessageW(edit,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&glyph),character);
+            SendMessageW(edit,EM_GETRECT,0,reinterpret_cast<LPARAM>(&format));
+            POINT queued{GET_X_LPARAM(packed),GET_Y_LPARAM(packed)};ScreenToClient(edit,&queued);
+            const char* name=message==WM_LBUTTONDOWN?"DOWN":message==WM_LBUTTONUP?"UP":
+                message==WM_LBUTTONDBLCLK?"DBLCLK":message==WM_SETFOCUS?"SETFOCUS":"KILLFOCUS";
+            log+=std::string(entering?"ENTER ":"LEAVE ")+name+" id="+std::to_string(GetDlgCtrlID(edit))+" tick="+std::to_string(tick)+
+                " message_time="+std::to_string(time)+" focus="+std::to_string(focus?GetDlgCtrlID(focus):-1)+
+                " capture="+std::to_string(capture?GetDlgCtrlID(capture):-1)+" queued_point="+std::to_string(queued.x)+","+std::to_string(queued.y)+
+                " lparam="+std::to_string(GET_X_LPARAM(location))+","+std::to_string(GET_Y_LPARAM(location))+" keys="+std::to_string(keys)+
+                " sel="+std::to_string(selected.cpMin)+","+std::to_string(selected.cpMax)+" scroll="+std::to_string(scroll.x)+","+std::to_string(scroll.y)+
+                " glyph="+std::to_string(character)+"@"+std::to_string(glyph.x)+","+std::to_string(glyph.y)+
+                " format="+std::to_string(format.left)+","+std::to_string(format.top)+","+std::to_string(format.right)+","+std::to_string(format.bottom)+
+                " selectionbar="+std::to_string((SendMessageW(edit,EM_GETOPTIONS,0,0)&ECO_SELECTIONBAR)!=0)+"\n";
+        };
+        QueuedMouseObserver app_observer(display,[&](UINT message,WPARAM keys,LPARAM point,bool entering) {
+            delivery(display,observed_character,message,keys,point,entering,app_delivery);
+        });
+        const auto wait_preserving_app=[&](LONG character) {
+            const auto before=rich_mouse_snapshot(display,character);const auto full=fixture.fullscreen();
+            wait_for_independent_mouse(fixture.host);
+            check(rich_mouse_snapshot(display,character)==before&&fixture.fullscreen()==full,
+                "Waiting between independent sequences changed the measured app snapshot");
+        };
+        const auto prepare_click=[&] {
+            native_trace.clear();app_delivery.clear();native_delivery.clear();
+            // Isolate all real and oracle HWNDs before preparing this sample.
+            // Each complete DOWN/UP/DBLCLK/UP remains uninterrupted.
+            wait_for_independent_mouse(fixture.host);
+            // Selection/focus preparation can scroll RichEdit. Complete it
+            // BEFORE measuring the target; never repair it between input events.
             const auto elsewhere=fixture.fullscreen()?fixture.view:fixture.control(107);
             SetFocus(elsewhere);check(GetFocus()==elsewhere,"Cannot focus the independent control before the gesture");
             const CHARRANGE previous{native_text.empty()?0:1,native_text.empty()?0:4};
             SendMessageW(display,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&previous));
-            app_trace.clear();trace(display,"before",point,app_trace);
+            pump(fixture.host);
+            const auto current=selection();
+            check(GetFocus()==elsewhere&&current.cpMin==previous.cpMin&&current.cpMax==previous.cpMax,
+                "The queued gesture did not retain its prepared focus and selection");
+        };
+        struct MousePhase {
+            LONG first{},last{},scroll_x{},scroll_y{},left{},top{},right{},bottom{},x{},y{},nearest{};
+            bool original_cell{},focused{};int capture{};
+            bool operator==(const MousePhase&) const=default;
+        };
+        struct NativeClick {CHARRANGE first{};std::string second;std::array<MousePhase,5> phases{};};
+        const auto mouse_phase=[&](HWND edit,POINT screen,LONG character) {
+            POINT local=screen;ScreenToClient(edit,&local);
+            CHARRANGE selected{};POINT scroll{};RECT cell{};
+            SendMessageW(edit,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selected));
+            SendMessageW(edit,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
+            if(character>=0&&character<static_cast<LONG>(native_text.size()))cell=character_cell(edit,character);
+            POINTL location{local.x,local.y};
+            const auto nearest=static_cast<LONG>(SendMessageW(edit,EM_CHARFROMPOS,0,reinterpret_cast<LPARAM>(&location)));
+            return MousePhase{selected.cpMin,selected.cpMax,scroll.x,scroll.y,cell.left,cell.top,cell.right,cell.bottom,
+                local.x,local.y,nearest,PtInRect(&cell,local)!=FALSE,GetFocus()==edit,
+                GetCapture()==nullptr?0:GetCapture()==edit?1:2};
+        };
+        const auto describe_phase=[](const MousePhase& state) {
+            return "selection="+std::to_string(state.first)+","+std::to_string(state.last)+
+                " scroll="+std::to_string(state.scroll_x)+","+std::to_string(state.scroll_y)+
+                " cell="+std::to_string(state.left)+","+std::to_string(state.top)+","+
+                    std::to_string(state.right)+","+std::to_string(state.bottom)+
+                " point="+std::to_string(state.x)+","+std::to_string(state.y)+" nearest="+std::to_string(state.nearest)+
+                " original_cell="+std::to_string(state.original_cell)+" focused="+std::to_string(state.focused)+
+                " capture="+std::to_string(state.capture);
+        };
+        const auto click_sequence=[&](POINT point,bool on_text,
+                std::optional<LONG> character={},bool on_gutter=false,const NativeClick* native=nullptr) {
+            const auto elsewhere=fixture.fullscreen()?fixture.view:fixture.control(107);
+            const CHARRANGE previous{native_text.empty()?0:1,native_text.empty()?0:4};
+            const auto current=selection();
+            check(GetFocus()==elsewhere&&current.cpMin==previous.cpMin&&current.cpMax==previous.cpMax,
+                "Preparing the oracle changed the app's pre-gesture focus or selection");
+            observed_character=character.value_or(0);
             POINT screen=point;ClientToScreen(display,&screen);
+            wait_preserving_app(observed_character);
+            app_trace.clear();trace(display,"before",point,app_trace);
+            const auto full=fixture.fullscreen();const auto text_scale=scale();std::size_t phase=0;
+            check(!native||character.has_value(),"A native text-phase comparison has no original character");
+            const auto compare_phase=[&](std::size_t index,std::string_view stage) {
+                const auto actual=mouse_phase(display,screen,*character);
+                check(actual==native->phases[index],std::string(stage)+" differs from native RichEdit:\nAPP "+
+                    describe_phase(actual)+"\nNATIVE "+describe_phase(native->phases[index]));
+            };
             const auto mouse=[&](UINT message,WPARAM keys) {
                 // Keep the physical screen point fixed across the complete
                 // native sequence and resolve the current client coordinates.
                 POINT local=screen;ScreenToClient(display,&local);
+                if(message==WM_LBUTTONDOWN||message==WM_LBUTTONDBLCLK) {
+                    inside(local);
+                    if(character) {
+                        // The first DOWN must hit the addressed cell. A native
+                        // first click may then scroll that cell off this fixed
+                        // point; require the oracle's exact next phase instead.
+                        if(message==WM_LBUTTONDOWN||!native)verify_character_cell(display,local,*character);
+                        if(native)compare_phase(phase,message==WM_LBUTTONDOWN?"Before DOWN":"Before DBLCLK");
+                    } else if(on_gutter) {
+                        const auto band=windows::code_gutter_snapshot(display);
+                        check(band.active&&local.x>=0&&local.x<band.width,
+                            "The delivered line-number click left the actual gutter");
+                    } else check(!rich_text_hit_test(display,local,true),
+                        "The delivered blank click moved onto an actual document cell");
+                }
                 check(PostMessageW(display,message,keys,MAKELPARAM(local.x,local.y))!=FALSE,
                     "Cannot queue a real console mouse message");
                 pump(fixture.host);
                 trace(display,message==WM_LBUTTONDOWN?"DOWN":message==WM_LBUTTONDBLCLK?"DBLCLK":"UP",local,app_trace);
+                ++phase;
+                if(native) {
+                    check(fixture.fullscreen()==full&&scale()==text_scale,
+                        "A text-origin mouse sequence changed fullscreen or zoom");
+                    // Authored spaces retain the existing deferred first-click
+                    // pan arbitration. Its completed UP must still match native.
+                    if(on_text||phase>1)compare_phase(phase,message==WM_LBUTTONDOWN?"After DOWN":
+                        message==WM_LBUTTONDBLCLK?"After DBLCLK":"After UP");
+                }
             };
             mouse(WM_LBUTTONDOWN,MK_LBUTTON);
             if(on_text)check(GetFocus()==display,"A text DOWN was withheld from the native RichEdit and lost focus");
@@ -1099,47 +1313,137 @@ void console_queued_mouse_focus_and_hit_regions() {
             // Reuse the native-only drag baseline already exercised below:
             // the same real RichEdit class, text/style, zoom and format rectangle.
             // No LessonView gesture, editor or gutter subclass is attached.
-            auto bounds=RECT{};GetWindowRect(display,&bounds);
+            const auto app_selection=selection();const auto app_focus=GetFocus();
+            const auto app_scale=scale();const auto app_fullscreen=fixture.fullscreen();
+            POINT app_scroll{};SendMessageW(display,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&app_scroll));
+            const auto app_glyph=position(character);
+            RECT app_bounds{};GetWindowRect(display,&app_bounds);
+            auto bounds=app_bounds;
             MapWindowPoints(HWND_DESKTOP,GetParent(display),reinterpret_cast<POINT*>(&bounds),2);
             struct NativeEdit {HWND value{};~NativeEdit(){if(value)DestroyWindow(value);}};
-            NativeEdit native{CreateWindowExW(static_cast<DWORD>(GetWindowLongPtrW(display,GWL_EXSTYLE)),
-                MSFTEDIT_CLASS,L"",static_cast<DWORD>(GetWindowLongPtrW(display,GWL_STYLE)),
-                bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top,GetParent(display),
-                reinterpret_cast<HMENU>(49999),GetModuleHandleW(nullptr),nullptr)};
-            check(native.value!=nullptr,"Cannot create a native-only double-click baseline");
-            set_rich_text(native.value,text,{},true);
-            auto font=character_format(display,character);
-            SendMessageW(native.value,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&font));
-            SendMessageW(native.value,EM_SETOPTIONS,ECOOP_SET,SendMessageW(display,EM_GETOPTIONS,0,0));
-            int numerator=0,denominator=0;
-            SendMessageW(display,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
-            SendMessageW(native.value,EM_SETZOOM,numerator,denominator);
-            RECT format{};SendMessageW(display,EM_GETRECT,0,reinterpret_cast<LPARAM>(&format));
-            SendMessageW(native.value,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&format));
-            POINT scroll{};SendMessageW(display,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
-            SendMessageW(native.value,EM_SETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
-            POINTL glyph{};SendMessageW(native.value,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&glyph),character);
-            const auto original=position(character);
-            check(edit_text(native.value)==text&&glyph.x==original.x&&glyph.y==original.y,
-                "The native-only baseline differs in text or the independently addressed glyph position");
             const auto elsewhere=fixture.fullscreen()?fixture.view:fixture.control(107);
-            SetFocus(elsewhere);check(GetFocus()==elsewhere,"Cannot seed the native baseline's independent focus");
-            // Seed the same selection as the app before its first DOWN. Never
-            // copy the app's final selection into this independent control.
-            const CHARRANGE previous{native_text.empty()?0:1,native_text.empty()?0:4};
-            SendMessageW(native.value,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&previous));
-            std::string recorded;trace(native.value,"before",point,recorded);
+            check(app_focus==elsewhere,"The native baseline requires the app's already-prepared focus");
+            const auto app_snapshot=rich_mouse_snapshot(display,character);
+            const auto make_native=[&](int control) {
+                NativeEdit native{CreateWindowExW(static_cast<DWORD>(GetWindowLongPtrW(display,GWL_EXSTYLE)),
+                    MSFTEDIT_CLASS,L"",static_cast<DWORD>(GetWindowLongPtrW(display,GWL_STYLE)),
+                    bounds.left,bounds.top,bounds.right-bounds.left,bounds.bottom-bounds.top,GetParent(display),
+                    reinterpret_cast<HMENU>(static_cast<INT_PTR>(control)),GetModuleHandleW(nullptr),nullptr)};
+                check(native.value!=nullptr,"Cannot create a native-only double-click baseline");
+                set_rich_text(native.value,text,{},true);
+                copy_native_character_font(display,native.value,character);
+                SendMessageW(native.value,EM_SETOPTIONS,ECOOP_SET,SendMessageW(display,EM_GETOPTIONS,0,0));
+                int numerator=0,denominator=0;
+                SendMessageW(display,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
+                SendMessageW(native.value,EM_SETZOOM,numerator,denominator);
+                RECT format{};SendMessageW(display,EM_GETRECT,0,reinterpret_cast<LPARAM>(&format));
+                SendMessageW(native.value,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&format));
+                SendMessageW(native.value,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&app_selection));
+                SendMessageW(native.value,EM_SETSCROLLPOS,0,reinterpret_cast<LPARAM>(&app_scroll));
+                const auto glyph=native_position(native.value,character);
+                check(edit_text(native.value)==text&&glyph.x==app_glyph.x&&glyph.y==app_glyph.y,
+                    "The native-only baseline differs in text or the independently addressed glyph position");
+                return std::exchange(native.value,nullptr);
+            };
+            if(!native_probe_done&&surface==2&&!app_fullscreen&&app_scale==150&&character==4) {
+                native_probe_done=true;std::array<LONG,6> independent{};
+                const auto send=[&](HWND edit,std::initializer_list<UINT> messages) {
+                    for(const auto message:messages) {
+                        check(PostMessageW(edit,message,message==WM_LBUTTONUP?0:MK_LBUTTON,MAKELPARAM(point.x,point.y)),
+                            "Cannot queue a native mouse diagnostic");
+                        pump(fixture.host);
+                    }
+                };
+                // Same measured text point and native settings; no app subclasses.
+                for(const int mode:{0,1,2,3}) {
+                    wait_preserving_app(character);native_delivery.clear();
+                    NativeEdit b{make_native(49998)},a{mode?make_native(49997):nullptr};
+                    std::optional<QueuedMouseObserver> watch_a;
+                    if(mode)watch_a.emplace(a.value,[&](UINT message,WPARAM keys,LPARAM location,bool entering) {
+                        delivery(a.value,character,message,keys,location,entering,native_delivery);
+                    });
+                    QueuedMouseObserver watch_b(b.value,[&](UINT message,WPARAM keys,LPARAM location,bool entering) {
+                        delivery(b.value,character,message,keys,location,entering,native_delivery);
+                    });
+                    if(mode) {
+                        verify_character_cell(a.value,point,character);
+                        send(a.value,{WM_LBUTTONDOWN,WM_LBUTTONUP,WM_LBUTTONDBLCLK,WM_LBUTTONUP});
+                        if(mode!=3) {
+                            SetFocus(elsewhere);check(DestroyWindow(a.value),"Cannot close diagnostic A");
+                            a.value=nullptr;pump(fixture.host);
+                        }
+                    }
+                    const auto target=mode==3?a.value:b.value;
+                    if(mode==2) {
+                        const auto prepared=rich_mouse_snapshot(target,character);
+                        wait_preserving_app(character);
+                        check(rich_mouse_snapshot(target,character)==prepared,"Isolation changed diagnostic B");
+                    }
+                    verify_character_cell(target,point,character);
+                    send(target,{WM_LBUTTONDOWN,WM_LBUTTONUP});
+                    CHARRANGE selected{};POINT scroll{};const auto glyph=native_position(target,character);
+                    SendMessageW(target,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selected));
+                    SendMessageW(target,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
+                    const std::array<LONG,6> result{selected.cpMin,selected.cpMax,scroll.x,scroll.y,glyph.x,glyph.y};
+                    const auto delta=mode?(mode==3?watch_a->down_enter:watch_b.down_enter)-watch_a->double_enter:0;
+                    const auto interval=GetDoubleClickTime();
+                    const char* label=mode==0?"B independent":mode==1?"A to B immediate":mode==2?"A to B isolated":"third click in A";
+                    std::cout<<"INFO native mouse diagnostic "<<label<<": interval="<<interval<<", entry_delta="<<delta
+                        <<", timing="<<(!mode?"independent":mode==2?(delta>interval?"isolated":"INVALID"):
+                            (delta<interval?"within interval":"INCONCLUSIVE: interval expired"))
+                        <<", selection="<<selected.cpMin<<","<<selected.cpMax<<", scroll="<<scroll.x<<","<<scroll.y
+                        <<", effect="<<(!mode?"baseline":mode==3?
+                            (selected.cpMin==0&&selected.cpMax==static_cast<LONG>(native_text.find(L'\n')+1)?
+                                "paragraph selected":"INCONCLUSIVE: no paragraph selection"):
+                            (result==independent?"same as independent B":"differs from independent B"))<<"\n"<<native_delivery;
+                    if(!mode)independent=result;
+                    if(mode==2)check(delta>interval,"Diagnostic B did not start after the native click interval");
+                    check(GetFocus()==target&&GetCapture()==nullptr,"A native diagnostic lost focus or capture ownership");
+                    SetFocus(elsewhere);
+                    if(a.value){check(DestroyWindow(a.value),"Cannot close diagnostic A");a.value=nullptr;}
+                    check(DestroyWindow(b.value),"Cannot close diagnostic B");b.value=nullptr;pump(fixture.host);
+                    check(rich_mouse_snapshot(display,character)==app_snapshot&&fixture.fullscreen()==app_fullscreen,
+                        "The native mouse diagnostic changed the measured app snapshot");
+                }
+                native_delivery.clear();
+            }
+            NativeEdit native{make_native(49999)};
+            QueuedMouseObserver native_observer(native.value,[&](UINT message,WPARAM keys,LPARAM location,bool entering) {
+                delivery(native.value,character,message,keys,location,entering,native_delivery);
+            });
+            const auto prepared_native=rich_mouse_snapshot(native.value,character);
+            wait_preserving_app(character);
+            check(rich_mouse_snapshot(native.value,character)==prepared_native,
+                "Waiting before the oracle moved its measured native snapshot");
+            // Retain every oracle phase before the app's first DOWN.
+            auto& recorded=native_trace;trace(native.value,"before",point,recorded);
+            POINT native_screen=point;ClientToScreen(native.value,&native_screen);
+            std::array<MousePhase,5> phases{};std::size_t phase=0;
+            phases[0]=mouse_phase(native.value,native_screen,character);
             for(const auto message:{WM_LBUTTONDOWN,WM_LBUTTONUP,WM_LBUTTONDBLCLK,WM_LBUTTONUP}) {
                 const WPARAM keys=message==WM_LBUTTONUP?0:MK_LBUTTON;
-                check(PostMessageW(native.value,message,keys,MAKELPARAM(point.x,point.y))!=FALSE,
+                POINT local=native_screen;ScreenToClient(native.value,&local);
+                check(PostMessageW(native.value,message,keys,MAKELPARAM(local.x,local.y))!=FALSE,
                     "Cannot queue a native-only double-click message");
                 pump(fixture.host);
-                trace(native.value,message==WM_LBUTTONDOWN?"DOWN":message==WM_LBUTTONDBLCLK?"DBLCLK":"UP",point,recorded);
+                trace(native.value,message==WM_LBUTTONDOWN?"DOWN":message==WM_LBUTTONDBLCLK?"DBLCLK":"UP",local,recorded);
+                phases[++phase]=mouse_phase(native.value,native_screen,character);
             }
             CHARRANGE result{};SendMessageW(native.value,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&result));
             check(GetFocus()==native.value&&GetCapture()==nullptr,
                 "The native-only baseline did not finish with its own focus and free capture");
-            return std::pair{result,recorded};
+            SetFocus(elsewhere);
+            check(DestroyWindow(native.value)!=FALSE,"Cannot close the independent native-only baseline");
+            native.value=nullptr;pump(fixture.host);
+            POINT final_scroll{};SendMessageW(display,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&final_scroll));
+            RECT final_bounds{};GetWindowRect(display,&final_bounds);
+            const auto final_selection=selection();const auto final_glyph=position(character);
+            check(GetFocus()==app_focus&&final_selection.cpMin==app_selection.cpMin&&
+                final_selection.cpMax==app_selection.cpMax&&final_scroll.x==app_scroll.x&&final_scroll.y==app_scroll.y&&
+                final_glyph.x==app_glyph.x&&final_glyph.y==app_glyph.y&&EqualRect(&final_bounds,&app_bounds)&&
+                scale()==app_scale&&fixture.fullscreen()==app_fullscreen&&edit_text(display)==text,
+                "The native-only oracle mutated the app after its gesture point was measured");
+            return NativeClick{result,recorded,phases};
         };
         const int base=scale();check(base==125,"The queued console fixture lost its requested curricular scale");
         const auto text_points=[&](bool full,int expected_scale) {
@@ -1151,15 +1455,22 @@ void console_queued_mouse_focus_and_hit_regions() {
             for(const auto character:characters)for(const bool right_half:{false,true}) {
                 point_context="character="+std::to_string(character)+", right_half="+std::to_string(right_half)+
                     ", full="+std::to_string(full)+", scale="+std::to_string(expected_scale);
-                app_trace.clear();
+                app_trace.clear();prepare_click();
                 const auto point=glyph_point(character,right_half);
                 point_context+=", point="+std::to_string(point.x)+","+std::to_string(point.y);
                 const auto native=native_selection(point,character);
-                click_sequence(point,true);
+                click_sequence(point,true,character,false,&native);
                 const auto selected=selection();
                 check(fixture.fullscreen()==full&&scale()==expected_scale,
                     "A delivered double click on a glyph changed fullscreen or zoom");
                 ++compared_points;
+                if(native.phases[0].original_cell&&!native.phases[2].original_cell&&
+                    (native.phases[0].scroll_x!=native.phases[2].scroll_x||native.phases[0].scroll_y!=native.phases[2].scroll_y)) {
+                    ++native_scrolled_off_points;
+                    std::cout<<"INFO native first-click viewport moved the original cell off the fixed point: surface="<<surface
+                        <<", "<<point_context<<"\nBEFORE "<<describe_phase(native.phases[0])
+                        <<"\nAFTER UP "<<describe_phase(native.phases[2])<<"\n";
+                }
                 const bool old_word=selected.cpMin<=character&&selected.cpMax>character&&selected.cpMax-selected.cpMin>1;
                 const bool same=selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax;
                 const auto detail="surface="+std::to_string(surface)+", "+point_context+
@@ -1176,10 +1487,11 @@ void console_queued_mouse_focus_and_hit_regions() {
         };
         const auto gutter=[&](bool full,int expected_scale) {
             if(output)return;
+            prepare_click();
             const auto band=windows::code_gutter_snapshot(display);
             check(band.active&&band.width>2,"The source gesture fixture has no real line-number gutter");
-            const auto first=position(0);
-            click_sequence(inside({band.width/2,first.y+line_height()/2}),false);
+            const auto first=glyph_point(0,false);
+            click_sequence(inside({band.width/2,first.y}),false,{},true);
             check(fixture.fullscreen()==full&&scale()==expected_scale,
                 "A delivered double click on a line number opened fullscreen or zoom");
         };
@@ -1193,18 +1505,40 @@ void console_queued_mouse_focus_and_hit_regions() {
             pump(fixture.host);focused();retained();
         };
         text_points(false,base);gutter(false,base);
+        if(surface==3) {
+            const auto space=native_text.find(L' ');
+            check(space!=std::wstring::npos,"The C++ source fixture lost its authored int/main space");
+            point_context="authored document space between int and main";app_trace.clear();prepare_click();
+            const auto point=glyph_point(static_cast<LONG>(space),false);
+            check(rich_text_hit_test(display,point,true),
+                "The authored space was not included in the document's fullscreen-exclusion hit test");
+            const auto native=native_selection(point,static_cast<LONG>(space));
+            // Whitespace keeps the established first-click/pan arbitration;
+            // compare its completed selection without requiring early focus.
+            click_sequence(point,false,static_cast<LONG>(space),false,&native);
+            const auto selected=selection();++compared_points;
+            check(!fixture.fullscreen()&&scale()==base&&selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax,
+                "A double click on an authored source space entered fullscreen or changed native selection");
+        }
         const auto blank_click=[&](bool below,bool full,int expected_scale) {
             point_context="blank below="+std::to_string(below)+", full="+std::to_string(full)+", scale="+std::to_string(expected_scale);
-            app_trace.clear();const auto point=blank_point(below);
+            app_trace.clear();prepare_click();const auto point=blank_point(below);
             point_context+=", point="+std::to_string(point.x)+","+std::to_string(point.y);
             check(!rich_text_hit_test(display,point),"The independent blank-click point fell on an actual glyph");
             const auto native=native_selection(point,0);
             click_sequence(point,false);
             const auto selected=selection();
-            check(fixture.fullscreen()==full&&scale()==expected_scale,
-                "A complete blank double click changed fullscreen or zoom");
-            check(selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax,
-                "An empty-area double click changed the native RichEdit selection behavior");
+            check(fixture.fullscreen()&&scale()==expected_scale,
+                "A complete blank double click failed to enter or retain fullscreen at the existing zoom");
+            // Entry consumes the second DOWN to expand the same activity.
+            // Already expanded RichEdit keeps its independent native selection.
+            if(full)check(selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax,
+                "An already-expanded empty-area double click changed native RichEdit selection");
+            else {
+                escape();
+                check(!fixture.fullscreen()&&scale()==expected_scale,
+                    "One focused Escape did not restore the normal view after double-click entry");
+            }
         };
         const auto wheel_to=[&](int target) {
             const auto before=selection();const auto full=fixture.fullscreen();
@@ -1258,11 +1592,14 @@ void console_queued_mouse_focus_and_hit_regions() {
             "Queued console gestures modified global text scale or unrelated profile data");
     }
     std::cout<<"INFO exact native-only double-click comparisons="<<compared_points
-        <<"; old glyph-word expectation differences="<<old_word_differences<<"\n";
+        <<"; old glyph-word expectation differences="<<old_word_differences
+        <<"; native first-click cells scrolled off the fixed point="<<native_scrolled_off_points<<"\n";
     if(!selection_failures.empty())throw std::runtime_error(
         "Queued console text selection differs from native RichEdit in "+std::to_string(selection_failures.size())+
         " points; first mismatch:\n"+selection_failures.front());
-    std::cout<<"PASS queued native mouse DOWN/UP/DBLCLK/UP without zoom: glyph halves, line/document ends, native trailing/below blank selection, line-number gutters; Ctrl+wheel normal/fullscreen to 150 percent, focus/capture/one Escape, readonly/output/CPP/CMake sources and Undo; no desktop-global input injection\n";
+    require(native_scrolled_off_points>0,
+        "The queued text matrix did not exercise a native first-click scroll moving its original cell off the fixed point");
+    std::cout<<"PASS queued native mouse DOWN/UP/DBLCLK/UP: blank-space fullscreen entry, glyph halves and line/document ends matching native selection, retained fullscreen blank selection and line-number gutters; Ctrl+wheel normal/fullscreen to 150 percent, focus/capture/one Escape, readonly/output/CPP/CMake sources and Undo; no desktop-global input injection\n";
 }
 
 void lesson_header_context_is_complete_and_wraps() {
@@ -2948,8 +3285,11 @@ void simulated_code_and_choice_cards() {
         throw std::runtime_error("The readonly card fixture has no observed empty client area");
     };
     double_click_blank();
-    require(!fixture.fullscreen()&&rich_edit_scale(code)==initial_code_scale&&fixture.text(0,1)==original,
-        "Double click opened fullscreen, zoomed or changed the normal readonly card");
+    require(fixture.fullscreen()&&rich_edit_scale(code)==initial_code_scale&&fixture.text(0,1)==original,
+        "Double click failed to expand the same readonly card at its existing local scale");
+    fixture.escape();
+    require(!fixture.fullscreen()&&rich_edit_scale(code)==initial_code_scale,
+        "Escape failed to restore the readonly card after double-click entry");
     control_wheel_to_scale(fixture.host,code,150);
     control_wheel(fixture.host,code,WHEEL_DELTA);
     require(!fixture.fullscreen()&&rich_edit_scale(code)==150&&rich_edit_scale(editor)==initial_editor_scale&&
@@ -6613,13 +6953,284 @@ void lesson_keyboard_navigation(){
     std::cout<<"PASS native lesson keyboard navigation: PgUp/PgDn/Home/End with actual focus, five input controls, readonly and non-editable puzzles; held digit sequences, repeat/release, blocked and invalid pages, cancellation and reopen\n";
 }
 
+
+POINT activity_empty_client_point(HWND item) {
+    RECT client{};GetClientRect(item,&client);
+    wchar_t name[64]{};GetClassNameW(item,name,64);
+    const bool rich=_wcsicmp(name,MSFTEDIT_CLASS)==0;
+    int gutter_width=0;
+    if(rich){const auto gutter=windows::code_gutter_snapshot(item);if(gutter.active)gutter_width=gutter.width;}
+    for(LONG y=3;y<client.bottom-2;y+=3)for(LONG x=client.right-4;x>=3;x-=4) {
+        const POINT point{x,y};
+        const auto child=ChildWindowFromPointEx(item,point,CWP_SKIPINVISIBLE);
+        if(child&&child!=item)continue;
+        if(rich&&((x<gutter_width)||rich_text_hit_test(item,point,true)))continue;
+        return point;
+    }
+    throw std::runtime_error("The activity fixture has no observed empty client point");
+}
+void activity_double_click(Fixture& fixture,HWND item,POINT point,LONG character=0) {
+    require((GetClassLongPtrW(item,GCL_STYLE)&CS_DBLCLKS)!=0,
+        "An activity surface is not registered for native double clicks");
+    POINT screen=point;ClientToScreen(item,&screen);
+    wchar_t name[64]{};GetClassNameW(item,name,64);
+    if(_wcsicmp(name,MSFTEDIT_CLASS)==0) {
+        const auto prepared=rich_mouse_snapshot(item,character);const auto full=fixture.fullscreen();
+        wait_for_independent_mouse(fixture.host);
+        require(rich_mouse_snapshot(item,character)==prepared&&fixture.fullscreen()==full,
+            "Waiting before the activity gesture changed its measured native snapshot");
+    } else wait_for_independent_mouse(fixture.host);
+    for(const auto message:{WM_LBUTTONDOWN,WM_LBUTTONUP,WM_LBUTTONDBLCLK,WM_LBUTTONUP}) {
+        require(IsWindow(item),"A delivered activity mouse sequence destroyed its original control");
+        POINT local=screen;ScreenToClient(item,&local);
+        require(PostMessageW(item,message,message==WM_LBUTTONUP?0:MK_LBUTTON,
+            MAKELPARAM(local.x,local.y))!=FALSE,"Cannot queue a real activity mouse message");
+        pump(fixture.host);record_queued_mouse_delivery();
+    }
+    require(GetCapture()==nullptr,"A completed activity double click retained mouse capture");
+}
+void activity_drag_to(Fixture& fixture,HWND source,HWND destination) {
+    RECT client{},target{};GetClientRect(source,&client);GetWindowRect(destination,&target);
+    const POINT start{client.right/2,client.bottom/2};
+    const POINT screen{(target.left+target.right)/2,(target.top+target.bottom)/2};
+    const auto began=GetTickCount64();
+    SendMessageW(source,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(start.x,start.y));
+    require(GetCapture()==source,"The original draggable activity card did not acquire capture");
+    // CppFill's established drag threshold includes a short hold. Observe it
+    // without changing production timing or using desktop-global input.
+    wait_for(fixture.host,[&]{return GetTickCount64()-began>=25;},
+        "The native drag hold interval did not elapse",1000);
+    POINT local=screen;ScreenToClient(source,&local);
+    SendMessageW(source,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(local.x,local.y));pump(fixture.host);
+    local=screen;ScreenToClient(source,&local);
+    SendMessageW(source,WM_LBUTTONUP,0,MAKELPARAM(local.x,local.y));pump(fixture.host);record_queued_mouse_delivery();
+    require(GetCapture()==nullptr,"The original draggable activity card did not release capture");
+}
+void activity_puzzle_double_click() {
+    const std::array<std::string_view,7> blocks{
+        R"({"type":"output_prediction","question":"Predice la salida.","code":"std::cout << 7;","answers":["7"]})",
+        R"({"type":"fill_code","question":"Completa la línea.","code":"std::cout [] 7;","answers":["<<"]})",
+        R"({"type":"inline_fill_code","question":"Completa el operador.","template":"std::cout [] 7;","answers":["<<"]})",
+        R"({"type":"drag_fill_code","question":"Coloca los bloques.","template":"int []() { return 0[] }","choices":["main",";","Main"],"correctOrder":[0,1]})",
+        R"({"type":"order_code","question":"Ordena las líneas.","fragments":["return 0;","int main() {","}"],"correctOrder":[1,0,2]})",
+        R"({"type":"multiple_choice","question":"Elige una opción.","options":["Primera","Segunda"],"correctIndex":1})",
+        R"({"type":"math_puzzle","prompt":"Conserva la respuesta numérica.","representations":[{"type":"math_table","headers":["Magnitud","Valor"],"rows":[["Longitud","12"],["Área","144"]]}],"responses":[{"id":"answer","type":"math_numeric_input","label":"Valor"}]})"
+    };
+    for(std::size_t kind=0;kind<blocks.size();++kind) {
+        std::cout<<"BEGIN activity_puzzle_double_click kind="<<kind<<"\n";
+        Fixture fixture({},[&](const curriculum::Lesson&) {
+            return windows::parse_lesson_json(
+                "{\"id\":\"qa_activity_fullscreen_"+std::to_string(kind)+
+                "\",\"title\":\"Pantalla completa de la actividad\",\"pages\":[{\"blocks\":["+
+                std::string(blocks[kind])+
+                ",{\"type\":\"paragraph\",\"text\":\"Párrafo independiente que permanece en la lección.\"}]}]}");
+        });
+        SetActiveWindow(fixture.host);pump(fixture.host);
+        const auto raw=fixture.lesson.raw_json;
+        HWND surface=nullptr,answer=nullptr,second_slot=nullptr,first_card=nullptr,second_card=nullptr;
+        if(kind<2) {
+            answer=fixture.control(0,2);fixture.replace(0,2,kind==0?"Respuesta personal":"<<");
+            surface=answer;
+        } else if(kind<5) {
+            surface=fixture.control(0,5);
+            if(kind==2) {
+                answer=GetDlgItem(surface,100);require(answer,"The inline fixture lost its real answer field");
+                SendMessageW(answer,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(L"<<"));pump(fixture.host);
+            } else if(kind==3) {
+                answer=GetDlgItem(surface,100);second_slot=GetDlgItem(surface,101);
+                const auto bank=GetDlgItem(surface,3000);
+                first_card=GetDlgItem(bank,2000);second_card=GetDlgItem(bank,2001);
+                require(answer&&second_slot&&first_card&&second_card,"The real drag-fill controls are missing");
+                activity_drag_to(fixture,first_card,answer);
+                require(edit_text(answer)=="main"&&!fixture.fullscreen(),
+                    "A normal code-card drag failed to place its answer or entered fullscreen");
+            } else {
+                first_card=GetDlgItem(surface,100);second_card=GetDlgItem(surface,101);
+                const auto last=GetDlgItem(surface,102);
+                require(first_card&&second_card&&last,"The real order-code rows are missing");
+                activity_drag_to(fixture,first_card,last);
+                const auto response=state::get_response(read_lesson_state(fixture.view),
+                    curriculum::exercise_key(fixture.lesson,fixture.lesson.pages[0].blocks[0]));
+                require(response&&response->order==std::vector<std::int64_t>{1,2,0}&&!fixture.fullscreen(),
+                    "A normal order-card drag failed to reorder the existing rows or entered fullscreen");
+            }
+        } else if(kind==5) {
+            surface=fixture.control(0,16);
+            const auto label=fixture.control(0,21);
+            activity_double_click(fixture,label,POINT{4,4});
+            require(!fixture.fullscreen()&&SendMessageW(fixture.control(0,20),BM_GETCHECK,0,0)==BST_CHECKED,
+                "An option-label double click expanded the activity or broke its ordinary selection");
+        } else {
+            surface=fixture.control(0,5);
+            struct InputSearch { HWND item=nullptr; } search;
+            EnumChildWindows(surface,[](HWND item,LPARAM value)->BOOL {
+                wchar_t name[64]{};GetClassNameW(item,name,64);
+                if(_wcsnicmp(name,L"RichEdit",8)==0&&
+                    (!(GetWindowLongPtrW(item,GWL_STYLE)&ES_READONLY)||!math_field_keyboard_context(item).empty())) {
+                    reinterpret_cast<InputSearch*>(value)->item=item;return FALSE;
+                }
+                return TRUE;
+            },reinterpret_cast<LPARAM>(&search));
+            answer=search.item;require(answer,"The mathematical fixture lost its real numeric input");
+            SendMessageW(answer,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(L"12.5"));pump(fixture.host);
+        }
+        const auto script=reading_script(fixture.view);
+        const auto saved_answer=answer?edit_text(answer):std::string{};
+        const auto independent=fixture.control(1,0);
+        const auto response=[&] {
+            return state::get_response(read_lesson_state(fixture.view),
+                curriculum::exercise_key(fixture.lesson,fixture.lesson.pages[0].blocks[0]));
+        };
+        const auto before=response();
+        const auto retained=[&] {
+            require(IsWindow(surface)&&IsChild(fixture.view,surface)&&
+                fixture.control(1,0)==independent&&fixture.lesson.raw_json==raw&&
+                reading_script(fixture.view)==script&&fixture.page()==0,
+                "Activity expansion recreated its surface, changed lesson content, narration or page");
+            if(answer)require(IsWindow(answer)&&IsChild(fixture.view,answer)&&edit_text(answer)==saved_answer,
+                "Activity expansion recreated or changed its existing answer");
+            if(first_card)require(IsWindow(first_card)&&IsChild(fixture.view,first_card)&&
+                IsWindow(second_card)&&IsChild(fixture.view,second_card),
+                "Activity expansion replaced its original draggable cards");
+            const auto after=response();
+            if(kind==4)require(before&&after&&after->order==before->order,
+                "Activity expansion changed the saved order of the real code rows");
+            if(kind==6)require(before&&after&&after->raw_json==before->raw_json,
+                "Activity expansion changed the saved mathematical response");
+        };
+        if(kind==2||kind==4) {
+            const auto row=kind==2?GetDlgItem(surface,1000):first_card;
+            require(row,"The numbering fixture lost its original source row");
+            RECT bounds{};GetWindowRect(row,&bounds);MapWindowPoints(nullptr,surface,reinterpret_cast<POINT*>(&bounds),2);
+            require(bounds.left>1&&bounds.bottom>bounds.top,"The source row does not expose its numbered left band");
+            const POINT number_band{1,(bounds.top+bounds.bottom)/2};
+            require(ChildWindowFromPointEx(surface,number_band,CWP_SKIPINVISIBLE)==surface,
+                "The measured numbered band unexpectedly hits a child control");
+            activity_double_click(fixture,surface,number_band);
+            require(!fixture.fullscreen(),"A double click in the painted line-number band expanded its puzzle");
+            retained();
+        }
+        if(kind==2) {
+            const auto piece=GetDlgItem(surface,1000);const auto text=edit_text(piece);
+            SetFocus(fixture.view);SendMessageW(piece,EM_SETSEL,0,0);pump(fixture.host);
+            POINT prepared_scroll{};SendMessageW(piece,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&prepared_scroll));
+            POINTL glyph{},next{};SendMessageW(piece,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&glyph),1);
+            SendMessageW(piece,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&next),2);
+            const POINT point{glyph.x+std::max<LONG>(1,(next.x-glyph.x)/2),glyph.y+1};
+            require(rich_text_hit_test(piece,point),"The inline source test did not address a real code glyph");
+            CHARRANGE expected{};
+            {
+                RECT bounds{};GetWindowRect(piece,&bounds);MapWindowPoints(nullptr,surface,reinterpret_cast<POINT*>(&bounds),2);
+                struct NativePiece { HWND item;~NativePiece(){if(item)DestroyWindow(item);} } native{
+                    CreateWindowExW(static_cast<DWORD>(GetWindowLongPtrW(piece,GWL_EXSTYLE)),MSFTEDIT_CLASS,L"",
+                        static_cast<DWORD>(GetWindowLongPtrW(piece,GWL_STYLE)),bounds.left,bounds.top,
+                        bounds.right-bounds.left,bounds.bottom-bounds.top,surface,reinterpret_cast<HMENU>(49998),GetModuleHandleW(nullptr),nullptr)};
+                require(native.item,"Cannot create the independent inline source selection control");
+                set_rich_text(native.item,text,{},true);
+                copy_native_character_font(piece,native.item,1);
+                int numerator=0,denominator=0;SendMessageW(piece,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
+                SendMessageW(native.item,EM_SETZOOM,numerator,denominator);
+                RECT area{};SendMessageW(piece,EM_GETRECT,0,reinterpret_cast<LPARAM>(&area));
+                SendMessageW(native.item,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&area));
+                SendMessageW(native.item,EM_SETSEL,0,0);
+                SendMessageW(native.item,EM_SETSCROLLPOS,0,reinterpret_cast<LPARAM>(&prepared_scroll));
+                POINTL original{};SendMessageW(native.item,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&original),1);
+                require(original.x==glyph.x&&original.y==glyph.y,"The independent inline source glyph geometry differs");
+                activity_double_click(fixture,native.item,point,1);
+                SendMessageW(native.item,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&expected));
+                SetFocus(fixture.view);
+            }
+            pump(fixture.host);
+            POINT observed_scroll{};SendMessageW(piece,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&observed_scroll));
+            CHARRANGE prepared_selection{};SendMessageW(piece,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&prepared_selection));
+            POINTL observed_glyph{};SendMessageW(piece,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&observed_glyph),1);
+            require(GetFocus()==fixture.view&&prepared_selection.cpMin==0&&prepared_selection.cpMax==0&&
+                observed_scroll.x==prepared_scroll.x&&observed_scroll.y==prepared_scroll.y&&
+                observed_glyph.x==glyph.x&&observed_glyph.y==glyph.y&&edit_text(piece)==text&&
+                rich_text_hit_test(piece,point,true),
+                "The inline source oracle moved the measured glyph or changed app focus, selection, scroll or text");
+            activity_double_click(fixture,piece,point,1);
+            CHARRANGE selected{};SendMessageW(piece,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selected));
+            require(!fixture.fullscreen()&&GetFocus()==piece&&edit_text(piece)==text&&
+                selected.cpMin==expected.cpMin&&selected.cpMax==expected.cpMax&&selected.cpMax>selected.cpMin,
+                "An inline source double click changed native word selection, text or focus, or entered fullscreen");
+            retained();
+        }
+        activity_double_click(fixture,surface,activity_empty_client_point(surface));
+        require(fixture.fullscreen()&&!IsWindowVisible(independent),
+            "An empty puzzle/editor area failed to expand only its activity");
+        retained();
+        activity_double_click(fixture,surface,activity_empty_client_point(surface));
+        require(fixture.fullscreen(),"A second empty-area double click unexpectedly left activity fullscreen");
+        retained();
+        fixture.escape();pump(fixture.host);
+        require(!fixture.fullscreen()&&IsWindowVisible(independent),
+            "One Escape did not restore the same activity and independent paragraph");
+        retained();
+        if(kind==5) {
+            activity_double_click(fixture,independent,activity_empty_client_point(independent));
+            require(!fixture.fullscreen(),"A blank double click in independent lesson prose expanded a puzzle");
+            retained();
+            const auto first_label=fixture.control(0,21),next_label=fixture.control(0,23);
+            const auto pane=GetParent(first_label);
+            require(GetParent(next_label)==pane,"The choice rows do not share their observed lesson pane");
+            RECT first_text{},first_radio{},next_text{},next_radio{},first_row{},next_row{},client{};
+            GetWindowRect(first_label,&first_text);GetWindowRect(fixture.control(0,20),&first_radio);
+            GetWindowRect(next_label,&next_text);GetWindowRect(fixture.control(0,22),&next_radio);
+            UnionRect(&first_row,&first_text,&first_radio);UnionRect(&next_row,&next_text,&next_radio);
+            MapWindowPoints(nullptr,pane,reinterpret_cast<POINT*>(&first_row),2);
+            MapWindowPoints(nullptr,pane,reinterpret_cast<POINT*>(&next_row),2);GetClientRect(pane,&client);
+            require(next_row.top>first_row.bottom,"The choice card has no measured inter-row padding");
+            const POINT padding{(std::max(first_row.left,next_row.left)+std::min(first_row.right,next_row.right))/2,
+                (first_row.bottom+next_row.top)/2};
+            require(PtInRect(&client,padding)&&ChildWindowFromPointEx(pane,padding,CWP_SKIPINVISIBLE)==pane,
+                "The measured choice-card padding is not exposed background of its real pane");
+            activity_double_click(fixture,pane,padding);
+            require(fixture.fullscreen()&&SendMessageW(fixture.control(0,20),BM_GETCHECK,0,0)==BST_CHECKED,
+                "A painted choice-card gap failed to expand its activity or changed the selected option");
+            retained();fixture.escape();retained();
+            require(!fixture.fullscreen(),"Escape failed after expansion from painted choice-card padding");
+        }
+        if(kind==3||kind==4) {
+            activity_double_click(fixture,surface,activity_empty_client_point(surface));
+            if(kind==3) {
+                activity_drag_to(fixture,second_card,second_slot);
+                require(edit_text(answer)=="main"&&edit_text(second_slot)==";"&&fixture.fullscreen(),
+                    "Fullscreen code-card dragging lost the prior answer, original slot or activity mode");
+            } else {
+                activity_drag_to(fixture,first_card,second_card);
+                const auto current=response();
+                require(current&&current->order==std::vector<std::int64_t>{0,1,2}&&fixture.fullscreen(),
+                    "Fullscreen order-card dragging failed to move the existing row or left its activity");
+            }
+            fixture.escape();require(!fixture.fullscreen(),"Escape failed after a fullscreen card drag");
+        }
+        if(kind==6) {
+            const auto content=descendant_class(surface,L"LearnGameAndEngineDev.MathContent");
+            require(content,"The mathematical fixture lost its real content-panel background");
+            activity_double_click(fixture,content,activity_empty_client_point(content));
+            require(fixture.fullscreen(),"A mathematical content-panel double click did not reach its owning activity");
+            retained();fixture.escape();retained();
+            require(!fixture.fullscreen(),"Escape failed after a mathematical content-panel double click");
+        }
+    }
+    std::cout<<"PASS real activity double-click entry and one Escape: prediction, fill, inline/drag composition, ordered code, choice toolbar and mathematical host/content; same controls, answers and narration; painted numbering exclusions and exact native inline-source selection; original code-card drags in normal and fullscreen views\n";
+}
+void activity_fullscreen_regressions() {
+    console_fullscreen_zoom_escape();
+    console_queued_mouse_focus_and_hit_regions();
+    activity_puzzle_double_click();
+}
+
+
 #ifdef LGAED_INLINE_FEEDBACK_ONLY
 int main(int argc,char* argv[]) {
     const bool lesson_header_only=argc==2&&std::string_view(argv[1])=="--lesson-header";
     const bool puzzle_wheel_only=argc==2&&std::string_view(argv[1])=="--puzzle-wheel";
     const bool native_assertions_only=argc==2&&std::string_view(argv[1])=="--native-assertions";
     const bool keyboard_only=argc==2&&std::string_view(argv[1])=="--lesson-keyboard";
-    if(argc!=2||(!lesson_header_only&&!puzzle_wheel_only&&!native_assertions_only&&!keyboard_only&&std::string_view(argv[1])!="--inline-feedback"))return 2;
+    const bool activity_fullscreen_only=argc==2&&std::string_view(argv[1])=="--activity-fullscreen";
+    if(argc!=2||(!lesson_header_only&&!puzzle_wheel_only&&!native_assertions_only&&!activity_fullscreen_only&&!keyboard_only&&std::string_view(argv[1])!="--inline-feedback"))return 2;
     std::cout<<std::unitbuf;std::cerr<<std::unitbuf;
     const auto ole=OleInitialize(nullptr);
     if(FAILED(ole))return 2;
@@ -6631,7 +7242,8 @@ int main(int argc,char* argv[]) {
     host.lpszClassName=L"LgaedLessonViewTests";
     if(!RegisterClassW(&host))return 2;
     try {
-        if(keyboard_only)lesson_keyboard_navigation();
+        if(activity_fullscreen_only)activity_fullscreen_regressions();
+        else if(keyboard_only)lesson_keyboard_navigation();
         else if(native_assertions_only)native_assertion_editors_preserve_historical_drafts_and_state();
         else if(puzzle_wheel_only){puzzle_hover_wheel_reaches_lesson_without_click();compiler_pointer_scroll_ownership();console_fullscreen_zoom_escape();}
         else if(lesson_header_only)lesson_header_context_is_complete_and_wraps();
@@ -6686,11 +7298,12 @@ int main(int argc,char* argv[]) {
     const bool puzzle_wheel_only=argc==2&&std::string_view(argv[1])=="--puzzle-wheel";
     const bool lesson_menu_only=argc==2&&std::string_view(argv[1])=="--lesson-menu";
     const bool keyboard_only=argc==2&&std::string_view(argv[1])=="--lesson-keyboard";
+    const bool activity_fullscreen_only=argc==2&&std::string_view(argv[1])=="--activity-fullscreen";
     const bool order_help_only=argc==2&&std::string_view(argv[1])=="--order-help";
     const bool feedback_font_only=argc==2&&std::string_view(argv[1])=="--feedback-font";
     const bool u1_editor_only=argc==2&&std::string_view(argv[1])=="--u1-compiler-edition";
     const bool main_u1_editor_only=argc==2&&std::string_view(argv[1])=="--u1-main-compiler-edition";
-    if(argc>1&&!scroll_repaint_only&&!scroll_motion_only&&!compiler_scroll_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_composed_feedback_only&&!caret_only&&!text_sequence_only&&!restoration_only&&!compiler_puzzles_only&&!u11_editorial_only&&!stderr_objective_only&&!native_assertions_only&&!dependent_puzzles_only&&!current_dependent_puzzles_only&&!editor_overflow_only&&!answer_overflow_only&&!narration_repaint_only&&!compiler_height_only&&!navigation_geometry_only&&!inline_feedback_only&&!lesson_header_only&&!puzzle_wheel_only&&!lesson_menu_only&&!keyboard_only&&!order_help_only&&!feedback_font_only&&!u1_editor_only&&!main_u1_editor_only)return 2;
+    if(argc>1&&!scroll_repaint_only&&!scroll_motion_only&&!compiler_scroll_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_composed_feedback_only&&!caret_only&&!text_sequence_only&&!restoration_only&&!compiler_puzzles_only&&!u11_editorial_only&&!stderr_objective_only&&!native_assertions_only&&!dependent_puzzles_only&&!current_dependent_puzzles_only&&!editor_overflow_only&&!answer_overflow_only&&!narration_repaint_only&&!compiler_height_only&&!navigation_geometry_only&&!inline_feedback_only&&!lesson_header_only&&!puzzle_wheel_only&&!lesson_menu_only&&!keyboard_only&&!order_help_only&&!feedback_font_only&&!u1_editor_only&&!main_u1_editor_only&&!activity_fullscreen_only)return 2;
     std::cout << std::unitbuf; std::cerr << std::unitbuf;
     const auto ole=OleInitialize(nullptr);if(FAILED(ole))return 2;
     struct OleScope{~OleScope(){OleUninitialize();}} apartment;
@@ -6698,6 +7311,7 @@ int main(int argc,char* argv[]) {
     WNDCLASSW host{}; host.lpfnWndProc = host_proc; host.hInstance = GetModuleHandleW(nullptr); host.lpszClassName = L"LgaedLessonViewTests";
     if (!RegisterClassW(&host)) return 2;
     try {
+        if(activity_fullscreen_only){activity_fullscreen_regressions();return 0;}
         if(native_assertions_only){native_assertion_editors_preserve_historical_drafts_and_state();return 0;}
         if(puzzle_wheel_only){puzzle_hover_wheel_reaches_lesson_without_click();compiler_pointer_scroll_ownership();console_fullscreen_zoom_escape();return 0;}
         if(lesson_header_only){lesson_header_context_is_complete_and_wraps();return 0;}
