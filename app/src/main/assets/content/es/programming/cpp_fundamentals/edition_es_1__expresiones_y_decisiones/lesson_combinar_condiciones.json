@@ -84,12 +84,8 @@
               "or"
             ]
           ],
-          "explanation": "En esta visita, conoce_clave vale true y trae_tarjeta vale false.\n\nLa expresión conoce_clave && trae_tarjeta exige conocer la clave y llevar la tarjeta. La persona conoce la clave, pero le falta la tarjeta. Por eso ambos guarda false.\n\nLa expresión conoce_clave || trae_tarjeta permite usar cualquiera de las dos formas de acceso. Conocer la clave basta. Por eso alguno guarda true.\n\nLa instrucción de salida muestra primero ambos, deja un espacio y muestra alguno. En la consola aparece 0 1.\n\nEn C++ también se puede escribir and en lugar de && y or en lugar de ||.",
+          "explanation": "En esta visita, conoce_clave vale true y trae_tarjeta vale false.\n\nLa expresión conoce_clave && trae_tarjeta exige conocer la clave y llevar la tarjeta. La persona conoce la clave, pero le falta la tarjeta. Por eso ambos guarda false.\n\nLa expresión conoce_clave || trae_tarjeta permite usar cualquiera de las dos formas de acceso. Conocer la clave basta. Por eso alguno guarda true.\n\nLa instrucción de salida muestra primero ambos, deja un espacio y muestra alguno. En la consola aparece 0 1.\n\nEn C++ también se puede escribir and en lugar de && y or en lugar de ||.\n\nLlevar la tarjeta no significa que conozcas la clave.\n\nEn cada pareja, el primer valor indica si la persona conoce la clave (conoce_clave) y el segundo indica si lleva la tarjeta (trae_tarjeta). En cada posición, true significa «sí» y false significa «no».\n\nNo conoce la clave ni lleva la tarjeta (false, false).\nNo conoce la clave, pero lleva la tarjeta (false, true).\nConoce la clave, pero no lleva la tarjeta (true, false).\nConoce la clave y lleva la tarjeta (true, true).",
           "reviewFeedback": "Fíjate en esta visita. La persona conoce la clave y llega sin tarjeta. ¿Qué regla exige la tarjeta además de la clave? ¿Qué regla permite entrar con la clave por sí sola? Aplica cada regla a la variable que le corresponde."
-        },
-        {
-          "type": "note",
-          "text": "Llevar la tarjeta no significa que conozcas la clave.\n\nEn cada pareja, el primer valor indica si la persona conoce la clave (conoce_clave) y el segundo indica si lleva la tarjeta (trae_tarjeta). En cada posición, true significa «sí» y false significa «no».\n\nNo conoce la clave ni lleva la tarjeta (false, false).\nNo conoce la clave, pero lleva la tarjeta (false, true).\nConoce la clave, pero no lleva la tarjeta (true, false).\nConoce la clave y lleva la tarjeta (true, true)."
         },
         {
           "type": "multiple_choice",
@@ -278,11 +274,7 @@
         },
         {
           "type": "paragraph",
-          "text": "La sala puede estar abierta o cerrada, tanto si la persona trae credenciales como si llega sin ellas. Según lo que traiga, hay cuatro visitas posibles.\n\nSin pase y sin invitación.\nCon pase y sin invitación.\nSin pase y con invitación.\nCon pase y con invitación.\n\nPara cada una de esas cuatro formas de llegar hay dos pruebas. En una, la sala está cerrada. En la otra, está abierta. En total hay ocho combinaciones.\n\nEn el equipo de temperatura, las dos comparaciones dependen de una misma medida. El equipo admite temperaturas desde quince hasta veinticinco grados, incluidos los extremos. Es imposible que una misma temperatura esté por debajo de quince y por encima de veinticinco. Conviene elegir medidas que sí pueden darse y comprobar qué decide el programa en cada caso.\n\n14 grados quedan por debajo del mínimo. Esa temperatura queda fuera del intervalo que admite el equipo.\n15 grados coinciden con el mínimo. El equipo puede funcionar.\n18 grados quedan dentro del intervalo. El equipo puede funcionar.\n25 grados coinciden con el máximo. El equipo puede funcionar.\n26 grados superan el máximo. También quedan fuera del intervalo que admite el equipo."
-        },
-        {
-          "type": "note",
-          "text": "Dos programas controlan el acceso a la misma sala. Los dos exigen que esté abierta. Lo que cambia es el requisito de las credenciales.\n\nEl programa A acepta un pase, una invitación o ambos. Su condición es (tiene_pase || tiene_invitacion) && sala_abierta.\n\nEl programa B exige que la persona presente el pase y la invitación. Su condición es (tiene_pase && tiene_invitacion) && sala_abierta.\n\nLa sala está abierta y la persona presenta solo un pase. A escribe Entrada permitida porque el pase basta. B escribe Entrada denegada porque falta la invitación. Esta visita permite distinguir qué requisito aplica cada programa.\n\nLa sala sigue abierta y otra persona presenta pase e invitación. A escribe Entrada permitida porque la persona presenta al menos una credencial. B también escribe Entrada permitida porque presenta las dos. Si solo se hiciera esta prueba, ambos programas parecerían aplicar la misma regla."
+          "text": "La sala puede estar abierta o cerrada, tanto si la persona trae credenciales como si llega sin ellas. Según lo que traiga, hay cuatro visitas posibles.\n\nSin pase y sin invitación.\nCon pase y sin invitación.\nSin pase y con invitación.\nCon pase y con invitación.\n\nPara cada una de esas cuatro formas de llegar hay dos pruebas. En una, la sala está cerrada. En la otra, está abierta. En total hay ocho combinaciones.\n\nDos programas controlan el acceso a la misma sala. Los dos exigen que esté abierta. Lo que cambia es el requisito de las credenciales.\n\nEl programa A acepta un pase, una invitación o ambos. Su condición es (tiene_pase || tiene_invitacion) && sala_abierta.\n\nEl programa B exige que la persona presente el pase y la invitación. Su condición es (tiene_pase && tiene_invitacion) && sala_abierta.\n\nLa sala está abierta y la persona presenta solo un pase. A escribe Entrada permitida porque el pase basta. B escribe Entrada denegada porque falta la invitación. Esta visita permite distinguir qué requisito aplica cada programa.\n\nLa sala sigue abierta y otra persona presenta pase e invitación. A escribe Entrada permitida porque la persona presenta al menos una credencial. B también escribe Entrada permitida porque presenta las dos. Si solo se hiciera esta prueba, ambos programas parecerían aplicar la misma regla.\n\nEn el equipo de temperatura, las dos comparaciones dependen de una misma medida. El equipo admite temperaturas desde quince hasta veinticinco grados, incluidos los extremos. Es imposible que una misma temperatura esté por debajo de quince y por encima de veinticinco. Conviene elegir medidas que sí pueden darse y comprobar qué decide el programa en cada caso.\n\n14 grados quedan por debajo del mínimo. Esa temperatura queda fuera del intervalo que admite el equipo.\n15 grados coinciden con el mínimo. El equipo puede funcionar.\n18 grados quedan dentro del intervalo. El equipo puede funcionar.\n25 grados coinciden con el máximo. El equipo puede funcionar.\n26 grados superan el máximo. También quedan fuera del intervalo que admite el equipo."
         }
       ]
     },
@@ -1523,69 +1515,6 @@
         "path": "/text",
         "sourceSha256": "2bb759f81c0f825763f21c82aed9db4941c5bd455265aee25a5f08df2103110c",
         "spans": []
-      },
-      {
-        "block": "block_0001_0004",
-        "path": "/text",
-        "sourceSha256": "0894443a41ed64ec663cbea081850c4fbd9131c23dfc5c2c394840db51302e30",
-        "spans": [
-          {
-            "start": 125,
-            "end": 137,
-            "text": "conoce_clave",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 180,
-            "end": 192,
-            "text": "trae_tarjeta",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 213,
-            "end": 217,
-            "text": "true",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 235,
-            "end": 240,
-            "text": "false",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 298,
-            "end": 310,
-            "text": "false, false",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 356,
-            "end": 367,
-            "text": "false, true",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 413,
-            "end": 424,
-            "text": "true, false",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 463,
-            "end": 473,
-            "text": "true, true",
-            "role": "data",
-            "reading": "natural"
-          }
-        ]
       },
       {
         "block": "block_0002_0001",
@@ -2909,90 +2838,83 @@
       {
         "block": "block_0004_0003",
         "path": "/text",
-        "sourceSha256": "8fc0b275f8648d91000550c38def08847b703a78f8a20bddb9dce1a11e78fafe",
+        "sourceSha256": "65de4d8ccdcace190abe163e4d33f4685df8e17ff7e12845e7581a2c5c858243",
         "spans": [
           {
-            "start": 777,
-            "end": 779,
-            "text": "14",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 881,
-            "end": 883,
-            "text": "15",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 943,
-            "end": 945,
-            "text": "18",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 1009,
-            "end": 1011,
-            "text": "25",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 1071,
-            "end": 1073,
-            "text": "26",
-            "role": "data",
-            "reading": "natural"
-          }
-        ]
-      },
-      {
-        "block": "block_0004_0004",
-        "path": "/text",
-        "sourceSha256": "13d6f5909717626ef7ecc097d22761c66dbe886f1b238c7edcf61a9b4b0934ab",
-        "spans": [
-          {
-            "start": 206,
-            "end": 254,
+            "start": 621,
+            "end": 669,
             "text": "(tiene_pase || tiene_invitacion) && sala_abierta",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 342,
-            "end": 390,
+            "start": 757,
+            "end": 805,
             "text": "(tiene_pase && tiene_invitacion) && sala_abierta",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 460,
-            "end": 477,
+            "start": 875,
+            "end": 892,
             "text": "Entrada permitida",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 510,
-            "end": 526,
+            "start": 925,
+            "end": 941,
             "text": "Entrada denegada",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 698,
-            "end": 715,
+            "start": 1113,
+            "end": 1130,
             "text": "Entrada permitida",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 786,
-            "end": 803,
+            "start": 1201,
+            "end": 1218,
             "text": "Entrada permitida",
             "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 1690,
+            "end": 1692,
+            "text": "14",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1794,
+            "end": 1796,
+            "text": "15",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1856,
+            "end": 1858,
+            "text": "18",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1922,
+            "end": 1924,
+            "text": "25",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1984,
+            "end": 1986,
+            "text": "26",
+            "role": "data",
             "reading": "natural"
           }
         ]
@@ -3376,7 +3298,7 @@
       {
         "block": "block_0001_0003",
         "path": "/explanation",
-        "sourceSha256": "c77b9588553e004902318b1a76af8b8944097b891c83e115e468082a6793e217",
+        "sourceSha256": "7108688ce64101d89d34d7ed92a1e175d9ca3e28c588eac5bc50f0bd434ad2e3",
         "spans": [
           {
             "start": 16,
@@ -3496,6 +3418,62 @@
             "text": "||",
             "role": "cpp",
             "reading": "technical"
+          },
+          {
+            "start": 693,
+            "end": 705,
+            "text": "conoce_clave",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 748,
+            "end": 760,
+            "text": "trae_tarjeta",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 781,
+            "end": 785,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 803,
+            "end": 808,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 866,
+            "end": 878,
+            "text": "false, false",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 924,
+            "end": 935,
+            "text": "false, true",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 981,
+            "end": 992,
+            "text": "true, false",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1031,
+            "end": 1041,
+            "text": "true, true",
+            "role": "data",
+            "reading": "natural"
           }
         ]
       },
@@ -4597,7 +4575,6 @@
           "block_0001_0001",
           "block_0001_0002",
           "block_0001_0003",
-          "block_0001_0004",
           "block_0001_0005"
         ]
       },
@@ -4634,8 +4611,7 @@
           "block_0004_0000",
           "block_0004_0001",
           "block_0004_0002",
-          "block_0004_0003",
-          "block_0004_0004"
+          "block_0004_0003"
         ]
       },
       {
@@ -5309,6 +5285,4407 @@
         "id": "block_0005_0008",
         "beforeSha256": "a03f47e079cc885271feb853e4024e6af130918e268b78e7501af5dac17807e4",
         "afterSha256": "22fcd40210b5334331285a84b6c58beeecc97138edac713e8ee962b59cf6e7a6"
+      },
+      {
+        "id": "block_0004_0003",
+        "beforeSha256": "161cc367705e362614299cd1af5155cdd3db97519e4a4d6aa6e41af41d9971d8",
+        "afterSha256": "3580b3c542e775ec1e1a120a034f72ac2e4e4286d62680d6ba4ab0b0cefc2b5b"
+      },
+      {
+        "id": "block_0001_0003",
+        "beforeSha256": "bf7e3866ab1129599013936f14383b2b0a1c1de0b295133abe0ed047d7b36dce",
+        "afterSha256": "ca1ab139af5e4a8ea1b2e7e1523e98393f63b5bb55781fcfd19e2fefcc4bce82"
+      }
+    ],
+    "retired": [
+      {
+        "id": "block_0001_0004",
+        "page": "page_0001",
+        "next": "block_0001_0005",
+        "block": {
+          "type": "note",
+          "text": "Llevar la tarjeta no significa que conozcas la clave.\n\nEn cada pareja, el primer valor indica si la persona conoce la clave (conoce_clave) y el segundo indica si lleva la tarjeta (trae_tarjeta). En cada posición, true significa «sí» y false significa «no».\n\nNo conoce la clave ni lleva la tarjeta (false, false).\nNo conoce la clave, pero lleva la tarjeta (false, true).\nConoce la clave, pero no lleva la tarjeta (true, false).\nConoce la clave y lleva la tarjeta (true, true)."
+        }
+      },
+      {
+        "id": "block_0004_0004",
+        "page": "page_0004",
+        "next": "",
+        "block": {
+          "type": "note",
+          "text": "Dos programas controlan el acceso a la misma sala. Los dos exigen que esté abierta. Lo que cambia es el requisito de las credenciales.\n\nEl programa A acepta un pase, una invitación o ambos. Su condición es (tiene_pase || tiene_invitacion) && sala_abierta.\n\nEl programa B exige que la persona presente el pase y la invitación. Su condición es (tiene_pase && tiene_invitacion) && sala_abierta.\n\nLa sala está abierta y la persona presenta solo un pase. A escribe Entrada permitida porque el pase basta. B escribe Entrada denegada porque falta la invitación. Esta visita permite distinguir qué requisito aplica cada programa.\n\nLa sala sigue abierta y otra persona presenta pase e invitación. A escribe Entrada permitida porque la persona presenta al menos una credencial. B también escribe Entrada permitida porque presenta las dos. Si solo se hiciera esta prueba, ambos programas parecerían aplicar la misma regla."
+        }
+      }
+    ],
+    "retirementHistory": [
+      {
+        "retired": [
+          "block_0001_0004",
+          "block_0004_0004"
+        ],
+        "current": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              "block_0000_0000",
+              "block_0000_0001",
+              "block_0000_0002",
+              "block_0000_0003",
+              "block_0000_0004",
+              "block_0000_0005"
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              "block_0001_0000",
+              "block_0001_0001",
+              "block_0001_0002",
+              "block_0001_0003",
+              "block_0001_0004",
+              "block_0001_0005"
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              "block_0002_0000",
+              "block_0002_0001",
+              "u3l5_negar_un_comparador",
+              "u3l5_invertir_un_aviso",
+              "block_0002_0002",
+              "u3l5_agrupar_solicitudes",
+              "block_0002_0003",
+              "block_0002_0004"
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              "block_0003_0000",
+              "block_0003_0001",
+              "block_0003_0002",
+              "block_0003_0003",
+              "block_0003_0004",
+              "block_0003_0005",
+              "block_0003_0006",
+              "block_0003_0007",
+              "block_0003_0008"
+            ]
+          },
+          {
+            "id": "page_0004",
+            "blocks": [
+              "block_0004_0000",
+              "block_0004_0001",
+              "block_0004_0002",
+              "block_0004_0003",
+              "block_0004_0004"
+            ]
+          },
+          {
+            "id": "page_0005",
+            "blocks": [
+              "block_0005_0000",
+              "block_0005_0001",
+              "block_0005_0002",
+              "block_0005_0003",
+              "block_0005_0004",
+              "block_0005_0005",
+              "block_0005_0006",
+              "block_0005_0007",
+              "block_0005_0008"
+            ]
+          }
+        ],
+        "pages": [
+          {
+            "blocks": [
+              {
+                "type": "heading",
+                "text": "Cuándo se cumplen dos condiciones a la vez"
+              },
+              {
+                "type": "paragraph",
+                "text": "Un equipo puede funcionar a temperaturas de 15 a 25 grados. Puede funcionar justo a 15 grados y también justo a 25. La variable entera temperatura guarda la medida en grados. El programa debe comprobar que la medida respete tanto el mínimo como el máximo.\n\nLa comparación temperatura >= 15 pregunta si la medida llega al mínimo. La variable alcanza_minimo guarda la respuesta. Guarda true desde los quince grados en adelante y false por debajo de quince.\n\nLa comparación temperatura <= 25 pregunta si la medida se mantiene dentro del máximo. La variable no_supera_maximo guarda true hasta los veinticinco grados inclusive y false por encima de veinticinco.\n\nLa «y» lógica, también llamada conjunción (AND en inglés), se escribe && en C++. En la expresión alcanza_minimo && no_supera_maximo, las dos respuestas tienen que ser true para que en_intervalo guarde true. Basta con que una de ellas sea false para que en_intervalo guarde false (Köppe et al., 2023; Stroustrup, 2024)."
+              },
+              {
+                "type": "code",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    const int temperatura = 18;\n\n    const bool alcanza_minimo = temperatura >= 15;\n    const bool no_supera_maximo = temperatura <= 25;\n\n    const bool en_intervalo = alcanza_minimo && no_supera_maximo;\n\n    std::cout << en_intervalo;\n\n    return 0;\n}\n"
+              },
+              {
+                "type": "paragraph",
+                "text": "Con la medida de 18 grados del programa, 18 >= 15 es verdadera y alcanza_minimo guarda true. También es verdadera 18 <= 25, de modo que no_supera_maximo guarda true. Al combinar esos dos valores con &&, en_intervalo guarda true. En el formato que usa este programa, std::cout muestra 1 para true y 0 para false. Por eso muestra 1 con dieciocho grados.\n\nPara una medida de 26 grados, 26 >= 15 es verdadera y 26 <= 25 es falsa. Aunque la medida alcanza el mínimo, supera el máximo. En ese caso en_intervalo guardaría false y la consola mostraría 0.\n\nLas dos comprobaciones del equipo también se pueden escribir juntas como (temperatura >= 15) && (temperatura <= 25). A cada lado de && hay una comparación de la medida con uno de los límites.\n\n¿Qué comprobaría C++ si se escribiera 15 <= temperatura <= 25? C++ agrupa esa expresión como (15 <= temperatura) <= 25. Se puede seguir la diferencia con la medida de veintiséis grados.\n\n1. El primer <= compara quince con la temperatura. Como 15 <= 26 es verdadera, el resultado de esa comparación es true.\n2. El segundo <= recibe ese resultado a su izquierda y el entero 25 a su derecha. Para compararlos, C++ convierte true en el entero 1.\n3. La última comparación es 1 <= 25. Da true aunque la medida de veintiséis grados supera el máximo. La expresión encadenada nunca compara esa medida con veinticinco (Köppe et al., 2023)."
+              },
+              {
+                "type": "fill_code",
+                "question": "La variable contador guarda un entero. La regla del ejercicio considera válidos los valores desde 2 hasta 9, incluidos ambos extremos. La comparación contador >= 2 comprueba el mínimo y contador <= 9 comprueba el máximo.\n\nEn el programa, contador vale 6. ¿Qué operador lógico escribirías entre las dos comparaciones para que valido indique si el número está dentro del intervalo? La expresión también debe funcionar cuando el número quede fuera.",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    const int contador = 6;\n\n    const bool valido = (contador >= 2) ___ (contador <= 9);\n\n    std::cout << valido;\n\n    return 0;\n}\n",
+                "answers": [
+                  "&&",
+                  "and"
+                ],
+                "explanation": "Con contador igual a seis, 6 >= 2 y 6 <= 9 son verdaderas. El operador && combina las dos comparaciones. Como se cumplen las dos, valido guarda true y la consola muestra 1. En C++ también puedes escribir and para el mismo operador.\n\nCon diez, 10 >= 2 seguiría siendo verdadera, pero 10 <= 9 sería falsa. Bastaría ese segundo resultado para que valido guardara false y la consola mostrara 0.",
+                "reviewFeedback": "Un contador de diez supera el mínimo, pero también supera el máximo permitido. Para elegir el operador, comprueba qué debería guardar valido cuando el número cumple solo una de las dos condiciones."
+              },
+              {
+                "type": "multiple_choice",
+                "question": "Una partida comienza cuando los dos jugadores están listos. El programa guarda en A si Ana está lista y en B si Bruno está listo. Ambas variables son de tipo bool.\n\nAna sigue preparándose (A vale false). Bruno ya está listo (B vale true). ¿Qué valor da A && B en ese momento?",
+                "options": [
+                  "false",
+                  "true",
+                  "No se puede obtener un bool."
+                ],
+                "correctIndex": 0,
+                "explanation": "La partida requiere que los dos jugadores estén listos. Bruno está listo, pero Ana todavía se está preparando. Al evaluar A && B, el programa encuentra false en A. Ese valor basta para que la expresión dé false. La partida todavía no puede comenzar.",
+                "reviewFeedback": [
+                  "Para interpretar A && B, comprueba si Ana y Bruno ya están listos a la vez.",
+                  "Bruno ya está listo. Comprueba si la partida también exige que Ana lo esté y qué valor guarda A en este momento.",
+                  "Cada jugador tiene su propio valor de tipo bool. La expresión A && B da una sola respuesta de ese mismo tipo. ¿Están los dos listos para jugar?"
+                ]
+              }
+            ]
+          },
+          {
+            "blocks": [
+              {
+                "type": "heading",
+                "text": "Cuándo basta con cumplir al menos una condición"
+              },
+              {
+                "type": "paragraph",
+                "text": "Una persona puede participar en la actividad de dibujo si lleva lápices, rotuladores o ambos. El programa registra los materiales por separado. La variable trae_lapices vale true si lleva lápices y false si le faltan. La variable trae_rotuladores registra de la misma forma si lleva rotuladores.\n\nLa «o» lógica, también llamada disyunción (OR en inglés), se escribe || en C++. La expresión trae_lapices || trae_rotuladores da true con cualquiera de los materiales. También da true si la persona lleva los dos. Por eso se llama «o» inclusiva. Solo da false si la persona llega sin lápices y sin rotuladores (Köppe et al., 2023; Stroustrup, 2024).\n\nLa persona del ejemplo llega sin lápices, pero con rotuladores. Por eso el programa guarda false en trae_lapices y true en trae_rotuladores. Los rotuladores bastan para participar. Al combinar los valores con ||, tiene_material guarda true y std::cout muestra 1.\n\nSi la actividad exigiera llevar los dos materiales, la condición sería trae_lapices && trae_rotuladores. Con esa misma persona, la condición daría false porque faltan los lápices."
+              },
+              {
+                "type": "code",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    const bool trae_lapices = false;\n    const bool trae_rotuladores = true;\n\n    const bool tiene_material = trae_lapices || trae_rotuladores;\n\n    std::cout << tiene_material;\n\n    return 0;\n}\n"
+              },
+              {
+                "type": "inline_fill_code",
+                "question": "En el control de acceso se comprueban dos datos de cada visita. La variable conoce_clave indica si la persona conoce la clave. La variable trae_tarjeta indica si lleva la tarjeta. En esta visita la persona conoce la clave y llega sin tarjeta.\n\n1. En la línea que declara ambos, completa el hueco con el operador lógico que exige conocer la clave y llevar la tarjeta. ambos debe valer true únicamente si se cumplen las dos condiciones.\n\n2. En la línea que declara alguno, completa el hueco con el operador lógico que acepta la clave por sí sola, la tarjeta por sí sola o las dos juntas. alguno debe valer false únicamente cuando la persona llega sin conocer la clave y sin llevar la tarjeta.",
+                "template": "#include <iostream>\n\nint main() {\n    const bool conoce_clave = true;\n    const bool trae_tarjeta = false;\n\n    const bool ambos = conoce_clave [] trae_tarjeta;\n    const bool alguno = conoce_clave [] trae_tarjeta;\n\n    std::cout << ambos << \" \" << alguno;\n\n    return 0;\n}\n",
+                "answers": [
+                  "&&",
+                  "||"
+                ],
+                "answerAlternatives": [
+                  [
+                    "&&",
+                    "and"
+                  ],
+                  [
+                    "||",
+                    "or"
+                  ]
+                ],
+                "explanation": "En esta visita, conoce_clave vale true y trae_tarjeta vale false.\n\nLa expresión conoce_clave && trae_tarjeta exige conocer la clave y llevar la tarjeta. La persona conoce la clave, pero le falta la tarjeta. Por eso ambos guarda false.\n\nLa expresión conoce_clave || trae_tarjeta permite usar cualquiera de las dos formas de acceso. Conocer la clave basta. Por eso alguno guarda true.\n\nLa instrucción de salida muestra primero ambos, deja un espacio y muestra alguno. En la consola aparece 0 1.\n\nEn C++ también se puede escribir and en lugar de && y or en lugar de ||.",
+                "reviewFeedback": "Fíjate en esta visita. La persona conoce la clave y llega sin tarjeta. ¿Qué regla exige la tarjeta además de la clave? ¿Qué regla permite entrar con la clave por sí sola? Aplica cada regla a la variable que le corresponde."
+              },
+              {
+                "type": "note",
+                "text": "Llevar la tarjeta no significa que conozcas la clave.\n\nEn cada pareja, el primer valor indica si la persona conoce la clave (conoce_clave) y el segundo indica si lleva la tarjeta (trae_tarjeta). En cada posición, true significa «sí» y false significa «no».\n\nNo conoce la clave ni lleva la tarjeta (false, false).\nNo conoce la clave, pero lleva la tarjeta (false, true).\nConoce la clave, pero no lleva la tarjeta (true, false).\nConoce la clave y lleva la tarjeta (true, true)."
+              },
+              {
+                "type": "multiple_choice",
+                "question": "Un panel indica si queda alguna lámpara encendida en una sala. La variable A indica si está encendida la lámpara de la mesa. La variable B indica si está encendida la lámpara de la puerta. Ambas son de tipo bool.\n\nAl hacer la comprobación, las dos lámparas están encendidas. Tanto A como B valen true. ¿Qué resultado da A || B para el panel?",
+                "options": [
+                  "true, porque al menos una condición es verdadera.",
+                  "false, porque hay dos condiciones verdaderas.",
+                  "Un número distinto de true y false."
+                ],
+                "correctIndex": 0,
+                "explanation": "El panel comprueba si queda al menos una lámpara encendida. Basta con la lámpara de la mesa. Si también enciendes la de la puerta, la respuesta sigue siendo «sí».\n\nCon las dos lámparas encendidas, A || B equivale a true || true. La expresión da un solo valor de tipo bool, true. Ese valor indica que hay luz encendida en la sala.",
+                "reviewFeedback": [
+                  "La regla del panel admite que esté encendida cualquiera de las dos lámparas. Para interpretar el resultado, identifica cuáles están encendidas ahora.",
+                  "La «o» de A || B es inclusiva. Si la lámpara de la mesa ya está encendida, ¿deja de haber luz en la sala cuando se enciende también la de la puerta?",
+                  "El panel pregunta «¿queda alguna lámpara encendida?». ¿Qué dos valores de tipo bool pueden representar las respuestas «sí» y «no»?"
+                ]
+              }
+            ]
+          },
+          {
+            "blocks": [
+              {
+                "type": "heading",
+                "text": "Cómo invertir una respuesta y agrupar condiciones"
+              },
+              {
+                "type": "paragraph",
+                "text": "Un taller necesita ocho piezas para preparar un pedido. El programa guarda ese mínimo en minimo. En la mesa hay ocho piezas, así que cantidad vale 8.\n\n¿Falta alguna pieza? Para responder, el programa compara cantidad < minimo. Ocho no es menor que ocho, así que la variable falta guarda false.\n\nPara saber si las piezas alcanzan, el programa calcula !falta. El signo ! se llama operador de negación. Invierte el valor que recibe (Köppe et al., 2023). Como falta vale false, !falta da true. El programa guarda ese resultado en alcanza. La consola muestra 0 1. Primero escribe 0 porque no faltan piezas. Deja un espacio y escribe 1 porque hay suficientes para el pedido.\n\nTambién puedes escribir !(cantidad < minimo). Primero se evalúa la comparación entre paréntesis, que pregunta si faltan piezas. Después ! invierte esa respuesta. La expresión cantidad >= minimo pregunta directamente si hay suficientes piezas para el pedido. Las dos expresiones dan el mismo resultado.\n\nEl mínimo sigue siendo ocho. ¿Qué resultado dan !(cantidad < minimo) y cantidad >= minimo si cambias el número de piezas que hay en la mesa?\nCon siete, falta una pieza. Las dos expresiones dan false.\nCon ocho, hay justo las necesarias. Las dos expresiones dan true.\nCon nueve, sobra una pieza. Las dos expresiones también dan true."
+              },
+              {
+                "type": "code",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    const int cantidad = 8;\n    const int minimo = 8;\n\n    const bool falta = cantidad < minimo;\n    const bool alcanza = !falta;\n\n    std::cout << falta << \" \" << alcanza;\n\n    return 0;\n}\n"
+              },
+              {
+                "type": "fill_code",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    const bool apagado = false;\n    const bool encendido = ___apagado;\n\n    std::cout << encendido;\n\n    return 0;\n}\n",
+                "id": "u3l5_invertir_un_aviso",
+                "question": "La variable apagado indica si la lámpara está apagada. Queremos que encendido dé la respuesta contraria. Si la lámpara está apagada, encendido debe valer false. Si está encendida, debe valer true.\n\n¿Qué signo de un solo carácter pondrías justo antes de apagado para invertir su valor?",
+                "explanation": "En esta prueba, apagado vale false. La lámpara está encendida. El signo ! invierte ese valor, así que !apagado da true. El programa guarda true en encendido y muestra 1 en la consola.\n\nC++ también acepta not apagado. En esa forma escrita con una palabra, el espacio separa not del nombre apagado.",
+                "answers": [
+                  "!"
+                ],
+                "reviewFeedback": "La lámpara solo tiene dos estados. Si apagado vale true, ¿qué valor necesita encendido? Busca el signo que cambia de verdadero a falso y de falso a verdadero."
+              },
+              {
+                "type": "paragraph",
+                "text": "Un panel recibe avisos de dos sensores. Queremos decidir cuándo debería sonar. Si algún sensor pide un aviso y el sonido está activado, la respuesta debe ser «sí». Si el panel está silenciado, la respuesta debe ser «no», aunque los dos sensores pidan un aviso. El programa de ejemplo muestra la decisión como un número en la consola.\n\nEn el ejemplo, los dos sensores piden un aviso. Por eso sensor_a y sensor_b valen true. Como el panel está silenciado, silenciado también vale true. El programa calcula de dos maneras si debe sonar, siempre con esos mismos datos.\n\nEn (sensor_a || sensor_b) && !silenciado, los paréntesis reúnen las peticiones de los sensores. La pregunta «¿Alguno pide un aviso?» tiene respuesta afirmativa. La pregunta «¿Está activado el sonido?» tiene respuesta negativa porque !silenciado vale false. Como && exige las dos cosas, con_parentesis guarda false.\n\n¿Qué cambia si escribes sensor_a || sensor_b && !silenciado? Sin esos paréntesis, ! se une a silenciado, y && une sensor_b con !silenciado. Esto se debe a que ! tiene prioridad sobre &&, y && sobre || (Köppe et al., 2023). La expresión se interpreta como sensor_a || (sensor_b && !silenciado). Si el sensor A pide un aviso, esa versión lo permite incluso con el sonido desactivado. Si únicamente el sensor B pide el aviso, el sonido sí tiene que estar activado. En este ejemplo el sensor A lo pide, así que sin_parentesis guarda true.\n\nLa consola muestra 0 1. El 0 indica la decisión con paréntesis. El panel debería permanecer en silencio. El 1 indica la decisión sin esos paréntesis. Esa expresión permitiría el aviso del sensor A aun estando silenciado el panel."
+              },
+              {
+                "type": "code",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    const bool sensor_a = true;\n    const bool sensor_b = true;\n    const bool silenciado = true;\n\n    const bool con_parentesis = (sensor_a || sensor_b) && !silenciado;\n    const bool sin_parentesis = sensor_a || sensor_b && !silenciado;\n\n    std::cout << con_parentesis << \" \" << sin_parentesis;\n\n    return 0;\n}\n"
+              },
+              {
+                "type": "output_prediction",
+                "question": "En esta prueba, el sensor A pide un aviso. El sensor B no lo pide y el panel está silenciado. El programa usa la expresión (sensor_a || sensor_b) && !silenciado para calcular senal. ¿Qué número muestra std::cout << senal;?",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    const bool sensor_a = true;\n    const bool sensor_b = false;\n    const bool silenciado = true;\n\n    const bool senal = (sensor_a || sensor_b) && !silenciado;\n\n    std::cout << senal;\n\n    return 0;\n}\n",
+                "answers": [
+                  "0"
+                ],
+                "explanation": "El sensor A pide un aviso, así que sensor_a || sensor_b da true aunque el sensor B no lo pida. El panel está silenciado, así que silenciado vale true y !silenciado da false.\n\nPara emitir la señal se necesitan una petición y el sonido activado. Hay una petición, pero el sonido está desactivado. Por eso (sensor_a || sensor_b) && !silenciado da false. El programa guarda ese resultado en senal y escribe 0.",
+                "reviewFeedback": "Mira por separado las dos partes que une &&. ¿Algún sensor pide el aviso? ¿Está activado el sonido? Para obtener el número de la consola, ten en cuenta las dos respuestas."
+              },
+              {
+                "type": "multiple_choice",
+                "question": "Se aceptan medidas enteras desde 4 hasta 10. Tanto 4 como 10 están permitidos. La variable valor guarda la medida. ¿Qué expresión da true cada vez que la medida queda fuera de esos límites y false cada vez que queda dentro?",
+                "options": [
+                  "(valor < 4) && (valor > 10)",
+                  "(valor >= 4) && (valor <= 10)",
+                  "(valor < 4) || (valor > 10)"
+                ],
+                "correctIndex": 2,
+                "explanation": "Una medida puede quedar fuera por dos motivos. Si valor es 3, la medida cae por debajo de 4. Se cumple valor < 4. Si valor es 11, la medida supera 10. Se cumple valor > 10. Basta con uno de esos motivos, por eso la expresión correcta es (valor < 4) || (valor > 10).\n\nCon 4, ninguna de las dos comparaciones se cumple. Con 10, tampoco. Los dos extremos están dentro, igual que 5, 6, 7, 8 y 9.\n\nLa opción (valor < 4) && (valor > 10) exigiría que un mismo número fuera menor que 4 y mayor que 10 al mismo tiempo. Ningún entero cumple eso. La opción (valor >= 4) && (valor <= 10) reconoce justo las medidas que están dentro, como 7.",
+                "reviewFeedback": [
+                  "La medida 3 está fuera por ser menor que 4. Para que la expresión con && la detecte, también tendría que ser mayor que 10. ¿Se cumplen las dos comparaciones?",
+                  "Una medida de 7 está dentro. Sustituye valor por 7 en la opción que elegiste. ¿Esa opción reconoce las medidas que están dentro o las que están fuera?",
+                  "Una medida de 3 y una medida de 11 quedan fuera por motivos distintos. Comprueba qué comparación se cumple para cada una."
+                ]
+              }
+            ]
+          },
+          {
+            "blocks": [
+              {
+                "type": "heading",
+                "text": "Corregir el programa que concede la entrada a una sala"
+              },
+              {
+                "type": "paragraph",
+                "text": "Una persona quiere entrar a una sala. Si la sala está cerrada, nadie puede entrar. Si está abierta, basta con presentar un pase o una invitación. Presentar ambos también da acceso.\n\nEl programa del editor representa una visita con tres enteros. Sus valores ya están escritos en main. En esta visita, cada 1 significa «sí» y cada 0 significa «no».\n\nint pase = 1; indica que la persona tiene pase.\nint invitacion = 0; indica que no tiene invitación.\nint apertura = 0; indica que la sala está cerrada.\n\n¿Cómo lee esos datos el programa? pase != 0 pregunta si el valor de pase es distinto de cero. Con un uno, la respuesta es true y se guarda en tiene_pase. Del mismo modo, invitacion != 0 da false y se guarda en tiene_invitacion. Por último, apertura != 0 da false y se guarda en sala_abierta. Cualquier entero distinto de cero haría verdadera una comparación con != 0. Esta actividad utiliza únicamente 0 y 1.\n\nEl programa inicial escribe Entrada permitida para esta persona, aunque la sala está cerrada. Corrige la expresión que calcula permitido. Agrupa las condiciones de modo que la sala deba estar abierta tanto para quien llega con pase como para quien llega con invitación. Conserva los tres datos de esta visita y las instrucciones que escriben los dos renglones.\n\nSalida esperada\nEntrada denegada\nDatos: 1 0 0"
+              },
+              {
+                "type": "cpp_compiler",
+                "initialCode": "#include <iostream>\n\nint main() {\n    int pase = 1;\n    int invitacion = 0;\n    int apertura = 0;\n\n    const bool tiene_pase = pase != 0;\n    const bool tiene_invitacion = invitacion != 0;\n    const bool sala_abierta = apertura != 0;\n\n    const bool permitido = tiene_pase || tiene_invitacion && sala_abierta;\n\n    if (permitido) {\n        std::cout << \"Entrada permitida\";\n    } else {\n        std::cout << \"Entrada denegada\";\n    }\n\n    std::cout << \"\\nDatos: \" << pase << ' ' << invitacion << ' ' << apertura;\n\n    return 0;\n}\n",
+                "outputCheck": {
+                  "cases": [
+                    {
+                      "standardInput": "",
+                      "outputs": [
+                        "Entrada denegada\nDatos: 1 0 0",
+                        "Entrada denegada\nDatos: 1 0 0\n"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "heading",
+                "text": "Por qué la versión corregida deniega la entrada"
+              },
+              {
+                "type": "paragraph",
+                "text": "La persona tiene pase, así que tiene_pase vale true. Eso basta para que se cumpla (tiene_pase || tiene_invitacion) aunque no lleve invitación.\n\nLa sala está cerrada, así que sala_abierta vale false. El programa corregido exige una credencial y una sala abierta. Con estos datos, (tiene_pase || tiene_invitacion) && sala_abierta da false.\n\nEse resultado se guarda en permitido. Cuando el programa llega a if (permitido), ejecuta el else y escribe Entrada denegada. La instrucción posterior a las ramas escribe Datos: 1 0 0 en un segundo renglón. Los tres números corresponden, en orden, al pase, a la invitación y a la apertura de la sala."
+              },
+              {
+                "type": "code",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    int pase = 1;\n    int invitacion = 0;\n    int apertura = 0;\n\n    const bool tiene_pase = pase != 0;\n    const bool tiene_invitacion = invitacion != 0;\n    const bool sala_abierta = apertura != 0;\n\n    const bool permitido = (tiene_pase || tiene_invitacion) && sala_abierta;\n\n    if (permitido) {\n        std::cout << \"Entrada permitida\";\n    } else {\n        std::cout << \"Entrada denegada\";\n    }\n\n    std::cout << \"\\nDatos: \" << pase << ' ' << invitacion << ' ' << apertura;\n\n    return 0;\n}\n"
+              },
+              {
+                "type": "paragraph",
+                "text": "En la versión inicial, sin los paréntesis, tiene_pase || tiene_invitacion && sala_abierta se interpreta como tiene_pase || (tiene_invitacion && sala_abierta). Si la persona trae una invitación y carece de pase, la versión inicial exige que la sala esté abierta. En cambio, un pase basta por sí solo. Por eso el programa inicial escribe Entrada permitida para la visita con pase, sin invitación y con la sala cerrada.\n\nLa reparación añade paréntesis alrededor de tiene_pase || tiene_invitacion. Con (tiene_pase || tiene_invitacion) && sala_abierta, el programa puede reconocer un pase o una invitación, pero en los dos casos necesita también que la sala esté abierta. Para esa misma visita el programa corregido escribe Entrada denegada.",
+                "emphasis": [
+                  {
+                    "text": "un pase basta por sí solo"
+                  }
+                ]
+              },
+              {
+                "type": "multiple_choice",
+                "question": "En esta visita la persona trae tanto el pase como la invitación. La sala está cerrada, así que sala_abierta vale false. Según la regla de acceso, para entrar hace falta una credencial y la sala debe estar abierta. ¿Qué debe hacer el programa con esta visita?",
+                "options": [
+                  "Ejecutar las dos ramas.",
+                  "Denegar la entrada. La sala debe estar abierta incluso si la persona tiene las dos credenciales.",
+                  "Permitir, porque ya hay dos credenciales."
+                ],
+                "correctIndex": 1,
+                "explanation": "El pase y la invitación están presentes. Con esos datos, tiene_pase || tiene_invitacion da true. Pero la sala está cerrada y sala_abierta vale false.\n\nComo && exige que las dos partes sean verdaderas, (tiene_pase || tiene_invitacion) && sala_abierta da false. El programa ejecuta el else y escribe Entrada denegada. Traer una segunda credencial no abre una sala cerrada.",
+                "reviewFeedback": [
+                  "El if y su else ofrecen dos caminos. El programa solo toma uno en esta visita. ¿Cuál corresponde cuando la sala está cerrada?",
+                  "La persona cumple la condición de presentar una credencial. Comprueba por separado si se puede entrar con la sala cerrada.",
+                  "Aunque la persona trae dos credenciales, la sala sigue cerrada. ¿Basta con presentar el pase o la invitación para entrar en una sala que está cerrada?"
+                ]
+              },
+              {
+                "type": "paragraph",
+                "text": "El mensaje Entrada denegada dice qué decidió el programa. Para saber por qué, también hay que mirar los datos de la visita.\n\nSi la sala está abierta pero la persona llega sin pase ni invitación, tiene_pase || tiene_invitacion da false. Se deniega la entrada porque la persona no presenta ninguna de las dos credenciales.\n\nSi la persona presenta ambas credenciales pero la sala está cerrada, tiene_pase || tiene_invitacion da true y sala_abierta vale false. En esa visita se deniega la entrada porque la sala está cerrada."
+              }
+            ]
+          },
+          {
+            "blocks": [
+              {
+                "type": "heading",
+                "text": "Elegir pruebas que distingan dos reglas"
+              },
+              {
+                "type": "output_prediction",
+                "question": "Un taller cuenta sus piezas con la expresión 7 + 3 * 2 y guarda el resultado en cantidad. El programa también comprueba si hay entre doce y catorce piezas, incluidos los dos extremos. Guarda el resultado de esa comprobación en en_rango.\n\n¿Qué renglón escribe la consola? Escribe el valor de cantidad, un espacio y el valor que muestra std::cout para en_rango.",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    const int cantidad = 7 + 3 * 2;\n    const bool en_rango = (cantidad >= 12) && (cantidad <= 14);\n\n    std::cout << cantidad << \" \" << en_rango;\n\n    return 0;\n}\n",
+                "answers": [
+                  "13 1"
+                ],
+                "explanation": "Primero se hace la multiplicación. 3 * 2 da seis. Al sumar siete a ese resultado, cantidad queda en 13.\n\nTrece alcanza el mínimo de doce piezas y tampoco supera el máximo de catorce. Se cumplen las dos comparaciones de la expresión con &&, así que en_rango guarda true. La consola escribe 13 por la cantidad y 1 por el valor lógico verdadero. El programa separa los dos números con un espacio.\n\n13 1",
+                "reviewFeedback": "En 7 + 3 * 2, ¿cuánto da la multiplicación antes de sumar siete? Con ese número de piezas, comprueba si se cumplen el mínimo y el máximo. La salida lleva primero el número de piezas. Después del espacio va el valor lógico en el formato numérico que usa std::cout."
+              },
+              {
+                "type": "multiple_choice",
+                "question": "Un panel tiene dos interruptores. El programa guarda un valor de tipo bool por interruptor. Encendido corresponde a true y apagado a false. Los dos interruptores son independientes. Por ejemplo, puedes encender el primero mientras el segundo sigue apagado. También puedes encender el primero si el segundo ya está encendido.\n\nEn cada pareja de las opciones, el valor antes de la barra corresponde al primer interruptor y el valor después de la barra corresponde al segundo. ¿Qué plan de pruebas recorre todas las posiciones posibles del panel?",
+                "options": [
+                  "Probar cuatro veces true/true.",
+                  "Probar false/false, false/true, true/false y true/true.",
+                  "Probar sólo true/true y false/false."
+                ],
+                "correctIndex": 1,
+                "explanation": "Con el primer interruptor apagado hay dos pruebas.\nfalse/false representa los dos interruptores apagados.\nfalse/true representa el primero apagado y el segundo encendido.\n\nCon el primer interruptor encendido hay otras dos.\ntrue/false representa el primero encendido y el segundo apagado.\ntrue/true representa los dos encendidos.\n\nEn esas cuatro pruebas, cada posición del primer interruptor se combina una vez con cada posición del segundo.",
+                "reviewFeedback": [
+                  "Con true/true los dos interruptores están encendidos. Aunque repitas esa prueba, ¿llegas a probar el panel con un interruptor apagado?",
+                  "Para comprobar el plan, separa las parejas donde el primer interruptor está apagado de las parejas donde está encendido. En cada grupo busca las dos posiciones del segundo interruptor.",
+                  "Con true/true los dos interruptores están encendidos y con false/false los dos están apagados. ¿En cuál de esas dos pruebas estaría encendido solo el segundo?"
+                ]
+              },
+              {
+                "type": "paragraph",
+                "text": "La sala puede estar abierta o cerrada, tanto si la persona trae credenciales como si llega sin ellas. Según lo que traiga, hay cuatro visitas posibles.\n\nSin pase y sin invitación.\nCon pase y sin invitación.\nSin pase y con invitación.\nCon pase y con invitación.\n\nPara cada una de esas cuatro formas de llegar hay dos pruebas. En una, la sala está cerrada. En la otra, está abierta. En total hay ocho combinaciones.\n\nEn el equipo de temperatura, las dos comparaciones dependen de una misma medida. El equipo admite temperaturas desde quince hasta veinticinco grados, incluidos los extremos. Es imposible que una misma temperatura esté por debajo de quince y por encima de veinticinco. Conviene elegir medidas que sí pueden darse y comprobar qué decide el programa en cada caso.\n\n14 grados quedan por debajo del mínimo. Esa temperatura queda fuera del intervalo que admite el equipo.\n15 grados coinciden con el mínimo. El equipo puede funcionar.\n18 grados quedan dentro del intervalo. El equipo puede funcionar.\n25 grados coinciden con el máximo. El equipo puede funcionar.\n26 grados superan el máximo. También quedan fuera del intervalo que admite el equipo."
+              },
+              {
+                "type": "note",
+                "text": "Dos programas controlan el acceso a la misma sala. Los dos exigen que esté abierta. Lo que cambia es el requisito de las credenciales.\n\nEl programa A acepta un pase, una invitación o ambos. Su condición es (tiene_pase || tiene_invitacion) && sala_abierta.\n\nEl programa B exige que la persona presente el pase y la invitación. Su condición es (tiene_pase && tiene_invitacion) && sala_abierta.\n\nLa sala está abierta y la persona presenta solo un pase. A escribe Entrada permitida porque el pase basta. B escribe Entrada denegada porque falta la invitación. Esta visita permite distinguir qué requisito aplica cada programa.\n\nLa sala sigue abierta y otra persona presenta pase e invitación. A escribe Entrada permitida porque la persona presenta al menos una credencial. B también escribe Entrada permitida porque presenta las dos. Si solo se hiciera esta prueba, ambos programas parecerían aplicar la misma regla."
+              }
+            ]
+          },
+          {
+            "blocks": [
+              {
+                "type": "heading",
+                "text": "Programar el acceso a la sala"
+              },
+              {
+                "type": "paragraph",
+                "text": "Escribe un programa que decida si una persona puede entrar a la sala. El programa debe leer tres enteros del campo «Entrada», separados por espacios. Cada entero vale 0 o 1.\n\nPrimer entero. ¿La persona tiene pase? 1 significa que sí y 0 que no.\nSegundo entero. ¿Tiene invitación? 1 significa que sí y 0 que no.\nTercer entero. ¿Está abierta la sala? 1 significa que está abierta y 0 que está cerrada.\n\nSi la sala está abierta y la persona presenta un pase, una invitación o ambos, el programa debe escribir Entrada permitida. Si la sala está cerrada o la persona llega sin ninguna credencial, debe escribir Entrada denegada. Muestra un solo mensaje en la consola.\n\nLa prueba obligatoria usa 1 0 0. La persona tiene pase, llega sin invitación y encuentra la sala cerrada.\n\nEntrada\n1 0 0\n\nSalida esperada\nEntrada denegada"
+              },
+              {
+                "type": "cpp_compiler",
+                "initialCode": "#include <iostream>\n\nint main() {\n    return 0;\n}\n",
+                "initialStandardInput": "1 0 0",
+                "outputCheck": {
+                  "inputComparison": "tokens",
+                  "cases": [
+                    {
+                      "standardInput": "1 0 0",
+                      "outputs": [
+                        "Entrada denegada",
+                        "Entrada denegada\n"
+                      ]
+                    },
+                    {
+                      "standardInput": "0 0 0",
+                      "outputs": [
+                        "Entrada denegada",
+                        "Entrada denegada\n"
+                      ]
+                    },
+                    {
+                      "standardInput": "0 0 1",
+                      "outputs": [
+                        "Entrada denegada",
+                        "Entrada denegada\n"
+                      ]
+                    },
+                    {
+                      "standardInput": "0 1 0",
+                      "outputs": [
+                        "Entrada denegada",
+                        "Entrada denegada\n"
+                      ]
+                    },
+                    {
+                      "standardInput": "0 1 1",
+                      "outputs": [
+                        "Entrada permitida",
+                        "Entrada permitida\n"
+                      ]
+                    },
+                    {
+                      "standardInput": "1 0 1",
+                      "outputs": [
+                        "Entrada permitida",
+                        "Entrada permitida\n"
+                      ]
+                    },
+                    {
+                      "standardInput": "1 1 0",
+                      "outputs": [
+                        "Entrada denegada",
+                        "Entrada denegada\n"
+                      ]
+                    },
+                    {
+                      "standardInput": "1 1 1",
+                      "outputs": [
+                        "Entrada permitida",
+                        "Entrada permitida\n"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "type": "paragraph",
+                "text": "Pruebas opcionales del programa de acceso\n\nPara hacer una prueba, escribe los tres números del caso que elijas en «Entrada» y ejecuta tu programa. El primer número indica si la persona tiene pase. El segundo indica si tiene invitación y el tercero, si la sala está abierta. En las tres posiciones, 1 significa «sí» y 0 significa «no». Compara el mensaje de la consola con la salida esperada de ese caso.\n\nLa sala está cerrada y la persona llega sin pase y sin invitación. Incumple los dos requisitos de acceso.\n\nEntrada\n0 0 0\n\nSalida esperada\nEntrada denegada\n\nLa sala está abierta y la persona llega sin ninguna credencial. Necesita al menos un pase o una invitación para entrar.\n\nEntrada\n0 0 1\n\nSalida esperada\nEntrada denegada\n\nLa persona trae solo una invitación. Esa credencial le serviría para entrar si la sala estuviera abierta, pero la encuentra cerrada.\n\nEntrada\n0 1 0\n\nSalida esperada\nEntrada denegada\n\nLa sala está abierta y la persona llega sin pase. Lleva una invitación, que basta para entrar.\n\nEntrada\n0 1 1\n\nSalida esperada\nEntrada permitida\n\nLa sala está abierta y la persona llega sin invitación. Lleva un pase, que basta para entrar.\n\nEntrada\n1 0 1\n\nSalida esperada\nEntrada permitida\n\nLa persona presenta un pase y una invitación. La sala está cerrada, de modo que tampoco puede entrar con las dos credenciales.\n\nEntrada\n1 1 0\n\nSalida esperada\nEntrada denegada\n\nLa persona trae un pase y una invitación. La sala está abierta y cualquiera de esas credenciales sirve para entrar.\n\nEntrada\n1 1 1\n\nSalida esperada\nEntrada permitida"
+              },
+              {
+                "type": "heading",
+                "text": "Cómo decide el programa quién entra a la sala"
+              },
+              {
+                "type": "paragraph",
+                "text": "En el programa de acceso, std::cin >> pase >> invitacion >> apertura; lee los tres enteros en el orden en que aparecen en «Entrada». Con 1 0 0, pase recibe el primer entero, uno. Después, invitacion y apertura reciben un cero cada una.\n\nEl programa comprueba qué credenciales presenta la persona. Como pase vale uno, pase != 0 da true. Ese es el valor que guarda tiene_pase. Como invitacion vale cero, invitacion != 0 da false. Ese valor se guarda en tiene_invitacion.\n\nEl programa también comprueba si la sala está abierta. apertura vale cero, así que apertura != 0 da false y sala_abierta guarda ese resultado.\n\nLa condición completa es (tiene_pase || tiene_invitacion) && sala_abierta. Dentro del paréntesis, tiene_pase || tiene_invitacion da true porque la persona tiene pase. Al combinar ese resultado con sala_abierta, que vale false, la condición completa da false. Ese es el valor que guarda permitido. Al llegar a if (permitido), el programa comprueba ese valor. Como es false, ejecuta la rama del else y escribe Entrada denegada.",
+                "emphasis": [
+                  {
+                    "text": "qué credenciales presenta la persona"
+                  },
+                  {
+                    "text": "si la sala está abierta"
+                  }
+                ]
+              },
+              {
+                "type": "code",
+                "language": "cpp",
+                "code": "#include <iostream>\n\nint main() {\n    int pase = 0;\n    int invitacion = 0;\n    int apertura = 0;\n\n    std::cin >> pase >> invitacion >> apertura;\n\n    const bool tiene_pase = pase != 0;\n    const bool tiene_invitacion = invitacion != 0;\n    const bool sala_abierta = apertura != 0;\n\n    const bool permitido = (tiene_pase || tiene_invitacion) && sala_abierta;\n\n    if (permitido) {\n        std::cout << \"Entrada permitida\";\n    } else {\n        std::cout << \"Entrada denegada\";\n    }\n\n    return 0;\n}\n"
+              },
+              {
+                "type": "multiple_choice",
+                "question": "La sala admite a una persona si está abierta y la persona lleva un pase, una invitación o ambos.\n\nUn programa usa por error la condición tiene_pase && sala_abierta. Cuando esa condición es verdadera escribe Entrada permitida. Cuando es falsa escribe Entrada denegada. El programa lee los tres enteros de la visita, pero su condición solo comprueba el pase y la apertura de la sala. El dato de la invitación no interviene en la decisión.\n\nCada opción da los tres enteros que leería el programa. El primero indica si la persona tiene pase, el segundo si tiene invitación y el tercero si la sala está abierta. En cada posición, 1 significa «sí» y 0 significa «no».\n\nSelecciona la entrada de tres enteros con la que el programa denegaría el acceso a una persona que sí tiene derecho a entrar.",
+                "options": [
+                  "1 0 1",
+                  "0 1 1",
+                  "1 1 1"
+                ],
+                "correctIndex": 1,
+                "explanation": "Con 0 1 1, la persona llega sin pase, con invitación y con la sala abierta. Con la sala abierta, la invitación basta para entrar. Por eso la salida correcta es Entrada permitida. En el programa defectuoso, tiene_pase vale false. Su condición tiene_pase && sala_abierta da false y el programa escribe Entrada denegada. Este caso descubre el error.\n\nCon 1 0 1, la persona llega con pase, sin invitación y con la sala abierta. La salida correcta es Entrada permitida porque el pase basta. El programa defectuoso también escribe Entrada permitida porque la persona tiene pase y la sala está abierta.\n\nCon 1 1 1, la persona presenta las dos credenciales y la sala está abierta. La salida correcta es Entrada permitida. El programa defectuoso también escribe Entrada permitida. Tanto la persona que presenta solo el pase como la que trae las dos credenciales tienen pase. El programa deja entrar a las dos aunque su condición nunca compruebe la invitación.",
+                "reviewFeedback": [
+                  "Con 1 0 1, la persona llega con pase y la sala está abierta. ¿Qué mensaje elige el programa que comprueba solo el pase y la apertura? ¿Sería ese mensaje una denegación incorrecta?",
+                  "Lee los tres datos por orden. Comprueba primero si la persona cumple la regla de la sala. Después sigue la condición del programa para ver qué mensaje escribiría.",
+                  "Con 1 1 1, la persona tiene las dos credenciales y la sala está abierta. ¿Le bastan al programa el pase y la apertura para permitir esa visita?"
+                ]
+              },
+              {
+                "type": "note",
+                "text": "En la siguiente lección verás en qué orden se evalúan las condiciones que une && o ||. En un programa de reparto, ese orden permite comprobar cuántas piezas caben en una caja antes de usar esa cantidad como divisor."
+              }
+            ]
+          }
+        ],
+        "compilerPuzzlesRequired": true,
+        "referenceAfter": [
+          {
+            "activity": "block_0003_0002",
+            "blocks": [
+              "block_0003_0003",
+              "block_0003_0004",
+              "block_0003_0005",
+              "block_0003_0006"
+            ]
+          },
+          {
+            "activity": "block_0005_0002",
+            "blocks": [
+              "block_0005_0004",
+              "block_0005_0005",
+              "block_0005_0006",
+              "block_0005_0003"
+            ]
+          }
+        ],
+        "activityAfter": [
+          {
+            "activity": "block_0005_0002",
+            "requires": [
+              "block_0003_0002"
+            ]
+          }
+        ],
+        "textSemantics": {
+          "version": 1,
+          "fields": [
+            {
+              "block": "block_0000_0000",
+              "path": "/text",
+              "sourceSha256": "5a5b33a280d4bb5314a151c5f3975b6084ebe4e40b3bb4f926ecb854e55bd716",
+              "spans": []
+            },
+            {
+              "block": "block_0000_0001",
+              "path": "/text",
+              "sourceSha256": "5e7052419ed2fa3684c13429f67a94a08a3d7b5c360e31a2f99c8f861d41a66e",
+              "spans": [
+                {
+                  "start": 44,
+                  "end": 46,
+                  "text": "15",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 49,
+                  "end": 51,
+                  "text": "25",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 84,
+                  "end": 86,
+                  "text": "15",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 112,
+                  "end": 114,
+                  "text": "25",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 135,
+                  "end": 146,
+                  "text": "temperatura",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 272,
+                  "end": 289,
+                  "text": "temperatura >= 15",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 341,
+                  "end": 355,
+                  "text": "alcanza_minimo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 384,
+                  "end": 388,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 427,
+                  "end": 432,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 471,
+                  "end": 488,
+                  "text": "temperatura <= 25",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 554,
+                  "end": 570,
+                  "text": "no_supera_maximo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 578,
+                  "end": 582,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 624,
+                  "end": 629,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 728,
+                  "end": 730,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 755,
+                  "end": 789,
+                  "text": "alcanza_minimo && no_supera_maximo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 825,
+                  "end": 829,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 839,
+                  "end": 851,
+                  "text": "en_intervalo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 859,
+                  "end": 863,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 896,
+                  "end": 901,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 911,
+                  "end": 923,
+                  "text": "en_intervalo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 931,
+                  "end": 936,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 937,
+                  "end": 975,
+                  "text": "(Köppe et al., 2023; Stroustrup, 2024)",
+                  "role": "citation",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0003",
+              "path": "/text",
+              "sourceSha256": "c26992fd260c5b261c542d58a144da6f208ae3bccb4c89e85f6e56a04a95fcce",
+              "spans": [
+                {
+                  "start": 17,
+                  "end": 19,
+                  "text": "18",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 41,
+                  "end": 49,
+                  "text": "18 >= 15",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 65,
+                  "end": 79,
+                  "text": "alcanza_minimo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 87,
+                  "end": 91,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 114,
+                  "end": 122,
+                  "text": "18 <= 25",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 136,
+                  "end": 152,
+                  "text": "no_supera_maximo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 160,
+                  "end": 164,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 199,
+                  "end": 201,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 203,
+                  "end": 215,
+                  "text": "en_intervalo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 223,
+                  "end": 227,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 266,
+                  "end": 275,
+                  "text": "std::cout",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 284,
+                  "end": 285,
+                  "text": "1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 291,
+                  "end": 295,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 298,
+                  "end": 299,
+                  "text": "0",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 305,
+                  "end": 310,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 328,
+                  "end": 329,
+                  "text": "1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 372,
+                  "end": 374,
+                  "text": "26",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 383,
+                  "end": 391,
+                  "text": "26 >= 15",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 407,
+                  "end": 415,
+                  "text": "26 <= 25",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 492,
+                  "end": 504,
+                  "text": "en_intervalo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 515,
+                  "end": 520,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 544,
+                  "end": 545,
+                  "text": "0",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 621,
+                  "end": 663,
+                  "text": "(temperatura >= 15) && (temperatura <= 25)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 680,
+                  "end": 682,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 779,
+                  "end": 802,
+                  "text": "15 <= temperatura <= 25",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 834,
+                  "end": 859,
+                  "text": "(15 <= temperatura) <= 25",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 941,
+                  "end": 943,
+                  "text": "<=",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 984,
+                  "end": 992,
+                  "text": "15 <= 26",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1042,
+                  "end": 1046,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1062,
+                  "end": 1064,
+                  "text": "<=",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1113,
+                  "end": 1115,
+                  "text": "25",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1162,
+                  "end": 1166,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1180,
+                  "end": 1181,
+                  "text": "1",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1211,
+                  "end": 1218,
+                  "text": "1 <= 25",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1223,
+                  "end": 1227,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1349,
+                  "end": 1369,
+                  "text": "(Köppe et al., 2023)",
+                  "role": "citation",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0004",
+              "path": "/question",
+              "sourceSha256": "637d5a146da181225f2586befb2a896be3643edc32d29fb83e43c688cd726bb9",
+              "spans": [
+                {
+                  "start": 12,
+                  "end": 20,
+                  "text": "contador",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 98,
+                  "end": 99,
+                  "text": "2",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 106,
+                  "end": 107,
+                  "text": "9",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 150,
+                  "end": 163,
+                  "text": "contador >= 2",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 186,
+                  "end": 199,
+                  "text": "contador <= 9",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 238,
+                  "end": 246,
+                  "text": "contador",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 252,
+                  "end": 253,
+                  "text": "6",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 325,
+                  "end": 331,
+                  "text": "valido",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0004",
+              "path": "/explanation",
+              "sourceSha256": "48a25f320100c3caeedf7853ba9fdfc510bbee05a093bbe77f7ae6f16c844eaf",
+              "spans": [
+                {
+                  "start": 4,
+                  "end": 12,
+                  "text": "contador",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 27,
+                  "end": 33,
+                  "text": "6 >= 2",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 36,
+                  "end": 42,
+                  "text": "6 <= 9",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 71,
+                  "end": 73,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 130,
+                  "end": 136,
+                  "text": "valido",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 144,
+                  "end": 148,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 170,
+                  "end": 171,
+                  "text": "1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 204,
+                  "end": 207,
+                  "text": "and",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 243,
+                  "end": 250,
+                  "text": "10 >= 2",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 283,
+                  "end": 290,
+                  "text": "10 <= 9",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 344,
+                  "end": 350,
+                  "text": "valido",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 360,
+                  "end": 365,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 388,
+                  "end": 389,
+                  "text": "0",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0005",
+              "path": "/question",
+              "sourceSha256": "169f04363443b319fb0155bca8071813646a04b5017256ebcc10cae4452fe655",
+              "spans": [
+                {
+                  "start": 82,
+                  "end": 83,
+                  "text": "A",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 107,
+                  "end": 108,
+                  "text": "B",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 158,
+                  "end": 162,
+                  "text": "bool",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 189,
+                  "end": 190,
+                  "text": "A",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 196,
+                  "end": 201,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 225,
+                  "end": 226,
+                  "text": "B",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 232,
+                  "end": 236,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 253,
+                  "end": 259,
+                  "text": "A && B",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0005",
+              "path": "/explanation",
+              "sourceSha256": "2bccc0a365376fb8790295553cc83ca332dbb8f1ac8780291394f980a47ef821",
+              "spans": [
+                {
+                  "start": 122,
+                  "end": 128,
+                  "text": "A && B",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 152,
+                  "end": 157,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 161,
+                  "end": 162,
+                  "text": "A",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 205,
+                  "end": 210,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0005",
+              "path": "/options/0",
+              "sourceSha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 5,
+                  "text": "false",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0005",
+              "path": "/options/1",
+              "sourceSha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "text": "true",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0005",
+              "path": "/options/2",
+              "sourceSha256": "95b7ed5d3506ed0ab79582f2fd107b238003749cebf6dc6e4f4ce473dd2f4305",
+              "spans": [
+                {
+                  "start": 23,
+                  "end": 27,
+                  "text": "bool",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0000",
+              "path": "/text",
+              "sourceSha256": "a1ba68e72a512fe57fa79cd3092ac91a10771c69dd82a1a1fa538dbfab70c86c",
+              "spans": []
+            },
+            {
+              "block": "block_0001_0001",
+              "path": "/text",
+              "sourceSha256": "8056ec490c48de914b6d0b3a86ca4fef60e62e509cfda97858b0e8e6e909608a",
+              "spans": [
+                {
+                  "start": 156,
+                  "end": 168,
+                  "text": "trae_lapices",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 174,
+                  "end": 178,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 198,
+                  "end": 203,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 230,
+                  "end": 246,
+                  "text": "trae_rotuladores",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 366,
+                  "end": 368,
+                  "text": "||",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 390,
+                  "end": 422,
+                  "text": "trae_lapices || trae_rotuladores",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 426,
+                  "end": 430,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 476,
+                  "end": 480,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 550,
+                  "end": 555,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 606,
+                  "end": 644,
+                  "text": "(Köppe et al., 2023; Stroustrup, 2024)",
+                  "role": "citation",
+                  "reading": "natural"
+                },
+                {
+                  "start": 738,
+                  "end": 743,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 747,
+                  "end": 759,
+                  "text": "trae_lapices",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 762,
+                  "end": 766,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 770,
+                  "end": 786,
+                  "text": "trae_rotuladores",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 856,
+                  "end": 858,
+                  "text": "||",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 860,
+                  "end": 874,
+                  "text": "tiene_material",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 882,
+                  "end": 886,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 889,
+                  "end": 898,
+                  "text": "std::cout",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 907,
+                  "end": 908,
+                  "text": "1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 982,
+                  "end": 1014,
+                  "text": "trae_lapices && trae_rotuladores",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1058,
+                  "end": 1063,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0003",
+              "path": "/question",
+              "sourceSha256": "83ca6c59e74fcf14a5d1e71643ade09e17addbc7c43ffe783008ae590bcb72ab",
+              "spans": [
+                {
+                  "start": 76,
+                  "end": 88,
+                  "text": "conoce_clave",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 139,
+                  "end": 151,
+                  "text": "trae_tarjeta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 271,
+                  "end": 276,
+                  "text": "ambos",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 367,
+                  "end": 372,
+                  "text": "ambos",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 384,
+                  "end": 388,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 463,
+                  "end": 469,
+                  "text": "alguno",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 586,
+                  "end": 592,
+                  "text": "alguno",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 604,
+                  "end": 609,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0005",
+              "path": "/question",
+              "sourceSha256": "b37ab8f540f161d15614f762d8f8bd42feaf8d64fbaaeb43c0eb9c66038125fb",
+              "spans": [
+                {
+                  "start": 75,
+                  "end": 76,
+                  "text": "A",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 137,
+                  "end": 138,
+                  "text": "B",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 207,
+                  "end": 211,
+                  "text": "bool",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 281,
+                  "end": 282,
+                  "text": "A",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 288,
+                  "end": 289,
+                  "text": "B",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 296,
+                  "end": 300,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 320,
+                  "end": 326,
+                  "text": "A || B",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0005",
+              "path": "/explanation",
+              "sourceSha256": "b8e8ae108d1caeb22c62c0817a8d630daf3666a5fe009cbf424c9e1e74c15773",
+              "spans": [
+                {
+                  "start": 197,
+                  "end": 203,
+                  "text": "A || B",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 215,
+                  "end": 227,
+                  "text": "true || true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 267,
+                  "end": 271,
+                  "text": "bool",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 273,
+                  "end": 277,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0005",
+              "path": "/options/0",
+              "sourceSha256": "251542318c82d41babd9d60181ab7e6fb9940d570a40ead7274c27c4ce319a51",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 4,
+                  "text": "true",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 22,
+                  "end": 25,
+                  "text": "una",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0005",
+              "path": "/options/1",
+              "sourceSha256": "24b67ee3d9ff77523e946d31fbfc8350159efdcae8e5c699e68a4ca64e1818f3",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 5,
+                  "text": "false",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 18,
+                  "end": 21,
+                  "text": "dos",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0005",
+              "path": "/options/2",
+              "sourceSha256": "6dc3f57eb663e0b864443be0dd3c51f0dcc5dccdddde742469b561d7a0245e5e",
+              "spans": [
+                {
+                  "start": 22,
+                  "end": 26,
+                  "text": "true",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 29,
+                  "end": 34,
+                  "text": "false",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0000",
+              "path": "/text",
+              "sourceSha256": "2bb759f81c0f825763f21c82aed9db4941c5bd455265aee25a5f08df2103110c",
+              "spans": []
+            },
+            {
+              "block": "block_0001_0004",
+              "path": "/text",
+              "sourceSha256": "0894443a41ed64ec663cbea081850c4fbd9131c23dfc5c2c394840db51302e30",
+              "spans": [
+                {
+                  "start": 125,
+                  "end": 137,
+                  "text": "conoce_clave",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 180,
+                  "end": 192,
+                  "text": "trae_tarjeta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 213,
+                  "end": 217,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 235,
+                  "end": 240,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 298,
+                  "end": 310,
+                  "text": "false, false",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 356,
+                  "end": 367,
+                  "text": "false, true",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 413,
+                  "end": 424,
+                  "text": "true, false",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 463,
+                  "end": 473,
+                  "text": "true, true",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0001",
+              "path": "/text",
+              "sourceSha256": "72df4eb1dcd4b37932341cd39a06377bbc37661ad7d6eff292394425e46ddf20",
+              "spans": [
+                {
+                  "start": 89,
+                  "end": 95,
+                  "text": "minimo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 133,
+                  "end": 141,
+                  "text": "cantidad",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 147,
+                  "end": 148,
+                  "text": "8",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 208,
+                  "end": 225,
+                  "text": "cantidad < minimo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 274,
+                  "end": 279,
+                  "text": "falta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 287,
+                  "end": 292,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 350,
+                  "end": 356,
+                  "text": "!falta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 367,
+                  "end": 368,
+                  "text": "!",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 429,
+                  "end": 449,
+                  "text": "(Köppe et al., 2023)",
+                  "role": "citation",
+                  "reading": "natural"
+                },
+                {
+                  "start": 456,
+                  "end": 461,
+                  "text": "falta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 467,
+                  "end": 472,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 474,
+                  "end": 480,
+                  "text": "!falta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 484,
+                  "end": 488,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 526,
+                  "end": 533,
+                  "text": "alcanza",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 554,
+                  "end": 557,
+                  "text": "0 1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 575,
+                  "end": 576,
+                  "text": "0",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 628,
+                  "end": 629,
+                  "text": "1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 694,
+                  "end": 714,
+                  "text": "!(cantidad < minimo)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 806,
+                  "end": 807,
+                  "text": "!",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 845,
+                  "end": 863,
+                  "text": "cantidad >= minimo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1021,
+                  "end": 1041,
+                  "text": "!(cantidad < minimo)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1044,
+                  "end": 1062,
+                  "text": "cantidad >= minimo",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1166,
+                  "end": 1171,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1233,
+                  "end": 1237,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1299,
+                  "end": 1303,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0002",
+              "path": "/text",
+              "sourceSha256": "7ef3ee2be36c5fd5bb2e796e8391887511b1d5d92b0c9ca83527a4ad3a73088d",
+              "spans": [
+                {
+                  "start": 391,
+                  "end": 399,
+                  "text": "sensor_a",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 402,
+                  "end": 410,
+                  "text": "sensor_b",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 417,
+                  "end": 421,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 454,
+                  "end": 464,
+                  "text": "silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 478,
+                  "end": 482,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 569,
+                  "end": 606,
+                  "text": "(sensor_a || sensor_b) && !silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 799,
+                  "end": 810,
+                  "text": "!silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 816,
+                  "end": 821,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 828,
+                  "end": 830,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 852,
+                  "end": 866,
+                  "text": "con_parentesis",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 874,
+                  "end": 879,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 906,
+                  "end": 941,
+                  "text": "sensor_a || sensor_b && !silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 964,
+                  "end": 965,
+                  "text": "!",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 975,
+                  "end": 985,
+                  "text": "silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 989,
+                  "end": 991,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 996,
+                  "end": 1004,
+                  "text": "sensor_b",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1009,
+                  "end": 1020,
+                  "text": "!silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1041,
+                  "end": 1042,
+                  "text": "!",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1065,
+                  "end": 1067,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1071,
+                  "end": 1073,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1080,
+                  "end": 1082,
+                  "text": "||",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1083,
+                  "end": 1103,
+                  "text": "(Köppe et al., 2023)",
+                  "role": "citation",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1137,
+                  "end": 1174,
+                  "text": "sensor_a || (sensor_b && !silenciado)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1389,
+                  "end": 1403,
+                  "text": "sin_parentesis",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1411,
+                  "end": 1415,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1437,
+                  "end": 1440,
+                  "text": "0 1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1445,
+                  "end": 1446,
+                  "text": "0",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1526,
+                  "end": 1527,
+                  "text": "1",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0003",
+              "path": "/question",
+              "sourceSha256": "48f6579b2418aeb2142f35c3b52a8fd40ff0fd22f976b2bb53885424b125c6ca",
+              "spans": [
+                {
+                  "start": 123,
+                  "end": 160,
+                  "text": "(sensor_a || sensor_b) && !silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 175,
+                  "end": 180,
+                  "text": "senal",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 202,
+                  "end": 221,
+                  "text": "std::cout << senal;",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0003",
+              "path": "/explanation",
+              "sourceSha256": "72bcf5ace34e0fe93ebce676c96bb4172355a8b6a089605872c7865bdecc7975",
+              "spans": [
+                {
+                  "start": 35,
+                  "end": 55,
+                  "text": "sensor_a || sensor_b",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 59,
+                  "end": 63,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 129,
+                  "end": 139,
+                  "text": "silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 145,
+                  "end": 149,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 152,
+                  "end": 163,
+                  "text": "!silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 167,
+                  "end": 172,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 303,
+                  "end": 340,
+                  "text": "(sensor_a || sensor_b) && !silenciado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 344,
+                  "end": 349,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 387,
+                  "end": 392,
+                  "text": "senal",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 403,
+                  "end": 404,
+                  "text": "0",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0004",
+              "path": "/question",
+              "sourceSha256": "e3c08b600de3a066a8c1585d9436f08337a937edca366148ae27b8b2f919a4d7",
+              "spans": [
+                {
+                  "start": 91,
+                  "end": 96,
+                  "text": "valor",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 133,
+                  "end": 137,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 191,
+                  "end": 196,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0004",
+              "path": "/explanation",
+              "sourceSha256": "5c7d79cd3f8fa35b1a252f9594e1c3b2f75d3455df34920790053ef611fb50bc",
+              "spans": [
+                {
+                  "start": 50,
+                  "end": 55,
+                  "text": "valor",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 103,
+                  "end": 112,
+                  "text": "valor < 4",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 117,
+                  "end": 122,
+                  "text": "valor",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 161,
+                  "end": 171,
+                  "text": "valor > 10",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 237,
+                  "end": 264,
+                  "text": "(valor < 4) || (valor > 10)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 403,
+                  "end": 430,
+                  "text": "(valor < 4) && (valor > 10)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 546,
+                  "end": 575,
+                  "text": "(valor >= 4) && (valor <= 10)",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0004",
+              "path": "/options/0",
+              "sourceSha256": "c5e7012f2873c2e2c4cdbfa9fe5e3e38b88380d4ada4b57c8966c5eb55530589",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 27,
+                  "text": "(valor < 4) && (valor > 10)",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0004",
+              "path": "/options/1",
+              "sourceSha256": "12f7e1ceff2706dba0bba9b72b3d8c3a8ee939d7a4320589902dbb45e7495715",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 29,
+                  "text": "(valor >= 4) && (valor <= 10)",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0004",
+              "path": "/options/2",
+              "sourceSha256": "2cbff99bc3ed0b81d8723a1b4fdc691439bba6c291b4fe01eb2e6da7e864d438",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 27,
+                  "text": "(valor < 4) || (valor > 10)",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0000",
+              "path": "/text",
+              "sourceSha256": "9b6db2afe29bcdccc8e408bde376ba87e7ce1bc46fbb420dfc584cf8f11e0d06",
+              "spans": []
+            },
+            {
+              "block": "block_0003_0001",
+              "path": "/text",
+              "sourceSha256": "bab994ce0b8038767af8a343325436532f0bb0cd8f25cbcdd0fc399fd8e26123",
+              "spans": [
+                {
+                  "start": 278,
+                  "end": 282,
+                  "text": "main",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 305,
+                  "end": 306,
+                  "text": "1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 329,
+                  "end": 330,
+                  "text": "0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 348,
+                  "end": 361,
+                  "text": "int pase = 1;",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 396,
+                  "end": 415,
+                  "text": "int invitacion = 0;",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 448,
+                  "end": 465,
+                  "text": "int apertura = 0;",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 534,
+                  "end": 543,
+                  "text": "pase != 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 568,
+                  "end": 572,
+                  "text": "pase",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 622,
+                  "end": 626,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 642,
+                  "end": 652,
+                  "text": "tiene_pase",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 670,
+                  "end": 685,
+                  "text": "invitacion != 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 689,
+                  "end": 694,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 710,
+                  "end": 726,
+                  "text": "tiene_invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 740,
+                  "end": 753,
+                  "text": "apertura != 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 757,
+                  "end": 762,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 778,
+                  "end": 790,
+                  "text": "sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 862,
+                  "end": 866,
+                  "text": "!= 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 938,
+                  "end": 955,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1037,
+                  "end": 1046,
+                  "text": "permitido",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1288,
+                  "end": 1317,
+                  "text": "Entrada denegada\nDatos: 1 0 0",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0007",
+              "path": "/question",
+              "sourceSha256": "d1dcc6b0c3041e8e14901d06e15f4a183b8e1e0d904b8f04ec697f5a73b1f433",
+              "spans": [
+                {
+                  "start": 95,
+                  "end": 107,
+                  "text": "sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 113,
+                  "end": 118,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0007",
+              "path": "/explanation",
+              "sourceSha256": "4a6dad329480cbf984c6eea23c90a0d7892338a6285d934567bb10d53b54210a",
+              "spans": [
+                {
+                  "start": 57,
+                  "end": 87,
+                  "text": "tiene_pase || tiene_invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 91,
+                  "end": 95,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 125,
+                  "end": 137,
+                  "text": "sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 143,
+                  "end": 148,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 156,
+                  "end": 158,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 201,
+                  "end": 249,
+                  "text": "(tiene_pase || tiene_invitacion) && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 253,
+                  "end": 258,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 283,
+                  "end": 287,
+                  "text": "else",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 298,
+                  "end": 314,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0007",
+              "path": "/options/0",
+              "sourceSha256": "3bfaff4641815c2e00dd54b671fd62c72609b9dacf0196e4a73bdcf7808e4f46",
+              "spans": [
+                {
+                  "start": 13,
+                  "end": 16,
+                  "text": "dos",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0007",
+              "path": "/options/1",
+              "sourceSha256": "aa54838843c850ef59f5785821c8bef2d4f0a262e69a9aa64178529d8078e503",
+              "spans": []
+            },
+            {
+              "block": "block_0003_0007",
+              "path": "/options/2",
+              "sourceSha256": "90263a874a1acad5216fc436c683a74d6abcd086424466a79025c8256ffbbfc6",
+              "spans": [
+                {
+                  "start": 24,
+                  "end": 27,
+                  "text": "dos",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0008",
+              "path": "/text",
+              "sourceSha256": "e5985b66c62da70fdbf4799dd0b2e6dd7d94b33ebf0c945b57e3c606ed3c1450",
+              "spans": [
+                {
+                  "start": 11,
+                  "end": 27,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 195,
+                  "end": 225,
+                  "text": "tiene_pase || tiene_invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 229,
+                  "end": 234,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 391,
+                  "end": 421,
+                  "text": "tiene_pase || tiene_invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 425,
+                  "end": 429,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 432,
+                  "end": 444,
+                  "text": "sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 450,
+                  "end": 455,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0000",
+              "path": "/text",
+              "sourceSha256": "344db1195ac053d04ba1183d8c0ec3d15c9b73501063c892dc58cd46f05c10a0",
+              "spans": []
+            },
+            {
+              "block": "block_0005_0001",
+              "path": "/text",
+              "sourceSha256": "e9476f12cf204d19e67a055cfc982e9ba461193a54b1d18bc8c57ba751a4d3d1",
+              "spans": [
+                {
+                  "start": 167,
+                  "end": 168,
+                  "text": "0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 171,
+                  "end": 172,
+                  "text": "1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 214,
+                  "end": 215,
+                  "text": "1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 235,
+                  "end": 236,
+                  "text": "0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 280,
+                  "end": 281,
+                  "text": "1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 301,
+                  "end": 302,
+                  "text": "0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 349,
+                  "end": 350,
+                  "text": "1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 380,
+                  "end": 381,
+                  "text": "0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 506,
+                  "end": 523,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 606,
+                  "end": 622,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 690,
+                  "end": 695,
+                  "text": "1 0 0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 779,
+                  "end": 784,
+                  "text": "1 0 0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 802,
+                  "end": 818,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0000",
+              "path": "/text",
+              "sourceSha256": "e6a3bdbf66a21e7483c85ea9e814ed09dbc0cc97613bcf2f0076111bd46c0906",
+              "spans": []
+            },
+            {
+              "block": "block_0004_0001",
+              "path": "/question",
+              "sourceSha256": "cae50d501f49f87f96acda73f26c888e6be524356e39f36386f1fc88c43c92ac",
+              "spans": [
+                {
+                  "start": 45,
+                  "end": 54,
+                  "text": "7 + 3 * 2",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 80,
+                  "end": 88,
+                  "text": "cantidad",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 227,
+                  "end": 235,
+                  "text": "en_rango",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 291,
+                  "end": 299,
+                  "text": "cantidad",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 335,
+                  "end": 344,
+                  "text": "std::cout",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 350,
+                  "end": 358,
+                  "text": "en_rango",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0001",
+              "path": "/explanation",
+              "sourceSha256": "b041578861357bf0ebcf108f8a77ae6cd5e7d5799a44581756eafd4b9f512d15",
+              "spans": [
+                {
+                  "start": 35,
+                  "end": 40,
+                  "text": "3 * 2",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 82,
+                  "end": 90,
+                  "text": "cantidad",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 100,
+                  "end": 102,
+                  "text": "13",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 236,
+                  "end": 238,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 248,
+                  "end": 256,
+                  "text": "en_rango",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 264,
+                  "end": 268,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 289,
+                  "end": 291,
+                  "text": "13",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 310,
+                  "end": 311,
+                  "text": "1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 395,
+                  "end": 399,
+                  "text": "13 1",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0002",
+              "path": "/question",
+              "sourceSha256": "9bf05e28b08c5a97629d9672d02e203ae801fc96d194e7c1294df7bde1004744",
+              "spans": [
+                {
+                  "start": 70,
+                  "end": 74,
+                  "text": "bool",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 116,
+                  "end": 120,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 133,
+                  "end": 138,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0002",
+              "path": "/explanation",
+              "sourceSha256": "f69671b29e134ef0d751b2f4b6250eec83a00b272198223f5b15f19ce9ebed92",
+              "spans": [
+                {
+                  "start": 51,
+                  "end": 62,
+                  "text": "false/false",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 106,
+                  "end": 116,
+                  "text": "false/true",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 223,
+                  "end": 233,
+                  "text": "true/false",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 288,
+                  "end": 297,
+                  "text": "true/true",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0002",
+              "path": "/options/0",
+              "sourceSha256": "46d47ce9361f2e3e5f46f25f7af4ade5a6a84545ce80efd0590bea723ef3d2f5",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 13,
+                  "text": "cuatro",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 20,
+                  "end": 29,
+                  "text": "true/true",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0002",
+              "path": "/options/1",
+              "sourceSha256": "3446651b8baae224b0c1dc4208ba879de2220b158a000ccee9d848b183c87990",
+              "spans": [
+                {
+                  "start": 7,
+                  "end": 18,
+                  "text": "false/false",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 20,
+                  "end": 30,
+                  "text": "false/true",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 32,
+                  "end": 42,
+                  "text": "true/false",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 45,
+                  "end": 54,
+                  "text": "true/true",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0002",
+              "path": "/options/2",
+              "sourceSha256": "0eed0c4ceb061ffd4e2fe985cc7c795fdf92bd3f009efb2bbd1d00c9db960390",
+              "spans": [
+                {
+                  "start": 12,
+                  "end": 21,
+                  "text": "true/true",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 24,
+                  "end": 35,
+                  "text": "false/false",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0003",
+              "path": "/text",
+              "sourceSha256": "8fc0b275f8648d91000550c38def08847b703a78f8a20bddb9dce1a11e78fafe",
+              "spans": [
+                {
+                  "start": 777,
+                  "end": 779,
+                  "text": "14",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 881,
+                  "end": 883,
+                  "text": "15",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 943,
+                  "end": 945,
+                  "text": "18",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1009,
+                  "end": 1011,
+                  "text": "25",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1071,
+                  "end": 1073,
+                  "text": "26",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0004",
+              "path": "/text",
+              "sourceSha256": "13d6f5909717626ef7ecc097d22761c66dbe886f1b238c7edcf61a9b4b0934ab",
+              "spans": [
+                {
+                  "start": 206,
+                  "end": 254,
+                  "text": "(tiene_pase || tiene_invitacion) && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 342,
+                  "end": 390,
+                  "text": "(tiene_pase && tiene_invitacion) && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 460,
+                  "end": 477,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 510,
+                  "end": 526,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 698,
+                  "end": 715,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 786,
+                  "end": 803,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0003",
+              "path": "/text",
+              "sourceSha256": "a91383e048bd32727633ca997cbd753e86a621aa6367795478dd0317bbcde1c0",
+              "spans": []
+            },
+            {
+              "block": "block_0003_0004",
+              "path": "/text",
+              "sourceSha256": "cfed6bff90c3937cd2fd0fd09fd6dac04da29a13c61efec35ddc5f57e8995777",
+              "spans": [
+                {
+                  "start": 31,
+                  "end": 41,
+                  "text": "tiene_pase",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 47,
+                  "end": 51,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 82,
+                  "end": 114,
+                  "text": "(tiene_pase || tiene_invitacion)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 174,
+                  "end": 186,
+                  "text": "sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 192,
+                  "end": 197,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 279,
+                  "end": 327,
+                  "text": "(tiene_pase || tiene_invitacion) && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 331,
+                  "end": 336,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 366,
+                  "end": 375,
+                  "text": "permitido",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 404,
+                  "end": 418,
+                  "text": "if (permitido)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 431,
+                  "end": 435,
+                  "text": "else",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 446,
+                  "end": 462,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 509,
+                  "end": 521,
+                  "text": "Datos: 1 0 0",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0006",
+              "path": "/text",
+              "sourceSha256": "ea451bd1373a163a30e4f2393124c13adf4ca419106b32842640980fe7366874",
+              "spans": [
+                {
+                  "start": 43,
+                  "end": 89,
+                  "text": "tiene_pase || tiene_invitacion && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 109,
+                  "end": 157,
+                  "text": "tiene_pase || (tiene_invitacion && sala_abierta)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 336,
+                  "end": 353,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 462,
+                  "end": 492,
+                  "text": "tiene_pase || tiene_invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 498,
+                  "end": 546,
+                  "text": "(tiene_pase || tiene_invitacion) && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 719,
+                  "end": 735,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0004",
+              "path": "/text",
+              "sourceSha256": "7419093360efeb2e3b4aac0f4fc6bf7877b031fefd88d99e791190fcfbd86b5f",
+              "spans": []
+            },
+            {
+              "block": "block_0005_0005",
+              "path": "/text",
+              "sourceSha256": "0f2f47498669a7dfadf116258f5f8cf151ae93d89164935868713a5283b7fb9b",
+              "spans": [
+                {
+                  "start": 26,
+                  "end": 69,
+                  "text": "std::cin >> pase >> invitacion >> apertura;",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 137,
+                  "end": 142,
+                  "text": "1 0 0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 144,
+                  "end": 148,
+                  "text": "pase",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 188,
+                  "end": 198,
+                  "text": "invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 201,
+                  "end": 209,
+                  "text": "apertura",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 302,
+                  "end": 306,
+                  "text": "pase",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 317,
+                  "end": 326,
+                  "text": "pase != 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 330,
+                  "end": 334,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 363,
+                  "end": 373,
+                  "text": "tiene_pase",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 380,
+                  "end": 390,
+                  "text": "invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 402,
+                  "end": 417,
+                  "text": "invitacion != 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 421,
+                  "end": 426,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 451,
+                  "end": 467,
+                  "text": "tiene_invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 525,
+                  "end": 533,
+                  "text": "apertura",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 553,
+                  "end": 566,
+                  "text": "apertura != 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 570,
+                  "end": 575,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 578,
+                  "end": 590,
+                  "text": "sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 639,
+                  "end": 687,
+                  "text": "(tiene_pase || tiene_invitacion) && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 712,
+                  "end": 742,
+                  "text": "tiene_pase || tiene_invitacion",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 746,
+                  "end": 750,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 811,
+                  "end": 823,
+                  "text": "sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 834,
+                  "end": 839,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 866,
+                  "end": 871,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 900,
+                  "end": 909,
+                  "text": "permitido",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 923,
+                  "end": 937,
+                  "text": "if (permitido)",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 980,
+                  "end": 985,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1007,
+                  "end": 1011,
+                  "text": "else",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 1022,
+                  "end": 1038,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0008",
+              "path": "/text",
+              "sourceSha256": "b9c3d4b9512976d63d5dca5923c14532b6afde4bc428e7cc8760a7c1b7f54bd8",
+              "spans": [
+                {
+                  "start": 78,
+                  "end": 80,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 83,
+                  "end": 85,
+                  "text": "||",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0003",
+              "path": "/explanation",
+              "sourceSha256": "c77b9588553e004902318b1a76af8b8944097b891c83e115e468082a6793e217",
+              "spans": [
+                {
+                  "start": 16,
+                  "end": 28,
+                  "text": "conoce_clave",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 34,
+                  "end": 38,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 41,
+                  "end": 53,
+                  "text": "trae_tarjeta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 59,
+                  "end": 64,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 80,
+                  "end": 108,
+                  "text": "conoce_clave && trae_tarjeta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 215,
+                  "end": 220,
+                  "text": "ambos",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 228,
+                  "end": 233,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 249,
+                  "end": 277,
+                  "text": "conoce_clave || trae_tarjeta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 363,
+                  "end": 369,
+                  "text": "alguno",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 377,
+                  "end": 381,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 425,
+                  "end": 430,
+                  "text": "ambos",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 458,
+                  "end": 464,
+                  "text": "alguno",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 488,
+                  "end": 491,
+                  "text": "0 1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 527,
+                  "end": 530,
+                  "text": "and",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 543,
+                  "end": 545,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 548,
+                  "end": 550,
+                  "text": "or",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 563,
+                  "end": 565,
+                  "text": "||",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0007",
+              "path": "/question",
+              "sourceSha256": "0a35bb54ae5525084e27a15d513f67fee488f3e2740b4125183b5d8c91dcde1f",
+              "spans": [
+                {
+                  "start": 137,
+                  "end": 163,
+                  "text": "tiene_pase && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 207,
+                  "end": 224,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 250,
+                  "end": 266,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 625,
+                  "end": 626,
+                  "text": "1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 644,
+                  "end": 645,
+                  "text": "0",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0007",
+              "path": "/explanation",
+              "sourceSha256": "1d42c04cbb8540ad1804dbe3cfd1acdb9b2bac6b1413a421e1bbbf5638a187ed",
+              "spans": [
+                {
+                  "start": 4,
+                  "end": 9,
+                  "text": "0 1 1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 160,
+                  "end": 177,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 206,
+                  "end": 216,
+                  "text": "tiene_pase",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 222,
+                  "end": 227,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 242,
+                  "end": 268,
+                  "text": "tiene_pase && sala_abierta",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 272,
+                  "end": 277,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 300,
+                  "end": 316,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 352,
+                  "end": 357,
+                  "text": "1 0 1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 446,
+                  "end": 463,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 525,
+                  "end": 542,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 601,
+                  "end": 606,
+                  "text": "1 1 1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 695,
+                  "end": 712,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 753,
+                  "end": 770,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0007",
+              "path": "/options/0",
+              "sourceSha256": "ecfdc94c0f83722e8879e81f69560ab43a59d07cd3cb8f6471833c94a68356e0",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 5,
+                  "text": "1 0 1",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0007",
+              "path": "/options/1",
+              "sourceSha256": "3497a8d1a34483c59920257d477a21cd2e5bbfc03786627741c4a939421d0741",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 5,
+                  "text": "0 1 1",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0007",
+              "path": "/options/2",
+              "sourceSha256": "c413f845fbe90b262337e1c7f973d9afd3b4816dd7cdb77c3e6c4abce0891a62",
+              "spans": [
+                {
+                  "start": 0,
+                  "end": 5,
+                  "text": "1 1 1",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0003",
+              "path": "/text",
+              "sourceSha256": "de9186263d338ed715514fca8f477ab59b425f1aafa91a716d2e4d9b96064daa",
+              "spans": [
+                {
+                  "start": 298,
+                  "end": 299,
+                  "text": "1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 317,
+                  "end": 318,
+                  "text": "0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 520,
+                  "end": 525,
+                  "text": "0 0 0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 543,
+                  "end": 559,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 690,
+                  "end": 695,
+                  "text": "0 0 1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 713,
+                  "end": 729,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 873,
+                  "end": 878,
+                  "text": "0 1 0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 896,
+                  "end": 912,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1018,
+                  "end": 1023,
+                  "text": "0 1 1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1041,
+                  "end": 1058,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1163,
+                  "end": 1168,
+                  "text": "1 0 1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1186,
+                  "end": 1203,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1341,
+                  "end": 1346,
+                  "text": "1 1 0",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1364,
+                  "end": 1380,
+                  "text": "Entrada denegada",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1507,
+                  "end": 1512,
+                  "text": "1 1 1",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 1530,
+                  "end": 1547,
+                  "text": "Entrada permitida",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "u3l5_invertir_un_aviso",
+              "path": "/question",
+              "sourceSha256": "d073a84b2466537f8ab2a6abfb5e90047e7bd2c1af0a5c9faa76a0b3d9891a34",
+              "spans": [
+                {
+                  "start": 12,
+                  "end": 19,
+                  "text": "apagado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 68,
+                  "end": 77,
+                  "text": "encendido",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 133,
+                  "end": 142,
+                  "text": "encendido",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 154,
+                  "end": 159,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 191,
+                  "end": 195,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 253,
+                  "end": 260,
+                  "text": "apagado",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "u3l5_invertir_un_aviso",
+              "path": "/explanation",
+              "sourceSha256": "cc708812375f6c1df06e0c19ccad7fd1c26b5ecb68c7c1afe0dace5efc88426f",
+              "spans": [
+                {
+                  "start": 16,
+                  "end": 23,
+                  "text": "apagado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 29,
+                  "end": 34,
+                  "text": "false",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 72,
+                  "end": 73,
+                  "text": "!",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 102,
+                  "end": 110,
+                  "text": "!apagado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 114,
+                  "end": 118,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 139,
+                  "end": 143,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 147,
+                  "end": 156,
+                  "text": "encendido",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 167,
+                  "end": 168,
+                  "text": "1",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 204,
+                  "end": 215,
+                  "text": "not apagado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 273,
+                  "end": 276,
+                  "text": "not",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 288,
+                  "end": 295,
+                  "text": "apagado",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0004",
+              "path": "/reviewFeedback",
+              "sourceSha256": "4c0d79ee0e1bab6187a9aeaca56a046f8e68e9f9f2c3eb2cabd24a4b5f511f69",
+              "spans": [
+                {
+                  "start": 3,
+                  "end": 11,
+                  "text": "contador",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 134,
+                  "end": 140,
+                  "text": "valido",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0005",
+              "path": "/reviewFeedback/0",
+              "sourceSha256": "9474ad8219ac90b8771771c55ae1170438847904e9dfe3579e268e3723bbdeb7",
+              "spans": [
+                {
+                  "start": 17,
+                  "end": 23,
+                  "text": "A && B",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0005",
+              "path": "/reviewFeedback/1",
+              "sourceSha256": "a86e805a9322b5ede99d541c8391bf1cdc2a9ea53d386476d457005d2c08827d",
+              "spans": [
+                {
+                  "start": 94,
+                  "end": 95,
+                  "text": "A",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0000_0005",
+              "path": "/reviewFeedback/2",
+              "sourceSha256": "d35b088db5cf3d8ac63f2bba7630f2febceb6fd183cbf6fd9a086e4018b8faf4",
+              "spans": [
+                {
+                  "start": 43,
+                  "end": 47,
+                  "text": "bool",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 62,
+                  "end": 68,
+                  "text": "A && B",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0003",
+              "path": "/reviewFeedback",
+              "sourceSha256": "001f1c069d70526551d004889e8e3b80ebb5ca6364db8219cea9ef7067efcf72",
+              "spans": []
+            },
+            {
+              "block": "block_0001_0005",
+              "path": "/reviewFeedback/0",
+              "sourceSha256": "d886e510ac135fb224ba8ae72fd0f34e5fd97faf54eceac8e9ff5a3309e88cff",
+              "spans": []
+            },
+            {
+              "block": "block_0001_0005",
+              "path": "/reviewFeedback/1",
+              "sourceSha256": "01f34e58ea01d36e755fef30edf247cb25341f83d2877e53b4c6a5a57fcd289c",
+              "spans": [
+                {
+                  "start": 10,
+                  "end": 16,
+                  "text": "A || B",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0001_0005",
+              "path": "/reviewFeedback/2",
+              "sourceSha256": "edd0227eec1e71d3175fb60d5ee31ad5e3444ccab2b7e56341046a8c6762fd7e",
+              "spans": [
+                {
+                  "start": 79,
+                  "end": 83,
+                  "text": "bool",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "u3l5_invertir_un_aviso",
+              "path": "/reviewFeedback",
+              "sourceSha256": "dc42cc613d83fd3eeb97377f4a9813e6e546d416e7f883ac7f8c4cae86a47dc7",
+              "spans": [
+                {
+                  "start": 38,
+                  "end": 45,
+                  "text": "apagado",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 51,
+                  "end": 55,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 77,
+                  "end": 86,
+                  "text": "encendido",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0003",
+              "path": "/reviewFeedback",
+              "sourceSha256": "bb8db98df6275df3b05fb9215a19c7556407ce74748c8300e0188cf6985d4ab2",
+              "spans": [
+                {
+                  "start": 41,
+                  "end": 43,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0004",
+              "path": "/reviewFeedback/0",
+              "sourceSha256": "8bfb8ec71faf9bee622bc119b34bb3102eac4d38eb7b23541f647d67c9fe700a",
+              "spans": [
+                {
+                  "start": 70,
+                  "end": 72,
+                  "text": "&&",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0004",
+              "path": "/reviewFeedback/1",
+              "sourceSha256": "8317d1fa161446ade962b8d70b6c897849f28b47331d6bf3ee8f6f7f35f0afbb",
+              "spans": [
+                {
+                  "start": 39,
+                  "end": 44,
+                  "text": "valor",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0002_0004",
+              "path": "/reviewFeedback/2",
+              "sourceSha256": "17fdfb5059bd7d38bec3d67d9692bd8d62631ae76799fc7cb0f6a42114fc5f10",
+              "spans": []
+            },
+            {
+              "block": "block_0003_0007",
+              "path": "/reviewFeedback/0",
+              "sourceSha256": "cc7876e0529eb39939bc832c9f5bc79ca41ef49b26ed01e32b1b7b6957ffd882",
+              "spans": [
+                {
+                  "start": 3,
+                  "end": 5,
+                  "text": "if",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 11,
+                  "end": 15,
+                  "text": "else",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0003_0007",
+              "path": "/reviewFeedback/1",
+              "sourceSha256": "4667c8f256e1e1d7e5f258745a3ec2aa9995ee977bd1b34481e981d9fd670b50",
+              "spans": []
+            },
+            {
+              "block": "block_0003_0007",
+              "path": "/reviewFeedback/2",
+              "sourceSha256": "c3f189fdf3d0a3c025994d02853037e71a8f4ed32f07af344b223dde14d761dd",
+              "spans": []
+            },
+            {
+              "block": "block_0004_0001",
+              "path": "/reviewFeedback",
+              "sourceSha256": "543e9f33ad94a544ae73d389afd8efa42fb8703067699b16990d6b1d490b30e3",
+              "spans": [
+                {
+                  "start": 3,
+                  "end": 12,
+                  "text": "7 + 3 * 2",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 253,
+                  "end": 262,
+                  "text": "std::cout",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0002",
+              "path": "/reviewFeedback/0",
+              "sourceSha256": "44c3c1ccd57cd776d93b54f32fb53720ae7fd954705510673c3552b04ef1e7a4",
+              "spans": [
+                {
+                  "start": 4,
+                  "end": 13,
+                  "text": "true/true",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0004_0002",
+              "path": "/reviewFeedback/1",
+              "sourceSha256": "3d05beeee6f6c68fd6f53f9f39989d15827ff9e8645154e577bed95053edc6ee",
+              "spans": []
+            },
+            {
+              "block": "block_0004_0002",
+              "path": "/reviewFeedback/2",
+              "sourceSha256": "2aad718a45e8e37217cf46609f755a31718630efe2b6381f6d872f894ca4b844",
+              "spans": [
+                {
+                  "start": 4,
+                  "end": 13,
+                  "text": "true/true",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 59,
+                  "end": 70,
+                  "text": "false/false",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0007",
+              "path": "/reviewFeedback/0",
+              "sourceSha256": "e1d8cc55b91489b89ce26a997dade5ecdcdade03f1e4b6d186d210a5cfdb2b48",
+              "spans": [
+                {
+                  "start": 4,
+                  "end": 9,
+                  "text": "1 0 1",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0007",
+              "path": "/reviewFeedback/1",
+              "sourceSha256": "2ca29dc07b56eb49f55e53704f70d8ca39d0e33668c850dd9faa118d9b0c179e",
+              "spans": []
+            },
+            {
+              "block": "block_0005_0007",
+              "path": "/reviewFeedback/2",
+              "sourceSha256": "e84ce3716a82035ae8f40830b4e5e37e7c7fed23035774ceb02e841d77f26bc7",
+              "spans": [
+                {
+                  "start": 4,
+                  "end": 9,
+                  "text": "1 1 1",
+                  "role": "data",
+                  "reading": "natural"
+                }
+              ]
+            }
+          ],
+          "rootFields": [
+            {
+              "path": "/title",
+              "sourceSha256": "72f7d05589e93a9a5dd12c7bc5293c52f39eee1e2ee19481bcc4d9e330a24afc",
+              "spans": []
+            }
+          ]
+        },
+        "editorialPrefix": {
+          "count": 77,
+          "sha256": "21c3f9701758574df5bd6d091357ccc0e6f3b36735fd041dab6075a348485f85"
+        }
       }
     ]
   },

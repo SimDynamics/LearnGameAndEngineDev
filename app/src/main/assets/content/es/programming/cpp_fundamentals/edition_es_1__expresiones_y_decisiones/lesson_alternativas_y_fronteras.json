@@ -1323,11 +1323,11 @@
         },
         {
           "type": "multiple_choice",
-          "question": "El taller admite pedidos de hasta cuatro elementos. El programa A comprueba cantidad <= 4. El programa B comprueba cantidad < 4. En ambos programas, el bloque del if escribe Permitido y el del else escribe Excede el limite.\n\nSe proponen tres predicciones. En cada una, los dos programas reciben el mismo pedido.\n\nPedido de 5 elementos. A escribiría Excede el limite. B escribiría Permitido.\n\nPedido de 4 elementos. A escribiría Permitido. B escribiría Excede el limite.\n\nPedido de 3 elementos. A escribiría Permitido. B escribiría Excede el limite.\n\n¿Para qué pedido son correctas las dos salidas previstas y dan mensajes distintos los programas A y B? Selecciona esa cantidad. Cada botón indica la cantidad del pedido y el resultado que exige el taller.",
+          "question": "El taller admite pedidos de hasta cuatro elementos. El programa A comprueba cantidad <= 4. El programa B comprueba cantidad < 4. En ambos programas, el bloque del if escribe Permitido y el del else escribe Excede el limite.\n\nCada opción propone un pedido y predice qué escribirá cada programa si ambos reciben esa cantidad. ¿Qué opción identifica el pedido que permite distinguir las dos condiciones y predice correctamente ambas salidas?",
           "options": [
-            "Cantidad 5, que debe producir el rechazo.",
-            "Cantidad 4, que debe producir Permitido.",
-            "Cantidad 3, que debe producir Permitido."
+            "Pedido de 5 elementos. A escribe Excede el limite. B escribe Permitido.",
+            "Pedido de 4 elementos. A escribe Permitido. B escribe Excede el limite.",
+            "Pedido de 3 elementos. A escribe Permitido. B escribe Excede el limite."
           ],
           "correctIndex": 1,
           "explanation": "Con cuatro elementos, A evalúa 4 <= 4. La igualdad cumple la condición, así que A escribe Permitido. B evalúa 4 < 4. Cuatro no es menor que cuatro, así que B escribe Excede el limite. Ese pedido permite distinguir las dos versiones.\n\nCon cinco elementos, las comparaciones 5 <= 4 y 5 < 4 son falsas. Tanto A como B escriben Excede el limite.\n\nCon tres elementos, las comparaciones 3 <= 4 y 3 < 4 son verdaderas. Tanto A como B escriben Permitido."
@@ -3269,7 +3269,7 @@
       {
         "block": "block_0004_0002",
         "path": "/question",
-        "sourceSha256": "6c124e5884c5d0a40539808c7210c3ff5c9e281223e3ec21e27220feda94bff8",
+        "sourceSha256": "b35780f2a9efc6cd2414ee1671a5e23e40cbfbb3e9cb8bdc8dfb498f5d171e6a",
         "spans": [
           {
             "start": 76,
@@ -3309,69 +3309,6 @@
           {
             "start": 206,
             "end": 222,
-            "text": "Excede el limite",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 323,
-            "end": 324,
-            "text": "5",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 349,
-            "end": 365,
-            "text": "Excede el limite",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 380,
-            "end": 389,
-            "text": "Permitido",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 402,
-            "end": 403,
-            "text": "4",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 428,
-            "end": 437,
-            "text": "Permitido",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 452,
-            "end": 468,
-            "text": "Excede el limite",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 481,
-            "end": 482,
-            "text": "3",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 507,
-            "end": 516,
-            "text": "Permitido",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 531,
-            "end": 547,
             "text": "Excede el limite",
             "role": "output",
             "reading": "natural"
@@ -3458,32 +3395,25 @@
       {
         "block": "block_0004_0002",
         "path": "/options/0",
-        "sourceSha256": "99301107f66fbc1e0020fcf85c1c9054efee5ae94b99fa3d24265e81bd55e8cd",
+        "sourceSha256": "3925774f2f7d0a6a9128e1be5c5142d9014e869b850be15c7b9068f3e1529a78",
         "spans": [
           {
-            "start": 9,
-            "end": 10,
+            "start": 10,
+            "end": 11,
             "text": "5",
-            "role": "data",
-            "reading": "natural"
-          }
-        ]
-      },
-      {
-        "block": "block_0004_0002",
-        "path": "/options/1",
-        "sourceSha256": "4e7080742a88408457613d61bf652acc637e55f66623baf7ef5ae22499a2170c",
-        "spans": [
-          {
-            "start": 9,
-            "end": 10,
-            "text": "4",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 30,
-            "end": 39,
+            "start": 33,
+            "end": 49,
+            "text": "Excede el limite",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 61,
+            "end": 70,
             "text": "Permitido",
             "role": "output",
             "reading": "natural"
@@ -3492,20 +3422,55 @@
       },
       {
         "block": "block_0004_0002",
-        "path": "/options/2",
-        "sourceSha256": "301516a023b42b31cea0f9bcbae37a9f492ed765b59640fd22218fa44325fb4e",
+        "path": "/options/1",
+        "sourceSha256": "b7a43d4af4f496934ffb87d46b6cb3bc457fdbd99f4052ac1a2819416dfe2959",
         "spans": [
           {
-            "start": 9,
-            "end": 10,
+            "start": 10,
+            "end": 11,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 33,
+            "end": 42,
+            "text": "Permitido",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 54,
+            "end": 70,
+            "text": "Excede el limite",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0004_0002",
+        "path": "/options/2",
+        "sourceSha256": "e0cfa1125f0e7c116b6104caf852b6b948de4ebecd25b39c56ca88b6932f5696",
+        "spans": [
+          {
+            "start": 10,
+            "end": 11,
             "text": "3",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 30,
-            "end": 39,
+            "start": 33,
+            "end": 42,
             "text": "Permitido",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 54,
+            "end": 70,
+            "text": "Excede el limite",
             "role": "output",
             "reading": "natural"
           }
@@ -14507,6 +14472,26 @@
         "id": "block_0004_0002",
         "beforeSha256": "f5bc95288adcb6572a18530dd1fcb7b46b2857d92bcdc9629b88bd379f179cfe",
         "afterSha256": "e31aabf568371a453d6cc5ebf38679efcb08153eefe90933e02c09e9ae1d1fca"
+      },
+      {
+        "id": "block_0004_0002",
+        "beforeSha256": "e31aabf568371a453d6cc5ebf38679efcb08153eefe90933e02c09e9ae1d1fca",
+        "afterSha256": "7653377d0a8b2d2b78a128485a1f8b7d971038764c09c56a62d9d7ceac71fc79"
+      },
+      {
+        "id": "block_0004_0002",
+        "beforeSha256": "7653377d0a8b2d2b78a128485a1f8b7d971038764c09c56a62d9d7ceac71fc79",
+        "afterSha256": "56ba558584dddde7b540934d9cf282951debc4cc7ad37f904f0b5beb90db6a9b"
+      },
+      {
+        "id": "block_0004_0002",
+        "beforeSha256": "56ba558584dddde7b540934d9cf282951debc4cc7ad37f904f0b5beb90db6a9b",
+        "afterSha256": "49e4339d917ba8472d958887fc4dda09bea55cae1fc0c000d8731cc374f1b29e"
+      },
+      {
+        "id": "block_0004_0002",
+        "beforeSha256": "49e4339d917ba8472d958887fc4dda09bea55cae1fc0c000d8731cc374f1b29e",
+        "afterSha256": "3b2983a5df598ddac7e4881b98d523f68be8816a0c83fed2a7237ca8decb504d"
       }
     ],
     "retired": [
@@ -28971,6 +28956,201 @@
           ]
         },
         "semanticRootBefore": true
+      },
+      {
+        "id": "block_0004_0002",
+        "block": {
+          "type": "multiple_choice",
+          "question": "El taller admite pedidos de hasta cuatro elementos. El programa A comprueba cantidad <= 4. El programa B comprueba cantidad < 4. En ambos programas, el bloque del if escribe Permitido y el del else escribe Excede el limite.\n\nCada opción propone un pedido y predice qué escribirá cada programa si ambos reciben esa cantidad. ¿Qué opción identifica el pedido que permite distinguir las dos condiciones y predice correctamente ambas salidas?",
+          "options": [
+            "Cantidad 5, que debe producir el rechazo.",
+            "Cantidad 4, que debe producir Permitido.",
+            "Cantidad 3, que debe producir Permitido."
+          ],
+          "correctIndex": 1,
+          "explanation": "Con cuatro elementos, A evalúa 4 <= 4. La igualdad cumple la condición, así que A escribe Permitido. B evalúa 4 < 4. Cuatro no es menor que cuatro, así que B escribe Excede el limite. Ese pedido permite distinguir las dos versiones.\n\nCon cinco elementos, las comparaciones 5 <= 4 y 5 < 4 son falsas. Tanto A como B escriben Excede el limite.\n\nCon tres elementos, las comparaciones 3 <= 4 y 3 < 4 son verdaderas. Tanto A como B escriben Permitido."
+        },
+        "optionIndex": 0,
+        "replacement": "Pedido de 5 elementos. A escribe Excede el limite. B escribe Permitido.",
+        "semanticBefore": {
+          "block": "block_0004_0002",
+          "path": "/options/0",
+          "sourceSha256": "99301107f66fbc1e0020fcf85c1c9054efee5ae94b99fa3d24265e81bd55e8cd",
+          "spans": [
+            {
+              "start": 9,
+              "end": 10,
+              "text": "5",
+              "role": "data",
+              "reading": "natural"
+            }
+          ]
+        },
+        "semanticAfter": {
+          "block": "block_0004_0002",
+          "path": "/options/0",
+          "sourceSha256": "3925774f2f7d0a6a9128e1be5c5142d9014e869b850be15c7b9068f3e1529a78",
+          "spans": [
+            {
+              "start": 10,
+              "end": 11,
+              "text": "5",
+              "role": "data",
+              "reading": "natural"
+            },
+            {
+              "start": 33,
+              "end": 49,
+              "text": "Excede el limite",
+              "role": "output",
+              "reading": "natural"
+            },
+            {
+              "start": 61,
+              "end": 70,
+              "text": "Permitido",
+              "role": "output",
+              "reading": "natural"
+            }
+          ]
+        },
+        "semanticRootBefore": true
+      },
+      {
+        "id": "block_0004_0002",
+        "block": {
+          "type": "multiple_choice",
+          "question": "El taller admite pedidos de hasta cuatro elementos. El programa A comprueba cantidad <= 4. El programa B comprueba cantidad < 4. En ambos programas, el bloque del if escribe Permitido y el del else escribe Excede el limite.\n\nCada opción propone un pedido y predice qué escribirá cada programa si ambos reciben esa cantidad. ¿Qué opción identifica el pedido que permite distinguir las dos condiciones y predice correctamente ambas salidas?",
+          "options": [
+            "Pedido de 5 elementos. A escribe Excede el limite. B escribe Permitido.",
+            "Cantidad 4, que debe producir Permitido.",
+            "Cantidad 3, que debe producir Permitido."
+          ],
+          "correctIndex": 1,
+          "explanation": "Con cuatro elementos, A evalúa 4 <= 4. La igualdad cumple la condición, así que A escribe Permitido. B evalúa 4 < 4. Cuatro no es menor que cuatro, así que B escribe Excede el limite. Ese pedido permite distinguir las dos versiones.\n\nCon cinco elementos, las comparaciones 5 <= 4 y 5 < 4 son falsas. Tanto A como B escriben Excede el limite.\n\nCon tres elementos, las comparaciones 3 <= 4 y 3 < 4 son verdaderas. Tanto A como B escriben Permitido."
+        },
+        "optionIndex": 1,
+        "replacement": "Pedido de 4 elementos. A escribe Permitido. B escribe Excede el limite.",
+        "semanticBefore": {
+          "block": "block_0004_0002",
+          "path": "/options/1",
+          "sourceSha256": "4e7080742a88408457613d61bf652acc637e55f66623baf7ef5ae22499a2170c",
+          "spans": [
+            {
+              "start": 9,
+              "end": 10,
+              "text": "4",
+              "role": "data",
+              "reading": "natural"
+            },
+            {
+              "start": 30,
+              "end": 39,
+              "text": "Permitido",
+              "role": "output",
+              "reading": "natural"
+            }
+          ]
+        },
+        "semanticAfter": {
+          "block": "block_0004_0002",
+          "path": "/options/1",
+          "sourceSha256": "b7a43d4af4f496934ffb87d46b6cb3bc457fdbd99f4052ac1a2819416dfe2959",
+          "spans": [
+            {
+              "start": 10,
+              "end": 11,
+              "text": "4",
+              "role": "data",
+              "reading": "natural"
+            },
+            {
+              "start": 33,
+              "end": 42,
+              "text": "Permitido",
+              "role": "output",
+              "reading": "natural"
+            },
+            {
+              "start": 54,
+              "end": 70,
+              "text": "Excede el limite",
+              "role": "output",
+              "reading": "natural"
+            }
+          ]
+        },
+        "semanticRootBefore": true,
+        "editorialIndex": 321,
+        "historySha256": "538f0bd1be9ed4e89a639ef4afdf4750c3c6e196a7c99156351e41d026cde40c"
+      },
+      {
+        "id": "block_0004_0002",
+        "block": {
+          "type": "multiple_choice",
+          "question": "El taller admite pedidos de hasta cuatro elementos. El programa A comprueba cantidad <= 4. El programa B comprueba cantidad < 4. En ambos programas, el bloque del if escribe Permitido y el del else escribe Excede el limite.\n\nCada opción propone un pedido y predice qué escribirá cada programa si ambos reciben esa cantidad. ¿Qué opción identifica el pedido que permite distinguir las dos condiciones y predice correctamente ambas salidas?",
+          "options": [
+            "Pedido de 5 elementos. A escribe Excede el limite. B escribe Permitido.",
+            "Pedido de 4 elementos. A escribe Permitido. B escribe Excede el limite.",
+            "Cantidad 3, que debe producir Permitido."
+          ],
+          "correctIndex": 1,
+          "explanation": "Con cuatro elementos, A evalúa 4 <= 4. La igualdad cumple la condición, así que A escribe Permitido. B evalúa 4 < 4. Cuatro no es menor que cuatro, así que B escribe Excede el limite. Ese pedido permite distinguir las dos versiones.\n\nCon cinco elementos, las comparaciones 5 <= 4 y 5 < 4 son falsas. Tanto A como B escriben Excede el limite.\n\nCon tres elementos, las comparaciones 3 <= 4 y 3 < 4 son verdaderas. Tanto A como B escriben Permitido."
+        },
+        "optionIndex": 2,
+        "replacement": "Pedido de 3 elementos. A escribe Permitido. B escribe Excede el limite.",
+        "semanticBefore": {
+          "block": "block_0004_0002",
+          "path": "/options/2",
+          "sourceSha256": "301516a023b42b31cea0f9bcbae37a9f492ed765b59640fd22218fa44325fb4e",
+          "spans": [
+            {
+              "start": 9,
+              "end": 10,
+              "text": "3",
+              "role": "data",
+              "reading": "natural"
+            },
+            {
+              "start": 30,
+              "end": 39,
+              "text": "Permitido",
+              "role": "output",
+              "reading": "natural"
+            }
+          ]
+        },
+        "semanticAfter": {
+          "block": "block_0004_0002",
+          "path": "/options/2",
+          "sourceSha256": "e0cfa1125f0e7c116b6104caf852b6b948de4ebecd25b39c56ca88b6932f5696",
+          "spans": [
+            {
+              "start": 10,
+              "end": 11,
+              "text": "3",
+              "role": "data",
+              "reading": "natural"
+            },
+            {
+              "start": 33,
+              "end": 42,
+              "text": "Permitido",
+              "role": "output",
+              "reading": "natural"
+            },
+            {
+              "start": 54,
+              "end": 70,
+              "text": "Excede el limite",
+              "role": "output",
+              "reading": "natural"
+            }
+          ]
+        },
+        "semanticRootBefore": true,
+        "editorialIndex": 322,
+        "historySha256": "d07cc559fedd0792d99997134686f34c91e09f5391042b44cff1376b8440df35"
       }
     ]
   },

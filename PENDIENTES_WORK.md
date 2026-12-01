@@ -6,9 +6,7 @@ Prioridad vigente del usuario: rehacer Programación 1 desde U1L1 para su entreg
 
 Avance real: Programación 1 ya contiene U12L27–L36 y referencias L37; su único proyecto es E:\Projects\LGAEDProjects\01_programar_desde_cero_con_cpp, repositorio del mismo nombre. Conservar código, historial y capturas de InspectionLog. Programación 2 tiene desarrollados los contenidos y prácticas prioritarios de U1–U4L7 y sus referencias; el registro único conserva las integraciones técnicas pendientes. La revisión curricular de U4L3 incluye la evidencia real de la preparación de CMake en Windows, con el estado de los componentes y la prueba mínima del entorno. Los avances posteriores permanecen guardados mientras se rehace Programación 1. No rehacer el proyecto 1.
 
-Punto de estudio confirmado por el estudiante: Programación 1, unidad 3, lección 5, «Combinar condiciones con lógica». Work continúa la revisión curricular desde U3L5, lección por lección. En cada lección incorpora los pendientes que le correspondan y realiza una segunda lectura de la versión final antes de entregarla.
-
-U3L5 ya tuvo su segunda lectura completa. El siguiente punto de revisión es U3L6, «Validez de datos y cortocircuito». Los pendientes curriculares se incorporan al revisar las lecciones indicadas en este archivo.
+La revisión curricular de Programación 1 llegó a U3L6, «Validez de datos y cortocircuito», con la segunda lectura de sus siete páginas terminada. La siguiente lección por revisar es U3L7, «Decisiones compuestas y casos de prueba». Incorporar los pendientes de cada lección cuando le corresponda en la revisión.
 
 La edición española local contiene 28 lecciones ya preparadas hasta U4L5. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 
