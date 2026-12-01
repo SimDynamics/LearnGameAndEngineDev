@@ -62,7 +62,7 @@ std::optional<std::size_t> legacy_page_frontier(const StateData& data,const curr
 PageReachability page_reachability(const StateData& data,const curriculum::Lesson& lesson){
     require(!lesson.pages.empty(),"Una lección vacía no tiene páginas alcanzadas.");
     PageReachability result{std::vector<bool>(lesson.pages.size(),false),0,
-        std::vector<bool>(lesson.pages.size(),false)};
+        std::vector<bool>(lesson.pages.size(),false),0};
     if(!lesson.state_layout.version){
         if(const auto last=legacy_page_frontier(data,lesson))
             for(std::size_t page=0;page<=*last;++page)result.visited[page]=result.reached[page]=true;
@@ -74,15 +74,16 @@ PageReachability page_reachability(const StateData& data,const curriculum::Lesso
             result.reached[page]=result.visited[page]&&std::ranges::all_of(record.blocks,[&](const auto& id){return blocks.contains(id);});}
     }
     while(result.first_unreached<result.reached.size()&&result.reached[result.first_unreached])++result.first_unreached;
+    while(result.first_unvisited<result.visited.size()&&result.visited[result.first_unvisited])++result.first_unvisited;
     return result;
 }
 bool can_reach_page(const StateData& data,const curriculum::Lesson& lesson,std::size_t page){
     if(page>=lesson.pages.size())return false;
-    const auto reach=page_reachability(data,lesson);return reach.visited[page]||page==reach.first_unreached;
+    const auto reach=page_reachability(data,lesson);return reach.visited[page]||page==reach.first_unvisited;
 }
 std::size_t clamp_reachable_page(const StateData& data,const curriculum::Lesson& lesson,std::size_t requested){
     const auto reach=page_reachability(data,lesson);requested=std::min(requested,reach.reached.size()-1);
-    return reach.visited[requested]?requested:std::min(requested,reach.first_unreached);
+    return reach.visited[requested]?requested:std::min(requested,reach.first_unvisited);
 }
 bool all_pages_reached(const StateData& data,const curriculum::Lesson& lesson){
     const auto reach=page_reachability(data,lesson);return reach.first_unreached==reach.reached.size();

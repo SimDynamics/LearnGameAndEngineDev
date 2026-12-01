@@ -28,6 +28,8 @@ using namespace lgaed::curriculum;
 using namespace lgaed::presentation;
 constexpr std::string_view added_second="qa_added_paragraph_page_2";
 constexpr std::string_view added_fifth="qa_added_paragraph_page_5";
+constexpr std::string_view added_headings[]{
+    "qa_added_heading_page_2_start", "qa_added_heading_page_2_middle", "qa_added_heading_page_3_start"};
 
 void require(bool condition,std::string_view message) {
     if(!condition)throw std::runtime_error(std::string(message));
@@ -62,7 +64,8 @@ bool covered(const state::StateData& data,const Lesson& lesson,std::string_view 
     const auto ids=coverage(data,lesson,"blocks");
     return std::ranges::find(ids,id)!=ids.end();
 }
-void preserve_history(const state::StateData& before,const state::StateData& after,const Lesson& lesson) {
+void preserve_history(const state::StateData& before,const state::StateData& after,const Lesson& lesson,
+        bool allow_new_arrivals=false) {
     const auto base="lesson_"+lesson.id;
     for(const auto& [domain,entries]:before.preferences)for(const auto& [key,value]:entries) {
         // Only page/coverage bookkeeping and the appended addition registry
@@ -70,9 +73,15 @@ void preserve_history(const state::StateData& before,const state::StateData& aft
         // (including the real compiler's independent proofs) stays byte exact.
         if(domain=="native_windows"&&key.starts_with("scroll/"+lesson.id+"/"))continue;
         if(domain=="learning_progress"&&(key==base+"_page"||key==base+"_completed"||
-                key==base+"_read_blocks_v2_es"||key==base+"_state_additions_v2_es"))continue;
+                key==base+"_read_blocks_v2_es"||key==base+"_state_additions_v2_es"||
+                (allow_new_arrivals&&key==base+"_read_pages_v2_es")))continue;
         const auto current=state::find(after,domain,key);
         require(current&&*current==value,"Navigation rewrote historical responses, attempts, drafts or preferences: "+domain+"/"+key);
+    }
+    if(allow_new_arrivals) {
+        const auto old_pages=coverage(before,lesson,"pages"),new_pages=coverage(after,lesson,"pages");
+        for(const auto& id:old_pages)require(std::ranges::find(new_pages,id)!=new_pages.end(),
+            "Advancing after headings discarded a historical page arrival");
     }
     const auto old_blocks=coverage(before,lesson,"blocks"),new_blocks=coverage(after,lesson,"blocks");
     for(const auto& id:old_blocks)require(std::ranges::find(new_blocks,id)!=new_blocks.end(),
@@ -199,7 +208,10 @@ bool ordinary(BlockType type) {
     return type==BlockType::multiple_choice||type==BlockType::output_prediction||
         type==BlockType::fill_code||type==BlockType::inline_fill_code;
 }
-void traverse_new_profile(HiddenView& reader) {
+struct HistoricalPrefix {
+    state::StateData ready, pending_choice;
+};
+void traverse_new_profile(HiddenView& reader,HistoricalPrefix* prefix=nullptr) {
     reader.seed();reader.open();
     require(reader.lesson.pages.size()==6&&reader.page()==0,"A fresh profile did not start at page one");
     std::size_t ordinary_count=0,compiler_count=0;
@@ -212,10 +224,17 @@ void traverse_new_profile(HiddenView& reader) {
             require(!lesson_page_state(reader.view).can_next&&
                     !navigate_lesson_view(reader.view,page+1)&&reader.page()==page,
                 "An unanswered ordinary/compiler puzzle stopped gating the next page");
+            if(prefix&&page==3&&block.stable_id=="block_0003_0007") {
+                require(block.type==BlockType::multiple_choice,"The partial-prefix gate lost its real choice");
+                prefix->pending_choice=reader.saved();
+                const auto response=state::get_response(prefix->pending_choice,reader.lesson,block);
+                require(!response||!response->correct,"The negative prefix already solved its required choice");
+            }
             if(block.type==BlockType::cpp_compiler) {reader.solve_compiler(index);++compiler_count;}
             else {reader.solve_ordinary(index,block.type==BlockType::multiple_choice&&page==0);++ordinary_count;}
         }
         require(lesson_page_state(reader.view).can_next,"A fully solved page did not admit its successor");
+        if(prefix&&page==3)prefix->ready=reader.saved();
         const auto options=lesson_options_snapshot(reader.view);
         for(const auto available:options.available_pages)
             require(available<=page+1,"A fresh profile skipped unvisited theory after solving a puzzle");
@@ -274,6 +293,130 @@ void verify_revised_reader(HiddenView& reader,const state::StateData& historical
     reader.reopen();require(reader.page()==5,"Reopening after review lost the final bookmark");
 }
 
+void headings_pending(const state::StateData& data,const Lesson& lesson) {
+    for(const auto identity:added_headings) {
+        const auto position=stable_block_position(lesson,identity);
+        require(position&&lesson.pages[position->page].blocks[position->block].type==BlockType::heading,
+            "The three QA additions are not original new heading blocks");
+        require(!covered(data,lesson,identity),"Unseen headings borrowed earlier page coverage");
+    }
+    require(!state::all_pages_reached(data,lesson),"A heading addition was silently credited as presented");
+}
+void verify_heading_prefix(const state::StateData& data,const Lesson& lesson) {
+    const auto snapshot=data;
+    const auto reach=state::page_reachability(data,lesson);
+    require(reach.visited==std::vector<bool>({true,true,true,true,false,false})&&
+            reach.reached==std::vector<bool>({true,false,false,true,false,false}),
+        "The QA headings rewrote the authentic four-page arrival prefix or current coverage");
+    require(state::current_page(data,lesson)==3&&state::clamp_reachable_page(data,lesson,3)==3&&
+            state::can_reach_page(data,lesson,4)&&!state::can_reach_page(data,lesson,5),
+        "Earlier headings blocked the first unvisited page or admitted a later unseen page");
+    headings_pending(data,lesson);
+    require(data==snapshot,"Inspecting pending headings changed persisted state");
+}
+void restore_native_profile(HiddenView& reader,const state::StateData& original) {
+    const auto restored=state::decode(state::encode(original));
+    require(restored==original,"Native restore changed the complete partial-prefix export");
+    state::StateStore destination(reader.environment.paths.root);
+    require(destination.load().preferences.empty(),"The heading restore target was not empty");
+    destination.save(restored);
+}
+void heading_prefix_revision(const std::filesystem::path& profile_root,const Lesson& lesson,
+        const Lesson& metadata,const HistoricalPrefix& prefix) {
+    require(!prefix.ready.preferences.empty()&&!prefix.pending_choice.preferences.empty(),
+        "The real initial traversal omitted its completed or unresolved four-page checkpoint");
+    for(const auto* model:{&lesson,&metadata}) {
+        auto restored=state::decode(state::encode(prefix.ready));state::prepare_lesson_state(restored,*model);
+        verify_heading_prefix(restored,*model);preserve_history(prefix.ready,restored,*model);
+    }
+    // The unresolved state was captured through the actual page-four controls
+    // after MSVC completed and before its final choice. No receipt is fabricated.
+    HiddenView unresolved(profile_root,L"headings-pending-choice",lesson);
+    restore_native_profile(unresolved,prefix.pending_choice);unresolved.open();
+    for(int reopen=0;reopen<2;++reopen) {
+        const auto current=unresolved.saved();verify_heading_prefix(current,lesson);
+        preserve_history(prefix.pending_choice,current,lesson);
+        require(unresolved.page()==3&&!lesson_page_state(unresolved.view).can_next&&
+                !navigate_lesson_view(unresolved.view,4)&&unresolved.page()==3,
+            "Allowing earlier headings bypassed the genuinely unanswered page-four puzzle");
+        if(!reopen)unresolved.reopen();
+    }
+    unresolved.close();
+
+    HiddenView reader(profile_root,L"headings-complete-prefix",lesson);
+    restore_native_profile(reader,prefix.ready);reader.open();
+    for(int reopen=0;reopen<2;++reopen) {
+        const auto current=reader.saved();verify_heading_prefix(current,lesson);
+        preserve_history(prefix.ready,current,lesson);
+        require(reader.page()==3&&lesson_page_state(reader.view).can_next&&
+                lesson_options_snapshot(reader.view).available_pages==std::vector<std::size_t>({0,1,2,3,4}),
+            "The real reader could not continue from its completed historical prefix after new headings");
+        if(!reopen)reader.reopen();
+    }
+    reader.go(4);
+    require(state::page_reachability(read_lesson_state(reader.view),lesson).visited==
+            std::vector<bool>({true,true,true,true,true,false}),
+        "Opening page five credited an unvisited sixth page");
+    headings_pending(read_lesson_state(reader.view),lesson);
+    std::size_t solved=0;
+    for(std::size_t index=0;index<lesson.pages[4].blocks.size();++index) {
+        const auto& block=lesson.pages[4].blocks[index];
+        require(block.type!=BlockType::cpp_compiler,"The pinned page-five fixture acquired a new compiler");
+        if(!ordinary(block.type))continue;
+        require(!lesson_page_state(reader.view).can_next&&!navigate_lesson_view(reader.view,5)&&reader.page()==4,
+            "The newly admitted fifth page stopped requiring its own puzzles");
+        reader.solve_ordinary(index,false);++solved;
+    }
+    require(solved==2&&lesson_page_state(reader.view).can_next,
+        "Solving the two real page-five puzzles failed to admit page six");
+    reader.go(5);
+    const auto advanced=reader.saved();headings_pending(advanced,lesson);
+    require(state::page_reachability(advanced,lesson).visited==std::vector<bool>(6,true)&&
+            state::current_page(advanced,lesson)==5,
+        "Forward navigation after headings failed to retain all six legitimate arrivals");
+    preserve_history(prefix.ready,advanced,lesson,true);
+    const auto options=lesson_options_snapshot(reader.view);
+    require(options.finish_visible&&!options.finish_enabled,
+        "Finalization stopped requiring the new coverage and the remaining real final-page puzzles");
+    reader.close();
+
+    HiddenView restored(profile_root,L"headings-native-restored",lesson);
+    restore_native_profile(restored,advanced);restored.open();
+    require(restored.page()==5&&lesson_options_snapshot(restored.view).available_pages==
+            std::vector<std::size_t>({0,1,2,3,4,5}),
+        "Native restore lost the new destination or an earlier historical page");
+    const auto restored_data=restored.saved();headings_pending(restored_data,lesson);
+    preserve_history(advanced,restored_data,lesson);
+    require(coverage(restored_data,lesson,"blocks")==coverage(advanced,lesson,"blocks"),
+        "Restoring at page six credited unseen page-two/page-three headings");
+    restored.reopen();headings_pending(restored.saved(),lesson);
+    restored.go(1);
+    auto reviewed=read_lesson_state(restored.view);
+    require(covered(reviewed,lesson,added_headings[0])&&covered(reviewed,lesson,added_headings[1])&&
+            !covered(reviewed,lesson,added_headings[2])&&!state::all_pages_reached(reviewed,lesson),
+        "Opening page two credited an unrelated heading on page three");
+    for(const auto identity:{added_headings[0],added_headings[1]}) {
+        const auto position=stable_block_position(lesson,identity);
+        const auto regions=lesson_reading_regions(restored.view);
+        require(position&&std::ranges::any_of(regions,[&](const auto& region){
+            return region.block_index==position->block&&region.target&&
+                region.source_text==lesson.pages[position->page].blocks[position->block].text;
+        }),"An added QA heading is missing from the actual Windows reading regions");
+    }
+    restored.go(2);reviewed=read_lesson_state(restored.view);
+    require(std::ranges::all_of(added_headings,[&](auto identity){return covered(reviewed,lesson,identity);})&&
+            state::all_pages_reached(reviewed,lesson),
+        "Reviewing pages two and three did not record exactly their current heading coverage");
+    restored.go(5);const auto after_review=restored.saved();preserve_history(advanced,after_review,lesson);
+    require(!lesson_options_snapshot(restored.view).finish_enabled,
+        "Reviewing new headings incorrectly solved the outstanding final-page puzzles");
+    restored.reopen();
+    require(restored.page()==5&&state::all_pages_reached(restored.saved(),lesson)&&
+            !lesson_options_snapshot(restored.view).finish_enabled,
+        "Reopening after heading review lost coverage or bypassed final-page requirements");
+    restored.close();
+}
+
 std::string xml(std::string_view value) {
     std::string result;
     for(const char ch:value)switch(ch) {
@@ -315,23 +458,28 @@ int main(int argc,char** argv) {
     try {
         require(argc==2,"Expected the pinned U3L5 navigation fixture directory");
         const std::filesystem::path directory(argv[1]);
-        const auto before_json=read(directory/"before.json"),after_json=read(directory/"after.json");
+        const auto before_json=read(directory/"before.json"),after_json=read(directory/"after.json"),
+            headings_json=read(directory/"headings.json");
         const auto before=windows::parse_lesson_json(before_json,"es");
         const auto after=windows::parse_lesson_json(after_json,"es");
         const auto metadata=windows::parse_lesson_progress_metadata(after_json,"es");
-        require(before.id==after.id&&before.pages.size()==6&&after.pages.size()==6,
+        const auto headings=windows::parse_lesson_json(headings_json,"es");
+        const auto heading_metadata=windows::parse_lesson_progress_metadata(headings_json,"es");
+        require(before.id==after.id&&before.id==headings.id&&before.pages.size()==6&&
+                after.pages.size()==6&&headings.pages.size()==6,
             "The navigation fixture lost its authentic six-page owner");
         // Real compiler runs append private probe directories. Keep QA at
         // the authorized short root instead of nesting it under build fixtures.
         const std::filesystem::path profile_root(L"C:/LGAED-QA");
         HiddenView original(profile_root,L"original",before);
-        traverse_new_profile(original);
+        HistoricalPrefix prefix;traverse_new_profile(original,&prefix);
         const auto historical=original.saved();original.close();
         for(const auto* model:{&after,&metadata}) {
             auto restored=state::decode(state::encode(historical));state::prepare_lesson_state(restored,*model);
             pending_revision(restored,*model);preserve_history(historical,restored,*model);
         }
         original.lesson=after;verify_revised_reader(original,historical);original.close();
+        heading_prefix_revision(profile_root,headings,heading_metadata,prefix);
 
         // Restore the entire native export into another isolated profile.
         // This retains the real Windows compiler proofs as well as the old
@@ -377,7 +525,9 @@ int main(int argc,char** argv) {
         std::cout<<"PASS authentic U3L5: six-page real-control traversal, MSVC prerequisite, added paragraphs on pages 2/5, "
             "retired notes, full/progress loading, exact historical responses/attempts/drafts/compiler receipts, reopen and full native restore; "
             "verified Android XML navigation import without inventing Windows execution proofs; "
-            "historical pages accessible while new reading stays pending, fresh sequence and every puzzle gate retained; no audio claim\n";
+            "historical pages accessible while new reading stays pending; actual four-page prefix continues through pages 5/6 "
+            "after three QA headings on pages 2/3, reopened/native-restored states and pending choice/final-puzzle gates; "
+            "fresh sequence and current-coverage finalization retained; no audio claim\n";
     }catch(const std::exception& error) {
         std::cerr<<"FAIL page reach revision: "<<error.what()<<'\n';outcome=1;
     }

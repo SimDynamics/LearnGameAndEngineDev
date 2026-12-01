@@ -77,6 +77,33 @@ CHARFORMAT2W character_format(HWND edit,LONG character = 0) {
     CHARFORMAT2W format{};format.cbSize=sizeof(format);SendMessageW(edit,EM_GETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&format));
     SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&previous));return format;
 }
+void copy_native_character_font(HWND source,HWND destination,LONG character) {
+    // A TOM range observes formatting without selecting (and scrolling) source.
+    Microsoft::WRL::ComPtr<IRichEditOle> source_rich,target_rich;
+    SendMessageW(source,EM_GETOLEINTERFACE,0,reinterpret_cast<LPARAM>(source_rich.GetAddressOf()));
+    SendMessageW(destination,EM_GETOLEINTERFACE,0,reinterpret_cast<LPARAM>(target_rich.GetAddressOf()));
+    Microsoft::WRL::ComPtr<ITextDocument> source_document,target_document;
+    Microsoft::WRL::ComPtr<ITextRange> source_range,target_range;
+    Microsoft::WRL::ComPtr<ITextFont> source_font,target_font;
+    GETTEXTLENGTHEX request{GTL_PRECISE|GTL_NUMCHARS,1200};
+    const auto source_length=static_cast<LONG>(SendMessageW(source,EM_GETTEXTLENGTHEX,
+        reinterpret_cast<WPARAM>(&request),0));
+    const auto target_length=static_cast<LONG>(SendMessageW(destination,EM_GETTEXTLENGTHEX,
+        reinterpret_cast<WPARAM>(&request),0));
+    require(character>=0&&character<=source_length&&source_length==target_length&&
+        source_rich&&target_rich&&SUCCEEDED(source_rich.As(&source_document))&&
+        SUCCEEDED(target_rich.As(&target_document))&&
+        source_document->Range(character,std::min(character+1,source_length),&source_range)==S_OK&&
+        target_document->Range(0,target_length,&target_range)==S_OK&&
+        source_range&&target_range&&SUCCEEDED(source_range->GetFont(&source_font))&&
+        SUCCEEDED(target_range->GetFont(&target_font))&&source_font&&target_font,
+        "Cannot read the native-only font baseline without selecting the app text");
+    const auto readonly=(GetWindowLongPtrW(destination,GWL_STYLE)&ES_READONLY)!=0;
+    require(SendMessageW(destination,EM_SETREADONLY,FALSE,0)!=FALSE&&
+        SUCCEEDED(target_font->SetDuplicate(source_font.Get()))&&
+        SendMessageW(destination,EM_SETREADONLY,readonly,0)!=FALSE,
+        "Cannot copy the font to the independent native-only baseline");
+}
 RECT rich_edit_viewport(HWND field) {
     Microsoft::WRL::ComPtr<IRichEditOle> rich;
     SendMessageW(field,EM_GETOLEINTERFACE,0,reinterpret_cast<LPARAM>(rich.GetAddressOf()));
@@ -975,17 +1002,42 @@ void console_queued_mouse_focus_and_hit_regions() {
             SendMessageW(display,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
             return denominator?MulDiv(numerator,100,denominator):100;
         };
-        const auto position=[&](LONG character) {
+        const auto native_position=[](HWND edit,LONG character) {
             POINTL result{};
-            SendMessageW(display,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&result),character);
+            SendMessageW(edit,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&result),character);
             return result;
         };
-        const auto line_height=[&] {
+        const auto position=[&](LONG character) { return native_position(display,character); };
+        const auto native_line_height=[&](HWND edit) {
             const auto newline=native_text.find(L'\n');
             check(newline!=std::wstring::npos,"The nonempty queued mouse fixture needs two real document lines");
-            const auto first=position(0),second=position(static_cast<LONG>(newline+1));
+            const auto first=native_position(edit,0),second=native_position(edit,static_cast<LONG>(newline+1));
             check(second.y>first.y,"The document's independent line positions have no positive height");
             return second.y-first.y;
+        };
+        const auto line_height=[&] { return native_line_height(display); };
+        const auto character_cell=[&](HWND edit,LONG character) {
+            check(character>=0&&character<static_cast<LONG>(native_text.size()),
+                "The independent queued text cell has no document character");
+            const auto first=native_position(edit,character),next=native_position(edit,character+1);
+            LONG width=next.y==first.y?next.x-first.x:0;
+            if(width<=1&&character>0) {
+                const auto previous=native_position(edit,character-1);
+                if(previous.y==first.y)width=first.x-previous.x;
+            }
+            check(width>1,"The independent glyph endpoints have no usable advance");
+            return RECT{first.x,first.y,first.x+width,first.y+native_line_height(edit)};
+        };
+        const auto verify_character_cell=[&](HWND edit,POINT point,LONG character) {
+            const auto cell=character_cell(edit,character);
+            POINTL location{point.x,point.y};
+            const auto nearest=SendMessageW(edit,EM_CHARFROMPOS,0,reinterpret_cast<LPARAM>(&location));
+            check(PtInRect(&cell,point),
+                "The delivered text point no longer lies on its measured document cell: character="+
+                std::to_string(character)+", nearest="+std::to_string(nearest)+", point="+
+                std::to_string(point.x)+","+std::to_string(point.y)+", cell="+
+                std::to_string(cell.left)+","+std::to_string(cell.top)+","+
+                std::to_string(cell.right)+","+std::to_string(cell.bottom));
         };
         const auto inside=[&](POINT point) {
             RECT client{};GetClientRect(display,&client);
@@ -999,14 +1051,10 @@ void console_queued_mouse_focus_and_hit_regions() {
         };
         const auto glyph_point=[&](LONG character,bool right_half) {
             const auto measure=[&] {
-                const auto start=position(character),next=position(character+1);
-                LONG width=next.y==start.y?next.x-start.x:0;
-                if(width<=1&&character>0) {
-                    const auto previous=position(character-1);
-                    if(previous.y==start.y)width=start.x-previous.x;
-                }
-                check(width>1,"The independent glyph endpoints have no usable advance");
-                return POINT{start.x+std::max<LONG>(1,right_half?width*3/4:width/4),start.y+line_height()/2};
+                const auto cell=character_cell(display,character);
+                const auto width=cell.right-cell.left;
+                return POINT{cell.left+std::max<LONG>(1,right_half?width*3/4:width/4),
+                    cell.top+(cell.bottom-cell.top)/2};
             };
             auto point=measure();RECT client{};GetClientRect(display,&client);
             if(!PtInRect(&client,point)) {
@@ -1037,12 +1085,15 @@ void console_queued_mouse_focus_and_hit_regions() {
             if(native_text.empty())return inside({client.right-12,below?client.bottom-8:8});
             const auto height=line_height();
             if(!below) {
+                (void)glyph_point(0,false);
                 const auto newline=static_cast<LONG>(native_text.find(L'\n'));
                 const auto end=position(newline),start=position(0);
                 check(client.right-12>end.x+2,"The first document line has no independent trailing blank area");
                 return inside({client.right-12,start.y+height/2});
             }
-            const auto last=position(static_cast<LONG>(native_text.size()-1));
+            const auto last_character=static_cast<LONG>(native_text.size()-1);
+            (void)glyph_point(last_character,false);
+            const auto last=position(last_character);
             const LONG first_blank=last.y+height;
             check(first_blank<client.bottom-1,"The document has no visible blank area below its last line");
             return inside({position(0).x+4,first_blank+(client.bottom-first_blank)/2});
@@ -1073,19 +1124,41 @@ void console_queued_mouse_focus_and_hit_regions() {
                 " cursor="+std::to_string(cursor.x)+","+std::to_string(cursor.y)+
                 " key="+std::to_string(GetKeyState(VK_LBUTTON))+" async="+std::to_string(GetAsyncKeyState(VK_LBUTTON))+"\n";
         };
-        const auto click_sequence=[&](POINT point,bool on_text) {
-            // Begin with another actual control focused and a selection already
-            // present. Never repair focus or selection between mouse messages.
+        const auto prepare_click=[&] {
+            // Selection/focus preparation can scroll RichEdit. Complete it
+            // BEFORE measuring the target; never repair it between input events.
             const auto elsewhere=fixture.fullscreen()?fixture.view:fixture.control(107);
             SetFocus(elsewhere);check(GetFocus()==elsewhere,"Cannot focus the independent control before the gesture");
             const CHARRANGE previous{native_text.empty()?0:1,native_text.empty()?0:4};
             SendMessageW(display,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&previous));
+            pump(fixture.host);
+            const auto current=selection();
+            check(GetFocus()==elsewhere&&current.cpMin==previous.cpMin&&current.cpMax==previous.cpMax,
+                "The queued gesture did not retain its prepared focus and selection");
+        };
+        const auto click_sequence=[&](POINT point,bool on_text,
+                std::optional<LONG> character={},bool on_gutter=false) {
+            const auto elsewhere=fixture.fullscreen()?fixture.view:fixture.control(107);
+            const CHARRANGE previous{native_text.empty()?0:1,native_text.empty()?0:4};
+            const auto current=selection();
+            check(GetFocus()==elsewhere&&current.cpMin==previous.cpMin&&current.cpMax==previous.cpMax,
+                "Preparing the oracle changed the app's pre-gesture focus or selection");
             app_trace.clear();trace(display,"before",point,app_trace);
             POINT screen=point;ClientToScreen(display,&screen);
             const auto mouse=[&](UINT message,WPARAM keys) {
                 // Keep the physical screen point fixed across the complete
                 // native sequence and resolve the current client coordinates.
                 POINT local=screen;ScreenToClient(display,&local);
+                if(message==WM_LBUTTONDOWN||message==WM_LBUTTONDBLCLK) {
+                    inside(local);
+                    if(character)verify_character_cell(display,local,*character);
+                    else if(on_gutter) {
+                        const auto band=windows::code_gutter_snapshot(display);
+                        check(band.active&&local.x>=0&&local.x<band.width,
+                            "The delivered line-number click left the actual gutter");
+                    } else check(!rich_text_hit_test(display,local,true),
+                        "The delivered blank click moved onto an actual document cell");
+                }
                 check(PostMessageW(display,message,keys,MAKELPARAM(local.x,local.y))!=FALSE,
                     "Cannot queue a real console mouse message");
                 pump(fixture.host);
@@ -1102,7 +1175,12 @@ void console_queued_mouse_focus_and_hit_regions() {
             // Reuse the native-only drag baseline already exercised below:
             // the same real RichEdit class, text/style, zoom and format rectangle.
             // No LessonView gesture, editor or gutter subclass is attached.
-            auto bounds=RECT{};GetWindowRect(display,&bounds);
+            const auto app_selection=selection();const auto app_focus=GetFocus();
+            const auto app_scale=scale();const auto app_fullscreen=fixture.fullscreen();
+            POINT app_scroll{};SendMessageW(display,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&app_scroll));
+            const auto app_glyph=position(character);
+            RECT app_bounds{};GetWindowRect(display,&app_bounds);
+            auto bounds=app_bounds;
             MapWindowPoints(HWND_DESKTOP,GetParent(display),reinterpret_cast<POINT*>(&bounds),2);
             struct NativeEdit {HWND value{};~NativeEdit(){if(value)DestroyWindow(value);}};
             NativeEdit native{CreateWindowExW(static_cast<DWORD>(GetWindowLongPtrW(display,GWL_EXSTYLE)),
@@ -1111,26 +1189,25 @@ void console_queued_mouse_focus_and_hit_regions() {
                 reinterpret_cast<HMENU>(49999),GetModuleHandleW(nullptr),nullptr)};
             check(native.value!=nullptr,"Cannot create a native-only double-click baseline");
             set_rich_text(native.value,text,{},true);
-            auto font=character_format(display,character);
-            SendMessageW(native.value,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&font));
+            // Read the app's font through a TOM range, never EM_EXSETSEL.
+            // Selecting and restoring a range can scroll the app after the
+            // click has been measured, making an apparent glyph hit land at EOF.
+            copy_native_character_font(display,native.value,character);
             SendMessageW(native.value,EM_SETOPTIONS,ECOOP_SET,SendMessageW(display,EM_GETOPTIONS,0,0));
             int numerator=0,denominator=0;
             SendMessageW(display,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
             SendMessageW(native.value,EM_SETZOOM,numerator,denominator);
             RECT format{};SendMessageW(display,EM_GETRECT,0,reinterpret_cast<LPARAM>(&format));
             SendMessageW(native.value,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&format));
-            POINT scroll{};SendMessageW(display,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
-            SendMessageW(native.value,EM_SETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
-            POINTL glyph{};SendMessageW(native.value,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&glyph),character);
-            const auto original=position(character);
-            check(edit_text(native.value)==text&&glyph.x==original.x&&glyph.y==original.y,
-                "The native-only baseline differs in text or the independently addressed glyph position");
             const auto elsewhere=fixture.fullscreen()?fixture.view:fixture.control(107);
-            SetFocus(elsewhere);check(GetFocus()==elsewhere,"Cannot seed the native baseline's independent focus");
-            // Seed the same selection as the app before its first DOWN. Never
-            // copy the app's final selection into this independent control.
-            const CHARRANGE previous{native_text.empty()?0:1,native_text.empty()?0:4};
-            SendMessageW(native.value,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&previous));
+            check(app_focus==elsewhere,"The native baseline requires the app's already-prepared focus");
+            // Seed selection before viewport in this independent control too.
+            // The app remains untouched from measurement through mouse delivery.
+            SendMessageW(native.value,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&app_selection));
+            SendMessageW(native.value,EM_SETSCROLLPOS,0,reinterpret_cast<LPARAM>(&app_scroll));
+            const auto glyph=native_position(native.value,character);
+            check(edit_text(native.value)==text&&glyph.x==app_glyph.x&&glyph.y==app_glyph.y,
+                "The native-only baseline differs in text or the independently addressed glyph position");
             std::string recorded;trace(native.value,"before",point,recorded);
             for(const auto message:{WM_LBUTTONDOWN,WM_LBUTTONUP,WM_LBUTTONDBLCLK,WM_LBUTTONUP}) {
                 const WPARAM keys=message==WM_LBUTTONUP?0:MK_LBUTTON;
@@ -1142,6 +1219,17 @@ void console_queued_mouse_focus_and_hit_regions() {
             CHARRANGE result{};SendMessageW(native.value,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&result));
             check(GetFocus()==native.value&&GetCapture()==nullptr,
                 "The native-only baseline did not finish with its own focus and free capture");
+            SetFocus(elsewhere);
+            check(DestroyWindow(native.value)!=FALSE,"Cannot close the independent native-only baseline");
+            native.value=nullptr;pump(fixture.host);
+            POINT final_scroll{};SendMessageW(display,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&final_scroll));
+            RECT final_bounds{};GetWindowRect(display,&final_bounds);
+            const auto final_selection=selection();const auto final_glyph=position(character);
+            check(GetFocus()==app_focus&&final_selection.cpMin==app_selection.cpMin&&
+                final_selection.cpMax==app_selection.cpMax&&final_scroll.x==app_scroll.x&&final_scroll.y==app_scroll.y&&
+                final_glyph.x==app_glyph.x&&final_glyph.y==app_glyph.y&&EqualRect(&final_bounds,&app_bounds)&&
+                scale()==app_scale&&fixture.fullscreen()==app_fullscreen&&edit_text(display)==text,
+                "The native-only oracle mutated the app after its gesture point was measured");
             return std::pair{result,recorded};
         };
         const int base=scale();check(base==125,"The queued console fixture lost its requested curricular scale");
@@ -1154,11 +1242,11 @@ void console_queued_mouse_focus_and_hit_regions() {
             for(const auto character:characters)for(const bool right_half:{false,true}) {
                 point_context="character="+std::to_string(character)+", right_half="+std::to_string(right_half)+
                     ", full="+std::to_string(full)+", scale="+std::to_string(expected_scale);
-                app_trace.clear();
+                app_trace.clear();prepare_click();
                 const auto point=glyph_point(character,right_half);
                 point_context+=", point="+std::to_string(point.x)+","+std::to_string(point.y);
                 const auto native=native_selection(point,character);
-                click_sequence(point,true);
+                click_sequence(point,true,character);
                 const auto selected=selection();
                 check(fixture.fullscreen()==full&&scale()==expected_scale,
                     "A delivered double click on a glyph changed fullscreen or zoom");
@@ -1179,10 +1267,11 @@ void console_queued_mouse_focus_and_hit_regions() {
         };
         const auto gutter=[&](bool full,int expected_scale) {
             if(output)return;
+            prepare_click();
             const auto band=windows::code_gutter_snapshot(display);
             check(band.active&&band.width>2,"The source gesture fixture has no real line-number gutter");
-            const auto first=position(0);
-            click_sequence(inside({band.width/2,first.y+line_height()/2}),false);
+            const auto first=glyph_point(0,false);
+            click_sequence(inside({band.width/2,first.y}),false,{},true);
             check(fixture.fullscreen()==full&&scale()==expected_scale,
                 "A delivered double click on a line number opened fullscreen or zoom");
         };
@@ -1199,21 +1288,21 @@ void console_queued_mouse_focus_and_hit_regions() {
         if(surface==3) {
             const auto space=native_text.find(L' ');
             check(space!=std::wstring::npos,"The C++ source fixture lost its authored int/main space");
-            point_context="authored document space between int and main";app_trace.clear();
+            point_context="authored document space between int and main";app_trace.clear();prepare_click();
             const auto point=glyph_point(static_cast<LONG>(space),false);
             check(rich_text_hit_test(display,point,true),
                 "The authored space was not included in the document's fullscreen-exclusion hit test");
             const auto native=native_selection(point,static_cast<LONG>(space));
             // Whitespace keeps the established first-click/pan arbitration;
             // compare its completed selection without requiring early focus.
-            click_sequence(point,false);
+            click_sequence(point,false,static_cast<LONG>(space));
             const auto selected=selection();++compared_points;
             check(!fixture.fullscreen()&&scale()==base&&selected.cpMin==native.first.cpMin&&selected.cpMax==native.first.cpMax,
                 "A double click on an authored source space entered fullscreen or changed native selection");
         }
         const auto blank_click=[&](bool below,bool full,int expected_scale) {
             point_context="blank below="+std::to_string(below)+", full="+std::to_string(full)+", scale="+std::to_string(expected_scale);
-            app_trace.clear();const auto point=blank_point(below);
+            app_trace.clear();prepare_click();const auto point=blank_point(below);
             point_context+=", point="+std::to_string(point.x)+","+std::to_string(point.y);
             check(!rich_text_hit_test(display,point),"The independent blank-click point fell on an actual glyph");
             const auto native=native_selection(point,0);
@@ -6652,7 +6741,7 @@ POINT activity_empty_client_point(HWND item) {
         const POINT point{x,y};
         const auto child=ChildWindowFromPointEx(item,point,CWP_SKIPINVISIBLE);
         if(child&&child!=item)continue;
-        if(rich&&((x<gutter_width)||rich_text_hit_test(item,point)))continue;
+        if(rich&&((x<gutter_width)||rich_text_hit_test(item,point,true)))continue;
         return point;
     }
     throw std::runtime_error("The activity fixture has no observed empty client point");
@@ -6793,6 +6882,8 @@ void activity_puzzle_double_click() {
         }
         if(kind==2) {
             const auto piece=GetDlgItem(surface,1000);const auto text=edit_text(piece);
+            SetFocus(fixture.view);SendMessageW(piece,EM_SETSEL,0,0);pump(fixture.host);
+            POINT prepared_scroll{};SendMessageW(piece,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&prepared_scroll));
             POINTL glyph{},next{};SendMessageW(piece,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&glyph),1);
             SendMessageW(piece,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&next),2);
             const POINT point{glyph.x+std::max<LONG>(1,(next.x-glyph.x)/2),glyph.y+1};
@@ -6805,19 +6896,29 @@ void activity_puzzle_double_click() {
                         static_cast<DWORD>(GetWindowLongPtrW(piece,GWL_STYLE)),bounds.left,bounds.top,
                         bounds.right-bounds.left,bounds.bottom-bounds.top,surface,reinterpret_cast<HMENU>(49998),GetModuleHandleW(nullptr),nullptr)};
                 require(native.item,"Cannot create the independent inline source selection control");
-                set_rich_text(native.item,text,{},true);auto format=character_format(piece,1);
-                SendMessageW(native.item,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&format));
+                set_rich_text(native.item,text,{},true);
+                copy_native_character_font(piece,native.item,1);
                 int numerator=0,denominator=0;SendMessageW(piece,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
                 SendMessageW(native.item,EM_SETZOOM,numerator,denominator);
                 RECT area{};SendMessageW(piece,EM_GETRECT,0,reinterpret_cast<LPARAM>(&area));
                 SendMessageW(native.item,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&area));
+                SendMessageW(native.item,EM_SETSEL,0,0);
+                SendMessageW(native.item,EM_SETSCROLLPOS,0,reinterpret_cast<LPARAM>(&prepared_scroll));
                 POINTL original{};SendMessageW(native.item,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&original),1);
                 require(original.x==glyph.x&&original.y==glyph.y,"The independent inline source glyph geometry differs");
-                SetFocus(fixture.view);SendMessageW(native.item,EM_SETSEL,0,0);
                 activity_double_click(fixture,native.item,point);
                 SendMessageW(native.item,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&expected));
+                SetFocus(fixture.view);
             }
-            SetFocus(fixture.view);SendMessageW(piece,EM_SETSEL,0,0);
+            pump(fixture.host);
+            POINT observed_scroll{};SendMessageW(piece,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&observed_scroll));
+            CHARRANGE prepared_selection{};SendMessageW(piece,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&prepared_selection));
+            POINTL observed_glyph{};SendMessageW(piece,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&observed_glyph),1);
+            require(GetFocus()==fixture.view&&prepared_selection.cpMin==0&&prepared_selection.cpMax==0&&
+                observed_scroll.x==prepared_scroll.x&&observed_scroll.y==prepared_scroll.y&&
+                observed_glyph.x==glyph.x&&observed_glyph.y==glyph.y&&edit_text(piece)==text&&
+                rich_text_hit_test(piece,point,true),
+                "The inline source oracle moved the measured glyph or changed app focus, selection, scroll or text");
             activity_double_click(fixture,piece,point);
             CHARRANGE selected{};SendMessageW(piece,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selected));
             require(!fixture.fullscreen()&&GetFocus()==piece&&edit_text(piece)==text&&

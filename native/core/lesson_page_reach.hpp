@@ -15,6 +15,9 @@ struct PageReachability {
     std::vector<bool> reached;
     std::size_t first_unreached=0;
     std::vector<bool> visited;
+    // Navigation follows the first never-visited page. New reading on an old
+    // page leaves its coverage pending without moving this arrival frontier.
+    std::size_t first_unvisited=0;
 };
 [[nodiscard]] PageReachability page_reachability(const StateData&,const curriculum::Lesson&);
 [[nodiscard]] bool can_reach_page(const StateData&,const curriculum::Lesson&,std::size_t page);
