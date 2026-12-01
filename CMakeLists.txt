@@ -1091,11 +1091,12 @@ function(lgaed_add_window_placement_tests)
     endif()
 endfunction()
 
-# The queued native mouse matrix has 139 independent gestures on five HWNDs.
-# Its 134 inter-gesture gaps honor GetDoubleClickTime (at most 5 seconds),
-# requiring up to 670 seconds plus the existing UI work. Keep the same bounded
-# budget wherever that matrix runs; never change the system's mouse settings.
-set(LGAED_NATIVE_MOUSE_QA_TIMEOUT 900)
+# The queued mouse checks isolate app, native-oracle and puzzle sequences.
+# Including the diagnostic controls, up to 295 gaps honor GetDoubleClickTime
+# (at most 5 seconds), requiring up to 1475 seconds plus the existing UI work.
+# Keep the same bounded budget wherever the matrix runs; the tests retain
+# the system's existing mouse settings.
+set(LGAED_NATIVE_MOUSE_QA_TIMEOUT 1800)
 
 # Exercise activity expansion through the production controls while retaining
 # text selection, local zoom and each mathematical canvas's own gestures.
