@@ -14,6 +14,45 @@ ASSET = ("app/src/main/assets/content/es/programming/cpp_fundamentals/"
          "edition_es_1__expresiones_y_decisiones/lesson_combinar_condiciones.json")
 
 
+# This is the published Work correction, not a synthetic candidate or a
+# reconstructed intermediate Git publication. Keep U3L5's export unchanged.
+U3L7_ASSET = ("app/src/main/assets/content/es/programming/cpp_fundamentals/"
+              "edition_es_1__expresiones_y_decisiones/"
+              "lesson_decisiones_compuestas_y_pruebas.json")
+U3L7_BASE = "ea6359e6c2f4128639d4c1387c584e5a503c68a0"
+U3L7_PUBLISHED = "7ce17076873316cdbc6436d6c1e09aa6aeeb0bfe"
+U3L7_SOURCES = (
+    (U3L7_BASE, "80cfb14fe8ca3ce95f74ea0c85a4aae732d93fb1",
+     "8203de2b6dbd66ba610d03bb87b78b7683ef6daa2e1ece9cd03b55cbbf050243"),
+    (U3L7_PUBLISHED, "ae401d3da3403a1f9a9694569843f6bac1e1fddd",
+     "c095752af865ba4515d3180af02a9d985ded47092589e8ba8353338dbaf4d175"),
+)
+U3L7_OWNERS = (
+    "block_0000_0004", "block_0000_0005", "block_0001_0002",
+    "block_0001_0003", "block_0002_0004", "block_0003_0009",
+    "block_0004_0002", "block_0004_0003", "block_0005_0001",
+    "u3l7_reserva_plazas_cambio", "block_0005_0003",
+    "block_0006_0002", "block_0006_0003",
+)
+U3L7_CHOICE_OWNERS = (
+    "block_0000_0005", "block_0001_0003", "block_0002_0004",
+    "block_0004_0002", "block_0006_0002",
+)
+
+
+def u3l7_published_bytes():
+    publications = []
+    for commit, blob, digest in U3L7_SOURCES:
+        raw = subprocess.check_output(
+            ["git", "show", f"{commit}:{U3L7_ASSET}", "--"], cwd=ROOT)
+        git_hash = hashlib.sha1(
+            b"blob " + str(len(raw)).encode("ascii") + b"\0" + raw).hexdigest()
+        if git_hash != blob or hashlib.sha256(raw).hexdigest() != digest:
+            raise ValueError(f"U3L7 source differs from its published bytes: {commit}")
+        publications.append(raw)
+    return tuple(publications)
+
+
 COURSE = str(Path(ASSET).parent.parent / "course_cpp_fundamentals.json").replace("\\", "/")
 UNIT = str(Path(ASSET).parent / "unit_edition_es_1__expresiones_y_decisiones.json").replace("\\", "/")
 CONTENT_PREFIX = "app/src/main/assets/content/"
