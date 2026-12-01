@@ -1054,6 +1054,42 @@ function(lgaed_add_page_reach_revision_tests)
     set_tests_properties(native.lesson_page_reach_revision PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
 endfunction()
 
+# Preserve native window geometry across application sessions and keep the
+# existing frame/fullscreen regressions available without SMO shader builds.
+function(lgaed_add_window_placement_tests)
+    add_executable(lgaed_window_placement_tests
+        native/presentation/windows/window_placement_tests.cpp
+        native/presentation/windows/window_placement.cpp)
+    target_link_libraries(lgaed_window_placement_tests PRIVATE lgaed_curricular_windows)
+    add_test(NAME native.window_placement COMMAND lgaed_window_placement_tests)
+    set_tests_properties(native.window_placement PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
+
+    add_executable(lgaed_window_frame_tests
+        native/presentation/windows/window_frame_tests.cpp
+        native/presentation/windows/window_frame.cpp)
+    target_link_libraries(lgaed_window_frame_tests PRIVATE lgaed_curricular_windows)
+    add_test(NAME native.window_frame COMMAND lgaed_window_frame_tests)
+    set_tests_properties(native.window_frame PROPERTIES TIMEOUT 20 RUN_SERIAL TRUE)
+
+    add_executable(lgaed_window_fullscreen_tests
+        native/presentation/windows/window_fullscreen_tests.cpp
+        native/presentation/windows/window_fullscreen.cpp)
+    target_link_libraries(lgaed_window_fullscreen_tests PRIVATE
+        lgaed_host_options user32 comctl32)
+    add_test(NAME native.window_fullscreen COMMAND lgaed_window_fullscreen_tests)
+    set_tests_properties(native.window_fullscreen PROPERTIES TIMEOUT 20 RUN_SERIAL TRUE)
+
+    if(LGAED_READER_BUILD_QA_ONLY)
+        # Compile the actual startup/shutdown integration as well as the test
+        # host, without building unrelated graphics shaders or voice resources.
+        # Normal application builds already compile and link this source.
+        add_library(lgaed_window_placement_app_compile OBJECT
+            native/presentation/windows/main.cpp)
+        target_link_libraries(lgaed_window_placement_app_compile PRIVATE lgaed_host_options)
+        add_dependencies(lgaed_window_placement_tests lgaed_window_placement_app_compile)
+    endif()
+endfunction()
+
 if(LGAED_READER_BUILD_QA_ONLY)
     include(CTest)
     if(NOT BUILD_TESTING)
@@ -1102,6 +1138,7 @@ if(LGAED_READER_BUILD_QA_ONLY)
     lgaed_add_course_edition_tests()
     lgaed_add_general_choice_editorial_tests()
     lgaed_add_page_reach_revision_tests()
+    lgaed_add_window_placement_tests()
     lgaed_add_optional_prose_format_tests()
     include("${CMAKE_SOURCE_DIR}/cmake/NestedCmakeFormatTests.cmake")
     lgaed_add_nested_cmake_format_tests("${CMAKE_SOURCE_DIR}")
@@ -1418,6 +1455,7 @@ set_target_properties(lgaed_system_speech_host PROPERTIES RUNTIME_OUTPUT_DIRECTO
 
 add_library(lgaed_presentation_windows STATIC
     native/presentation/windows/window_frame.cpp
+    native/presentation/windows/window_placement.cpp
     native/presentation/windows/catalog_view.cpp
     native/presentation/windows/tools_view.cpp
     native/presentation/windows/graphics_view.cpp
@@ -1951,16 +1989,7 @@ if(BUILD_TESTING)
     add_test(NAME native.u12_composed_feedback_authoring COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/scripts/curriculum" -p test_u12_composed_feedback.py)
     set_tests_properties(native.u12_composed_feedback_authoring PROPERTIES TIMEOUT 90)
-    add_executable(lgaed_window_frame_tests native/presentation/windows/window_frame_tests.cpp)
-    target_link_libraries(lgaed_window_frame_tests PRIVATE lgaed_presentation_windows)
-    add_test(NAME native.window_frame COMMAND lgaed_window_frame_tests)
-    set_tests_properties(native.window_frame PROPERTIES TIMEOUT 20)
-    add_executable(lgaed_window_fullscreen_tests native/presentation/windows/window_fullscreen_tests.cpp
-        native/presentation/windows/window_fullscreen.cpp)
-    target_include_directories(lgaed_window_fullscreen_tests PRIVATE native)
-    target_link_libraries(lgaed_window_fullscreen_tests PRIVATE lgaed_host_options user32 comctl32)
-    add_test(NAME native.window_fullscreen COMMAND lgaed_window_fullscreen_tests)
-    set_tests_properties(native.window_fullscreen PROPERTIES TIMEOUT 20)
+    lgaed_add_window_placement_tests()
     add_executable(lgaed_exact_prediction_view_tests native/presentation/windows/exact_prediction_view_tests.cpp)
     target_link_libraries(lgaed_exact_prediction_view_tests PRIVATE lgaed_presentation_windows)
     add_test(NAME native.exact_prediction_view COMMAND lgaed_exact_prediction_view_tests)

@@ -18,6 +18,7 @@
 #include "presentation/windows/reader_theme.hpp"
 #include "presentation/windows/window_frame.hpp"
 #include "presentation/windows/window_fullscreen.hpp"
+#include "presentation/windows/window_placement.hpp"
 #include "presentation/windows/ui_language.hpp"
 #include "presentation/windows/native_menu.hpp"
 #include "presentation/windows/internal_window.hpp"
@@ -62,6 +63,7 @@ struct WindowState {
     std::unique_ptr<lgaed::presentation::AppAudioRevisionQa> audio_qa;
     std::filesystem::path content_root=std::filesystem::path(lgaed::build::source_root)/L"app/src/main/assets/content";
     bool painted = false;
+    bool remember_placement=false,last_maximized=false;
     int exit_code = 0;
     HWND lesson = nullptr;
     HWND catalog = nullptr,settings=nullptr,tool=nullptr;
@@ -93,10 +95,18 @@ lgaed::state::StateData preferences(WindowState& state){
     lgaed::state::StateStore store(state.environment.paths.root);return store.load();
 }
 void update_audio_context(WindowState&,bool force=false);
-void update_preferences(WindowState& state,const lgaed::presentation::PreferencesMutation& change){
+void mutate_preferences(WindowState& state,const lgaed::presentation::PreferencesMutation& change){
     if(state.lesson)lgaed::presentation::update_lesson_preferences(state.lesson,change);
-    else{lgaed::state::StateStore store(state.environment.paths.root);auto data=store.load();change(data);store.save(data);}
-    update_audio_context(state,true);
+    else{lgaed::state::StateStore store(state.environment.paths.root);auto data=store.load();const auto original=data;
+        change(data);if(data!=original)store.save(data);}
+}
+void update_preferences(WindowState& state,const lgaed::presentation::PreferencesMutation& change){
+    mutate_preferences(state,change);update_audio_context(state,true);
+}
+void remember_window_placement(HWND window,WindowState& state){
+    if(!state.remember_placement)return;
+    if(const auto placement=lgaed::presentation::capture_window_placement(window,state.last_maximized))
+        mutate_preferences(state,[&](auto& data){lgaed::presentation::save_window_placement(data,*placement);});
 }
 void update_audio_context(WindowState& state,bool force){
     if(!state.catalog)return;
@@ -436,6 +446,11 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
         if (AdjustWindowRectExForDpi(&minimum, window_style, FALSE, 0, dpi)) {
             auto* limits = reinterpret_cast<MINMAXINFO*>(lparam);
             limits->ptMinTrackSize = {minimum.right - minimum.left, minimum.bottom - minimum.top};
+            MONITORINFO monitor{sizeof(monitor)};
+            if(GetMonitorInfoW(MonitorFromWindow(window,MONITOR_DEFAULTTONEAREST),&monitor)){
+                limits->ptMinTrackSize.x=std::min(limits->ptMinTrackSize.x,monitor.rcWork.right-monitor.rcWork.left);
+                limits->ptMinTrackSize.y=std::min(limits->ptMinTrackSize.y,monitor.rcWork.bottom-monitor.rcWork.top);
+            }
         }
         return 0;
     }
@@ -586,7 +601,13 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
         catch(const std::exception& error){if(state->pending_action==lgaed::presentation::CatalogAction::smo){show_catalog(window,*state);update_audio_context(*state);}
             lgaed::presentation::internal_message_box(window,widen_error(error).c_str(),L"Herramientas",MB_OK|MB_ICONERROR);}return 0;
     case WM_SIZE:
+        if(state->remember_placement&&wparam!=SIZE_MINIMIZED&&!lgaed::presentation::window_fullscreen(window))
+            state->last_maximized=wparam==SIZE_MAXIMIZED;
         layout_controls(window, *state);
+        return 0;
+    case WM_EXITSIZEMOVE:
+        try{remember_window_placement(window,*state);}
+        catch(const std::exception& error){OutputDebugStringW(widen_error(error).c_str());}
         return 0;
     case WM_DPICHANGED: {
         const auto* suggested = reinterpret_cast<const RECT*>(lparam);
@@ -628,6 +649,11 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
     case WM_CLOSE:
         if(state->reader)state->reader->pause();
         if (state->lesson && !lgaed::presentation::flush_lesson_view(state->lesson)) return 0;
+        try{remember_window_placement(window,*state);}
+        catch(const std::exception& error){
+            lgaed::presentation::internal_message_box(window,widen_error(error).c_str(),L"Guardar posición de la ventana",MB_OK|MB_ICONERROR);
+            return 0;
+        }
         KillTimer(window,audio_context_timer);
         KillTimer(window,audio_qa_timer);
         if(state->narrator)state->narrator->shutdown();
@@ -737,7 +763,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int show_command) {
             state.audio_qa=std::make_unique<lgaed::presentation::AppAudioRevisionQa>(*audio_qa,state.environment,std::move(access));
             if(!SetTimer(window,audio_qa_timer,50,nullptr))throw std::runtime_error("Cannot start isolated application QA controller");
             state.audio_qa->tick();
-        }else ShowWindow(window, show_command);
+        }else{
+            const auto placement=state.environment.options.smoke_test?std::nullopt:
+                lgaed::presentation::prepare_window_placement(window,preferences(state));
+            // SetWindowPlacement shows the restored state itself. A following
+            // ShowWindow(show_command) would overwrite saved maximization.
+            if(!placement||!SetWindowPlacement(window,&*placement))ShowWindow(window,show_command);
+            state.last_maximized=IsZoomed(window)!=FALSE;
+            state.remember_placement=!state.environment.options.smoke_test;
+        }
         UpdateWindow(window);
         MSG message{};
         BOOL result = 0;

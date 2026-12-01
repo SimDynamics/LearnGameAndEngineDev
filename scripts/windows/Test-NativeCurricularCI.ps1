@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('StateImport', 'CatalogU1', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope', 'NarrationPlayer', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'MathEditorial', 'NarrationWorker', 'U12Reader',
+    [ValidateSet('StateImport', 'CatalogU1', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope', 'NarrationPlayer', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'WindowPlacement', 'MathEditorial', 'NarrationWorker', 'U12Reader',
         'U11EditorialReader', 'CompilerHistoricalReader', 'U6DiagnosticReader', 'CurrentReaders')]
     [string] $Suite = 'StateImport',
     [ValidateSet('All', 'DeclarationsAssignments', 'Characters')]
@@ -33,8 +33,8 @@ if ($EditorialGroup -ne 'All' -and $Suite -ne 'U11EditorialReader') {
 if ($CurrentReaderGroup -ne 'All' -and $Suite -ne 'CurrentReaders') {
     throw 'A current-reader selection requires the CurrentReaders suite.'
 }
-if ($MsvcPreflightOnly -and $Suite -notin @('StateImport', 'CatalogU1', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope')) {
-    throw 'The early MSVC preflight is available only for hosted StateImport, CatalogU1, ReaderBuild, CotizacionesContinuity, FirstHintRevision, PageReachRevision, ReaderRevision, ReaderRevisionRegressions and CodeScope suites.'
+if ($MsvcPreflightOnly -and $Suite -notin @('StateImport', 'CatalogU1', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'WindowPlacement', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope')) {
+    throw 'The early MSVC preflight is available only for hosted StateImport, CatalogU1, ReaderBuild, CotizacionesContinuity, FirstHintRevision, PageReachRevision, WindowPlacement, ReaderRevision, ReaderRevisionRegressions and CodeScope suites.'
 }
 
 $qaRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -161,6 +161,9 @@ $qaSuiteConfig = switch ($Suite) {
                 'lgaed_lesson_view_tests',
                 'lgaed_lesson_page_reach_tests',
                 'lgaed_page_reach_revision_view_tests',
+                'lgaed_window_placement_tests',
+                'lgaed_window_frame_tests',
+                'lgaed_window_fullscreen_tests',
                 'lgaed_lesson_tests',
                 'lgaed_compiler_guidance_state_tests',
                 'lgaed_u3l4_storage_recovery_tests',
@@ -221,6 +224,15 @@ $qaSuiteConfig = switch ($Suite) {
             Targets = @('lgaed_cpp_project_view_tests')
             Results = 'cotizaciones-continuity'
             Tests = @('native.cpp_project_u2_cotizaciones_continuity', 'native.cpp_project_u2_exact_eof')
+        }
+    }
+    'WindowPlacement' {
+        @{
+            Directory = 'window-placement-ci'
+            CMakeOption = 'LGAED_READER_BUILD_QA_ONLY'
+            Targets = @('lgaed_window_placement_tests', 'lgaed_window_frame_tests', 'lgaed_window_fullscreen_tests')
+            Results = 'window-placement'
+            Tests = @('native.window_placement', 'native.window_frame', 'native.window_fullscreen')
         }
     }
     'PageReachRevision' {
@@ -797,6 +809,9 @@ if ($Suite -eq 'ReaderBuild') {
         'native.rich_text_hit_geometry',
         'native.lesson_page_reach',
         'native.lesson_page_reach_revision',
+        'native.window_placement',
+        'native.window_frame',
+        'native.window_fullscreen',
         'native.lesson_menu',
         'native.lesson_scroll_render',
         'native.lesson_keyboard_navigation'
@@ -839,12 +854,14 @@ if ($Suite -eq 'ReaderBuild') {
     return
 }
 
-# Reuse the full ReaderBuild CMake configuration for focused navigation,
-# continuity and editorial checks.
+# Reuse the full ReaderBuild CMake configuration for focused window geometry,
+# navigation, continuity and editorial checks.
 # Ordinary ReaderBuild runs still verify and execute every registration.
 $qaFocusedRegistration = @()
 if ($Suite -eq 'CotizacionesContinuity') {
     $qaFocusedRegistration = @('-R', '^native\.cpp_project_u2_(cotizaciones_continuity|exact_eof)$')
+} elseif ($Suite -eq 'WindowPlacement') {
+    $qaFocusedRegistration = @('-R', '^native\.window_(placement|frame|fullscreen)$')
 } elseif ($Suite -eq 'PageReachRevision') {
     $qaFocusedRegistration = @('-R', '^native\.lesson_page_reach(_revision)?$')
 } elseif ($Suite -eq 'FirstHintRevision') {
