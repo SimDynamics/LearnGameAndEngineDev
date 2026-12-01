@@ -190,6 +190,10 @@
           "text": "¿Cambiaría el informe si en cada grupo cupieran siete fichas? El total seguiría siendo 28. Como siete es positivo, el programa calcularía el resto. Con 28 % 7 sobran cero fichas. El reparto sería exacto y en el primer renglón aparecería 1.\n\nLa división 28 / 7 daría cuatro grupos completos. El segundo renglón seguiría mostrando Grupos: 4. Con capacidad seis sobraban cuatro fichas y con capacidad siete se usan todas. El número de grupos completos es el mismo en ambos repartos."
         },
         {
+          "type": "heading",
+          "text": "Predecir la salida con capacidad cero"
+        },
+        {
           "type": "multiple_choice",
           "question": "En este caso, total vale 28 y capacidad vale 0.\n\nEl programa escribe en el primer renglón el resultado de (capacidad > 0) && (total % capacidad == 0). En la consola, true se escribe como 1 y false como 0.\n\nPara el segundo renglón, if (capacidad > 0) decide entre dos mensajes. El bloque del if escribe Grupos:, un espacio y el resultado de total / capacidad. El del else escribe Capacidad invalida. ¿Qué dos renglones aparecen con estos datos?",
           "options": [
@@ -234,6 +238,10 @@
           ]
         },
         {
+          "type": "heading",
+          "text": "Predecir dos números de la consola"
+        },
+        {
           "type": "output_prediction",
           "question": "El programa del puzle reparte 22 unidades en grupos de 5. La instrucción de salida escribe primero el valor de valido_y_exacto, luego un espacio y por último el resultado de unidades % capacidad.\n\n¿Qué dos números muestra la consola? Escríbelos en ese orden, separados por un espacio.",
           "language": "cpp",
@@ -270,7 +278,16 @@
         },
         {
           "type": "paragraph",
-          "text": "El informe del taller tiene dos renglones. En el primero, 1 indica que la capacidad es positiva y el reparto es exacto. Cuando ese renglón muestra 0, el segundo renglón ayuda a averiguar por qué.\n\nCon 28 fichas y grupos de 6, se forman cuatro grupos completos y sobran cuatro fichas. El reparto es válido, pero deja sobrantes. El programa escribe estos dos renglones.\n0\nGrupos: 4\n\nCon 28 fichas y capacidad 0, el programa omite el cálculo del resto y la división. En el segundo renglón aparece el aviso que corresponde al rechazo.\n0\nCapacidad invalida\n\nPara que el segundo renglón pueda mostrar un número de grupos, su if también debe comprobar la capacidad. Piensa en una máquina que reparte doce sellos en sobres. La variable sellos vale 12 y por_sobre vale 0. La máquina necesita comprobar si el reparto es exacto y después mostrar cuántos sobres puede llenar.\n\nPrimero, al evaluar (por_sobre > 0) && (sellos % por_sobre == 0), la primera comparación da false y se omite el resto.\n\nSi después escribimos if (sellos > 0), la máquina comprueba si hay sellos. Como hay doce, entra en el bloque. Si allí calcula sellos / por_sobre, intenta dividir doce entre cero. Para contar los sobres, el if debe comprobar el divisor, por_sobre > 0. Con cero sellos por sobre se omite la división."
+          "text": "Cómo leer los dos renglones del informe de reparto\n\nEl informe del taller tiene dos renglones. En el primero, 1 indica que la capacidad es positiva y el reparto es exacto. Cuando ese renglón muestra 0, el segundo renglón ayuda a averiguar por qué.\n\nCon 28 fichas y grupos de 6, se forman cuatro grupos completos y sobran cuatro fichas. El reparto es válido, pero deja sobrantes. El programa escribe estos dos renglones.\n0\nGrupos: 4\n\nCon 28 fichas y capacidad 0, el programa omite el cálculo del resto y la división. En el segundo renglón aparece el aviso que corresponde al rechazo.\n0\nCapacidad invalida\n\nPara que el segundo renglón pueda mostrar un número de grupos, su if también debe comprobar la capacidad. Piensa en una máquina que reparte doce sellos en sobres. La variable sellos vale 12 y por_sobre vale 0. La máquina necesita comprobar si el reparto es exacto y después mostrar cuántos sobres puede llenar.\n\nPrimero, al evaluar (por_sobre > 0) && (sellos % por_sobre == 0), la primera comparación da false y se omite el resto.\n\nSi después escribimos if (sellos > 0), la máquina comprueba si hay sellos. Como hay doce, entra en el bloque. Si allí calcula sellos / por_sobre, intenta dividir doce entre cero. Para contar los sobres, el if debe comprobar el divisor, por_sobre > 0. Con cero sellos por sobre se omite la división.",
+          "emphasis": [
+            {
+              "text": "Cómo leer los dos renglones del informe de reparto"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Predecir el informe de las quince fichas"
         },
         {
           "type": "output_prediction",
@@ -2592,137 +2609,137 @@
       {
         "block": "block_0005_0002",
         "path": "/text",
-        "sourceSha256": "dc612c88a1d8a7794e0c17a511e3a48b0cbca36dfffb87b86b778208cb478426",
+        "sourceSha256": "e7ff62117aeed265a11d9b4acb0cb6ced94eab694311f2063cfd10021358652a",
         "spans": [
           {
-            "start": 58,
-            "end": 59,
+            "start": 110,
+            "end": 111,
             "text": "1",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 147,
-            "end": 148,
+            "start": 199,
+            "end": 200,
             "text": "0",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 201,
-            "end": 203,
+            "start": 253,
+            "end": 255,
             "text": "28",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 223,
-            "end": 224,
+            "start": 275,
+            "end": 276,
             "text": "6",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 368,
-            "end": 379,
+            "start": 420,
+            "end": 431,
             "text": "0\nGrupos: 4",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 385,
-            "end": 387,
+            "start": 437,
+            "end": 439,
             "text": "28",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 407,
-            "end": 408,
+            "start": 459,
+            "end": 460,
             "text": "0",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 531,
-            "end": 551,
+            "start": 583,
+            "end": 603,
             "text": "0\nCapacidad invalida",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 619,
-            "end": 621,
+            "start": 671,
+            "end": 673,
             "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 728,
-            "end": 734,
+            "start": 780,
+            "end": 786,
             "text": "sellos",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 740,
-            "end": 742,
+            "start": 792,
+            "end": 794,
             "text": "12",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 745,
-            "end": 754,
+            "start": 797,
+            "end": 806,
             "text": "por_sobre",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 760,
-            "end": 761,
+            "start": 812,
+            "end": 813,
             "text": "0",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 885,
-            "end": 929,
+            "start": 937,
+            "end": 981,
             "text": "(por_sobre > 0) && (sellos % por_sobre == 0)",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 957,
-            "end": 962,
+            "start": 1009,
+            "end": 1014,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1007,
-            "end": 1022,
+            "start": 1059,
+            "end": 1074,
             "text": "if (sellos > 0)",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1111,
-            "end": 1129,
+            "start": 1163,
+            "end": 1181,
             "text": "sellos / por_sobre",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1191,
-            "end": 1193,
+            "start": 1243,
+            "end": 1245,
             "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1221,
-            "end": 1234,
+            "start": 1273,
+            "end": 1286,
             "text": "por_sobre > 0",
             "role": "cpp",
             "reading": "technical"
@@ -3954,6 +3971,24 @@
         "path": "/reviewFeedback",
         "sourceSha256": "6ca98491b91b56ce9452c287a86b7da703aa7b49ab89f7fc4d0ae2283426dcef",
         "spans": []
+      },
+      {
+        "block": "u3l6_titulo_capacidad_cero",
+        "path": "/text",
+        "sourceSha256": "852846af8fd7c21ae54f7d5b5d192abdd92945e8ea4a329e5ae1f840e2645bb4",
+        "spans": []
+      },
+      {
+        "block": "u3l6_titulo_dos_numeros",
+        "path": "/text",
+        "sourceSha256": "2543944a2014171e4fb1b87cc62f51a3d0826d4236efcca925921ae58699a41e",
+        "spans": []
+      },
+      {
+        "block": "u3l6_titulo_quince_fichas",
+        "path": "/text",
+        "sourceSha256": "4ea4b15b803f6c33f0c6d489b8ae96b95c271ade0f9715fc1e6d8d6b2d1fd6e1",
+        "spans": []
       }
     ],
     "rootFields": [
@@ -4295,6 +4330,7 @@
           "block_0003_0004",
           "block_0003_0005",
           "block_0003_0006",
+          "u3l6_titulo_capacidad_cero",
           "block_0003_0007",
           "block_0003_0008"
         ]
@@ -4304,6 +4340,7 @@
         "blocks": [
           "block_0004_0000",
           "block_0004_0001",
+          "u3l6_titulo_dos_numeros",
           "block_0004_0002"
         ]
       },
@@ -4313,6 +4350,7 @@
           "block_0005_0000",
           "block_0005_0001",
           "block_0005_0002",
+          "u3l6_titulo_quince_fichas",
           "u3l6_segundo_renglon_del_informe"
         ]
       },
@@ -4559,6 +4597,33 @@
         "sha256": "acda9b8c299db5374ae91a85dcc15670d1a9e50f2a464e29da98c062d7e5f8a0",
         "storage": {
           "page": 7,
+          "block": 2
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u3l6_titulo_capacidad_cero",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 0
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u3l6_titulo_dos_numeros",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 1
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u3l6_titulo_quince_fichas",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
           "block": 2
         },
         "progressPage": "page_0005"
@@ -4839,6 +4904,11 @@
         "id": "block_0005_0001",
         "beforeSha256": "a9d2deb5ea1f5c68ce4d51830d61431a6522140d2f7bc5b79041f846bc5e7285",
         "afterSha256": "22d12c501dbea3287e1ad0fb308e198e1906e48b754714866c7f2ef14d35c53c"
+      },
+      {
+        "id": "block_0005_0002",
+        "beforeSha256": "4038c5a72cd19ec056a88e440b4ccc141c49deddaffc62323086bb5c534d58e0",
+        "afterSha256": "c6ed86bf805868bc7e176b5225247baeb8db00fd8e72888948a987369010d2d6"
       }
     ],
     "retired": [
