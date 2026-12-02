@@ -1,4 +1,5 @@
 #include "core/lesson.hpp"
+#include "core/output_label_compat.hpp"
 
 #include <array>
 #include <iostream>
@@ -196,15 +197,81 @@ void unchanged_single_line_trimmed_fill_and_runtime_policies() {
 }
 }
 
+void authenticated_output_label_lexical_contract() {
+    const std::string source=R"cpp(#include <iostream>
+int main() {
+    const int antes = 3;
+    std::cout << "Libres: " << 4 << "\n";
+    std::cout << "Antes: " << antes;
+    return 0;
+}
+)cpp";
+    const std::vector<std::string> answers{"Libres: 4\nAntes: 3"};
+    const auto tokens=code_format::cpp_tokens(source);
+    check(tokens.has_value(),"The stdout label fixture is not C++ tokenizable");
+    const auto token=std::ranges::find(*tokens,"literal:\"Antes: \"");
+    check(token!=tokens->end(),"The stdout label fixture lost its literal");
+    const auto index=static_cast<std::size_t>(token-tokens->begin());
+    const auto changed=output_label::rewrite(source,answers,index,"Plazas usadas al inicio: ",1);
+    check(changed.has_value()&&changed->original_label=="Antes: "&&
+        changed->answers==std::vector<std::string>{"Libres: 4\nPlazas usadas al inicio: 3"},
+        "A stdout label did not preserve the exact answer's numeric suffix");
+    auto expected=source;expected.replace(expected.find("\"Antes: \""),9,"\"Plazas usadas al inicio: \"");
+    check(changed->code==expected&&answers.front()=="Libres: 4\nAntes: 3",
+        "A stdout label changed source trivia, calculations or original answers");
+    check(!output_label::rewrite(source,answers,index,"Antes: ",1),"A no-op became a revision");
+    for(const auto label:{"Plazas 3: "," Plazas: ","Plazas : ","Plazas:: ","Plazas:\\n",
+            "Plazas\n: ","Plazas\": ","Plazas\\: ",": ","Plazas:"})
+        check(!output_label::rewrite(source,answers,index,label,1),"An unsafe output label was accepted");
+    check(!output_label::rewrite(source,answers,index,"Ocupadas: ",0),"A label rewrote a different answer line");
+    check(!output_label::rewrite(source,answers,index+1,"Ocupadas: ",1),"A non-literal token was revised");
+    check(!output_label::rewrite(source,{"Libres: 4\nAntes: \r\n"},index,"Ocupadas: ",1),
+        "An empty CRLF value was accepted as output content");
+    check(!output_label::rewrite(source,{"Antes: 1\nAntes: 3"},index,"Ocupadas: ",1),
+        "An ambiguous repeated answer label was accepted");
+    check(!output_label::rewrite(source,{"Ocupadas: 4\nAntes: 3"},index,"Ocupadas: ",1),
+        "A replacement label collided with another answer line");
+    const auto native=output_label::rewrite(source,{"Libres: 4\r\nAntes: 3\r\n"},index,"Ocupadas: ",1);
+    check(native&&native->answers.front()=="Libres: 4\r\nOcupadas: 3\r\n",
+        "Label revision rewrote native line endings");
+    auto duplicated=source;duplicated.insert(duplicated.find("    return"),"    // Antes: retained comment\n");
+    check(!output_label::rewrite(duplicated,answers,index,"Ocupadas: ",1),
+        "A source with an ambiguous repeated label was accepted");
+    const auto reject=[&](std::string code) {
+        const auto parsed=code_format::cpp_tokens(code);
+        if(!parsed)return true;
+        for(std::size_t at=0;at<parsed->size();++at)
+            if((*parsed)[at].starts_with("literal:")&&(*parsed)[at].find("Antes: ")!=std::string::npos)
+                return !output_label::rewrite(code,answers,at,"Ocupadas: ",1);
+        return true;
+    };
+    check(reject("const char* text = \"Antes: \";"),"A calculation literal became stdout provenance");
+    check(reject("std::cout << \"Antes: \" \"extra\" << 3;"),"Adjacent literals became one reviewed label");
+    check(reject("std::cout << R\"(Antes: )\" << 3;"),"A raw string became a reviewed label");
+    check(reject("std::cout << \"Antes: \"_suffix << 3;"),"A user-defined literal became a reviewed label");
+    check(reject("#define cout something_else\nstd::cout << \"Antes: \" << 3;"),
+        "A macro-dependent output was admitted");
+    check(reject("std::cout << \"Antes: \" << antes;\\\n"),"Line splicing was admitted");
+    check(reject("std::cout << \"Antes: \" << \\u0061ntes;"),"An escaped source identifier was admitted");
+    // Loader authentication may keep prior answers for state import. It must
+    // never expand the answer alternatives used by a new ordinary attempt.
+    auto current=prediction(changed->answers);
+    OutputLabelRevision original;original.id="prediction";original.original_answers=answers;
+    current.output_label_revisions.push_back(original);
+    expect(current,answers.front(),false,"An archived label was accepted as a new answer");
+    expect(current,changed->answers.front(),true,"The current revised answer was rejected");
+}
+
 int main() {
     try {
+        authenticated_output_label_lexical_contract();
         published_multiline_payloads();
         authored_terminators_and_significant_final_lines();
         alternatives_and_empty_contracts();
         unchanged_single_line_trimmed_fill_and_runtime_policies();
         std::cout << "PASS exact multiline predictions: four current payloads, optional single final LF/CRLF, "
                      "significant interior/final blank lines and spaces, original bytes and other policies; "
-                  << evaluated << " answer evaluations\n";
+                  << evaluated << " answer evaluations; authenticated stdout label lexical proof preserved\n";
         return 0;
     } catch (const std::exception& error) {
         std::cerr << "FAIL exact multiline predictions: " << error.what() << '\n';

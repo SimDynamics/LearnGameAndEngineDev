@@ -1827,9 +1827,53 @@ def preserves_math_matching_text_revision(relative, pn, bn, old, current, *,
         return False
 
 
+
+def preserves_output_label_revision(relative, pn, bn, old, current, *,
+                                     previous_document=None, current_document=None,
+                                     course_id="cpp_fundamentals"):
+    """Bind an authenticated output-label history to its real course and owner."""
+    if (not is_structural_course_id(course_id)
+            or type(pn) is not int or type(bn) is not int or pn < 0 or bn < 0
+            or type(old) is not dict or type(current) is not dict
+            or old.get("type") != "output_prediction"
+            or current.get("type") != "output_prediction"
+            or type(previous_document) is not dict or type(current_document) is not dict):
+        return False
+    try:
+        prefix = PurePosixPath("app/src/main/assets/content/es/programming") / course_id
+        path = PurePosixPath(str(relative).replace("\\", "/")).relative_to(prefix)
+        if (len(path.parts) != 2 or ".." in path.parts or path.suffix != ".json"
+                or not path.stem.startswith("lesson_") or not path.stem[7:]):
+            return False
+        lesson_id = "__".join((course_id, path.parent.name, path.stem[7:]))
+        if (previous_document.get("id") != lesson_id or current_document.get("id") != lesson_id):
+            return False
+        baseline = _state_layout.prepare(previous_document)
+        mapping = _state_layout.validate(baseline)
+        owners = [baseline["stateLayout"]["current"][p]["blocks"][b]
+                  for (p, b), position in mapping.items() if position == (pn, bn)]
+        if len(owners) != 1:
+            return False
+        identity = owners[0]
+        if (_state_layout._blocks(baseline).get(identity) != old
+                or _state_layout._blocks(current_document).get(identity) != current
+                or not _state_layout._output_label_records(current_document, identity)):
+            return False
+        # The transition replays every full label/prose edge, preserving the
+        # original grading mode and all previously published source epochs.
+        _state_layout.validate_publication_transition(previous_document, current_document)
+        return old != current
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError):
+        return False
+
+
 def preserves_previous_exercise(relative, pn, bn, old, current, *,
                                 previous_document=None, current_document=None,
                                 course_id="cpp_fundamentals"):
+    if preserves_output_label_revision(
+            relative, pn, bn, old, current, previous_document=previous_document,
+            current_document=current_document, course_id=course_id):
+        return True
     if preserves_math_matching_text_revision(
             relative, pn, bn, old, current, previous_document=previous_document,
             current_document=current_document, course_id=course_id):
@@ -1977,7 +2021,7 @@ def preserves_previous_exercise(relative, pn, bn, old, current, *,
 def preserves_aligned_exercise(relative, pn, bn, old, current, *,
                                previous_document, current_document,
                                course_id="cpp_fundamentals"):
-    """Keep historical comparison separate from an authored choice endpoint.
+    """Keep historical comparison separate from authored choice/prediction endpoints.
 
     Both course validators receive a block whose options may be projected to
     their previous wording. A live editorial guard must see the actual owner,
@@ -1987,7 +2031,8 @@ def preserves_aligned_exercise(relative, pn, bn, old, current, *,
             relative, pn, bn, old, current, previous_document=previous_document,
             current_document=current_document, course_id=course_id):
         return True
-    if old.get("type") != "multiple_choice" or current.get("type") != "multiple_choice":
+    if (old.get("type") not in {"multiple_choice", "output_prediction"}
+            or current.get("type") != old.get("type")):
         return False
     try:
         baseline = _state_layout.prepare(previous_document)
@@ -2004,7 +2049,10 @@ def preserves_aligned_exercise(relative, pn, bn, old, current, *,
         aligned = _state_layout.align_for_previous_validation(previous_document, current_document)
         if aligned["pages"][page]["blocks"][block] != current:
             return False
-        return (preserves_ordinary_explanation_revision(
+        return (preserves_output_label_revision(
+                    relative, pn, bn, old, authored, previous_document=previous_document,
+                    current_document=current_document, course_id=course_id)
+                or preserves_ordinary_explanation_revision(
                     relative, pn, bn, old, authored, previous_document, current_document,
                     course_id=course_id)
                 or preserves_general_choice_option_revision(

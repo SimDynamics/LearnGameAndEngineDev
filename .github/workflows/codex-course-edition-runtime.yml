@@ -101,6 +101,9 @@ on:
       - app/src/main/assets/content/en/programming/cpp_fundamentals/expresiones_y_decisiones/lesson_construir_decisiones_desde_un_problema.json
       - app/src/main/assets/content/fr/programming/cpp_fundamentals/expresiones_y_decisiones/lesson_construir_decisiones_desde_un_problema.json
       - native/presentation/windows/exact_prediction_view_tests.cpp
+      - cmake/PredictionOutputLabelTests.cmake
+      - scripts/curriculum/output_label_fixture_source.py
+      - scripts/curriculum/test_output_label_revision.py
       - scripts/curriculum/u2l9_history_fixture_source.py
       - scripts/curriculum/test_local_scalar_probe_authoring.py
       - scripts/curriculum/course_edition_fixture_source.py
@@ -265,8 +268,8 @@ jobs:
             ${{ runner.temp }}/lgaed-editor-viewport-qa/Testing/Temporary/*.log
             ${{ runner.temp }}/lgaed-editor-viewport-qa/CMakeFiles/CMakeConfigureLog.yaml
   run-prediction-final-newline:
-    name: Verify optional final newlines without changing exact interior output
-    if: ${{ github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-prediction-newline:') || startsWith(github.event.head_commit.message, 'qa-prediction:')) }}
+    name: ${{ startsWith(github.event.head_commit.message, 'qa-output-label:') && 'Verify paired output-label revisions and preserved exact prediction state' || 'Verify optional final newlines without changing exact interior output' }}
+    if: ${{ github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-prediction-newline:') || startsWith(github.event.head_commit.message, 'qa-prediction:') || startsWith(github.event.head_commit.message, 'qa-output-label:')) }}
     runs-on: windows-2025-vs2026
     timeout-minutes: 25
     steps:
@@ -319,7 +322,7 @@ jobs:
         shell: pwsh
         run: |
           $qaNewlineBuild = Join-Path $env:RUNNER_TEMP 'lgaed-prediction-newline-qa'
-          ctest --test-dir $qaNewlineBuild -R '^native[.](prediction_output_endings|prediction_final_newline|exact_prediction_view|(active_edition_)?prediction_newline_visible|(active_edition_)?prepared_input_predictions(_history)?)$' --verbose --output-on-failure --no-tests=error --output-junit (Join-Path $qaNewlineBuild 'prediction-newline-fixed.xml')
+          ctest --test-dir $qaNewlineBuild -R '^native[.](prediction_output_label_(authoring|revision)|prediction_output_endings|prediction_final_newline|exact_prediction_view|(active_edition_)?prediction_newline_visible|(active_edition_)?prepared_input_predictions(_history)?)$' --verbose --output-on-failure --no-tests=error --output-junit (Join-Path $qaNewlineBuild 'prediction-newline-fixed.xml')
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Preserve original rejection and corrected native interaction evidence
         if: always()
@@ -335,6 +338,7 @@ jobs:
             ${{ runner.temp }}/lgaed-prediction-newline-qa/Testing/Temporary/*.log
             ${{ runner.temp }}/lgaed-prediction-newline-qa/CMakeFiles/CMakeConfigureLog.yaml
             ${{ runner.temp }}/lgaed-prediction-newline-qa/test-fixtures/u2l9*/**
+            ${{ runner.temp }}/lgaed-prediction-newline-qa/test-fixtures/prediction-output-label/**
   run-active-edition-narration:
     name: Synthesize the selected input prompt with three authentic Spanish voices
     if: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-active-edition:') }}
@@ -840,7 +844,7 @@ jobs:
   # unchanged native edition coverage already passed the reader-revision push.
   run-format-fixture-history:
     name: Build authenticated format fixtures and verify original MSVC diagnostics
-    if: ${{ github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'qa-native-headers:') && !startsWith(github.event.head_commit.message, 'qa-reader-revision:') && !startsWith(github.event.head_commit.message, 'qa-input-decisions:') && !startsWith(github.event.head_commit.message, 'qa-puzzle-wheel:') && !startsWith(github.event.head_commit.message, 'qa-guarded-arithmetic:') && !startsWith(github.event.head_commit.message, 'qa-joint-admission:') && !startsWith(github.event.head_commit.message, 'qa-special-source-format:') && !startsWith(github.event.head_commit.message, 'qa-edition-source:') && !startsWith(github.event.head_commit.message, 'qa-active-edition:') && !startsWith(github.event.head_commit.message, 'qa-prediction-newline:') && !startsWith(github.event.head_commit.message, 'qa-prediction:') && !startsWith(github.event.head_commit.message, 'qa-editor-viewport:') && !startsWith(github.event.head_commit.message, 'qa-active-dependencies:')) }}
+    if: ${{ github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'qa-native-headers:') && !startsWith(github.event.head_commit.message, 'qa-reader-revision:') && !startsWith(github.event.head_commit.message, 'qa-input-decisions:') && !startsWith(github.event.head_commit.message, 'qa-puzzle-wheel:') && !startsWith(github.event.head_commit.message, 'qa-guarded-arithmetic:') && !startsWith(github.event.head_commit.message, 'qa-joint-admission:') && !startsWith(github.event.head_commit.message, 'qa-special-source-format:') && !startsWith(github.event.head_commit.message, 'qa-edition-source:') && !startsWith(github.event.head_commit.message, 'qa-active-edition:') && !startsWith(github.event.head_commit.message, 'qa-prediction-newline:') && !startsWith(github.event.head_commit.message, 'qa-prediction:') && !startsWith(github.event.head_commit.message, 'qa-output-label:') && !startsWith(github.event.head_commit.message, 'qa-editor-viewport:') && !startsWith(github.event.head_commit.message, 'qa-active-dependencies:')) }}
     runs-on: windows-2025-vs2026
     timeout-minutes: 25
     steps:
@@ -886,7 +890,7 @@ jobs:
             ${{ runner.temp }}/lgaed-format-fixture-history/test-fixtures/format-history/**
   run-real-course-edition:
     name: Run Win32 edition, simulation and first required C++ case
-    if: ${{ github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'qa-native-headers:') && !startsWith(github.event.head_commit.message, 'qa-reader-revision:') && !startsWith(github.event.head_commit.message, 'qa-input-decisions:') && !startsWith(github.event.head_commit.message, 'qa-puzzle-wheel:') && !startsWith(github.event.head_commit.message, 'qa-guarded-arithmetic:') && !startsWith(github.event.head_commit.message, 'qa-joint-admission:') && !startsWith(github.event.head_commit.message, 'qa-special-source-format:') && !startsWith(github.event.head_commit.message, 'qa-edition-source:') && !startsWith(github.event.head_commit.message, 'qa-active-edition:') && !startsWith(github.event.head_commit.message, 'qa-prediction-newline:') && !startsWith(github.event.head_commit.message, 'qa-prediction:') && !startsWith(github.event.head_commit.message, 'qa-editor-viewport:') && !startsWith(github.event.head_commit.message, 'qa-active-dependencies:')) }}
+    if: ${{ github.event_name != 'push' || (!startsWith(github.event.head_commit.message, 'qa-native-headers:') && !startsWith(github.event.head_commit.message, 'qa-reader-revision:') && !startsWith(github.event.head_commit.message, 'qa-input-decisions:') && !startsWith(github.event.head_commit.message, 'qa-puzzle-wheel:') && !startsWith(github.event.head_commit.message, 'qa-guarded-arithmetic:') && !startsWith(github.event.head_commit.message, 'qa-joint-admission:') && !startsWith(github.event.head_commit.message, 'qa-special-source-format:') && !startsWith(github.event.head_commit.message, 'qa-edition-source:') && !startsWith(github.event.head_commit.message, 'qa-active-edition:') && !startsWith(github.event.head_commit.message, 'qa-prediction-newline:') && !startsWith(github.event.head_commit.message, 'qa-prediction:') && !startsWith(github.event.head_commit.message, 'qa-output-label:') && !startsWith(github.event.head_commit.message, 'qa-editor-viewport:') && !startsWith(github.event.head_commit.message, 'qa-active-dependencies:')) }}
     runs-on: windows-2025-vs2026
     timeout-minutes: 45
     steps:

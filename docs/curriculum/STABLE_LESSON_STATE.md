@@ -146,6 +146,7 @@ opcionales `retired`, `retirementHistory`, `orderRefinements`,
 | `compilerCaseOrderRevisions` | Opcional. Permutaciones autenticadas de casos completos, con archivo anterior, biyección y procedencia editorial. |
 | `compilerCaseRevisions` | Opcional. Sustituciones autenticadas de los casos, con bloque anterior completo y semántica anterior/posterior explícita. `client` puede cambiar además un archivo compilado existente y su alias. La modalidad excluyente `recipe` cambia sólo un archivo CMake existente y conserva los casos. Ambas abren un objetivo nuevo. |
 | `mathTextRevisions` | Opcional. Archivo inmutable por propietario para precisar únicamente `/prompt` de un `math_puzzle`: `{id, field, rawJson, semanticBefore}`. Conserva el bloque completo y su descriptor anterior; no altera el contrato de respuesta. |
+| `outputLabelRevisions` | Opcional. Revisiones autenticadas de un literal de rótulo y del prefijo correspondiente en las respuestas publicadas de una predicción C++. Conservan el bloque anterior y su procedencia editorial; no admiten cambios de cálculo, valores u orden. |
 
 ### Revisión editorial general de una opción existente
 
@@ -561,6 +562,102 @@ Las regresiones de autoría y de publicación se encuentran en
 `test_general_choice_editorial.py` y `test_ordinary_explanation_revision.py`;
 su ejecución y las comprobaciones funcionales corresponden al PC Windows
 autorizado.
+
+### Revisión autenticada de un rótulo de salida en una predicción
+
+Una predicción C++ puede precisar el rótulo de un renglón
+sin sustituir el cálculo ni perder las respuestas ya acreditadas. La operación
+`revise_output_label(document, identity, literal_index, replacement, answer_line)`
+de `stable_state_layout.py` vincula en una sola revisión el literal del programa
+y el prefijo de ese renglón en cada respuesta aceptada. Devuelve la lección
+revisada; no publica archivos ni modifica el currículo por sí sola. Requiere
+una lección española con `stateLayout` v2 y `language: "cpp"` en el puzle.
+
+El CLI `revise-output-label` recibe la lección de entrada y las opciones
+`--identity`, `--literal-index`, `--replacement`, `--answer-line` y `--output`.
+El destino es un archivo nuevo. Work valida después la propuesta acumulada
+contra su publicación anterior antes de incorporarla.
+
+La identidad es la del propietario en `stateLayout`, aunque el puzle se haya
+desplazado. `literal_index` cuenta desde cero **todos** los tokens producidos
+por el analizador C++ compartido, incluidos comentarios y directivas; no es un
+índice de caracteres ni un ordinal entre las cadenas. `answer_line` cuenta los
+renglones desde cero. `replacement` contiene el texto del rótulo sin comillas.
+
+La operación admite un literal ordinario que sea el primer dato de una
+sentencia `std::cout << "Rótulo: " << valor`. Los rótulos anterior y nuevo
+terminan en `: ` y su cuerpo es texto significativo sin cifras ASCII, signos
+de dos puntos, controles ASCII, barras invertidas ni comillas. Se exige una ubicación
+inequívoca en el código y en la respuesta. No se admiten cadenas raw, prefijos
+de codificación, sufijos de usuario, concatenación de literales, macros ni
+continuaciones físicas de línea. Las inclusiones literales se conservan.
+Estas restricciones delimitan la revisión verificable; no sustituyen una
+compilación ni pretenden analizar cualquier programa C++.
+
+La revisión conserva exactamente todos los demás bytes del programa y de las
+respuestas: valores, operaciones, nombres, condiciones, orden de salida,
+espacios y terminadores. También conserva los restantes campos del puzle.
+Cambiar el valor calculado, introducir otro renglón o reemplazar un fragmento
+de cadena usado fuera de esa instrucción se rechaza, aunque se recalculen las
+huellas del archivo. La prosa se corrige con la operación editorial ordinaria,
+con sus descriptores explícitos; la revisión de rótulo no la reescribe.
+
+El archivo acumulativo `stateLayout.outputLabelRevisions` admite hasta 64
+entradas con exactamente estos campos. Los índices de literal y renglón están
+entre 0 y 1 000 000; el editorial, entre 0 y 100 000, dentro de su lista:
+
+| Campo | Contrato |
+| --- | --- |
+| `id` | Propietario estable de la predicción. |
+| `block` | Bloque anterior completo, incluidas pregunta, código, respuestas y retroalimentación. |
+| `literalIndex` | Índice entero del token de cadena anterior. |
+| `replacement` | Texto nuevo del rótulo, sin comillas C++. |
+| `answerLine` | Índice entero del renglón correspondiente en las respuestas. |
+| `beforeSha256`, `afterSha256` | Huellas del bloque completo anterior y del bloque resultante. |
+| `editorialIndex` | Índice de la transición correspondiente en `stateLayout.editorial`. |
+| `historySha256` | Huella de `{lessonId, locale, editorial}` con el prefijo editorial anterior a esa transición. |
+
+El generador y los cargadores autentican el propietario original, el bloque
+anterior, la operación declarada, las huellas y su transición editorial. El
+archivo es acumulativo: una publicación posterior conserva sus entradas y
+puede añadir otra revisión. La comprobación contra Git exige que el primer
+antecedente nuevo sea la versión realmente publicada, no una reconstrucción
+inventada. La proyección histórica restaura únicamente `code` y `answers`
+para comparar el contrato previo; no transfiere automáticamente lectura ni
+cambia las direcciones del progreso.
+
+Después de una revisión de rótulo, `revise_ordinary_editorial` añade el archivo
+`outputLabelProse` a cada transición editorial de ese propietario. Conserva
+los bloques anterior y posterior completos, los descriptores de texto de ambas
+versiones, `semanticRootBefore` y la huella del prefijo editorial. Así pueden
+intercalarse aclaraciones de prosa y revisiones de rótulos sin ocultar una
+alteración intermedia del programa o de las respuestas. Los antecedentes
+anteriores a la primera revisión de rótulo mantienen su contrato publicado.
+
+#### Respuestas e importación en Windows
+
+Los intentos nuevos se evalúan exclusivamente contra las respuestas vigentes.
+Una respuesta con el rótulo antiguo no se convierte en una alternativa nueva.
+La operación conserva `outputComparison` y su valor por omisión: precisar un
+rótulo no modifica la tolerancia de espacios exteriores que ya tenía el puzle.
+Al cargar o importar una respuesta que ya estaba acreditada, el motor puede
+validarla contra las respuestas anteriores autenticadas de ese mismo
+propietario. Se conservan su texto original, los intentos, las vidas y la
+dirección estable de almacenamiento. El perfil registra la procedencia de las
+revisiones y rechaza eliminar o reordenar antecedentes que ya había adoptado;
+ese metadato no modifica el texto ni el resultado guardado del alumno.
+
+Los borradores y los intentos incorrectos conservan sus bytes y su condición;
+la existencia de una revisión no los transforma en aciertos. Tampoco se
+acepta un acierto importado con valores u orden falsos. Reabrir, recargar o
+restaurar un perfil no reescribe el texto del alumno para adaptarlo al rótulo.
+
+La regresión utiliza la publicación real de U3L7 y genera las dos variantes
+en datos QA aislados. Compila y ejecuta ambos programas con MSVC, comprueba
+la conservación del cálculo y ejercita los controles Windows, la recarga,
+la reapertura y la importación. Los resultados solo acreditan esas acciones
+cuando la tanda Windows correspondiente ha terminado correctamente. Work
+integra después la revisión y sus ajustes de prosa en el currículo vigente.
 
 ### Revisión exclusivamente bibliográfica de una explicación
 

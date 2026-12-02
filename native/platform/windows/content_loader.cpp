@@ -2,6 +2,7 @@
 #include "platform/windows/bibliography_revision.hpp"
 #include "core/code_format_compat.hpp"
 #include "core/identifier_rename_compat.hpp"
+#include "core/output_label_compat.hpp"
 #include "core/cmake_selective_recovery.hpp"
 #include "core/named_rule_battery_check.hpp"
 #include "core/named_rule_constant_variation_check.hpp"
@@ -644,6 +645,110 @@ std::set<std::string> require_identifier_prose_chain(const JsonObject& root,
         "Identifier prose chain does not describe its exact active owner");
     require(!has_previous_marks||fingerprint(previous_marks)==fingerprint(identifier_owner_semantics(root,owner)),
         "Identifier prose chain does not describe its current reading semantics");
+    return presentations;
+}
+
+// Every label edge has already passed the exact lexical stdout/answer proof.
+// Its old evaluation payload is used only for the immutable state projection.
+struct OutputLabelEdge {
+    JsonObject before, after;
+    unsigned editorial_index = 0;
+};
+JsonObject output_label_projection(const JsonObject& current,
+        const std::vector<OutputLabelEdge>& revisions) {
+    auto result=JsonObject::Parse(current.Stringify());
+    for(auto at=revisions.rbegin();at!=revisions.rend();++at) {
+        if(!result.HasKey(L"code")||!result.HasKey(L"answers")||
+                text(result,"code")!=text(at->after,"code")||
+                fingerprint(array(result,"answers"))!=fingerprint(array(at->after,"answers")))continue;
+        result.Insert(L"code",at->before.GetNamedValue(L"code"));
+        result.Insert(L"answers",at->before.GetNamedValue(L"answers"));
+    }
+    return result;
+}
+
+std::set<std::string> require_output_label_prose_chain(const JsonObject& root,
+        const JsonObject& metadata,const std::string& owner,
+        const std::vector<OutputLabelEdge>& labels,const JsonObject& active,
+        std::set<unsigned>& accepted) {
+    const auto editorial=array(metadata,"editorial");
+    const auto& first=labels.front();
+    auto previous=first.after;
+    JsonArray previous_marks;
+    bool has_previous_marks=false;
+    std::set<std::string> presentations{fingerprint(first.after)};
+    for(unsigned ordinal=first.editorial_index+1;ordinal<editorial.Size();++ordinal) {
+        const auto proof=editorial.GetObjectAt(ordinal);
+        if(text(proof,"id")!=owner)continue;
+        const auto label=std::ranges::find(labels,ordinal,&OutputLabelEdge::editorial_index);
+        if(label!=labels.end()) {
+            require(fingerprint(previous)==fingerprint(label->before),
+                "Output label revision must retain its exact consecutive predecessor");
+            previous=label->after;presentations.insert(fingerprint(previous));
+            continue;
+        }
+        allowed_keys(proof,{"id","beforeSha256","afterSha256","reviewPaths","outputLabelProse","returnTo"});
+        require(proof.HasKey(L"outputLabelProse")&&!proof.HasKey(L"bibliography"),
+            "Every post-label prose edge needs its exact complete archive");
+        const auto archive=proof.GetNamedObject(L"outputLabelProse");
+        allowed_keys(archive,{"historySha256","previousBlock","currentBlock",
+            "semanticRootBefore","previousTextSemantics","currentTextSemantics"},true);
+        JsonArray prefix;
+        for(unsigned i=0;i<ordinal;++i)prefix.Append(editorial.GetAt(i));
+        JsonObject provenance;
+        provenance.Insert(L"lessonId",root.GetNamedValue(L"id"));
+        provenance.Insert(L"locale",metadata.GetNamedValue(L"locale"));
+        provenance.Insert(L"editorial",prefix);
+        require(text(archive,"historySha256")==fingerprint(provenance),
+            "Output label prose archive differs from its complete editorial prefix");
+        const auto before=archive.GetNamedObject(L"previousBlock"),after=archive.GetNamedObject(L"currentBlock");
+        require(fingerprint(before)==fingerprint(previous)&&
+                fingerprint(before)==text(proof,"beforeSha256")&&
+                fingerprint(after)==text(proof,"afterSha256"),
+            "Output label prose archive must retain each exact consecutive predecessor");
+        const auto paths=identifier_prose_paths(before,after);
+        JsonArray hints;
+        for(const auto& path:paths)if(path.starts_with("/reviewFeedback"))
+            hints.Append(JsonValue::CreateStringValue(key(path)));
+        require(proof.HasKey(L"reviewPaths")==bool(hints.Size())&&
+                (!hints.Size()||fingerprint(array(proof,"reviewPaths"))==fingerprint(hints)),
+            "Output label prose changed unauthored guidance paths");
+        const auto old_fields=array(archive,"previousTextSemantics"),new_fields=array(archive,"currentTextSemantics");
+        require(archive.GetNamedValue(L"semanticRootBefore").ValueType()==JsonValueType::Boolean&&
+                (archive.GetNamedBoolean(L"semanticRootBefore")||old_fields.Size()==0)&&
+                (!has_previous_marks||archive.GetNamedBoolean(L"semanticRootBefore")),
+            "Output label prose falsified its semantic root predecessor");
+        const auto old_marks=read_identifier_prose_semantics(before,old_fields,owner);
+        const auto new_marks=read_identifier_prose_semantics(after,new_fields,owner);
+        require(!has_previous_marks||fingerprint(old_fields)==fingerprint(previous_marks),
+            "Output label prose changed an intermediate semantic predecessor");
+        for(const auto& path:paths)
+            require(new_marks.contains(path),"Every label-owner prose field needs its authored descriptor");
+        JsonArray expected;
+        std::map<std::string,JsonObject> new_descriptors;
+        for(const auto& value:new_fields)new_descriptors.emplace(text(value.GetObject(),"path"),value.GetObject());
+        for(const auto& value:old_fields) {
+            const auto field=value.GetObject();const auto path=text(field,"path");
+            if(std::ranges::find(paths,path)==paths.end())expected.Append(value);
+            else {
+                require(old_marks.at(path).spans.empty()||!new_marks.at(path).spans.empty(),
+                    "Output label prose cannot discard existing authored highlights");
+                expected.Append(new_descriptors.at(path));
+            }
+        }
+        for(const auto& value:new_fields) {
+            const auto path=text(value.GetObject(),"path");
+            if(std::ranges::find(paths,path)!=paths.end()&&!old_marks.contains(path))expected.Append(value);
+        }
+        require(fingerprint(expected)==fingerprint(new_fields),
+            "Output label prose changed unrelated semantic fields");
+        previous=after;previous_marks=new_fields;has_previous_marks=true;
+        presentations.insert(fingerprint(after));accepted.insert(ordinal);
+    }
+    require(fingerprint(previous)==fingerprint(active),
+        "Output label prose chain does not describe its exact active owner");
+    require(!has_previous_marks||fingerprint(previous_marks)==fingerprint(identifier_owner_semantics(root,owner)),
+        "Output label prose chain does not describe its current reading semantics");
     return presentations;
 }
 
@@ -2934,7 +3039,7 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
     require(result.version == 1 || result.version == 2, "Unsupported state layout version");
     if (result.version == 1) allowed_keys(metadata, {"version", "origin", "current"}, true);
     else {
-        allowed_keys(metadata, {"version", "locale", "origin", "current", "family", "additions", "editorial", "retired", "retirementHistory", "orderRefinements", "choiceRevisions", "compilerRevisions", "compilerCaseOrderRevisions", "compilerCaseRevisions", "sourceFormatRevisions", "mathTextRevisions", "identifierRenameRevisions", "mathMatchingTextRevisions"});
+        allowed_keys(metadata, {"version", "locale", "origin", "current", "family", "additions", "editorial", "retired", "retirementHistory", "orderRefinements", "choiceRevisions", "compilerRevisions", "compilerCaseOrderRevisions", "compilerCaseRevisions", "sourceFormatRevisions", "mathTextRevisions", "identifierRenameRevisions", "mathMatchingTextRevisions", "outputLabelRevisions"});
         for (const auto field : {L"version",L"locale",L"origin",L"current",L"family",L"additions",L"editorial"})
             require(metadata.HasKey(field),"Incomplete state-layout contract");
     }
@@ -3455,6 +3560,100 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
         }
     }
 
+    // A source label and its corresponding answer prefix are one atomic,
+    // authenticated revision. Preserve full old blocks for existing correct
+    // answers; no prior answer is added to current evaluation alternatives.
+    std::map<std::string,std::vector<OutputLabelEdge>> output_label_revisions;
+    std::set<unsigned> accepted_output_label_prose;
+    if(metadata.HasKey(L"outputLabelRevisions")) {
+        const auto records=array(metadata,"outputLabelRevisions");
+        require(result.version==2&&(!records.Size()||result.locale=="es"),
+            "Output label revisions require Spanish stateLayout v2");
+        require(records.Size()<=64,"Too many output label revisions");
+        const OriginalJson authored(document_source);
+        const auto raw_meta=authored.member(authored.root(),"stateLayout");
+        const auto raw_records=authored.elements(authored.member(raw_meta,"outputLabelRevisions"));
+        require(raw_records.size()==records.Size(),"Output label archive changed its raw record count");
+        const auto editorial=array(metadata,"editorial");
+        std::map<std::string,JsonObject> active;
+        for(std::size_t p=0;p<result.current.size();++p) {
+            const auto blocks=array(pages.GetObjectAt(static_cast<unsigned>(p)),"blocks");
+            require(blocks.Size()==result.current[p].blocks.size(),"Output label owner positions disagree");
+            for(unsigned b=0;b<blocks.Size();++b)
+                require(active.emplace(result.current[p].blocks[b],blocks.GetObjectAt(b)).second,
+                    "Output label has a duplicated visible owner");
+        }
+        std::optional<std::size_t> last_index;
+        for(unsigned slot=0;slot<records.Size();++slot) {
+            const auto record=records.GetObjectAt(slot);
+            allowed_keys(record,{"id","block","literalIndex","replacement","answerLine",
+                "beforeSha256","afterSha256","editorialIndex","historySha256"},true);
+            (void)authored.ordered_frame(raw_records[slot]);
+            const auto owner=text(record,"id");
+            require(valid_id(owner)&&active.contains(owner)&&result.signatures.contains(owner),
+                "Output label archive lost its active historical owner");
+            const auto original=record.GetNamedObject(L"block");
+            const auto original_raw=authored.text(authored.member(raw_records[slot],"block"));
+            require_integer_json_numbers(original_raw);
+            require(text(original,"type")=="output_prediction"&&
+                    text(original,"language")=="cpp",
+                "Output label revision requires a C++ prediction");
+            (void)read_block(original,original_raw);
+            for(const auto* field:{"literalIndex","answerLine","editorialIndex"})
+                require_integer_json_numbers(authored.text(authored.member(raw_records[slot],field)));
+            const auto literal_index=integer(record.GetNamedValue(L"literalIndex"),1000000);
+            const auto answer_line=integer(record.GetNamedValue(L"answerLine"),1000000);
+            const auto ordinal=integer(record.GetNamedValue(L"editorialIndex"),100000);
+            require(ordinal<editorial.Size()&&(!last_index||ordinal>*last_index),
+                "Output label revisions must follow their unique ordered editorial edges");
+            last_index=ordinal;
+            const auto rewritten=output_label::rewrite(text(original,"code"),
+                strings(array(original,"answers"),true,false),literal_index,
+                text(record,"replacement"),answer_line);
+            require(rewritten.has_value(),"Output label changed unreviewed source or answer bytes");
+            auto revised=JsonObject::Parse(original.Stringify());
+            revised.Insert(L"code",JsonValue::CreateStringValue(key(rewritten->code)));
+            JsonArray answers;
+            for(const auto& answer:rewritten->answers)answers.Append(JsonValue::CreateStringValue(key(answer)));
+            revised.Insert(L"answers",answers);
+            (void)read_block(revised,utf8(revised.Stringify()));
+            const auto before=fingerprint(original),after=fingerprint(revised);
+            require(before!=after&&text(record,"beforeSha256")==before&&text(record,"afterSha256")==after,
+                "Output label archive changed its complete source/answer pair");
+            const auto edge=editorial.GetObjectAt(static_cast<unsigned>(ordinal));
+            allowed_keys(edge,{"id","beforeSha256","afterSha256"},true);
+            require(text(edge,"id")==owner&&text(edge,"beforeSha256")==before&&text(edge,"afterSha256")==after,
+                "Output label archive lacks its exact original-to-revised editorial edge");
+            JsonArray prefix;
+            for(unsigned index=0;index<ordinal;++index)prefix.Append(editorial.GetAt(index));
+            JsonObject history;
+            history.Insert(L"lessonId",JsonValue::CreateStringValue(key(lesson_id)));
+            history.Insert(L"locale",JsonValue::CreateStringValue(key(result.locale)));
+            history.Insert(L"editorial",prefix);
+            const auto history_sha=fingerprint(history);
+            require(text(record,"historySha256")==history_sha,
+                "Output label archive borrowed a foreign editorial prefix");
+            auto& chain=output_label_revisions[owner];
+            auto projected=output_label_projection(original,chain);
+            if(const auto prior=source_format_originals.find(owner);prior!=source_format_originals.end())
+                projected=source_format_projection(projected,prior->second);
+            require(state_fingerprint(projected)==result.signatures.at(owner),
+                "Output label archive changed the historical activity contract");
+            chain.push_back({original,revised,static_cast<unsigned>(ordinal)});
+            result.output_label_revisions.push_back({owner,std::string(original_raw),before,after,
+                history_sha,ordinal,strings(array(original,"answers"),true,false)});
+        }
+        for(const auto& [owner,chain]:output_label_revisions)
+            (void)require_output_label_prose_chain(root,metadata,owner,chain,active.at(owner),accepted_output_label_prose);
+        const auto raw_editorial=authored.elements(authored.member(raw_meta,"editorial"));
+        for(unsigned ordinal=0;ordinal<editorial.Size();++ordinal)
+            if(editorial.GetObjectAt(ordinal).HasKey(L"outputLabelProse")) {
+                require(accepted_output_label_prose.contains(ordinal),
+                    "Output label prose requires its own preceding authenticated label");
+                require_integer_json_numbers(authored.text(authored.member(raw_editorial.at(ordinal),"outputLabelProse")));
+            }
+    }
+
     // The full original string preserves the mathematical worker's insertion
     // order and exact numbers. It never substitutes the visible authored block.
     std::map<std::string,JsonObject> math_text_originals;
@@ -3711,6 +3910,8 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
     // pre-format source, never an unreviewed hash of freshly spaced code.
     const auto protected_source=[&](const std::string& owner,const JsonObject& current,bool historical=false) {
         auto projected=case_order_source(owner,current,historical);
+        if(const auto labels=output_label_revisions.find(owner);labels!=output_label_revisions.end())
+            projected=output_label_projection(projected,labels->second);
         // Only exact independently authenticated presentations borrow the
         // old source spelling. Keep each presentation's own prose intact;
         // earlier snapshots and learner drafts never acquire current text.
@@ -3767,10 +3968,13 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
         for (const auto& value : revisions) {
             const auto change = value.GetObject();
             allowed_keys(change, {"id", "beforeSha256", "afterSha256", "returnTo",
-                                  "bibliography", "reviewPaths", "identifierRenameProse", "reviewRevision"});
+                                  "bibliography", "reviewPaths", "identifierRenameProse", "reviewRevision", "outputLabelProse"});
             require(!change.HasKey(L"identifierRenameProse")||
                     identifier_rename_originals.contains(text(change,"id")),
                 "Identifier prose belongs to an authenticated renamed owner");
+            require(!change.HasKey(L"outputLabelProse")||
+                    output_label_revisions.contains(text(change,"id")),
+                "Output label prose belongs to an authenticated label owner");
             if(change.HasKey(L"reviewPaths")) {
                 // A feedback review names its exact existing option or its
                 // scalar guide, never a new response or an inferred sibling.
@@ -3854,7 +4058,7 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
             require(!editorial.contains(id) || editorial.at(id) == before,"Broken editorial chain");
             if(change.HasKey(L"reviewRevision")){
                 require(change.HasKey(L"reviewPaths")&&!change.HasKey(L"bibliography")&&
-                        !change.HasKey(L"identifierRenameProse"),
+                        !change.HasKey(L"identifierRenameProse")&&!change.HasKey(L"outputLabelProse"),
                     "An ordinary review archive needs its own guidance proof");
                 const auto archive=change.GetNamedObject(L"reviewRevision");
                 allowed_keys(archive,{"historySha256","previousBlock","currentBlock",
@@ -4176,6 +4380,8 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
                     const auto general=general_choice_revisions.find(id);
                     const auto prompt=math_text_originals.find(id);
                     auto projected=case_order_source(id,source,true,snapshot.editorial_prefix);
+                    if(const auto labels=output_label_revisions.find(id);labels!=output_label_revisions.end())
+                        projected=output_label_projection(projected,labels->second);
                     if(const auto format=source_format_originals.find(id);format!=source_format_originals.end()) {
                         // A reading archive keeps an actual published presentation,
                         // not a newly invented spelling of equivalent source code.
@@ -5227,6 +5433,9 @@ void resolve_addresses(Lesson& lesson) {
         }
         case_revisions[revision.id].push_back(revision);
     }
+    std::map<std::string,std::vector<OutputLabelRevision>> output_labels;
+    for(const auto& revision:layout.output_label_revisions)
+        output_labels[revision.id].push_back(revision);
     std::map<std::string,ChoiceRevision*> choices;
     std::map<std::string,CompilerRevision*> compilers;
     for(auto& revision:layout.compiler_revisions) {
@@ -5281,6 +5490,11 @@ void resolve_addresses(Lesson& lesson) {
                 require(fingerprint(prior)==reviewed->before,"A mathematical reading archive differs from the complete reviewed original");
                 block.math_label_revision=MathLabelRevision{text(response,"id")+"/source/"+text(source,"id"),
                     std::string(reviewed->label_before),current_label};
+            }
+            if(const auto labels=output_labels.find(block.stable_id);labels!=output_labels.end()) {
+                require(block.type==BlockType::output_prediction,
+                    "An output label revision belongs to another activity type");
+                block.output_label_revisions=labels->second;
             }
             if(const auto choice=choices.find(block.stable_id);choice!=choices.end()) {
                 const auto signature=sha256(choice_representation_frame(block));
@@ -8692,6 +8906,7 @@ Lesson read_course_edition_source_copy(const JsonObject& root,std::string_view s
             // Retain current evaluation and authenticated source derivations,
             // but never expose a prior answer/receipt as an edition fallback.
             block.order_refinement.reset();block.choice_revision.reset();
+            block.output_label_revisions.clear();
             block.compiler_revision.reset();block.compiler_case_order_revisions.clear();
             block.compiler_case_revisions.clear();block.compiler_client_epoch.clear();
             block.math_label_revision.reset();

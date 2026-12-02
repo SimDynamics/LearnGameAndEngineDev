@@ -375,6 +375,8 @@ add_executable(lgaed_exact_prediction_view_tests
 target_link_libraries(lgaed_exact_prediction_view_tests PRIVATE lgaed_curricular_windows)
 add_test(NAME native.exact_prediction_view COMMAND lgaed_exact_prediction_view_tests)
 set_tests_properties(native.exact_prediction_view PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+include("${_lgaed_root}/cmake/PredictionOutputLabelTests.cmake")
+lgaed_add_prediction_output_label_tests("${_lgaed_root}")
 add_test(NAME native.prediction_final_newline
     COMMAND lgaed_exact_prediction_view_tests --optional-final-newline)
 set_tests_properties(native.prediction_final_newline PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)

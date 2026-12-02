@@ -224,6 +224,13 @@ struct ChoiceRevision {
     std::optional<std::size_t> general_option_index;
     std::optional<TextSemantics> original_option_text_semantics;
 };
+// An authenticated stdout-label rewrite keeps historical correct responses at
+// their original storage address. New attempts use only Block::answers.
+struct OutputLabelRevision {
+    std::string id, raw_json, before_sha256, after_sha256, history_sha256;
+    std::size_t editorial_index = 0;
+    std::vector<std::string> original_answers;
+};
 // An exact reviewed compiler contract expansion retains its complete original
 // and independent execution proofs; old success never proves the new checks.
 struct CompilerReferenceRevision {
@@ -331,6 +338,7 @@ struct Block {
     std::optional<std::vector<std::string>> source_format_original_fragments;
     std::optional<OrderRefinement> order_refinement;
     std::optional<ChoiceRevision> choice_revision;
+    std::vector<OutputLabelRevision> output_label_revisions;
     std::optional<CompilerRevision> compiler_revision;
     std::vector<CompilerCaseOrderRevision> compiler_case_order_revisions;
     std::vector<CompilerCaseRevision> compiler_case_revisions;
@@ -507,6 +515,7 @@ struct StateLayout {
     std::vector<MathTextRevision> math_text_revisions;
     std::vector<MathMatchingTextRevision> math_matching_text_revisions;
     std::vector<ChoiceRevision> choice_revisions;
+    std::vector<OutputLabelRevision> output_label_revisions;
     std::vector<CompilerRevision> compiler_revisions;
     std::vector<CompilerCaseOrderRevision> compiler_case_order_revisions;
     std::vector<CompilerCaseRevision> compiler_case_revisions;

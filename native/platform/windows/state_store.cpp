@@ -304,6 +304,26 @@ std::string choice_incorrect_feedback(const Response& response,const curriculum:
     return curriculum::incorrect_feedback(block,response.selected<0?std::nullopt:std::optional<std::size_t>(static_cast<std::size_t>(response.selected)));
 }
 namespace {
+bool saved_text_answer_correct(const curriculum::Block& block,std::string_view answer) {
+    if(curriculum::evaluate_text_answer(block,answer).correct)return true;
+    if(block.type!=curriculum::BlockType::output_prediction)return false;
+    for(const auto& revision:block.output_label_revisions) {
+        auto previous=block;
+        previous.answers=revision.original_answers;
+        previous.output_label_revisions.clear();
+        if(curriculum::evaluate_text_answer(previous,answer).correct)return true;
+    }
+    return false;
+}
+void validate_output_label_response(const Response& response,const curriculum::Block& block) {
+    if(block.type!=curriculum::BlockType::output_prediction)
+        throw std::runtime_error("El rótulo histórico no pertenece a una predicción de salida.");
+    // Only an already accredited response may use an authenticated old label.
+    // Drafts and errors retain their bytes/flags; new UI checks still call the
+    // ordinary evaluate_text_answer against current answers exclusively.
+    if(response.correct&&!saved_text_answer_correct(block,response.answer))
+        throw std::runtime_error("El acierto guardado no corresponde a una salida publicada de esta actividad.");
+}
 curriculum::Block original_choice_block(const curriculum::Block& block) {
     const auto& revision=*block.choice_revision;auto original=block;
     original.options=revision.original_options;original.correct_index=revision.original_correct_index;
@@ -360,6 +380,11 @@ std::string response_storage_key(const curriculum::Lesson& lesson, const curricu
     return "order-lines/v1/" + lesson.locale + '/' + signature + '/' + historical;
 }
 std::optional<Response> get_response(const StateData& data, const curriculum::Lesson& lesson, const curriculum::Block& block) {
+    if(!block.output_label_revisions.empty()) {
+        auto preserved=get_response(data,curriculum::exercise_key(lesson,block));
+        if(preserved)validate_output_label_response(*preserved,block);
+        return preserved;
+    }
     if(block.type==curriculum::BlockType::multiple_choice&&block.choice_revision) {
         if(block.choice_revision->general_option_index) {
             // Do not migrate an answer to a new sidecar or re-grade a valid
@@ -406,6 +431,7 @@ std::optional<Response> get_response(const StateData& data, const curriculum::Le
 void put_response(StateData& data, const curriculum::Lesson& lesson, const curriculum::Block& block, const Response& response) {
     if(response.historical_choice)throw std::runtime_error("Una selección histórica necesita una elección o reinicio explícito antes de guardarse como actual.");
     if(block.type==curriculum::BlockType::multiple_choice&&block.choice_revision)validate_choice_response(response,block);
+    if(!block.output_label_revisions.empty())validate_output_label_response(response,block);
     if (block.type == curriculum::BlockType::order_code && block.order_refinement)
         validate_order_response(response,block);
     put_response(data,response_storage_key(lesson,block),response);
@@ -651,6 +677,35 @@ std::optional<std::string> choice_revision_state_update(const StateData& data,co
     }else if(!current.Size())return {};
     return utf8(current.Stringify());
 }
+std::string output_label_revision_key(const curriculum::Lesson& lesson) {
+    return "lesson_"+lesson.id+"_state_output_label_revisions_v1_"+lesson.locale;
+}
+std::optional<std::string> output_label_revision_state_update(
+        const StateData& data,const curriculum::Lesson& lesson) {
+    const auto key=output_label_revision_key(lesson);JsonArray current;
+    for(const auto& revision:lesson.state_layout.output_label_revisions) {
+        JsonArray row;
+        for(const auto* value:{&revision.id,&revision.before_sha256,
+                &revision.after_sha256,&revision.history_sha256})
+            row.Append(JsonValue::CreateStringValue(wide(*value)));
+        row.Append(JsonValue::CreateNumberValue(static_cast<double>(revision.editorial_index)));
+        current.Append(row);
+    }
+    if(find(data,"learning_progress",key)) {
+        if(lesson.state_layout.version!=2)
+            throw std::runtime_error("Falta el mapa de los rótulos de salida históricos.");
+        const auto raw=string_value(data,"learning_progress",key);
+        if(raw.empty())throw std::runtime_error("La procedencia de los rótulos guardados no es válida.");
+        const auto previous=JsonArray::Parse(wide(raw));
+        if(previous.Size()>current.Size())
+            throw std::runtime_error("Se eliminó una revisión publicada de un rótulo de salida.");
+        for(std::uint32_t index=0;index<previous.Size();++index)
+            if(previous.GetAt(index).Stringify()!=current.GetAt(index).Stringify())
+                throw std::runtime_error("Cambió la revisión histórica de un rótulo de salida guardado.");
+        if(previous.Size()==current.Size())return {};
+    }else if(!current.Size())return {};
+    return utf8(current.Stringify());
+}
 std::string compile_check_key(const curriculum::Lesson& lesson) {
     return "lesson_"+lesson.id+"_state_compile_checks_v1_"+lesson.locale;
 }
@@ -810,6 +865,7 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
     const auto retirement_history_update = retirement_history_state_update(data,lesson);
     const auto order_refinement_update = order_refinement_state_update(data,lesson);
     const auto choice_revision_update = choice_revision_state_update(data,lesson);
+    const auto output_label_revision_update = output_label_revision_state_update(data,lesson);
     const auto compiler_revision_update = compiler_revision_state_update(data,lesson);
     const auto compiler_case_order_update = compiler_case_order_state_update(data,lesson);
     const auto compiler_case_revision_update = compiler_case_revision_state_update(data,lesson);
@@ -855,6 +911,7 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
         if (retirement_history_update) data.preferences["learning_progress"][retirement_history_key(lesson)] = *retirement_history_update;
         if (order_refinement_update) data.preferences["learning_progress"][order_refinement_key(lesson)] = *order_refinement_update;
         if (choice_revision_update) data.preferences["learning_progress"][choice_revision_key(lesson)] = *choice_revision_update;
+        if (output_label_revision_update) data.preferences["learning_progress"][output_label_revision_key(lesson)] = *output_label_revision_update;
         if (compiler_revision_update) data.preferences["learning_progress"][compiler_revision_key(lesson)] = *compiler_revision_update;
         if (compiler_case_order_update) data.preferences["learning_progress"][compiler_case_order_key(lesson)] = *compiler_case_order_update;
         if (compiler_case_revision_update) data.preferences["learning_progress"][compiler_case_revision_key(lesson)] = *compiler_case_revision_update;
@@ -868,6 +925,7 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
                                find(data,"learning_progress",retirement_history_key(lesson)) ||
                                find(data,"learning_progress",order_refinement_key(lesson)) ||
                                find(data,"learning_progress",choice_revision_key(lesson)) ||
+                               find(data,"learning_progress",output_label_revision_key(lesson)) ||
                                find(data,"learning_progress",compiler_revision_key(lesson)) ||
                                find(data,"learning_progress",compiler_case_order_key(lesson)) ||
                                find(data,"learning_progress",compiler_case_revision_key(lesson)) ||
@@ -904,6 +962,7 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
     if (retirement_history_update) prefs[retirement_history_key(lesson)] = *retirement_history_update;
     if (order_refinement_update) prefs[order_refinement_key(lesson)] = *order_refinement_update;
     if (choice_revision_update) prefs[choice_revision_key(lesson)] = *choice_revision_update;
+    if (output_label_revision_update) prefs[output_label_revision_key(lesson)] = *output_label_revision_update;
     if (compiler_revision_update) prefs[compiler_revision_key(lesson)] = *compiler_revision_update;
     if (compiler_case_order_update) prefs[compiler_case_order_key(lesson)] = *compiler_case_order_update;
     if (compiler_case_revision_update) prefs[compiler_case_revision_key(lesson)] = *compiler_case_revision_update;
@@ -994,7 +1053,7 @@ void validate_lesson_state(const StateData& data, const curriculum::Lesson& less
                 }
                 if (response->correct) correct = curriculum::evaluate_drag_answers(block,selected).correct;
             }
-        } else if (response->correct) correct = curriculum::evaluate_text_answer(block, response->answer).correct;
+        } else if (response->correct) correct = saved_text_answer_correct(block,response->answer);
         if (response->correct && !correct)
             throw std::runtime_error("Una respuesta marcada correcta no es compatible con el contrato de esta actividad; sus datos no se han reemplazado.");
     }

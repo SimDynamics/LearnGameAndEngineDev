@@ -2029,6 +2029,8 @@ if(BUILD_TESTING)
     target_link_libraries(lgaed_exact_prediction_view_tests PRIVATE lgaed_presentation_windows)
     add_test(NAME native.exact_prediction_view COMMAND lgaed_exact_prediction_view_tests)
     set_tests_properties(native.exact_prediction_view PROPERTIES TIMEOUT 90)
+    include(cmake/PredictionOutputLabelTests.cmake)
+    lgaed_add_prediction_output_label_tests("${CMAKE_SOURCE_DIR}")
     add_test(NAME native.prediction_final_newline
         COMMAND lgaed_exact_prediction_view_tests --optional-final-newline)
     set_tests_properties(native.prediction_final_newline PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)

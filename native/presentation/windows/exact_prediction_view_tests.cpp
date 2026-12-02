@@ -21,6 +21,7 @@
 #include <chrono>
 #include <cstdint>
 #include <iostream>
+#include <functional>
 #include <memory>
 #include <stdexcept>
 #include <string_view>
@@ -801,39 +802,42 @@ struct View {
     std::vector<ArchivedMathPrerequisite> archived_math;
     HWND host=nullptr,view=nullptr;
     View(curriculum::Lesson model,curriculum::StatePosition target,bool verify_editorial=false,bool seed_prerequisites=true,
-        const MultilinePlan* multiline=nullptr)
+        const MultilinePlan* multiline=nullptr,const state::StateData* restored_state=nullptr)
         :environment(resolve_windows_environment({ProfileId::Codex,
             L"exact-prediction-view-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false})),
          lesson(std::move(model)),position(target),editorial_feedback(verify_editorial){
         check(!std::filesystem::exists(environment.paths.root),"Literal prediction QA requires a fresh private profile");
         initialize_profile_directories(environment.paths);
-        state::StateData data;state::prepare_lesson_state(data,lesson);
-        if(multiline)real_compiler_runs=prepare_multiline_prior_state(data,lesson,target,*multiline,environment.paths.projects);
-        else if(seed_prerequisites){
-            if(lesson.id==decimal_prediction_lesson){
-                const auto owner=curriculum::stable_block_position(lesson,"block_0006_0002");
-                check(owner&&owner->page<target.page,"The decimal prediction lost its earlier compiler");
-                execute_multiline_prerequisite(data,lesson,lesson.pages.at(owner->page).blocks.at(owner->block),environment.paths.projects);
-                ++real_compiler_runs;
+        state::StateData data=restored_state?state::decode(state::encode(*restored_state)):state::StateData{};
+        state::prepare_lesson_state(data,lesson);
+        if(!restored_state){
+            if(multiline)real_compiler_runs=prepare_multiline_prior_state(data,lesson,target,*multiline,environment.paths.projects);
+            else if(seed_prerequisites){
+                if(lesson.id==decimal_prediction_lesson){
+                    const auto owner=curriculum::stable_block_position(lesson,"block_0006_0002");
+                    check(owner&&owner->page<target.page,"The decimal prediction lost its earlier compiler");
+                    execute_multiline_prerequisite(data,lesson,lesson.pages.at(owner->page).blocks.at(owner->block),environment.paths.projects);
+                    ++real_compiler_runs;
+                    require_prepared_compiler_credit(data,lesson,target);
+                }else seed_compiler_prerequisites(data,lesson,target);
+                prepare_u2l9_prior_quizzes(data,lesson,target,&archived_math);
+                check(!state::get_response(data,lesson,this->target()),
+                    "Preparing archived prerequisites answered the focal prediction");
+            }
+            else{
+                check(lesson.compiler_puzzles_required&&curriculum::activity_prerequisites(lesson,this->target()).empty(),
+                    "The prepared-input prediction acquired an unaudited compiler prerequisite");
+                prepare_u2l9_prior_quizzes(data,lesson,target);
+                prepare_u2l9_prerequisites(data,lesson,target,environment.paths.projects);
                 require_prepared_compiler_credit(data,lesson,target);
-            }else seed_compiler_prerequisites(data,lesson,target);
-            prepare_u2l9_prior_quizzes(data,lesson,target,&archived_math);
-            check(!state::get_response(data,lesson,this->target()),
-                "Preparing archived prerequisites answered the focal prediction");
-        }
-        else{
-            check(lesson.compiler_puzzles_required&&curriculum::activity_prerequisites(lesson,this->target()).empty(),
-                "The prepared-input prediction acquired an unaudited compiler prerequisite");
-            prepare_u2l9_prior_quizzes(data,lesson,target);
-            prepare_u2l9_prerequisites(data,lesson,target,environment.paths.projects);
-            require_prepared_compiler_credit(data,lesson,target);
-        }
-        data.preferences["native_windows"]["ui_language"]=std::string("es");
-        data.preferences["exact_prediction_qa_unrelated"]["keep"]=std::string(" \t unrelated preference\r\n");
-        auto& reserve=data.preferences["attempt_reserve_seconds_test"];
-        reserve["reserve_programming"]=8.;reserve["updated_at_programming"]=now_ms();
-        reserve["recovery_interval_programming"]=attempts::recovery_millis;
-        state::save_current_page(data,lesson,position.page);
+            }
+            data.preferences["native_windows"]["ui_language"]=std::string("es");
+            data.preferences["exact_prediction_qa_unrelated"]["keep"]=std::string(" \t unrelated preference\r\n");
+            auto& reserve=data.preferences["attempt_reserve_seconds_test"];
+            reserve["reserve_programming"]=8.;reserve["updated_at_programming"]=now_ms();
+            reserve["recovery_interval_programming"]=attempts::recovery_millis;
+            state::save_current_page(data,lesson,position.page);
+        }else state::validate_lesson_state(data,lesson);
         state::StateStore store(environment.paths.root);(void)store.load();store.save(data);
         host=CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_NOACTIVATE,L"STATIC",L"Hidden literal prediction QA",WS_OVERLAPPEDWINDOW,
             0,0,1100,850,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
@@ -1332,20 +1336,260 @@ void current_literal_predictions(PredictionGroup group,const std::filesystem::pa
         std::cout<<"PASS nine current exact predictions and four current trimmed predictions: 54 native character mutations plus 8 exact evaluator newline checks, 20 accepted LF/CRLF multiline forms with optional final newline, current U11L2/U11L11 question/source/full guide/success reading regions, unreviewed draft/reopen, single-line Enter preservation, retry/correct/reopen/Reset, significant internal formatting, response payload preservation, incomplete/draft/correct heart conservation and untouched assets; decimal prerequisite genuinely executed, other baseline compiler prerequisites explicitly synthetic\n";
     }
 }
+constexpr std::string_view output_label_identity="block_0005_0001";
+constexpr std::string_view output_label_before="Libres: 4\nAntes: 3";
+constexpr std::string_view output_label_after="Libres: 4\nPlazas usadas al inicio: 3";
+
+void expect_output_label_state(const state::StateData& previous,const state::StateData& actual,
+        const curriculum::Lesson& revised) {
+    using namespace winrt::Windows::Data::Json;
+    auto expected=previous;
+    JsonArray history;
+    for(const auto& revision:revised.state_layout.output_label_revisions) {
+        JsonArray row;
+        for(const auto& field:{revision.id,revision.before_sha256,revision.after_sha256,revision.history_sha256})
+            row.Append(JsonValue::CreateStringValue(winrt::to_hstring(field)));
+        row.Append(JsonValue::CreateNumberValue(static_cast<double>(revision.editorial_index)));
+        history.Append(row);
+    }
+    check(history.Size()>0,"The revised prediction has no authenticated output-label history");
+    expected.preferences["learning_progress"]["lesson_"+revised.id+"_state_output_label_revisions_v1_"+revised.locale]=
+        winrt::to_string(history.Stringify());
+    check(actual==expected,"Output-label adoption changed state beyond its exact append-only history pin");
+}
+
+void execute_output_label_program(const curriculum::Block& block,const std::filesystem::path& projects,
+        std::string_view expected,std::uint64_t revision) {
+    windows::CppRunRequest request;
+    request.request_id=revision;request.revision=revision;
+    request.project_key="output-label-proof-"+std::to_string(revision);
+    request.projects_directory=projects;request.source_utf8=block.code;
+    request.compile_timeout=std::chrono::seconds(60);request.execution_timeout=std::chrono::seconds(8);
+    const auto result=windows::run_cpp(request);
+    check(result.error_utf8.empty()&&result.compilation.succeeded()&&result.execution.succeeded()&&
+        result.execution.stderr_bytes.empty()&&native_newlines(result.execution.stdout_bytes)==expected,
+        "The real output-label program changed its values/order: "+result.error_utf8+
+        result.compilation.stderr_bytes+result.execution.stderr_bytes);
+    std::cout<<"OUTPUT_LABEL MSVC revision="<<revision<<" actual_stdout="<<native_newlines(result.execution.stdout_bytes)<<'\n';
+}
+
+void reject_output_label_mutations(std::string_view after) {
+    using namespace winrt::Windows::Data::Json;
+    using Mutation=std::function<void(JsonObject,JsonObject,JsonObject)>;
+    const auto replace_code=[](JsonObject block,std::string_view from,std::string_view to) {
+        auto code=winrt::to_string(block.GetNamedString(L"code"));
+        const auto at=code.find(from);check(at!=code.npos,"A rejected output-label probe lost its source token");
+        code.replace(at,from.size(),to);block.Insert(L"code",JsonValue::CreateStringValue(winrt::to_hstring(code)));
+    };
+    const auto answer=[](JsonObject block,std::string_view value) {
+        JsonArray answers;answers.Append(JsonValue::CreateStringValue(winrt::to_hstring(value)));block.Insert(L"answers",answers);
+    };
+    const std::vector<std::pair<std::string,Mutation>> changes{
+        {"capacity",[&](auto,auto block,auto){replace_code(block,"disponibles = 11","disponibles = 12");}},
+        {"calculation",[&](auto,auto block,auto){replace_code(block,"usados = usados + 4","usados = usados + 5");}},
+        {"other literal",[&](auto,auto block,auto){replace_code(block,"\"Libres: \"","\"Plazas libres: \"");}},
+        {"answer value",[&](auto,auto block,auto){answer(block,"Libres: 4\nPlazas usadas al inicio: 9");}},
+        {"answer order",[&](auto,auto block,auto){answer(block,"Plazas usadas al inicio: 3\nLibres: 4");}},
+        {"missing label",[&](auto,auto block,auto){answer(block,output_label_before);}},
+        {"wrong source token",[](auto,auto,auto revision){revision.Insert(L"literalIndex",JsonValue::CreateNumberValue(0));}},
+        {"wrong answer line",[](auto,auto,auto revision){revision.Insert(L"answerLine",JsonValue::CreateNumberValue(0));}},
+        {"missing revision",[](auto root,auto,auto){root.GetNamedObject(L"stateLayout").Remove(L"outputLabelRevisions");}},
+    };
+    for(const auto& [name,mutate]:changes) {
+        auto root=JsonObject::Parse(winrt::to_hstring(after));
+        auto block=root.GetNamedArray(L"pages").GetObjectAt(5).GetNamedArray(L"blocks").GetObjectAt(2);
+        const auto revisions=root.GetNamedObject(L"stateLayout").GetNamedArray(L"outputLabelRevisions");
+        auto revision=revisions.GetObjectAt(revisions.Size()-1);
+        mutate(root,block,revision);
+        // Refresh the endpoint fingerprint: rejection must come from the
+        // authenticated paired-change contract, not a stale endpoint digest.
+        const auto endpoint=JsonValue::CreateStringValue(
+            winrt::to_hstring(test::compile_check_test_fingerprint(block)));
+        revision.Insert(L"afterSha256",endpoint);
+        const auto ordinal=static_cast<unsigned>(revision.GetNamedNumber(L"editorialIndex"));
+        root.GetNamedObject(L"stateLayout").GetNamedArray(L"editorial").GetObjectAt(ordinal).Insert(L"afterSha256",endpoint);
+        const auto bytes=winrt::to_string(root.Stringify());
+        bool full=false,metadata=false;
+        try{(void)windows::parse_lesson_json(bytes,"es");}catch(const std::exception&){full=true;}
+        try{(void)windows::parse_lesson_progress_metadata(bytes,"es");}catch(const std::exception&){metadata=true;}
+        check(full&&metadata,"Output-label mutation survived a native loader: "+name);
+    }
+    std::cout<<"PASS output-label negative loading: nine mutations rejected by full/progress loaders with refreshed endpoint hashes\n";
+}
+
+void reject_output_label_imports(const state::StateData& historical,const curriculum::Lesson& original,
+        const curriculum::Lesson& revised,curriculum::StatePosition position) {
+    using namespace winrt::Windows::Data::Json;
+    const auto& before=original.pages[position.page].blocks[position.block];
+    const auto key=state::response_storage_key(original,before);
+    for(const std::string value:{"Libres: 4\nAntes: 9","Antes: 3\nLibres: 4",
+            "Libres: 9\nAntes: 3","Libres: 4\nPlazas usadas al inicio: 9"}) {
+        auto corrupted=historical;
+        auto payload=JsonObject::Parse(winrt::to_hstring(state::string_value(corrupted,"learning_progress",key)));
+        check(payload.HasKey(L"answer")&&payload.GetNamedBoolean(L"correct"),
+            "The import rejection probe lost the real accepted response");
+        payload.Insert(L"answer",JsonValue::CreateStringValue(winrt::to_hstring(value)));
+        corrupted.preferences["learning_progress"][key]=winrt::to_string(payload.Stringify());
+        auto imported=state::decode(state::encode(corrupted));
+        bool rejected=false;
+        try{state::prepare_lesson_state(imported,revised);state::validate_lesson_state(imported,revised);}
+        catch(const std::exception&){rejected=true;}
+        check(rejected,"Native import retained a fabricated correct output-label answer");
+    }
+    std::cout<<"PASS output-label import: forged correct=true values and reversed output rejected\n";
+}
+
+void verify_output_label_pin_chain(const state::StateData& adopted,const curriculum::Lesson& first,
+        const curriculum::Lesson& chain,const curriculum::Lesson& metadata,curriculum::StatePosition position) {
+    using namespace winrt::Windows::Data::Json;
+    const auto& current=chain.pages[position.page].blocks[position.block];
+    const auto& progress=metadata.pages[position.page].blocks[position.block];
+    check(chain.state_layout.output_label_revisions.size()==2&&current.output_label_revisions.size()==2&&
+        progress.output_label_revisions.size()==2&&current.answers==progress.answers&&
+        current.answers==std::vector<std::string>{"Libres: 4\nPlazas ocupadas inicialmente: 3"}&&
+        current.question==first.pages[position.page].blocks[position.block].question+" Conserva el orden de los dos renglones.",
+        "The authenticated output-label/prose chain lost an intermediate publication");
+    auto data=adopted;state::prepare_lesson_state(data,chain);
+    state::validate_lesson_state(data,chain);state::validate_lesson_state(data,metadata);
+    expect_output_label_state(adopted,data,chain);
+    const auto old=state::get_response(adopted,first,first.pages[position.page].blocks[position.block]);
+    const auto kept=state::get_response(data,chain,current);
+    check(old&&kept&&kept->correct&&kept->answer==old->answer&&kept->raw_json==old->raw_json,
+        "The second label revision changed a previously accepted original answer");
+    auto rollback=data;bool rejected=false;
+    try{state::prepare_lesson_state(rollback,first);}catch(const std::exception&){rejected=true;}
+    check(rejected&&rollback==data,"Rolling back an adopted label history changed saved state or was accepted");
+    auto reordered=data;
+    const auto key="lesson_"+chain.id+"_state_output_label_revisions_v1_"+chain.locale;
+    auto rows=JsonArray::Parse(winrt::to_hstring(state::string_value(reordered,"learning_progress",key)));
+    check(rows.Size()==2,"The reorder rejection probe needs two authentic pinned revisions");
+    const auto initial=rows.GetAt(0);rows.SetAt(0,rows.GetAt(1));rows.SetAt(1,initial);
+    reordered.preferences["learning_progress"][key]=winrt::to_string(rows.Stringify());
+    const auto unchanged=reordered;rejected=false;
+    try{state::prepare_lesson_state(reordered,chain);}catch(const std::exception&){rejected=true;}
+    check(rejected&&reordered==unchanged,"Reordered label provenance was accepted or changed the original state");
+    std::cout<<"PASS output-label history: full/progress loaders preserve label/prose/label chain and original correct payload; "
+        "rollback and reordered authentic pins rejected without state writes\n";
+}
+
+void output_label_revision(const std::filesystem::path& fixtures) {
+    using namespace winrt::Windows::Data::Json;
+    active_case="U3L7 / authenticated output-label revision";
+    const auto before_path=fixtures/"before.json",after_path=fixtures/"after.json";
+    const auto before_bytes=state::read_bytes(before_path),after_bytes=state::read_bytes(after_path);
+    const auto chain_bytes=state::read_bytes(fixtures/"chain.json");
+    const auto manifest_bytes=state::read_bytes(fixtures/"manifest.json");
+    const auto manifest=JsonObject::Parse(winrt::to_hstring(std::string(manifest_bytes.begin(),manifest_bytes.end())));
+    check(manifest.GetNamedString(L"commit")==L"d083c906c94f70c8bf4a4088dfc3fb5b9d2a40a7"&&
+        manifest.GetNamedString(L"sourceBlob")==L"abe891c48570368ea6458b58b18064d152245f96"&&
+        state::sha256(before_bytes)=="ce1a056488423d843b3e86ff41b02ee4b972e04f028fec2ed8cefef51462f171"&&
+        state::sha256(after_bytes)==winrt::to_string(manifest.GetNamedString(L"afterSha256"))&&
+        state::sha256(chain_bytes)==winrt::to_string(manifest.GetNamedString(L"chainSha256")),
+        "Output-label QA differs from its pinned before/after sources");
+    const auto original=windows::load_lesson(before_path),revised=windows::load_lesson(after_path);
+    const auto chain=windows::load_lesson(fixtures/"chain.json");
+    const auto chain_metadata=windows::parse_lesson_progress_metadata(std::string(chain_bytes.begin(),chain_bytes.end()),"es");
+    const auto metadata=windows::parse_lesson_progress_metadata(std::string(after_bytes.begin(),after_bytes.end()),"es");
+    const auto position=curriculum::stable_block_position(original,output_label_identity);
+    check(position&&position->page==5&&position->block==2&&
+        curriculum::stable_block_position(revised,output_label_identity)==position,
+        "The output-label proposal changed its authored stable identity or position");
+    const auto& old=original.pages[position->page].blocks[position->block];
+    const auto& current=revised.pages[position->page].blocks[position->block];
+    const auto& progress=metadata.pages[position->page].blocks[position->block];
+    check(old.answers==std::vector<std::string>{std::string(output_label_before)}&&
+        current.answers==std::vector<std::string>{std::string(output_label_after)}&&
+        current.answers==progress.answers&&current.output_label_revisions.size()==1&&
+        progress.output_label_revisions.size()==1&&current.output_comparison==old.output_comparison&&
+        old.question==current.question&&old.explanation==current.explanation&&old.review_feedback==current.review_feedback&&
+        curriculum::exercise_key(original,old)==curriculum::exercise_key(revised,current)&&
+        state::response_storage_key(original,old)==state::response_storage_key(revised,current),
+        "The label proposal changed its response address, comparison mode or unrelated editorial fields");
+    reject_output_label_mutations(std::string(after_bytes.begin(),after_bytes.end()));
+    std::size_t modes=0;
+    for(const std::string mode:{"accepted","rejected","draft"}) {
+        active_step="prepare original "+mode+" response through native controls";
+        View view(original,*position,true);
+        const auto live=view.environment.paths.projects/"output-label-live.json";
+        std::filesystem::copy_file(before_path,live,std::filesystem::copy_options::none);
+        view.lesson=windows::load_lesson(live);view.reopen();
+        if(mode=="accepted") {
+            execute_output_label_program(old,view.environment.paths.projects,output_label_before,140001);
+            execute_output_label_program(current,view.environment.paths.projects,output_label_after,140002);
+            view.rejected("Libres: 9\nAntes: 3",true);view.accepted(output_label_before);
+        } else if(mode=="rejected")view.rejected("Libres: 9\nAntes: 3",true);
+        else view.draft(" \tLibres: 4\nAntes: 3\n");
+        const auto previous=view.saved();
+        const auto response=state::get_response(previous,original,old);
+        check(response.has_value(),"The original native prediction produced no saved response");
+        const auto saved_text=view.text(2);
+        const auto previous_gate=lesson_page_state(view.view).can_next;
+        const auto previous_revision=lesson_page_state(view.view).content_revision;
+        active_step="adopt paired label through the real source-file timer";
+        std::filesystem::copy_file(after_path,live,std::filesystem::copy_options::overwrite_existing);
+        const auto deadline=GetTickCount64()+10000;
+        while(lesson_page_state(view.view).content_revision==previous_revision&&GetTickCount64()<deadline) {
+            pump();MsgWaitForMultipleObjects(0,nullptr,FALSE,10,QS_ALLINPUT);
+        }
+        check(lesson_page_state(view.view).content_revision==previous_revision+1,
+            "The ordinary source timer did not adopt the paired output-label revision");
+        view.lesson=windows::load_lesson(live);
+        const auto verify=[&](View& target) {
+            const auto data=target.saved();const auto retained=state::get_response(data,target.lesson,target.target());
+            check(retained&&retained->answer==response->answer&&retained->correct==response->correct&&
+                retained->raw_json==response->raw_json&&target.text(1)==current.code&&target.text(2)==saved_text&&
+                IsWindowEnabled(target.control(2))==!response->correct&&
+                lesson_page_state(target.view).index==position->page&&lesson_page_state(target.view).can_next==previous_gate,
+                "Output-label adoption changed the original response, draft, verdict or navigation gate");
+            if(mode=="accepted")check(target.text(4).starts_with("✓ Correcto"),"The prior correct label lost its visible verdict");
+            if(mode=="draft")check(target.text(4).empty()&&!state::response_reviewed(*retained,target.target()),
+                "Opening an old valid draft invented a reviewed answer");
+            expect_output_label_state(previous,data,revised);
+        };
+        verify(view);view.reopen();verify(view);
+        const auto encoded=state::encode(previous);const auto imported=state::decode(encoded);
+        check(imported==previous,"Native export/import changed the original prediction bytes");
+        View restored(revised,*position,true,true,nullptr,&imported);
+        verify(restored);restored.reopen();verify(restored);
+        if(mode=="accepted"){
+            reject_output_label_imports(previous,original,revised,*position);
+            verify_output_label_pin_chain(view.saved(),revised,chain,chain_metadata,*position);
+        }
+        std::cout<<"PASS output-label "<<mode<<": live reload, reopen and native restore preserve response bytes, attempts, drafts and gates\n";
+        ++modes;
+    }
+    active_step="solve the current label through the ordinary native controls";
+    View fresh(revised,*position,true);
+    fresh.rejected(output_label_before,true);
+    fresh.rejected("Libres: 4\nPlazas usadas al inicio: 9",true);
+    fresh.rejected("Plazas usadas al inicio: 3\nLibres: 4",true);
+    fresh.accepted(output_label_after);
+    check(state::read_bytes(before_path)==before_bytes&&state::read_bytes(after_path)==after_bytes&&
+        state::read_bytes(fixtures/"chain.json")==chain_bytes,
+        "Output-label QA rewrote its authenticated source fixtures");
+    check(modes==3,"Output-label preservation omitted a saved response class");
+    std::cout<<"PASS paired prediction output label: two real MSVC program executions; native old/new submissions; "
+        "accepted/rejected/unsubmitted history; exact state preservation except authenticated history pin; "
+        "fresh answers require current label; earlier-page prerequisite receipts and quizzes are synthetic QA setup, "
+        "not claimed student executions; no curriculum edits or audio playback claimed\n";
+}
+
+
 }
 
 int main(int argc,char** argv){
+    const bool output_label=argc==3&&std::string_view(argv[1])=="--output-label-revision";
     const bool prepared_input=argc==2&&std::string_view(argv[1])=="--prepared-input";
     const bool prepared_history=argc==3&&std::string_view(argv[1])=="--prepared-input-history";
     const bool prepared_active=argc==2&&std::string_view(argv[1])=="--prepared-input-active-edition";
     const bool optional_final_newline=argc==2&&std::string_view(argv[1])=="--optional-final-newline";
     const bool u11_precision=argc==2&&std::string_view(argv[1])=="--u11-precision";
-    if(argc!=1&&!prepared_input&&!prepared_history&&!prepared_active&&!optional_final_newline&&!u11_precision){const bool shape=argc==4&&std::string_view(argv[1])=="--prepare-visual"
+    if(argc!=1&&!output_label&&!prepared_input&&!prepared_history&&!prepared_active&&!optional_final_newline&&!u11_precision){const bool shape=argc==4&&std::string_view(argv[1])=="--prepare-visual"
             &&(std::string_view(argv[2])=="u11l2"||std::string_view(argv[2])=="u11l11"||std::string_view(argv[2])=="u11l11-choice"||std::string_view(argv[2])=="u2l9-stages"||std::string_view(argv[2])=="u2l9-variants"
                 ||std::string_view(argv[2])=="u2l9-stages-active-edition"||std::string_view(argv[2])=="u2l9-variants-active-edition");
         const auto raw=shape?std::string_view(argv[3]):std::string_view{};const std::wstring token(raw.begin(),raw.end());
         if(!shape||!is_valid_qa_instance(token)){
-            std::cerr<<"Usage: exact_prediction_view_tests [--prepared-input | --prepared-input-history <authentic-json> | --prepared-input-active-edition | --optional-final-newline | --u11-precision | --prepare-visual <u11l2|u11l11|u11l11-choice|u2l9-stages|u2l9-variants|u2l9-stages-active-edition|u2l9-variants-active-edition> <safe-new-QA-token>]\n";return 2;}
+            std::cerr<<"Usage: exact_prediction_view_tests [--output-label-revision <fixture-dir> | --prepared-input | --prepared-input-history <authentic-json> | --prepared-input-active-edition | --optional-final-newline | --u11-precision | --prepare-visual <u11l2|u11l11|u11l11-choice|u2l9-stages|u2l9-variants|u2l9-stages-active-edition|u2l9-variants-active-edition> <safe-new-QA-token>]\n";return 2;}
         // U2L9 prepares real preceding compiler evidence, without answering
         // the selected prediction or creating a visible lesson view.
         try{winrt::init_apartment();prepare_visual_profile(argv[2],token);return 0;}
@@ -1353,7 +1597,7 @@ int main(int argc,char** argv){
     }
     const auto apartment=OleInitialize(nullptr);if(FAILED(apartment))return 2;
     INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};InitCommonControlsEx(&common);int result=0;
-    try{if(optional_final_newline)optional_final_newline_predictions();else if(u11_precision)proposed_u11_recovery_explanation();
+    try{if(output_label)output_label_revision(std::filesystem::path(argv[2]));else if(optional_final_newline)optional_final_newline_predictions();else if(u11_precision)proposed_u11_recovery_explanation();
         else current_literal_predictions(prepared_input||prepared_history||prepared_active?PredictionGroup::prepared_input:PredictionGroup::baseline,
             prepared_history?std::filesystem::path(argv[2]):std::filesystem::path{},prepared_active);}
     catch(const std::exception& error){std::cerr<<active_case<<" ["<<active_step<<"]: "<<error.what()<<'\n';result=1;}

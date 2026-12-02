@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 import identifier_rename_compat as identifier_rename
+import output_label_revision as output_label
 from importlib import util as import_util
 
 _semantics_spec = import_util.spec_from_file_location("lgaed_text_semantics", Path(__file__).with_name("text_semantics.py"))
@@ -52,7 +53,7 @@ class LayoutError(ValueError):
 
 LOCALES = frozenset({"es", "en", "fr"})
 V2_FIELDS = {"version", "locale", "origin", "current", "family", "additions", "editorial"}
-V2_OPTIONAL_FIELDS = frozenset({"retired", "retirementHistory", "orderRefinements", "choiceRevisions", "compilerRevisions", "sourceFormatRevisions", "mathTextRevisions", "compilerCaseOrderRevisions", "compilerCaseRevisions", "identifierRenameRevisions", "mathMatchingTextRevisions"})
+V2_OPTIONAL_FIELDS = frozenset({"retired", "retirementHistory", "orderRefinements", "choiceRevisions", "compilerRevisions", "sourceFormatRevisions", "mathTextRevisions", "compilerCaseOrderRevisions", "compilerCaseRevisions", "identifierRenameRevisions", "mathMatchingTextRevisions", "outputLabelRevisions"})
 RETIRABLE_TYPES = frozenset({"heading", "paragraph", "note", "code", "cpp_compiler", "image", "simulation", "concept_diagram"})
 PRESENTATION_FIELDS = frozenset({"referenceAfter", "activityAfter"})
 VISUAL_PRESENTATION_FIELDS = frozenset({"orderVisualSeparators", code_scope_presentations.ROOT_FIELD})
@@ -2257,7 +2258,7 @@ def _review_archive_fields(document: dict, proof: dict, ordinal: int):
         "historySha256", "previousBlock", "currentBlock",
         "previousTextSemantics", "currentTextSemantics"}
         and "reviewPaths" in proof and "bibliography" not in proof
-        and "identifierRenameProse" not in proof,
+        and "identifierRenameProse" not in proof and "outputLabelProse" not in proof,
         "Malformed ordinary review revision archive")
     require(_digest(archive["historySha256"]) == fingerprint({
         "lessonId": document["id"], "locale": meta["locale"],
@@ -2434,68 +2435,72 @@ def _authenticated_first_hint_chain(previous: dict, current: dict, identity: str
     return True
 
 
+def _authenticated_prose_archive(document: dict, identity: str, proof: dict,
+                                   ordinal: int, previous: dict, previous_marks,
+                                   archive_field: str):
+    """Authenticate a complete ordinary-prose edge for a revised contract owner."""
+    editorial = document["stateLayout"]["editorial"]
+    archive = proof.get(archive_field)
+    require(type(archive) is dict and set(archive) == {
+                "historySha256", "previousBlock", "currentBlock",
+                "semanticRootBefore", "previousTextSemantics", "currentTextSemantics"}
+            and "bibliography" not in proof,
+            "Every post-rename prose edge needs its exact complete archive")
+    require(_digest(archive["historySha256"]) == fingerprint({
+                "lessonId": document["id"], "locale": document["stateLayout"]["locale"],
+                "editorial": editorial[:ordinal]}),
+            "Identifier prose archive differs from its complete editorial prefix")
+    before, after = archive["previousBlock"], archive["currentBlock"]
+    require(type(before) is dict and type(after) is dict
+            and identifier_rename.same_json_value_and_types(before, previous)
+            and fingerprint(before) == proof.get("beforeSha256")
+            and fingerprint(after) == proof.get("afterSha256"),
+            "Identifier prose archive must retain each exact consecutive predecessor")
+    paths = ordinary_editorial_paths(before, after)
+    require(bool(paths), "Identifier prose changed source or a protected response contract")
+    hints = ordinary_feedback_paths(before, after)
+    require(proof.get("reviewPaths") == (list(hints) if hints else None),
+            "Identifier prose changed unauthored guidance paths")
+    old_fields, new_fields = archive["previousTextSemantics"], archive["currentTextSemantics"]
+    require(type(archive["semanticRootBefore"]) is bool
+            and (archive["semanticRootBefore"] or not old_fields)
+            and (previous_marks is None or archive["semanticRootBefore"]),
+            "Identifier prose falsified its semantic root predecessor")
+    old_marks = _identifier_prose_semantics(old_fields, identity, before)
+    new_marks = _identifier_prose_semantics(new_fields, identity, after)
+    require(previous_marks is None or identifier_rename.same_json_value_and_types(
+                old_fields, previous_marks),
+            "Identifier prose changed an intermediate semantic predecessor")
+    require(set(paths) <= new_marks.keys(),
+            "Every renamed-owner prose field needs its authored descriptor")
+    expected = deepcopy(old_fields)
+    for field in expected:
+        if field["path"] in paths:
+            replacement = new_marks[field["path"]]
+            require(not field["spans"] or bool(replacement["spans"]),
+                    "Identifier prose cannot discard existing authored highlights")
+            field.clear()
+            field.update(deepcopy(replacement))
+    expected.extend(deepcopy(field) for field in new_fields
+                    if field["path"] in paths and field["path"] not in old_marks)
+    require(identifier_rename.same_json_value_and_types(expected, new_fields),
+            "Identifier prose changed unrelated semantic fields")
+    return after, new_fields
+
+
 def _authenticated_identifier_prose(document: dict, record: dict, endpoint: dict,
                                     current: dict, start: int) -> set[int]:
-    """Check EVERY later same-owner edge; endpoint remains the exact rename.
-
-    Complete snapshots prevent a changed answer/source from being hidden by a
-    later return to the original value. Other owners may be interleaved.
-    Ordinary returns still pass the shared explicit-return validation.
-    """
+    """Check every later source-owner edge through the shared full archive guard."""
     identity = record["id"]
-    editorial = document["stateLayout"]["editorial"]
     previous, previous_marks = endpoint, None
     accepted = set()
-    for ordinal in range(start + 1, len(editorial)):
-        proof = editorial[ordinal]
+    for ordinal in range(start + 1, len(document["stateLayout"]["editorial"])):
+        proof = document["stateLayout"]["editorial"][ordinal]
         if proof.get("id") != identity:
             continue
-        archive = proof.get("identifierRenameProse")
-        require(type(archive) is dict and set(archive) == {
-                    "historySha256", "previousBlock", "currentBlock",
-                    "semanticRootBefore", "previousTextSemantics", "currentTextSemantics"}
-                and "bibliography" not in proof,
-                "Every post-rename prose edge needs its exact complete archive")
-        require(_digest(archive["historySha256"]) == fingerprint({
-                    "lessonId": document["id"], "locale": document["stateLayout"]["locale"],
-                    "editorial": editorial[:ordinal]}),
-                "Identifier prose archive differs from its complete editorial prefix")
-        before, after = archive["previousBlock"], archive["currentBlock"]
-        require(type(before) is dict and type(after) is dict
-                and identifier_rename.same_json_value_and_types(before, previous)
-                and fingerprint(before) == proof.get("beforeSha256")
-                and fingerprint(after) == proof.get("afterSha256"),
-                "Identifier prose archive must retain each exact consecutive predecessor")
-        paths = ordinary_editorial_paths(before, after)
-        require(bool(paths), "Identifier prose changed source or a protected response contract")
-        hints = ordinary_feedback_paths(before, after)
-        require(proof.get("reviewPaths") == (list(hints) if hints else None),
-                "Identifier prose changed unauthored guidance paths")
-        old_fields, new_fields = archive["previousTextSemantics"], archive["currentTextSemantics"]
-        require(type(archive["semanticRootBefore"]) is bool
-                and (archive["semanticRootBefore"] or not old_fields)
-                and (previous_marks is None or archive["semanticRootBefore"]),
-                "Identifier prose falsified its semantic root predecessor")
-        old_marks = _identifier_prose_semantics(old_fields, identity, before)
-        new_marks = _identifier_prose_semantics(new_fields, identity, after)
-        require(previous_marks is None or identifier_rename.same_json_value_and_types(
-                    old_fields, previous_marks),
-                "Identifier prose changed an intermediate semantic predecessor")
-        require(set(paths) <= new_marks.keys(),
-                "Every renamed-owner prose field needs its authored descriptor")
-        expected = deepcopy(old_fields)
-        for field in expected:
-            if field["path"] in paths:
-                replacement = new_marks[field["path"]]
-                require(not field["spans"] or bool(replacement["spans"]),
-                        "Identifier prose cannot discard existing authored highlights")
-                field.clear()
-                field.update(deepcopy(replacement))
-        expected.extend(deepcopy(field) for field in new_fields
-                        if field["path"] in paths and field["path"] not in old_marks)
-        require(identifier_rename.same_json_value_and_types(expected, new_fields),
-                "Identifier prose changed unrelated semantic fields")
-        previous, previous_marks = after, new_fields
+        previous, previous_marks = _authenticated_prose_archive(
+            document, identity, proof, ordinal, previous, previous_marks,
+            "identifierRenameProse")
         accepted.add(ordinal)
     require(identifier_rename.same_json_value_and_types(previous, current),
             "Identifier prose chain does not describe its exact active owner")
@@ -2635,6 +2640,250 @@ def _authenticated_identifier_renames(
     return original_blocks
 
 
+
+def _output_label_records(document: dict, identity: str | None = None) -> list[dict]:
+    records = document.get("stateLayout", {}).get("outputLabelRevisions", [])
+    require(type(records) is list and len(records) <= 64,
+            "Output-label history must be a bounded append-only array")
+    fields = {"id", "block", "literalIndex", "replacement", "answerLine",
+              "beforeSha256", "afterSha256", "editorialIndex", "historySha256"}
+    for record in records:
+        require(type(record) is dict and set(record) == fields,
+                "An output-label revision needs its complete exact provenance")
+        _identity(record["id"])
+        require(type(record["block"]) is dict
+                and all(type(record[key]) is int and 0 <= record[key] <= 1_000_000
+                        for key in ("literalIndex", "answerLine", "editorialIndex"))
+                and record["editorialIndex"] <= 100_000
+                and type(record["replacement"]) is str,
+                "Output-label indices, source and replacement have invalid types")
+        for key in ("beforeSha256", "afterSha256", "historySha256"):
+            _digest(record[key])
+    return records if identity is None else [item for item in records if item["id"] == identity]
+
+
+def _output_label_after(record: dict) -> dict:
+    try:
+        return output_label.revise_block(record["block"], record["literalIndex"],
+                                         record["replacement"], record["answerLine"])
+    except output_label.OutputLabelRevisionError as exc:
+        raise LayoutError("Unsafe output-label revision: " + str(exc)) from exc
+
+
+def _output_label_originals(document: dict) -> dict[str, dict]:
+    result = {}
+    for item in _output_label_records(document):
+        result.setdefault(item["id"], item["block"])
+    return result
+
+
+def _historical_output_label_contract(document: dict, identity: str, block: dict) -> dict:
+    records = _output_label_records(document, identity)
+    if not records:
+        return block
+    versions = [records[0]["block"]] + [_output_label_after(item) for item in records]
+    if not any(output_label.same_output(block, version) for version in versions):
+        # A retirement snapshot may predate the owner's physical reformat.
+        # Restore only through that independently authenticated exact archive.
+        formatted = next((item["block"] for item in document["stateLayout"].get(
+            "sourceFormatRevisions", []) if item["id"] == identity), None)
+        compatible = False
+        if formatted is not None:
+            try:
+                code_format.require_source_lexical(formatted, block)
+                compatible = state_fingerprint(code_format.source_projection(block, formatted)) == state_fingerprint(formatted)
+            except code_format.SourceFormatError:
+                pass
+        require(compatible, "A prediction does not belong to an authenticated output-label epoch")
+        return block
+    return output_label.project(block, records[0]["block"])
+
+
+def _output_label_prefix_marks(document: dict, identity: str, ordinal: int):
+    """Find the next complete prose predecessor, without inferring old ranges."""
+    for proof in document["stateLayout"]["editorial"][ordinal + 1:]:
+        if proof.get("id") != identity:
+            continue
+        for field in ("outputLabelProse", "reviewRevision"):
+            archive = proof.get(field)
+            if type(archive) is dict:
+                return archive["previousTextSemantics"]
+    return _identifier_owner_semantics(document, identity)
+
+
+def _replay_output_label_owner(document: dict, identity: str, previous: dict,
+                               start: int, previous_marks=None, *, allow_prefix=False):
+    """Replay every publication edge, including prose between successive labels."""
+    records = _output_label_records(document, identity)
+    by_ordinal = {item["editorialIndex"]: item for item in records}
+    first = records[0]["editorialIndex"]
+    history = document["stateLayout"]["editorial"]
+    actual = _blocks(document)[identity]
+    snapshots = {fingerprint(previous): previous, fingerprint(actual): actual}
+    for item in records:
+        snapshots[fingerprint(item["block"])] = item["block"]
+        endpoint = _output_label_after(item)
+        snapshots[fingerprint(endpoint)] = endpoint
+    for proof in history:
+        if proof.get("id") != identity:
+            continue
+        for field in ("outputLabelProse", "reviewRevision"):
+            archive = proof.get(field)
+            if type(archive) is dict:
+                for key in ("previousBlock", "currentBlock"):
+                    block = archive.get(key)
+                    if type(block) is dict:
+                        snapshots[fingerprint(block)] = block
+    accepted = set()
+    for ordinal in range(start, len(history)):
+        proof = history[ordinal]
+        if proof.get("id") != identity:
+            continue
+        record = by_ordinal.get(ordinal)
+        if record is not None:
+            require(identifier_rename.same_json_value_and_types(previous, record["block"]),
+                    "An output-label revision changed its exact published predecessor")
+            previous = _output_label_after(record)
+        elif "outputLabelProse" in proof:
+            previous, previous_marks = _authenticated_prose_archive(
+                document, identity, proof, ordinal, previous, previous_marks,
+                "outputLabelProse")
+            accepted.add(ordinal)
+        else:
+            require(allow_prefix and ordinal < first,
+                    "Every post-label prose edge needs its complete authenticated archive")
+            endpoint = snapshots.get(proof.get("afterSha256"))
+            require(type(endpoint) is dict
+                    and fingerprint(previous) == proof.get("beforeSha256"),
+                    "An earlier output-label publication lacks its exact intermediate block")
+            paths = (ordinary_editorial_paths(previous, endpoint)
+                     or _first_hint_introduction_paths(previous, endpoint))
+            prior_format = False
+            if not paths and any(item["id"] == identity for item in
+                                 document["stateLayout"].get("sourceFormatRevisions", [])):
+                try:
+                    prior_format = code_format.require_source_format(previous, endpoint)
+                except code_format.SourceFormatError:
+                    pass
+            require(bool(paths) or prior_format,
+                    "An earlier output-label publication changed a protected contract")
+            if "reviewRevision" in proof:
+                before, after, old_marks, new_marks = _review_archive_fields(document, proof, ordinal)
+                require(identifier_rename.same_json_value_and_types(before, previous)
+                        and identifier_rename.same_json_value_and_types(after, endpoint)
+                        and (previous_marks is None or
+                             identifier_rename.same_json_value_and_types(old_marks, previous_marks)),
+                        "An output-label prefix changed its archived prose predecessor")
+            else:
+                old_marks = previous_marks or []
+                new_marks = _output_label_prefix_marks(document, identity, ordinal)
+                old = _identifier_prose_semantics(old_marks, identity, previous)
+                new = _identifier_prose_semantics(new_marks, identity, endpoint)
+                allowed = set(paths)
+                require(all(old.get(path) == new.get(path)
+                            for path in (old.keys() | new.keys()) - allowed)
+                        and all(path in new and
+                                (path not in old or not old[path]["spans"] or bool(new[path]["spans"]))
+                                for path in allowed),
+                        "An output-label prefix changed unrelated authored semantics")
+            previous, previous_marks = endpoint, new_marks
+    require(identifier_rename.same_json_value_and_types(previous, actual),
+            "Output-label history does not describe its exact active owner")
+    if previous_marks is not None or allow_prefix:
+        require(identifier_rename.same_json_value_and_types(
+                    previous_marks or [], _identifier_owner_semantics(document, identity)),
+                "Output-label history changed its current prose semantics")
+    return accepted
+
+
+def _authenticated_output_labels(document: dict, active: dict[str, dict],
+                                storage: dict[str, tuple[int, int]],
+                                digests: dict[str, str], formatted: dict) -> dict[str, dict]:
+    records = _output_label_records(document)
+    if not records:
+        return {}
+    meta = document["stateLayout"]
+    require(meta["version"] == 2 and meta["locale"] == "es",
+            "Output-label revisions require a published Spanish v2 owner")
+    history = meta["editorial"]
+    require(type(history) is list, "Output-label history requires an editorial journal")
+    originals, last_index, accepted = {}, -1, set()
+    for item in records:
+        identity, ordinal = item["id"], item["editorialIndex"]
+        require(identity in active and identity in storage and ordinal > last_index
+                and ordinal < len(history),
+                "An output-label revision has an unknown owner or reordered editorial index")
+        original, endpoint = item["block"], _output_label_after(item)
+        before, after = fingerprint(original), fingerprint(endpoint)
+        require(item["beforeSha256"] == before and item["afterSha256"] == after
+                and history[ordinal] == {"id": identity, "beforeSha256": before, "afterSha256": after}
+                and item["historySha256"] == fingerprint({
+                    "lessonId": document["id"], "locale": meta["locale"],
+                    "editorial": history[:ordinal]}),
+                "An output-label revision changed its exact edge or published history")
+        if identity not in originals:
+            protected = (code_format.source_projection(original, formatted[identity])
+                         if identity in formatted else original)
+            require(state_fingerprint(protected) == digests[identity],
+                    "An output-label archive belongs to a different original response contract")
+            originals[identity] = original
+        last_index = ordinal
+    for identity, original in originals.items():
+        first = next(item["editorialIndex"] for item in records if item["id"] == identity)
+        accepted.update(_replay_output_label_owner(document, identity, original, first))
+    require(all("outputLabelProse" not in proof or ordinal in accepted
+                for ordinal, proof in enumerate(history)),
+            "An output-label prose archive needs its own preceding label revision")
+    return originals
+
+
+def _validate_output_label_transition(previous: dict, current: dict) -> set[str]:
+    older = _output_label_records(previous)
+    records = _output_label_records(current)
+    require(identifier_rename.same_json_value_and_types(records[:len(older)], older),
+            "Published output-label archives must remain append-only")
+    before, after = _blocks(previous), _blocks(current)
+    identities = {item["id"] for item in records}
+    start = len(previous.get("stateLayout", {}).get("editorial", []))
+    for identity in identities:
+        require(identity in before and identity in after,
+                "Output-label publication must preserve its active owner")
+        _replay_output_label_owner(current, identity, before[identity], start,
+                                   (_identifier_owner_semantics(previous, identity)
+                                    if text_semantics.ROOT_FIELD in previous else None),
+                                   allow_prefix=True)
+    return identities
+
+
+def revise_output_label(document: dict, identity: str, literal_index: int,
+                        replacement: str, answer_line: int) -> dict:
+    """Author one exact C++ output prefix and its corresponding answer line."""
+    validate(document)
+    meta = document.get("stateLayout", {})
+    require(meta.get("version") == 2 and meta.get("locale") == "es",
+            "Output-label revision requires a published Spanish v2 lesson")
+    _identity(identity)
+    original = _blocks(document).get(identity)
+    record = {"id": identity, "block": deepcopy(original),
+              "literalIndex": literal_index, "replacement": replacement,
+              "answerLine": answer_line,
+              "editorialIndex": len(meta["editorial"]),
+              "historySha256": fingerprint({"lessonId": document["id"],
+                  "locale": meta["locale"], "editorial": meta["editorial"]})}
+    endpoint = _output_label_after(record)
+    record["beforeSha256"] = fingerprint(original)
+    record["afterSha256"] = fingerprint(endpoint)
+    result = deepcopy(document)
+    owner = _blocks(result)[identity]
+    owner.clear()
+    owner.update(endpoint)
+    result["stateLayout"].setdefault("outputLabelRevisions", []).append(record)
+    result["stateLayout"]["editorial"].append({
+        key: record[key] for key in ("id", "beforeSha256", "afterSha256")})
+    validate_transition(document, result)
+    return result
+
+
 def _describe_locale_origin_difference(own: list[dict], family: list[dict],
                                        locale: str, limit: int = 8) -> str:
     """Report concrete historical map disagreements, never reconcile them.
@@ -2745,6 +2994,7 @@ def _validate_v2(document: dict) -> dict[tuple[int, int], tuple[int, int]]:
     rename_originals = _authenticated_identifier_renames(
         document, active_blocks, storage, digests)
     format_sources.update(rename_originals)
+    format_sources.update(_output_label_originals(document))
     if revisions:
         format_retired = meta.get("retired", [])
         require(type(format_retired) is list and len(format_retired) <= 100_000,
@@ -2849,6 +3099,8 @@ def _validate_v2(document: dict) -> dict[tuple[int, int], tuple[int, int]]:
         except code_format.SourceFormatError as exc:
             raise LayoutError(f"Unsafe source formatting for {identity}: {exc}") from exc
         formatted[identity] = original
+    output_originals = _authenticated_output_labels(
+        document, active_blocks, storage, digests, formatted)
     choice_revisions = meta.get("choiceRevisions", [])
     require(type(choice_revisions) is list and len(choice_revisions) <= 100_000,
             "Malformed reviewed choice archive")
@@ -3020,7 +3272,8 @@ def _validate_v2(document: dict) -> dict[tuple[int, int], tuple[int, int]]:
                         "A revised choice requires its exact lesson, identity and original archive")
             ordered_source = _compiler_case_order_projection(
                 document, identity, matching_originals.get(
-                    identity, rename_originals.get(identity, block)))
+                    identity, _historical_output_label_contract(
+                        document, identity, rename_originals.get(identity, block))))
             source = (code_format.source_projection(ordered_source,
                           _compiler_case_format_origin(document, identity, formatted[identity]))
                       if identity in formatted else ordered_source)
@@ -3095,12 +3348,14 @@ def _validate_v2(document: dict) -> dict[tuple[int, int], tuple[int, int]]:
     chains = {}
     for ordinal, proof in enumerate(editorial):
         fields = {"id", "beforeSha256", "afterSha256"}
-        require(type(proof) is dict and fields <= set(proof) <= fields | {"returnTo", "bibliography", "reviewPaths", "identifierRenameProse", "reviewRevision"}
+        require(type(proof) is dict and fields <= set(proof) <= fields | {"returnTo", "bibliography", "reviewPaths", "identifierRenameProse", "reviewRevision", "outputLabelProse"}
                 and not {"returnTo", "bibliography"} <= set(proof),
                 "Malformed editorial proof")
         identity = _identity(proof["id"])
         require("identifierRenameProse" not in proof or identity in rename_originals,
                 "Identifier prose belongs to an authenticated renamed owner")
+        require("outputLabelProse" not in proof or identity in output_originals,
+                "Output-label prose belongs to an authenticated revised owner")
         require(identity in storage, "Unknown editorial identity")
         if "reviewPaths" in proof:
             paths = proof["reviewPaths"]
@@ -3135,8 +3390,10 @@ def _validate_v2(document: dict) -> dict[tuple[int, int], tuple[int, int]]:
             previous_block = target["previousBlock"]
             require(type(previous_block) is dict and fingerprint(previous_block) == before,
                     "An editorial return must archive its complete exact previous block")
-            previous_order = _compiler_case_order_projection(document, identity, previous_block)
-            current_order = _compiler_case_order_projection(document, identity, actual[identity])
+            previous_order = _compiler_case_order_projection(document, identity,
+                _historical_output_label_contract(document, identity, previous_block))
+            current_order = _compiler_case_order_projection(document, identity,
+                _historical_output_label_contract(document, identity, actual[identity]))
             protected_previous = (_math_prompt_projection(math_texts[identity], previous_order)
                                   if identity in math_texts else previous_order)
             if identity in formatted:
@@ -3522,7 +3779,8 @@ def _historical_source_format_contract(document: dict, identity: str, block: dic
     meta = document.get("stateLayout", {})
     original = next((entry["block"] for entry in meta.get("sourceFormatRevisions", [])
                      if entry["id"] == identity), None)
-    ordered = _compiler_case_order_projection(document, identity, block, editorial_prefix=editorial_prefix)
+    label_source = _historical_output_label_contract(document, identity, block)
+    ordered = _compiler_case_order_projection(document, identity, label_source, editorial_prefix=editorial_prefix)
     if original is None:
         return ordered
     nodes = {proof[field] for proof in meta["editorial"] if proof["id"] == identity
@@ -3539,7 +3797,7 @@ def _historical_source_format_contract(document: dict, identity: str, block: dic
             # still verify answers, correctOrder, paths, objectives and owner.
             return ordered
         origin = _compiler_case_format_origin(document, identity, original)
-        code_format.require_source_lexical(origin, ordered if _compiler_case_has_client(document, identity) else block)
+        code_format.require_source_lexical(origin, ordered if _compiler_case_has_client(document, identity) else label_source)
         return code_format.source_projection(ordered, origin)
     except code_format.SourceFormatError as exc:
         raise LayoutError(f"Unsafe historical source formatting for {identity}: {exc}") from exc
@@ -3589,7 +3847,8 @@ def _validate_retirement_history(document: dict) -> None:
     available = _all_blocks(document)
     archives = {item["id"]: _compiler_case_format_origin(document, item["id"], item["block"])
                 for item in meta.get("sourceFormatRevisions", [])}
-    ordered_available = {identity: _compiler_case_order_projection(document, identity, block)
+    ordered_available = {identity: _compiler_case_order_projection(document, identity,
+                             _historical_output_label_contract(document, identity, block))
                          for identity, block in available.items()}
     protected_available = {identity: code_format.source_projection(block, archives[identity])
                            if identity in archives else block
@@ -8312,6 +8571,9 @@ def revise_ordinary_editorial(document: dict, identity: str, edits: dict) -> dic
            document["stateLayout"].get("identifierRenameRevisions", [])):
         proof["identifierRenameProse"] = _identifier_prose_archive(
             document, result, identity, original, revised)
+    elif _output_label_records(document, identity):
+        proof["outputLabelProse"] = _identifier_prose_archive(
+            document, result, identity, original, revised)
     elif "reviewPaths" in proof:
         proof["reviewRevision"] = _review_revision_archive(result, document, identity, original, revised)
     result["stateLayout"]["editorial"].append(proof)
@@ -8748,6 +9010,7 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
     require(retired[:len(old_retired)] == old_retired,
             "Retired activity archives are append-only and cannot be restored or rewritten")
     before, after = _all_blocks(baseline), _all_blocks(current)
+    output_label_owners = _validate_output_label_transition(baseline, current)
     old_renames = old_meta.get("identifierRenameRevisions", []) if old_v2 else []
     renamed = meta.get("identifierRenameRevisions", [])
     require(type(renamed) is list and (old_v2 or not renamed) and
@@ -9035,7 +9298,8 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
                        if _compiler_case_has_client(current, identity) else
                        require_source_format_with_editorial(
                            _compiler_case_order_projection(current, identity, predecessor),
-                           _compiler_case_order_projection(current, identity, after[identity])))
+                           _compiler_case_order_projection(current, identity,
+                                _historical_output_label_contract(current, identity, after[identity]))))
             require(changed,
                     "Source formatting archive did not change any source")
         except code_format.SourceFormatError as exc:
@@ -9045,7 +9309,9 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
         if identity not in before or identity not in after: continue
         published_source = new_closed_sources.get(
             identity, old_rename_blocks.get(identity, before[identity]))
-        formatted_current = rename_blocks.get(identity, after[identity])
+        published_source = _historical_output_label_contract(baseline, identity, published_source)
+        formatted_current = _historical_output_label_contract(
+            current, identity, rename_blocks.get(identity, after[identity]))
         try:
             if _compiler_case_has_client(current, identity):
                 initial = (_compiler_case_order_projection(
@@ -9115,9 +9381,10 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
                 "Consecutive bibliography archives must retain their exact intermediate source and semantics")
     semantic_root_present = text_semantics.ROOT_FIELD in baseline
     for proof in meta["editorial"][len(old_editorial):]:
-        if "identifierRenameProse" in proof:
-            require(proof["identifierRenameProse"]["semanticRootBefore"] == semantic_root_present,
-                    "Identifier prose falsified the published semantic root predecessor")
+        prose_archive = proof.get("identifierRenameProse", proof.get("outputLabelProse"))
+        if prose_archive is not None:
+            require(prose_archive["semanticRootBefore"] == semantic_root_present,
+                    "Archived prose falsified the published semantic root predecessor")
             semantic_root_present = True
         elif not semantic_root_present:
             identity = proof["id"]
@@ -9174,7 +9441,8 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
                     "A new bibliography-only revision requires its exact authored reading archive")
         protected = _compiler_case_order_projection(
             current, identity, matching_before.get(
-                identity, rename_blocks.get(identity, actual)))
+                identity, _historical_output_label_contract(
+                    current, identity, rename_blocks.get(identity, actual))))
         # A matching-card text revision is presentation-only. If it was
         # published BEFORE an independent C++ rename, the predecessor already
         # displays revised labels while the current layout still archives its
@@ -9183,7 +9451,8 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
         # as a changed response contract or relax any journal checks.
         previous_source = _compiler_case_order_projection(
             baseline, identity, old_rename_blocks.get(
-                identity, matching_before.get(identity, block)))
+                identity, _historical_output_label_contract(
+                    baseline, identity, matching_before.get(identity, block))))
         format_original = next((entry["block"] for entry in current_formats if entry["id"] == identity), None)
         if format_original is not None:
             if identity in new_closed_sources:
@@ -9233,7 +9502,11 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
         introduced_review = ("reviewFeedback" not in block and "reviewFeedback" in actual
                              and any("reviewPaths" in proof for proof in proofs)
                              and _authenticated_first_hint_chain(baseline, current, identity, proofs))
-        if introduced_review:
+        if identity in output_label_owners:
+            # The complete output-label/prose replay authenticated every
+            # intermediate source, answer, guide and reading descriptor.
+            pass
+        elif introduced_review:
             # Every new review edge is anchored to the real first edition,
             # including its exact option-indexed semantic predecessor.
             pass
@@ -9672,6 +9945,9 @@ def align_for_previous_validation(previous: dict, current: dict) -> dict:
     blocks = {identity: (code_format.source_projection(block, new_renames[identity])
                          if identity in new_renames else deepcopy(block))
               for identity, block in blocks.items()}
+    for identity in {item["id"] for item in _output_label_records(current)}:
+        if identity in _all_blocks(old):
+            blocks[identity] = output_label.project(blocks[identity], _all_blocks(old)[identity])
     page_by_id = {record["id"]: page for page, record in zip(current["pages"], current["stateLayout"]["current"])}
     result = deepcopy(current)
     if appended_choices:
@@ -9717,6 +9993,8 @@ def original_projection(document: dict) -> dict:
     if course_edition.SOURCE_FIELD in document:
         return deepcopy(_without_layout(document))
     blocks = _all_blocks(document)
+    blocks = {identity: _historical_output_label_contract(document, identity, block)
+              for identity, block in blocks.items()}
     math_match_before = {
         item["id"]: parse_json(item["rawJson"])
         for item in document["stateLayout"].get("mathMatchingTextRevisions", [])
@@ -10055,7 +10333,7 @@ def published_family(source: Path, locale: str, base_ref: str) -> tuple[dict, di
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "prepare-edition", "reorder", "refine-order-lines", "revise-choice-option", "revise-choice-editorial", "revise-ordinary-editorial", "revise-math-prompt-editorial", "revise-compiler-cases", "revise-compiler-client-cases", "revise-compiler-cmake-recipe", "reorder-compiler-cases", "check", "check-tree"))
+    parser.add_argument("action", choices=("prepare", "prepare-edition", "reorder", "refine-order-lines", "revise-choice-option", "revise-choice-editorial", "revise-output-label", "revise-ordinary-editorial", "revise-math-prompt-editorial", "revise-compiler-cases", "revise-compiler-client-cases", "revise-compiler-cmake-recipe", "reorder-compiler-cases", "check", "check-tree"))
     parser.add_argument("source", type=Path, help="Lesson JSON; repository directory for check-tree")
     parser.add_argument("--plan", type=Path, help="JSON list of stable page/block IDs in display order")
     parser.add_argument("--output", type=Path, help="New path; never overwrite a Work/Codex file")
@@ -10073,7 +10351,9 @@ def main() -> None:
     parser.add_argument("--recipe", type=Path, help='Explicit existing CMake recipe JSON object: {"path":"CMakeLists.txt","source":"..."}')
     parser.add_argument("--case-semantics", type=Path, help="Explicit replacement case descriptors, including []")
     parser.add_argument("--option-index", type=int, help="Index of the existing multiple-choice option to clarify")
-    parser.add_argument("--replacement", help="Exact revised nonblank choice or math prompt text")
+    parser.add_argument("--replacement", help="Exact revised choice, output label or math prompt text")
+    parser.add_argument("--literal-index", type=int, help="Zero-based C++ token index of the output label")
+    parser.add_argument("--answer-line", type=int, help="Zero-based answer line owning the output label")
     parser.add_argument("--semantic-spans", type=Path,
                         help="Explicit JSON list of UTF-16 spans for a revised math prompt or choice option")
     parser.add_argument("--return-to", type=int,
@@ -10086,9 +10366,12 @@ def main() -> None:
     try:
         require(args.action == "revise-choice-editorial" or args.option_index is None,
                 "An option index is only valid for revise-choice-editorial")
-        require(args.action in {"revise-choice-editorial", "revise-math-prompt-editorial"}
+        require(args.action in {"revise-choice-editorial", "revise-math-prompt-editorial", "revise-output-label"}
                 or args.replacement is None,
-                "Replacement text belongs to a choice or mathematical prompt revision")
+                "Replacement text belongs to an explicit supported text revision")
+        require(args.action == "revise-output-label"
+                or (args.literal_index is None and args.answer_line is None),
+                "Output-label indices belong only to revise-output-label")
         require(args.action in {"revise-math-prompt-editorial", "revise-choice-editorial"}
                 or args.semantic_spans is None,
                 "Explicit semantic spans belong only to a mathematical prompt or choice revision")
@@ -10181,6 +10464,15 @@ def main() -> None:
             result = revise_choice_editorial(
                 baseline, args.identity, args.option_index, args.replacement,
                 spans=load(args.semantic_spans) if args.semantic_spans is not None else None)
+        elif args.action == "revise-output-label":
+            require(args.identity is not None and args.literal_index is not None
+                    and args.answer_line is not None and args.replacement is not None
+                    and args.plan is None and args.additions is None,
+                    "revise-output-label requires --identity, --literal-index, --answer-line "
+                    "and --replacement without a move/addition plan")
+            baseline = prepare_v2(source, locale, family, previous) if family is not None else source
+            result = revise_output_label(baseline, args.identity, args.literal_index,
+                                         args.replacement, args.answer_line)
         elif args.action == "revise-math-prompt-editorial":
             require(args.identity is not None and args.replacement is not None
                     and args.semantic_spans is not None and args.plan is None and args.additions is None,
