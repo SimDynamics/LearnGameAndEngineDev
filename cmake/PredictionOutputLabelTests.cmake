@@ -2,7 +2,8 @@
 # same revision helper used by authoring. The active curriculum is never edited.
 function(lgaed_add_prediction_output_label_tests root)
     set(_label_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/prediction-output-label")
-    set(_label_files "${_label_dir}/before.json" "${_label_dir}/after.json" "${_label_dir}/chain.json" "${_label_dir}/manifest.json")
+    set(_label_files "${_label_dir}/before.json" "${_label_dir}/after.json" "${_label_dir}/chain.json" "${_label_dir}/manifest.json"
+        "${_label_dir}/course.json" "${_label_dir}/unit.json")
     add_custom_command(OUTPUT ${_label_files}
         COMMAND "${Python3_EXECUTABLE}" -B "${root}/scripts/curriculum/output_label_fixture_source.py"
             --output-dir "${_label_dir}"

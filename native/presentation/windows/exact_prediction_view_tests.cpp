@@ -548,6 +548,8 @@ void execute_multiline_prerequisite(state::StateData& data,const curriculum::Les
         Prior{multiline_lesson,"block_0004_0005","block_0004_0007","Puesto 03\nMesas: 6\nCable: 3.75 m"},
         Prior{multiline_lesson,"block_0007_0004","block_0007_0006","Modulo 02\nInicio: 7\nAhora: 10"},
         Prior{decimal_prediction_lesson,"block_0006_0002","block_0007_0001","Parte: 4.5 m"},
+        Prior{"cpp_fundamentals__edition_es_1__expresiones_y_decisiones__decisiones_compuestas_y_pruebas",
+            "block_0003_0003","block_0003_0006","Sin permiso"},
     };
     const auto selected=std::ranges::find_if(prior,[&](const auto& item){return lesson.id==item.lesson&&owner.stable_id==item.identity;});
     check(selected!=prior.end()&&owner.type==curriculum::BlockType::cpp_compiler&&owner.output_check&&
@@ -1472,24 +1474,50 @@ void verify_output_label_pin_chain(const state::StateData& adopted,const curricu
         "rollback and reordered authentic pins rejected without state writes\n";
 }
 
+std::filesystem::path mount_output_label_source(const std::filesystem::path& fixtures,
+        const std::filesystem::path& root,std::string_view variant,const std::filesystem::path& source) {
+    // A course-edition lesson is loaded through its real physical route and
+    // both authenticated indexes, exactly as in the application. Flat files
+    // remain immutable transport fixtures, never valid lesson mount points.
+    active_step="mount and load "+std::string(variant)+" through its physical course-edition route";
+    const auto content=root/std::string(variant);
+    check(!std::filesystem::exists(content),"The isolated output-label content destination already exists");
+    const auto course=content/"es/programming/cpp_fundamentals";
+    const auto unit=course/"edition_es_1__expresiones_y_decisiones";
+    std::filesystem::create_directories(unit);
+    std::filesystem::copy_file(fixtures/"course.json",course/"course_cpp_fundamentals.json");
+    std::filesystem::copy_file(fixtures/"unit.json",unit/"unit_edition_es_1__expresiones_y_decisiones.json");
+    const auto lesson=unit/"lesson_decisiones_compuestas_y_pruebas.json";
+    std::filesystem::copy_file(source,lesson);return lesson;
+}
+
 void output_label_revision(const std::filesystem::path& fixtures) {
     using namespace winrt::Windows::Data::Json;
     active_case="U3L7 / authenticated output-label revision";
+    active_step="authenticate published lesson and course-edition index bytes";
     const auto before_path=fixtures/"before.json",after_path=fixtures/"after.json";
     const auto before_bytes=state::read_bytes(before_path),after_bytes=state::read_bytes(after_path);
     const auto chain_bytes=state::read_bytes(fixtures/"chain.json");
+    const auto course_bytes=state::read_bytes(fixtures/"course.json"),unit_bytes=state::read_bytes(fixtures/"unit.json");
     const auto manifest_bytes=state::read_bytes(fixtures/"manifest.json");
     const auto manifest=JsonObject::Parse(winrt::to_hstring(std::string(manifest_bytes.begin(),manifest_bytes.end())));
     check(manifest.GetNamedString(L"commit")==L"d083c906c94f70c8bf4a4088dfc3fb5b9d2a40a7"&&
         manifest.GetNamedString(L"sourceBlob")==L"abe891c48570368ea6458b58b18064d152245f96"&&
         state::sha256(before_bytes)=="ce1a056488423d843b3e86ff41b02ee4b972e04f028fec2ed8cefef51462f171"&&
         state::sha256(after_bytes)==winrt::to_string(manifest.GetNamedString(L"afterSha256"))&&
-        state::sha256(chain_bytes)==winrt::to_string(manifest.GetNamedString(L"chainSha256")),
+        state::sha256(chain_bytes)==winrt::to_string(manifest.GetNamedString(L"chainSha256"))&&
+        state::sha256(course_bytes)=="f7557d5dfdcf2b644f6a511e128729f9d5a2cd85ade8bdbce7393c423f442576"&&
+        state::sha256(unit_bytes)=="a9f21b994150697f4a47f8b2b5f6880e0d3ceb37b881850a17df8d15caa4b693",
         "Output-label QA differs from its pinned before/after sources");
-    const auto original=windows::load_lesson(before_path),revised=windows::load_lesson(after_path);
-    const auto chain=windows::load_lesson(fixtures/"chain.json");
-    const auto chain_metadata=windows::parse_lesson_progress_metadata(std::string(chain_bytes.begin(),chain_bytes.end()),"es");
-    const auto metadata=windows::parse_lesson_progress_metadata(std::string(after_bytes.begin(),after_bytes.end()),"es");
+    const auto mounted=fixtures/"mounted-native"/
+        ("output-label-"+std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));
+    const auto original=windows::load_lesson(mount_output_label_source(fixtures,mounted,"before",before_path));
+    const auto revised=windows::load_lesson(mount_output_label_source(fixtures,mounted,"after",after_path));
+    const auto chain=windows::load_lesson(mount_output_label_source(fixtures,mounted,"chain",fixtures/"chain.json"));
+    active_step="load chain progress metadata through its physical course-edition route";
+    const auto chain_metadata=windows::load_lesson_progress_metadata(chain.source_path,"es");
+    active_step="load current progress metadata through its physical course-edition route";
+    const auto metadata=windows::load_lesson_progress_metadata(revised.source_path,"es");
     const auto position=curriculum::stable_block_position(original,output_label_identity);
     check(position&&position->page==5&&position->block==2&&
         curriculum::stable_block_position(revised,output_label_identity)==position,
@@ -1506,13 +1534,32 @@ void output_label_revision(const std::filesystem::path& fixtures) {
         state::response_storage_key(original,old)==state::response_storage_key(revised,current),
         "The label proposal changed its response address, comparison mode or unrelated editorial fields");
     reject_output_label_mutations(std::string(after_bytes.begin(),after_bytes.end()));
+    active_step="execute the authenticated first compiler prerequisite once";
+    const auto prerequisite_environment=resolve_windows_environment({ProfileId::Codex,
+        L"output-label-prerequisite-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false});
+    check(!std::filesystem::exists(prerequisite_environment.paths.root),"The output-label prerequisite profile must be new");
+    initialize_profile_directories(prerequisite_environment.paths);
+    state::StateData seed;state::prepare_lesson_state(seed,original);
+    const auto prerequisite=curriculum::stable_block_position(original,"block_0003_0003");
+    check(prerequisite&&prerequisite->page==3&&prerequisite->block==3,
+        "The output-label prerequisite lost its published owner");
+    execute_multiline_prerequisite(seed,original,original.pages[prerequisite->page].blocks[prerequisite->block],
+        prerequisite_environment.paths.projects);
+    prepare_u2l9_prior_quizzes(seed,original,*position);
+    require_prepared_compiler_credit(seed,original,*position);
+    check(!state::get_response(seed,original,old),"Preparing the real prerequisite answered the focal prediction");
+    seed.preferences["native_windows"]["ui_language"]=std::string("es");
+    seed.preferences["exact_prediction_qa_unrelated"]["keep"]=std::string(" \t unrelated preference\r\n");
+    auto& reserve=seed.preferences["attempt_reserve_seconds_test"];
+    reserve["reserve_programming"]=8.;reserve["updated_at_programming"]=now_ms();
+    reserve["recovery_interval_programming"]=attempts::recovery_millis;
+    state::save_current_page(seed,original,position->page);
+    state::validate_lesson_state(seed,original);
     std::size_t modes=0;
     for(const std::string mode:{"accepted","rejected","draft"}) {
         active_step="prepare original "+mode+" response through native controls";
-        View view(original,*position,true);
-        const auto live=view.environment.paths.projects/"output-label-live.json";
-        std::filesystem::copy_file(before_path,live,std::filesystem::copy_options::none);
-        view.lesson=windows::load_lesson(live);view.reopen();
+        const auto live=mount_output_label_source(fixtures,mounted,mode,before_path);
+        View view(windows::load_lesson(live),*position,true,true,nullptr,&seed);
         if(mode=="accepted") {
             execute_output_label_program(old,view.environment.paths.projects,output_label_before,140001);
             execute_output_label_program(current,view.environment.paths.projects,output_label_after,140002);
@@ -1559,19 +1606,20 @@ void output_label_revision(const std::filesystem::path& fixtures) {
         ++modes;
     }
     active_step="solve the current label through the ordinary native controls";
-    View fresh(revised,*position,true);
+    View fresh(revised,*position,true,true,nullptr,&seed);
     fresh.rejected(output_label_before,true);
     fresh.rejected("Libres: 4\nPlazas usadas al inicio: 9",true);
     fresh.rejected("Plazas usadas al inicio: 3\nLibres: 4",true);
     fresh.accepted(output_label_after);
     check(state::read_bytes(before_path)==before_bytes&&state::read_bytes(after_path)==after_bytes&&
-        state::read_bytes(fixtures/"chain.json")==chain_bytes,
+        state::read_bytes(fixtures/"chain.json")==chain_bytes&&
+        state::read_bytes(fixtures/"course.json")==course_bytes&&state::read_bytes(fixtures/"unit.json")==unit_bytes,
         "Output-label QA rewrote its authenticated source fixtures");
     check(modes==3,"Output-label preservation omitted a saved response class");
     std::cout<<"PASS paired prediction output label: two real MSVC program executions; native old/new submissions; "
         "accepted/rejected/unsubmitted history; exact state preservation except authenticated history pin; "
-        "fresh answers require current label; earlier-page prerequisite receipts and quizzes are synthetic QA setup, "
-        "not claimed student executions; no curriculum edits or audio playback claimed\n";
+        "fresh answers require current label; one compiler prerequisite was executed once with its private checks and reused, "
+        "earlier quizzes are synthetic QA setup; no curriculum edits or audio playback claimed\n";
 }
 
 

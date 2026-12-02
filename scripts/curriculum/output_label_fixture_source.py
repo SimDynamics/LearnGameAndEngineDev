@@ -24,20 +24,41 @@ RELATIVE = ("app/src/main/assets/content/es/programming/cpp_fundamentals/"
             "edition_es_1__expresiones_y_decisiones/lesson_decisiones_compuestas_y_pruebas.json")
 SOURCE_SHA256 = "ce1a056488423d843b3e86ff41b02ee4b972e04f028fec2ed8cefef51462f171"
 SOURCE_BLOB = "abe891c48570368ea6458b58b18064d152245f96"
+INDEX_SOURCES = {
+    "course.json": (
+        "app/src/main/assets/content/es/programming/cpp_fundamentals/course_cpp_fundamentals.json",
+        "f7557d5dfdcf2b644f6a511e128729f9d5a2cd85ade8bdbce7393c423f442576",
+        "a26324ca155efcbece1cf731348b0ff7b2367cab"),
+    "unit.json": (
+        "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__expresiones_y_decisiones/"
+        "unit_edition_es_1__expresiones_y_decisiones.json",
+        "a9f21b994150697f4a47f8b2b5f6880e0d3ceb37b881850a17df8d15caa4b693",
+        "bf7eb7157995ffe259005340735c89e5db29c357"),
+}
 IDENTITY = "block_0005_0001"
 BEFORE_ANSWER = "Libres: 4\nAntes: 3"
 AFTER_ANSWER = "Libres: 4\nPlazas usadas al inicio: 3"
 
 
-def historical_bytes() -> bytes:
+def _published_bytes(relative: str, expected_sha256: str, expected_blob: str) -> bytes:
     environment = dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_NO_REPLACE_OBJECTS="1", GIT_TERMINAL_PROMPT="0")
     payload = subprocess.check_output(
-        ["git", "--no-optional-locks", "-c", f"safe.directory={ROOT}", "show", f"{COMMIT}:{RELATIVE}"],
+        ["git", "--no-optional-locks", "-c", f"safe.directory={ROOT}", "show", f"{COMMIT}:{relative}"],
         cwd=ROOT, env=environment, stderr=subprocess.PIPE)
     blob = hashlib.sha1(f"blob {len(payload)}\0".encode("ascii") + payload).hexdigest()
-    if hashlib.sha256(payload).hexdigest() != SOURCE_SHA256 or blob != SOURCE_BLOB:
+    if hashlib.sha256(payload).hexdigest() != expected_sha256 or blob != expected_blob:
         raise ValueError("Output-label QA source differs from the pinned complete U3L7 publication")
     return payload
+
+
+def historical_bytes() -> bytes:
+    return _published_bytes(RELATIVE, SOURCE_SHA256, SOURCE_BLOB)
+
+
+def historical_index_bytes(name: str) -> bytes:
+    if name not in INDEX_SOURCES:
+        raise ValueError("Unknown output-label course-edition index")
+    return _published_bytes(*INDEX_SOURCES[name])
 
 
 def candidate() -> tuple[dict, dict]:
@@ -109,6 +130,7 @@ def export(output: Path) -> Path:
     before, after = candidate()
     chain = chain_candidate(after)
     payloads = {"before.json": historical_bytes(), "after.json": json_bytes(after), "chain.json": json_bytes(chain)}
+    payloads.update({name: historical_index_bytes(name) for name in INDEX_SOURCES})
     originals = layout._blocks(before)[IDENTITY]
     revised = layout._blocks(after)[IDENTITY]
     manifest = {
