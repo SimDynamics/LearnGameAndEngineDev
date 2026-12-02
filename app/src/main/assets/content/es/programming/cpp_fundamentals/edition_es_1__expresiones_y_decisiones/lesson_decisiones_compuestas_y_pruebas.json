@@ -38,18 +38,18 @@
         },
         {
           "type": "heading",
-          "text": "Elegir el bloque cuando se cumplen dos condiciones"
+          "text": "Seguir la decisión del visor a 35 grados"
         },
         {
           "type": "multiple_choice",
-          "question": "Un visor muestra avisos de temperatura. La variable temperatura vale 35 grados. El programa toma la decisión en este orden.\n\nif (temperatura >= 30) escribe Calor.\nelse if (temperatura >= 20) escribe Templado.\nelse escribe Fresco.\n\nSi se calcularan por separado, tanto 35 >= 30 como 35 >= 20 darían true. ¿Qué bloque o bloques ejecuta el programa al seguir esta cadena?",
+          "question": "Un visor muestra mensajes según la temperatura. El programa usa una sola cadena de if, else if y else. Cada bloque tiene un mensaje.\n\nEl bloque de if (temperatura >= 30) escribe Calor.\nEl bloque de else if (temperatura >= 20) escribe Templado.\nEl bloque del else final escribe Fresco.\n\nLa variable temperatura vale 35 grados. ¿Qué bloque o bloques de la cadena de if, else if y else ejecuta el programa con esa temperatura? Elige la opción que también indica qué muestra el visor.",
           "options": [
             "Ejecuta el primer bloque y el segundo. Escribe Calor y Templado.",
             "Ejecuta solo el primer bloque. Escribe Calor.",
             "Ejecuta solo el bloque del else final. Escribe Fresco."
           ],
           "correctIndex": 1,
-          "explanation": "El primer if evalúa 35 >= 30. Como se cumple, el visor escribe Calor. El else if solo se alcanza cuando falla el primer if. En esta ejecución el programa omite temperatura >= 20 y también el else final.",
+          "explanation": "Con temperatura igual a 35, el primer if evalúa 35 >= 30. La comparación da true, así que el visor escribe Calor y sale de la cadena.\n\nTreinta y cinco también es mayor que veinte. El programa solo llega al else if (temperatura >= 20) cuando la primera condición da false. Por eso, con 35 grados, el programa omite la segunda comparación y el else final. El único aviso que aparece es Calor.",
           "reviewFeedback": [
             "Busca la palabra que precede al segundo if. ¿En qué caso se pasa a esa segunda comprobación?",
             "Sigue el orden desde temperatura >= 30. Comprueba cuándo puede alcanzar el programa el else if.",
@@ -123,11 +123,11 @@
         {
           "type": "code",
           "language": "cpp",
-          "code": "#include <iostream>\n\nint main() {\n    const bool permiso = true;\n    const int solicitadas = 5;\n    const int disponibles = 4;\n\n    if (permiso) {\n        if (solicitadas <= disponibles) {\n            std::cout << \"Alcanza\\n\";\n        } else {\n            std::cout << \"No alcanza\\n\";\n        }\n    } else {\n        std::cout << \"Sin permiso\\n\";\n    }\n\n    std::cout << \"Revision terminada\";\n\n    return 0;\n}\n"
+          "code": "#include <iostream>\n\nint main() {\n    const bool permiso = true;\n    const int solicitadas = 5;\n    const int disponibles = 4;\n\n    if (permiso) {\n        if (solicitadas <= disponibles) {\n            std::cout << \"Alcanza\\n\";\n        }\n        else {\n            std::cout << \"No alcanza\\n\";\n        }\n    }\n    else {\n        std::cout << \"Sin permiso\\n\";\n    }\n\n    std::cout << \"Revision terminada\";\n\n    return 0;\n}\n"
         },
         {
           "type": "paragraph",
-          "text": "Este else pertenece a if (solicitadas <= disponibles). El programa llega aquí cuando hay permiso pero faltan piezas.\n\nEste otro else pertenece a if (permiso). Cuando falta el permiso, el programa llega aquí sin comparar las cantidades.\n\nEsta instrucción está dentro de main, después de toda la decisión. El programa escribe el mensaje final tanto si hay permiso como si falta."
+          "text": "Si la persona tiene permiso y pide cuatro piezas, las cuatro disponibles bastan para completar el pedido. La comparación 4 <= 4 da true y el programa escribe Alcanza.\n\nEl else que escribe No alcanza pertenece a if (solicitadas <= disponibles). El programa ejecuta ese bloque cuando la persona tiene permiso y pide más piezas de las que hay.\n\nEl else que escribe Sin permiso pertenece a if (permiso). Si falta el permiso, el programa escribe el aviso sin comparar solicitadas con disponibles.\n\nLa línea std::cout << \"Revision terminada\"; está dentro de main, después de la llave que cierra el else de if (permiso). El programa escribe Revision terminada en los tres casos. El mensaje aparece si hay permiso y alcanzan las piezas, si hay permiso y faltan piezas y también si falta el permiso."
         },
         {
           "type": "paragraph",
@@ -896,82 +896,103 @@
       {
         "block": "block_0000_0005",
         "path": "/question",
-        "sourceSha256": "512c9b93abfaca3d3d70fd9f18afe4e0469fe8777acca2e67d08f533b8c25abf",
+        "sourceSha256": "600055bc4380b649667d498a3ac30bcb012d90c668a04bedd3d30a31a4792d68",
         "spans": [
           {
-            "start": 52,
-            "end": 63,
-            "text": "temperatura",
+            "start": 83,
+            "end": 85,
+            "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 69,
-            "end": 71,
-            "text": "35",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 125,
-            "end": 147,
-            "text": "if (temperatura >= 30)",
+            "start": 87,
+            "end": 94,
+            "text": "else if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 156,
-            "end": 161,
-            "text": "Calor",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 163,
-            "end": 190,
-            "text": "else if (temperatura >= 20)",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 199,
-            "end": 207,
-            "text": "Templado",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 209,
-            "end": 213,
+            "start": 97,
+            "end": 101,
             "text": "else",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 222,
-            "end": 228,
+            "start": 147,
+            "end": 169,
+            "text": "if (temperatura >= 30)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 178,
+            "end": 183,
+            "text": "Calor",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 198,
+            "end": 225,
+            "text": "else if (temperatura >= 20)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 234,
+            "end": 242,
+            "text": "Templado",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 258,
+            "end": 262,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 277,
+            "end": 283,
             "text": "Fresco",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 268,
-            "end": 276,
-            "text": "35 >= 30",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 282,
-            "end": 290,
-            "text": "35 >= 20",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
             "start": 298,
-            "end": 302,
-            "text": "true",
+            "end": 309,
+            "text": "temperatura",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 315,
+            "end": 317,
+            "text": "35",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 364,
+            "end": 366,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 368,
+            "end": 375,
+            "text": "else if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 378,
+            "end": 382,
+            "text": "else",
             "role": "cpp",
             "reading": "technical"
           }
@@ -980,56 +1001,84 @@
       {
         "block": "block_0000_0005",
         "path": "/explanation",
-        "sourceSha256": "2638db54962bff24136407788ca7f5f562206ac0c53b017c0fe4b10fe803522a",
+        "sourceSha256": "b91be9f305349edadd5881efcfb6bef42a971cde72eb7e76d3da71c11d1d8039",
         "spans": [
           {
-            "start": 10,
-            "end": 12,
+            "start": 4,
+            "end": 15,
+            "text": "temperatura",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 26,
+            "text": "35",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 38,
+            "end": 40,
             "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 20,
-            "end": 28,
+            "start": 48,
+            "end": 56,
             "text": "35 >= 30",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 63,
-            "end": 68,
+            "start": 76,
+            "end": 80,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 107,
+            "end": 112,
             "text": "Calor",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 73,
-            "end": 80,
-            "text": "else if",
+            "start": 206,
+            "end": 233,
+            "text": "else if (temperatura >= 20)",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 120,
-            "end": 122,
-            "text": "if",
+            "start": 265,
+            "end": 270,
+            "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 160,
-            "end": 177,
-            "text": "temperatura >= 20",
-            "role": "cpp",
-            "reading": "technical"
+            "start": 285,
+            "end": 287,
+            "text": "35",
+            "role": "data",
+            "reading": "natural"
           },
           {
-            "start": 191,
-            "end": 195,
+            "start": 342,
+            "end": 346,
             "text": "else",
             "role": "cpp",
             "reading": "technical"
+          },
+          {
+            "start": 384,
+            "end": 389,
+            "text": "Calor",
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
@@ -3960,7 +4009,7 @@
       {
         "block": "u3l7_titulo_dos_condiciones",
         "path": "/text",
-        "sourceSha256": "4234bdbd58eab8a8e2c7aa5139771b5274b0e3a72f71dd1119eec2e29efcb65d",
+        "sourceSha256": "1d62d0a6b1a86bcc97e24cb8635ca689eba89fd0e923e3cc0fca160401c4041e",
         "spans": []
       },
       {
@@ -4198,42 +4247,119 @@
       {
         "block": "u3l7_guia_bloques_anidados",
         "path": "/text",
-        "sourceSha256": "59a72f766b301bbf39d7481167c028eabab3e1b51b67638bdd5b3f225eb0519d",
+        "sourceSha256": "3a131775ec89d58ce882dca61d68f8d166b595907edaa8ea9666e1c548ecf3f7",
         "spans": [
           {
-            "start": 5,
-            "end": 9,
+            "start": 121,
+            "end": 127,
+            "text": "4 <= 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 131,
+            "end": 135,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 158,
+            "end": 165,
+            "text": "Alcanza",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 171,
+            "end": 175,
             "text": "else",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 22,
-            "end": 53,
+            "start": 188,
+            "end": 198,
+            "text": "No alcanza",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 211,
+            "end": 242,
             "text": "if (solicitadas <= disponibles)",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 128,
-            "end": 132,
+            "start": 345,
+            "end": 349,
             "text": "else",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 145,
-            "end": 157,
+            "start": 362,
+            "end": 373,
+            "text": "Sin permiso",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 386,
+            "end": 398,
             "text": "if (permiso)",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 269,
-            "end": 273,
+            "start": 463,
+            "end": 474,
+            "text": "solicitadas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 479,
+            "end": 490,
+            "text": "disponibles",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 502,
+            "end": 536,
+            "text": "std::cout << \"Revision terminada\";",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 552,
+            "end": 556,
             "text": "main",
             "role": "cpp",
             "reading": "technical"
+          },
+          {
+            "start": 592,
+            "end": 596,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 600,
+            "end": 612,
+            "text": "if (permiso)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 634,
+            "end": 652,
+            "text": "Revision terminada",
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
@@ -5662,6 +5788,41 @@
         "id": "block_0006_0002",
         "beforeSha256": "0837e076b47574b3b842b4ed8e47edbc79d9c11914c3385985425182683b1104",
         "afterSha256": "e5984ebf062c4ba8c51f1bab1e9124ac2f55d8ef3642fdb8fb0eda7a95050a3a"
+      },
+      {
+        "id": "u3l7_titulo_dos_condiciones",
+        "beforeSha256": "09eb05780f32f5c762fd374ba0b6cafb2a779869b4fce7d9e0b4fd752783a7c8",
+        "afterSha256": "478862ac46f3865eacda471e868caf323bc628634e8afb5613490d65b3907295"
+      },
+      {
+        "id": "block_0000_0005",
+        "beforeSha256": "fd66f63a213d5496bcf970713d4b096a39e48faaa682ea51ceecc545287a8443",
+        "afterSha256": "40291ebe44a8a251ed07d5e7f1c4b9ccf77aa9d2a43d356cc36d0b47229aed1f"
+      },
+      {
+        "id": "block_0002_0002",
+        "beforeSha256": "751ef34cbfa3ff13657e579a1963533757d683c74e7063714223575f00bee176",
+        "afterSha256": "1e7d082d55bf302b01b0777d1cd3519ebc3c0c24c0fc4e4eb0d33cac0bb07712"
+      },
+      {
+        "id": "u3l7_guia_bloques_anidados",
+        "beforeSha256": "64389be9e214fd2e4d45eec8da9fed7142fe3fe8333bcc0168c8ec189944783b",
+        "afterSha256": "837bb2ef2f0f356ba55edcc8a738912cac6156a366079b948fb7ea06e09566bc"
+      },
+      {
+        "id": "u3l7_titulo_dos_condiciones",
+        "beforeSha256": "478862ac46f3865eacda471e868caf323bc628634e8afb5613490d65b3907295",
+        "afterSha256": "cac3fb7417459882249b7679bb720601f78d956bf1f36aff3ff217ae64eaf231"
+      },
+      {
+        "id": "block_0000_0005",
+        "beforeSha256": "40291ebe44a8a251ed07d5e7f1c4b9ccf77aa9d2a43d356cc36d0b47229aed1f",
+        "afterSha256": "3a2204aca9e3bbc2c56f86c23523a202981608f6fadcffaafd4c91f22ad2e2eb"
+      },
+      {
+        "id": "u3l7_guia_bloques_anidados",
+        "beforeSha256": "837bb2ef2f0f356ba55edcc8a738912cac6156a366079b948fb7ea06e09566bc",
+        "afterSha256": "f38647e836fff6b35a213fd1e4e52efd6417e6af94fdf8f30b03fe5ae501eb96"
       }
     ],
     "retired": [
@@ -11641,6 +11802,16 @@
         "editorialIndex": 53,
         "historySha256": "cc7e78e8f304db1dd018dff59117eda03fec028aa87d3e72df7f65e43e0d7c1d"
       }
+    ],
+    "sourceFormatRevisions": [
+      {
+        "id": "block_0002_0002",
+        "block": {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    const bool permiso = true;\n    const int solicitadas = 5;\n    const int disponibles = 4;\n\n    if (permiso) {\n        if (solicitadas <= disponibles) {\n            std::cout << \"Alcanza\\n\";\n        } else {\n            std::cout << \"No alcanza\\n\";\n        }\n    } else {\n        std::cout << \"Sin permiso\\n\";\n    }\n\n    std::cout << \"Revision terminada\";\n\n    return 0;\n}\n"
+        }
+      }
     ]
   },
   "compilerInputChecks": [
@@ -11720,188 +11891,208 @@
             {
               "id": "cabecera",
               "source": "/code",
-              "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+              "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
               "range": [
                 0,
                 21
               ]
             },
             {
-              "id": "principal",
+              "id": "inicio_main",
               "source": "/code",
-              "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+              "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
               "range": [
                 21,
                 34
+              ]
+            },
+            {
+              "id": "principal",
+              "source": "/code",
+              "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
+              "range": [
+                34,
+                128
               ],
               "children": [
                 {
-                  "id": "datos",
+                  "id": "si_permiso",
                   "source": "/code",
-                  "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                  "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
                   "range": [
-                    34,
-                    128
+                    128,
+                    147
                   ]
                 },
                 {
                   "id": "con_permiso",
                   "source": "/code",
-                  "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                  "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
                   "range": [
-                    128,
-                    147
+                    147,
+                    189
                   ],
                   "children": [
                     {
                       "id": "hay_piezas",
                       "source": "/code",
-                      "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                      "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
                       "range": [
-                        147,
-                        189
+                        189,
+                        227
                       ],
                       "children": [
                         {
-                          "id": "entrega",
-                          "source": "/code",
-                          "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                          "id": "explica_entrega",
+                          "source": "/text",
+                          "sourceBlock": "u3l7_guia_bloques_anidados",
+                          "sourceSha256": "3a131775ec89d58ce882dca61d68f8d166b595907edaa8ea9666e1c548ecf3f7",
                           "range": [
-                            189,
-                            236
-                          ]
+                            0,
+                            166
+                          ],
+                          "role": "text"
                         }
+                      ]
+                    },
+                    {
+                      "id": "fin_entrega",
+                      "source": "/code",
+                      "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
+                      "range": [
+                        227,
+                        237
+                      ]
+                    },
+                    {
+                      "id": "else_interior",
+                      "source": "/code",
+                      "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
+                      "range": [
+                        237,
+                        252
                       ]
                     },
                     {
                       "id": "faltan_piezas",
                       "source": "/code",
-                      "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                      "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
                       "range": [
-                        236,
-                        244
+                        252,
+                        293
                       ],
                       "children": [
-                        {
-                          "id": "mensaje_faltan",
-                          "source": "/code",
-                          "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
-                          "range": [
-                            244,
-                            285
-                          ]
-                        },
                         {
                           "id": "explica_interior",
                           "source": "/text",
                           "sourceBlock": "u3l7_guia_bloques_anidados",
-                          "sourceSha256": "59a72f766b301bbf39d7481167c028eabab3e1b51b67638bdd5b3f225eb0519d",
+                          "sourceSha256": "3a131775ec89d58ce882dca61d68f8d166b595907edaa8ea9666e1c548ecf3f7",
                           "range": [
-                            0,
-                            116
+                            168,
+                            340
                           ],
                           "role": "text"
-                        },
-                        {
-                          "id": "fin_interior",
-                          "source": "/code",
-                          "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
-                          "range": [
-                            285,
-                            295
-                          ]
                         }
                       ]
                     },
                     {
-                      "id": "fin_permiso",
+                      "id": "fin_interior",
                       "source": "/code",
-                      "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                      "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
                       "range": [
-                        295,
-                        300
+                        293,
+                        303
                       ]
                     }
+                  ]
+                },
+                {
+                  "id": "fin_permiso",
+                  "source": "/code",
+                  "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
+                  "range": [
+                    303,
+                    309
+                  ]
+                },
+                {
+                  "id": "else_exterior",
+                  "source": "/code",
+                  "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
+                  "range": [
+                    309,
+                    320
                   ]
                 },
                 {
                   "id": "sin_permiso",
                   "source": "/code",
-                  "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                  "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
                   "range": [
-                    300,
-                    308
+                    320,
+                    358
                   ],
                   "children": [
-                    {
-                      "id": "mensaje_sin_permiso",
-                      "source": "/code",
-                      "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
-                      "range": [
-                        308,
-                        346
-                      ]
-                    },
                     {
                       "id": "explica_exterior",
                       "source": "/text",
                       "sourceBlock": "u3l7_guia_bloques_anidados",
-                      "sourceSha256": "59a72f766b301bbf39d7481167c028eabab3e1b51b67638bdd5b3f225eb0519d",
+                      "sourceSha256": "3a131775ec89d58ce882dca61d68f8d166b595907edaa8ea9666e1c548ecf3f7",
                       "range": [
-                        118,
-                        235
+                        342,
+                        491
                       ],
                       "role": "text"
-                    },
-                    {
-                      "id": "fin_exterior",
-                      "source": "/code",
-                      "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
-                      "range": [
-                        346,
-                        353
-                      ]
                     }
+                  ]
+                },
+                {
+                  "id": "fin_exterior",
+                  "source": "/code",
+                  "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
+                  "range": [
+                    358,
+                    365
                   ]
                 },
                 {
                   "id": "fin_revision",
                   "source": "/code",
-                  "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                  "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
                   "range": [
-                    353,
-                    393
+                    365,
+                    404
                   ]
                 },
                 {
                   "id": "explica_salida",
                   "source": "/text",
                   "sourceBlock": "u3l7_guia_bloques_anidados",
-                  "sourceSha256": "59a72f766b301bbf39d7481167c028eabab3e1b51b67638bdd5b3f225eb0519d",
+                  "sourceSha256": "3a131775ec89d58ce882dca61d68f8d166b595907edaa8ea9666e1c548ecf3f7",
                   "range": [
-                    237,
-                    376
+                    493,
+                    790
                   ],
                   "role": "text"
                 },
                 {
                   "id": "retorno",
                   "source": "/code",
-                  "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
+                  "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
                   "range": [
-                    393,
-                    407
-                  ]
-                },
-                {
-                  "id": "cierre_main",
-                  "source": "/code",
-                  "sourceSha256": "b53592b61eef838689bba51f7f0fc19c3b79cf2f3df2276d17cd399584e7ff47",
-                  "range": [
-                    407,
-                    409
+                    404,
+                    419
                   ]
                 }
+              ]
+            },
+            {
+              "id": "cierre_main",
+              "source": "/code",
+              "sourceSha256": "b5c0d68711deca2230f14683ed843b5450e9a0cc3f44e668a5aaefd206dcc874",
+              "range": [
+                419,
+                421
               ]
             }
           ]
