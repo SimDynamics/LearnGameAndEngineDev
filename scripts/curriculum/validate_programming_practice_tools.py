@@ -380,7 +380,7 @@ def validate(contract, root: Path, base_commit: str | None, *,
                         # family and publication proofs. The shared guard
                         # excludes legacy exceptions for every other course.
                         valid = (new == old
-                                 or contract.preserves_previous_exercise(
+                                 or contract.preserves_aligned_exercise(
                                      relative, origin_p, origin_b, old, new,
                                      previous_document=previous, current_document=delivered, course_id=course_id))
                     if not valid:

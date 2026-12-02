@@ -1463,15 +1463,23 @@ def preserves_ordinary_explanation_revision(relative, pn, bn, old, current,
         if (baseline["pages"][page]["blocks"][block] != old
                 or _state_layout._blocks(current_document).get(identity) != current):
             return False
+        changed_paths = set(_state_layout.ordinary_editorial_paths(old, current))
         if not revised_fields:
             old_history = baseline["stateLayout"].get("editorial", [])
             proofs = [proof for proof in current_document["stateLayout"]["editorial"][len(old_history):]
                       if proof["id"] == identity]
-            return _state_layout._authenticated_first_hint_chain(
-                baseline, current_document, identity, proofs)
+            introduction = _state_layout._first_hint_introduction_paths(old, current)
+            exact_edge = {"id": identity, "beforeSha256": _state_layout.fingerprint(old),
+                          "afterSha256": _state_layout.fingerprint(current)}
+            if introduction and proofs == [exact_edge]:
+                # The first hint can accompany question/explanation prose in
+                # its own complete edge. It is not a revision of an old hint.
+                changed_paths = set(introduction)
+            else:
+                return _state_layout._authenticated_first_hint_chain(
+                    baseline, current_document, identity, proofs)
         semantics = _state_layout.text_semantics.validate(current_document)
         # An empty span list explicitly declares prose; absence is not authoring.
-        changed_paths = set(_state_layout.ordinary_editorial_paths(old, current))
         if not changed_paths <= set(semantics.get(identity, {})):
             return False
         # The *unchanged* options, feedback, and explanations must retain
@@ -1524,7 +1532,9 @@ def preserves_general_choice_option_revision(relative, pn, bn, old, current, *,
             return False
         baseline = _state_layout.prepare(previous_document)
         origin = _state_layout.validate(baseline)
-        _state_layout.validate_transition(previous_document, current_document)
+        # A publication can include an independently archived retirement.
+        # Each reconstructed predecessor still passes the strict transition.
+        _state_layout.validate_publication_transition(previous_document, current_document)
         owners = [baseline["stateLayout"]["current"][page]["blocks"][block]
                   for (page, block), position in origin.items()
                   if position == (pn, bn)]
@@ -1964,6 +1974,46 @@ def preserves_previous_exercise(relative, pn, bn, old, current, *,
     return False
 
 
+def preserves_aligned_exercise(relative, pn, bn, old, current, *,
+                               previous_document, current_document,
+                               course_id="cpp_fundamentals"):
+    """Keep historical comparison separate from an authored choice endpoint.
+
+    Both course validators receive a block whose options may be projected to
+    their previous wording. A live editorial guard must see the actual owner,
+    but only after binding this argument to that exact authenticated projection.
+    """
+    if preserves_previous_exercise(
+            relative, pn, bn, old, current, previous_document=previous_document,
+            current_document=current_document, course_id=course_id):
+        return True
+    if old.get("type") != "multiple_choice" or current.get("type") != "multiple_choice":
+        return False
+    try:
+        baseline = _state_layout.prepare(previous_document)
+        positions = _state_layout.validate(baseline)
+        matches = [position for position, origin in positions.items() if origin == (pn, bn)]
+        if len(matches) != 1:
+            return False
+        page, block = matches[0]
+        identity = baseline["stateLayout"]["current"][page]["blocks"][block]
+        authored = _state_layout._blocks(current_document).get(identity)
+        if (baseline["pages"][page]["blocks"][block] != old
+                or not isinstance(authored, dict) or authored == current):
+            return False
+        aligned = _state_layout.align_for_previous_validation(previous_document, current_document)
+        if aligned["pages"][page]["blocks"][block] != current:
+            return False
+        return (preserves_ordinary_explanation_revision(
+                    relative, pn, bn, old, authored, previous_document, current_document,
+                    course_id=course_id)
+                or preserves_general_choice_option_revision(
+                    relative, pn, bn, old, authored, previous_document=previous_document,
+                    current_document=current_document, course_id=course_id))
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, RecursionError):
+        return False
+
+
 def validate_lesson_state_contract(document, where):
     # These optional Windows presentation relationships reuse the immutable
     # layout map. The same shared validator checks root textSemantics against
@@ -2142,7 +2192,7 @@ def _validate_cpp_fundamentals(base_commit):
                         # guard even if question/explanation are unchanged.
                         # Do not use question-only equality as a shortcut:
                         # options, correctIndex, guides and IDs are protected.
-                        require(preserves_previous_exercise(relative, origin_p, origin_b, block, current,
+                        require(preserves_aligned_exercise(relative, origin_p, origin_b, block, current,
                                     previous_document=old, current_document=delivered), relative,
                                 f"{previous_exercise_difference(block, current)} p{pn+1} b{bn+1}")
 
