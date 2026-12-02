@@ -66,6 +66,10 @@
           "code": "#include <iostream>\n\nint main() {\n    const int cantidad = 18;\n    const int capacidad = 6;\n\n    const bool reparto_exacto = (capacidad > 0) && (cantidad % capacidad == 0);\n\n    std::cout << reparto_exacto;\n\n    return 0;\n}\n"
         },
         {
+          "type": "heading",
+          "text": "Comparar el orden de dos comprobaciones"
+        },
+        {
           "type": "multiple_choice",
           "question": "Dos programas comprueban el mismo reparto. Ambos tienen 12 fichas y un divisor de 0.\n\nEl programa A comprueba (cantidad % divisor == 0) && (divisor > 0).\n\nEl programa B comprueba (divisor > 0) && (cantidad % divisor == 0).\n\nCon esos datos, ¿qué hará cada programa al evaluar su condición?",
           "options": [
@@ -80,6 +84,10 @@
             "Las dos condiciones contienen divisor > 0. Para proteger el cálculo, ¿cuándo tiene que hacerse esa comprobación en cada programa?",
             "Sigue cada condición desde la izquierda. Identifica qué dato conoce cada programa en el momento de llegar a %."
           ]
+        },
+        {
+          "type": "heading",
+          "text": "Elegir dónde calcular el resto"
         },
         {
           "type": "multiple_choice",
@@ -113,6 +121,10 @@
           "type": "code",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    const int cantidad = 17;\n    const int capacidad = 4;\n\n    const bool revisar = (capacidad <= 0) || (cantidad % capacidad != 0);\n\n    std::cout << revisar;\n\n    return 0;\n}\n"
+        },
+        {
+          "type": "heading",
+          "text": "Predecir la salida con veinticinco fichas"
         },
         {
           "type": "output_prediction",
@@ -3989,6 +4001,24 @@
         "path": "/text",
         "sourceSha256": "4ea4b15b803f6c33f0c6d489b8ae96b95c271ade0f9715fc1e6d8d6b2d1fd6e1",
         "spans": []
+      },
+      {
+        "block": "u3l6_titulo_comparar_orden",
+        "path": "/text",
+        "sourceSha256": "27438487766c9087c855ee09a2398304b8e5f4d314d26f9c3fd8e7c08e15fcde",
+        "spans": []
+      },
+      {
+        "block": "u3l6_titulo_ubicar_resto",
+        "path": "/text",
+        "sourceSha256": "e020f89d5f6d72404dca26befc95dbd7150400df953e06b8fd170a2b7d7b8661",
+        "spans": []
+      },
+      {
+        "block": "u3l6_titulo_predecir_revision",
+        "path": "/text",
+        "sourceSha256": "a8790afea42f9a5789770cb457017cc55d2052c2a823a049d33400081fcf346d",
+        "spans": []
       }
     ],
     "rootFields": [
@@ -4305,7 +4335,9 @@
           "block_0001_0001",
           "block_0001_0002",
           "u3l6_resto_protegido",
+          "u3l6_titulo_comparar_orden",
           "block_0001_0003",
+          "u3l6_titulo_ubicar_resto",
           "block_0001_0005"
         ]
       },
@@ -4315,6 +4347,7 @@
           "block_0002_0000",
           "block_0002_0001",
           "u3l6_rechazo_con_resto",
+          "u3l6_titulo_predecir_revision",
           "block_0002_0002",
           "block_0002_0003",
           "block_0002_0004"
@@ -4627,6 +4660,33 @@
           "block": 2
         },
         "progressPage": "page_0005"
+      },
+      {
+        "id": "u3l6_titulo_comparar_orden",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 0
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "u3l6_titulo_ubicar_resto",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 1
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "u3l6_titulo_predecir_revision",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 2
+        },
+        "progressPage": "page_0002"
       }
     ],
     "editorial": [

@@ -300,18 +300,18 @@
         },
         {
           "type": "paragraph",
-          "text": "Una sala tiene diez plazas. Al principio se usan dos. La variable usados vale 2. El programa copia ese valor en antes y luego registra que se ocupan tres plazas más. Ahora se usan cinco plazas y quedan cinco libres. La copia guardada en antes sigue valiendo 2.\n\nPara presentar estos datos, cada rótulo puede nombrar qué plazas se contaron y cuándo se contaron. Un informe con esos rótulos diría lo siguiente.\n\nPlazas libres ahora: 5\nPlazas usadas al inicio: 2\n\nEl programa del puzle usa otros datos y abrevia los rótulos. Escribe Libres: delante del número de plazas que quedan libres después de la reserva. Escribe Antes: delante del número de plazas que estaban ocupadas antes de la reserva."
+          "text": "Una sala tiene diez plazas. Al principio se usan dos. La variable usados vale 2. El programa copia ese valor en antes y luego registra que se ocupan tres plazas más. Ahora se usan cinco plazas y quedan cinco libres. La copia guardada en antes sigue valiendo 2.\n\nEl primer renglón del informe indica cuántas plazas quedan libres después de la reserva. El segundo indica cuántas plazas estaban ocupadas al inicio. Con las diez plazas del ejemplo, la consola muestra lo siguiente.\n\nPlazas libres ahora: 5\nPlazas usadas al inicio: 2"
         },
         {
           "type": "output_prediction",
-          "question": "La sala tiene once plazas. Al principio se usan tres y después se ocupan cuatro más. El programa imprime dos renglones. El rótulo Libres: acompaña al valor de libres, las plazas libres después de la reserva. El rótulo Antes: acompaña al valor de antes, la copia de las plazas usadas al inicio.\n\n¿Qué muestra la consola? Escribe los dos renglones en el mismo orden y con los mismos rótulos que usa el programa.",
+          "question": "Una sala tiene once plazas. Al principio están ocupadas tres. Una reserva ocupa cuatro plazas más. El programa muestra dos renglones. El primero lleva el rótulo Plazas libres ahora: y el segundo, Plazas usadas al inicio:.\n\n¿Qué muestra la consola después de la reserva? Escribe los dos renglones completos en el orden en que aparecen.",
           "language": "cpp",
-          "code": "#include <iostream>\n\nint main() {\n    const int disponibles = 11;\n    int usados = 3;\n\n    const int antes = usados;\n\n    usados = usados + 4;\n\n    const int libres = disponibles - usados;\n    const bool queda_espacio = libres > 0;\n\n    if (queda_espacio) {\n        std::cout << \"Libres: \" << libres << \"\\n\";\n    } else {\n        std::cout << \"Completo\\n\";\n    }\n\n    std::cout << \"Antes: \" << antes;\n\n    return 0;\n}\n",
+          "code": "#include <iostream>\n\nint main() {\n    const int disponibles = 11;\n    int usados = 3;\n\n    const int antes = usados;\n\n    usados = usados + 4;\n\n    const int libres = disponibles - usados;\n    const bool queda_espacio = libres > 0;\n\n    if (queda_espacio) {\n        std::cout << \"Plazas libres ahora: \" << libres << \"\\n\";\n    } else {\n        std::cout << \"Completo\\n\";\n    }\n\n    std::cout << \"Plazas usadas al inicio: \" << antes;\n\n    return 0;\n}\n",
           "answers": [
-            "Libres: 4\nAntes: 3"
+            "Plazas libres ahora: 4\nPlazas usadas al inicio: 3"
           ],
-          "explanation": "Al principio, usados vale 3. La instrucción const int antes = usados; copia ese tres en antes. Después, usados = usados + 4; actualiza la ocupación a siete plazas. La variable antes conserva el tres que se copió antes de ocupar las cuatro plazas nuevas.\n\nLa sala tiene once plazas y ahora se usan siete. La resta disponibles - usados da cuatro. Como libres > 0 da true, el bloque del if escribe Libres: 4 y pasa al siguiente renglón. La última instrucción de salida escribe Antes: 3. Ese tres cuenta las plazas que estaban ocupadas al principio. La salida completa es\n\nLibres: 4\nAntes: 3",
-          "reviewFeedback": "Para el renglón Libres:, calcula cuántas plazas están ocupadas después de la reserva y resta ese número del total de plazas. Para el renglón Antes:, lee la declaración const int antes = usados;. ¿Cuántas plazas estaban ocupadas cuando se hizo esa copia?"
+          "explanation": "Al principio, usados vale 3. La instrucción const int antes = usados; copia ese tres en antes. Después, usados = usados + 4; suma las cuatro plazas de la reserva a las tres que ya estaban ocupadas. Ahora usados vale 7. La variable antes conserva el valor inicial, 3.\n\nDe las once plazas de la sala, siete están ocupadas. La resta disponibles - usados da cuatro. Como libres > 0 da true, el bloque del if escribe Plazas libres ahora: 4 y termina el renglón. Después del bloque de decisión, la última instrucción con std::cout escribe Plazas usadas al inicio: 3. La consola muestra estos dos renglones.\n\nPlazas libres ahora: 4\nPlazas usadas al inicio: 3",
+          "reviewFeedback": "Para el renglón Plazas libres ahora:, calcula cuántas plazas están ocupadas después de la reserva y resta ese número del total de plazas. Para el renglón Plazas usadas al inicio:, lee la declaración const int antes = usados;. ¿Cuántas plazas estaban ocupadas cuando se hizo esa copia?"
         },
         {
           "type": "heading",
@@ -416,7 +416,7 @@
             "&&",
             "and"
           ],
-          "explanation": "Para aceptar un pedido hacen falta dos cosas a la vez. La cantidad tiene que llegar a uno y también tiene que ser como máximo doce. El operador && une esas dos comprobaciones. C++ también permite escribirlo como and.\n\nEl código del puzle asigna trece a cantidad. Trece es mayor o igual que uno, así que cantidad >= 1 da true. Trece supera doce, así que cantidad <= 12 da false. Como solo se cumple la primera comparación, aceptada guarda false. El programa ejecuta el bloque del else y escribe Rechazada.\n\nLas dos formas de plantear la decisión dan el mismo trato a ese pedido. La condición de rechazo (cantidad < 1) || (cantidad > 12) da true porque trece supera doce. La condición de aceptación (cantidad >= 1) && (cantidad <= 12) da false por la misma razón.",
+          "explanation": "Para aceptar un pedido hacen falta dos cosas a la vez. La cantidad tiene que llegar a uno y también tiene que ser como máximo doce. El operador && une esas dos comprobaciones. C++ también permite escribirlo como and.\n\nEl código del puzle asigna trece a cantidad. Trece es mayor o igual que uno, así que cantidad >= 1 da true. Trece supera doce, así que cantidad <= 12 da false. Como solo se cumple la primera comparación, aceptada guarda false. El programa ejecuta el bloque del else y escribe Rechazada.\n\nPara el mismo pedido de trece piezas, cada condición responde a una pregunta distinta.\n\n¿Hay que rechazar el pedido? La condición (cantidad < 1) || (cantidad > 12) da true porque trece supera el máximo de doce. En un programa que comprueba el rechazo, ese true indica que hay que rechazar el pedido.\n\n¿Se puede aceptar el pedido? En el programa del puzle, (cantidad >= 1) && (cantidad <= 12) da false porque trece supera el máximo. Con aceptada igual a false, el programa entra en el else y escribe Rechazada.\n\nLas expresiones producen valores booleanos opuestos. Ambas permiten tomar la misma decisión para las trece piezas del pedido. El taller rechaza el pedido.",
           "reviewFeedback": "Un pedido de trece piezas cumple el mínimo y supera el máximo. Revisa qué operador impide aceptar ese pedido cuando se cumple solo una de las comparaciones."
         }
       ]
@@ -510,7 +510,7 @@
         },
         {
           "type": "paragraph",
-          "text": "Ya has comprobado el pedido de cero piezas sin permiso. Las ocho pruebas siguientes son opcionales. Cada una se puede hacer en este mismo editor. Si eliges una prueba que aún no has hecho, coloca sus dos números en «Entrada» y ejecuta tu programa. Cada ejecución atiende un pedido nuevo y vuelve a disponer de cuatro piezas.\n\nCompara el mensaje de la consola con la salida esperada de ese pedido. Puedes elegir las pruebas según lo que quieras comprobar. Por ejemplo, en los pedidos de seis piezas solo cambia el código de permiso. En los pedidos de cuatro y cinco piezas se conserva el permiso y cambia si el taller tiene suficientes piezas.\n\nSeis piezas con permiso\nEl taller acepta la cantidad y permite el despacho. Tiene cuatro piezas y faltan dos para completar el pedido.\n\nEntrada\n6 1\n\nSalida esperada\nPendiente: 2\n\nCero piezas con permiso\nEl pedido sigue siendo menor que el mínimo aunque el cliente sí tenga permiso.\n\nEntrada\n0 1\n\nSalida esperada\nCantidad invalida\n\nTrece piezas con permiso\nTrece supera el máximo de doce. El programa debe avisar de la cantidad antes de revisar las existencias.\n\nEntrada\n13 1\n\nSalida esperada\nCantidad invalida\n\nUna pieza con permiso\nUna pieza es el mínimo admitido y el taller tiene cuatro. Puede completar el pedido.\n\nEntrada\n1 1\n\nSalida esperada\nCompleto\n\nCuatro piezas con permiso\nLa cantidad pedida coincide con las existencias. Alcanzan justo las cuatro piezas.\n\nEntrada\n4 1\n\nSalida esperada\nCompleto\n\nCinco piezas con permiso\nCinco es la primera cantidad admitida que el taller no puede entregar completa. Al tener cuatro, le falta una pieza.\n\nEntrada\n5 1\n\nSalida esperada\nPendiente: 1\n\nDoce piezas con permiso\nDoce es la cantidad máxima admitida. El cliente tiene permiso, pero hay cuatro piezas disponibles. Para completar el pedido faltan ocho.\n\nEntrada\n12 1\n\nSalida esperada\nPendiente: 8\n\nSeis piezas sin permiso\nEl pedido de seis piezas es válido. Esta vez el cliente carece de permiso. El programa debe darle el aviso de permiso antes de comprobar cuántas piezas faltan.\n\nEntrada\n6 0\n\nSalida esperada\nSin permiso",
+          "text": "Ya has comprobado el pedido de cero piezas sin permiso. Las ocho pruebas siguientes son opcionales. Cada una se puede hacer en este mismo editor. Si eliges una prueba que aún no has hecho, coloca sus dos números en «Entrada» y ejecuta tu programa. Cada ejecución atiende un pedido nuevo y vuelve a disponer de cuatro piezas.\n\nCompara las entradas 6 0 y 6 1. Ambas solicitan seis piezas y el taller dispone de cuatro en cada prueba. Lo que cambia es el segundo número, el código de permiso. Con 6 0, el cliente carece de permiso y el programa escribe Sin permiso. Con 6 1, el cliente tiene permiso. El taller puede entregar cuatro de las seis piezas, faltan dos y el programa escribe Pendiente: 2. Así puedes comprobar cómo influye el permiso en el mensaje para un mismo pedido.\n\nDespués, compara las entradas 4 1 y 5 1. En ambas pruebas el cliente tiene permiso y el taller dispone de cuatro piezas. El primer número indica la cantidad solicitada y pasa de cuatro a cinco piezas. Con 4 1, el cliente pide cuatro piezas. Las cuatro disponibles bastan y el programa escribe Completo. Con 5 1, el cliente pide cinco piezas. Falta una y el programa escribe Pendiente: 1. Así puedes comprobar cómo cambia el mensaje al pasar de pedir justo las existencias del taller a pedir una pieza más.\n\nSeis piezas con permiso\nEl taller acepta la cantidad y permite el despacho. Tiene cuatro piezas y faltan dos para completar el pedido.\n\nEntrada\n6 1\n\nSalida esperada\nPendiente: 2\n\nCero piezas con permiso\nEl pedido sigue siendo menor que el mínimo aunque el cliente sí tenga permiso.\n\nEntrada\n0 1\n\nSalida esperada\nCantidad invalida\n\nTrece piezas con permiso\nTrece supera el máximo de doce. El programa debe avisar de la cantidad antes de revisar las existencias.\n\nEntrada\n13 1\n\nSalida esperada\nCantidad invalida\n\nUna pieza con permiso\nUna pieza es el mínimo admitido y el taller tiene cuatro. Puede completar el pedido.\n\nEntrada\n1 1\n\nSalida esperada\nCompleto\n\nCuatro piezas con permiso\nLa cantidad pedida coincide con las existencias. Alcanzan justo las cuatro piezas.\n\nEntrada\n4 1\n\nSalida esperada\nCompleto\n\nCinco piezas con permiso\nCinco es la primera cantidad admitida que el taller no puede entregar completa. Al tener cuatro, le falta una pieza.\n\nEntrada\n5 1\n\nSalida esperada\nPendiente: 1\n\nDoce piezas con permiso\nDoce es la cantidad máxima admitida. El cliente tiene permiso, pero hay cuatro piezas disponibles. Para completar el pedido faltan ocho.\n\nEntrada\n12 1\n\nSalida esperada\nPendiente: 8\n\nSeis piezas sin permiso\nEl pedido de seis piezas es válido. Esta vez el cliente carece de permiso. El programa debe darle el aviso de permiso antes de comprobar cuántas piezas faltan.\n\nEntrada\n6 0\n\nSalida esperada\nSin permiso",
           "emphasis": [
             {
               "text": "Seis piezas con permiso"
@@ -2899,42 +2899,28 @@
       {
         "block": "block_0005_0001",
         "path": "/question",
-        "sourceSha256": "77d783d7ca4076234aec4c957cb1858b5f3079a253388cc224adf8d0af8bbdcc",
+        "sourceSha256": "cddb60d971bca5b7afa779b2ea5da4e5bcd50aadc4c84750caedcee6121ce466",
         "spans": [
           {
-            "start": 130,
-            "end": 137,
-            "text": "Libres:",
+            "start": 161,
+            "end": 181,
+            "text": "Plazas libres ahora:",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 159,
-            "end": 165,
-            "text": "libres",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 218,
-            "end": 224,
-            "text": "Antes:",
+            "start": 196,
+            "end": 220,
+            "text": "Plazas usadas al inicio:",
             "role": "output",
             "reading": "natural"
-          },
-          {
-            "start": 246,
-            "end": 251,
-            "text": "antes",
-            "role": "cpp",
-            "reading": "technical"
           }
         ]
       },
       {
         "block": "block_0005_0001",
         "path": "/explanation",
-        "sourceSha256": "3cbb32143ecfba1934152a40c0e093782a871ee6a7d09d1fddefdbbe12bf2f5f",
+        "sourceSha256": "186652c2ee4b783f9cc1ad074a7e86a2ddddc769d0fc332f5309334e6918a193",
         "spans": [
           {
             "start": 14,
@@ -2972,58 +2958,86 @@
             "reading": "technical"
           },
           {
-            "start": 176,
-            "end": 181,
+            "start": 204,
+            "end": 210,
+            "text": "usados",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 216,
+            "end": 217,
+            "text": "7",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 231,
+            "end": 236,
             "text": "antes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 313,
-            "end": 333,
+            "start": 264,
+            "end": 265,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 330,
+            "end": 350,
             "text": "disponibles - usados",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 350,
-            "end": 360,
+            "start": 367,
+            "end": 377,
             "text": "libres > 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 364,
-            "end": 368,
+            "start": 381,
+            "end": 385,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 384,
-            "end": 386,
+            "start": 401,
+            "end": 403,
             "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 395,
-            "end": 404,
-            "text": "Libres: 4",
+            "start": 412,
+            "end": 434,
+            "text": "Plazas libres ahora: 4",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 474,
-            "end": 482,
-            "text": "Antes: 3",
+            "start": 515,
+            "end": 524,
+            "text": "std::cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 533,
+            "end": 559,
+            "text": "Plazas usadas al inicio: 3",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 569,
-            "end": 587,
-            "text": "Libres: 4\nAntes: 3",
+            "start": 602,
+            "end": 651,
+            "text": "Plazas libres ahora: 4\nPlazas usadas al inicio: 3",
             "role": "output",
             "reading": "natural"
           }
@@ -3584,7 +3598,7 @@
       {
         "block": "block_0006_0003",
         "path": "/explanation",
-        "sourceSha256": "9605dadcba01849289b20875d99a8184837fe4222827295a1970d46ec04de53c",
+        "sourceSha256": "6d22b790e4ca61f5535ff3cf811d0e8bb6d83732d2a78342f3fd6bf0ee460a84",
         "spans": [
           {
             "start": 144,
@@ -3664,32 +3678,67 @@
             "reading": "natural"
           },
           {
-            "start": 602,
-            "end": 635,
+            "start": 636,
+            "end": 669,
             "text": "(cantidad < 1) || (cantidad > 12)",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 639,
-            "end": 643,
+            "start": 673,
+            "end": 677,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 697,
-            "end": 732,
+            "start": 762,
+            "end": 766,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 862,
+            "end": 897,
             "text": "(cantidad >= 1) && (cantidad <= 12)",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 736,
-            "end": 741,
+            "start": 901,
+            "end": 906,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
+          },
+          {
+            "start": 942,
+            "end": 950,
+            "text": "aceptada",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 959,
+            "end": 964,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 990,
+            "end": 994,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 1005,
+            "end": 1014,
+            "text": "Rechazada",
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
@@ -3884,116 +3933,200 @@
       {
         "block": "block_0007_0003",
         "path": "/text",
-        "sourceSha256": "6468f811b06f46f45e09df3ed01ca098759aa0cb5fe162257fd5b4898e51a1de",
+        "sourceSha256": "25f2ff817b3973629947615c8dae7a510d852c83e0ff09a0e3a29fcfd50e025e",
         "spans": [
           {
-            "start": 788,
-            "end": 791,
-            "text": "6 1",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 809,
-            "end": 821,
-            "text": "Pendiente: 2",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 935,
-            "end": 938,
-            "text": "0 1",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 956,
-            "end": 973,
-            "text": "Cantidad invalida",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 1114,
-            "end": 1118,
-            "text": "13 1",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 1136,
-            "end": 1153,
-            "text": "Cantidad invalida",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 1271,
-            "end": 1274,
-            "text": "1 1",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 1292,
-            "end": 1300,
-            "text": "Completo",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 1420,
-            "end": 1423,
-            "text": "4 1",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 1441,
-            "end": 1449,
-            "text": "Completo",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 1602,
-            "end": 1605,
-            "text": "5 1",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 1623,
-            "end": 1635,
-            "text": "Pendiente: 1",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 1807,
-            "end": 1811,
-            "text": "12 1",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 1829,
-            "end": 1841,
-            "text": "Pendiente: 8",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 2036,
-            "end": 2039,
+            "start": 347,
+            "end": 350,
             "text": "6 0",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 2057,
-            "end": 2068,
+            "start": 353,
+            "end": 356,
+            "text": "6 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 494,
+            "end": 497,
+            "text": "6 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 550,
+            "end": 561,
+            "text": "Sin permiso",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 567,
+            "end": 570,
+            "text": "6 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 683,
+            "end": 695,
+            "text": "Pendiente: 2",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 809,
+            "end": 812,
+            "text": "4 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 815,
+            "end": 818,
+            "text": "5 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 984,
+            "end": 987,
+            "text": "4 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1072,
+            "end": 1080,
+            "text": "Completo",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 1086,
+            "end": 1089,
+            "text": "5 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1153,
+            "end": 1165,
+            "text": "Pendiente: 1",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 1430,
+            "end": 1433,
+            "text": "6 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1451,
+            "end": 1463,
+            "text": "Pendiente: 2",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 1577,
+            "end": 1580,
+            "text": "0 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1598,
+            "end": 1615,
+            "text": "Cantidad invalida",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 1756,
+            "end": 1760,
+            "text": "13 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1778,
+            "end": 1795,
+            "text": "Cantidad invalida",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 1913,
+            "end": 1916,
+            "text": "1 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1934,
+            "end": 1942,
+            "text": "Completo",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 2062,
+            "end": 2065,
+            "text": "4 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 2083,
+            "end": 2091,
+            "text": "Completo",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 2244,
+            "end": 2247,
+            "text": "5 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 2265,
+            "end": 2277,
+            "text": "Pendiente: 1",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 2449,
+            "end": 2453,
+            "text": "12 1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 2471,
+            "end": 2483,
+            "text": "Pendiente: 8",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 2678,
+            "end": 2681,
+            "text": "6 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 2699,
+            "end": 2710,
             "text": "Sin permiso",
             "role": "output",
             "reading": "natural"
@@ -4219,7 +4352,7 @@
       {
         "block": "u3l7_ejemplo_copia_reserva",
         "path": "/text",
-        "sourceSha256": "8b47f170c09fedea9f637a3c62a3db81e5b2558cf930334d35f064266be84a57",
+        "sourceSha256": "729fbb1502e5f73c911704a5883ea1d0e4f03afa31892f85d11504d19157d7ca",
         "spans": [
           {
             "start": 66,
@@ -4257,23 +4390,9 @@
             "reading": "natural"
           },
           {
-            "start": 410,
-            "end": 459,
+            "start": 479,
+            "end": 528,
             "text": "Plazas libres ahora: 5\nPlazas usadas al inicio: 2",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 530,
-            "end": 537,
-            "text": "Libres:",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 616,
-            "end": 622,
-            "text": "Antes:",
             "role": "output",
             "reading": "natural"
           }
@@ -4797,25 +4916,25 @@
       {
         "block": "block_0005_0001",
         "path": "/reviewFeedback",
-        "sourceSha256": "4dff046ebb67106daacb4c36d675eeeeb7210a9da807f5547a5480b08ac7657e",
+        "sourceSha256": "46f265b7bb28cd56081e268557c13e3a82469a9db5ca30ebb526e2a41380bacd",
         "spans": [
           {
             "start": 16,
-            "end": 23,
-            "text": "Libres:",
+            "end": 36,
+            "text": "Plazas libres ahora:",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 141,
-            "end": 147,
-            "text": "Antes:",
+            "start": 154,
+            "end": 178,
+            "text": "Plazas usadas al inicio:",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 168,
-            "end": 193,
+            "start": 199,
+            "end": 224,
             "text": "const int antes = usados;",
             "role": "cpp",
             "reading": "technical"
@@ -6407,6 +6526,410 @@
             }
           ]
         }
+      },
+      {
+        "id": "block_0005_0001",
+        "beforeSha256": "1817747b5433bc2cbc9ae500db2e73358b2348310985d021ab1e95c309bc456a",
+        "afterSha256": "d945c54ce28e52d820f72c8ff4d58303b5f634c902372cd683a7cb0786b0013f"
+      },
+      {
+        "id": "block_0005_0001",
+        "beforeSha256": "d945c54ce28e52d820f72c8ff4d58303b5f634c902372cd683a7cb0786b0013f",
+        "afterSha256": "2393c4066068554478136081bd7de4987269012f2a0008b1971564389b61f1d3"
+      },
+      {
+        "id": "u3l7_ejemplo_copia_reserva",
+        "beforeSha256": "865afdc4ac24d51697cc94942aeb859bc96b55cf35edf1d405af025decb620c8",
+        "afterSha256": "282adc673d91179ccdcbc21af2ad874e1daf6cefffa2cce82435d0ec01309465"
+      },
+      {
+        "id": "block_0005_0001",
+        "beforeSha256": "2393c4066068554478136081bd7de4987269012f2a0008b1971564389b61f1d3",
+        "afterSha256": "c0b47a9718eda705fa98c7ccea3d652391afd0f5cd0448adbeba9968736811d7",
+        "reviewPaths": [
+          "/reviewFeedback"
+        ],
+        "outputLabelProse": {
+          "historySha256": "3a2f8c01173d534cc94ccb2be643af70928000cf491d2fa07954678d95a89229",
+          "previousBlock": {
+            "type": "output_prediction",
+            "question": "La sala tiene once plazas. Al principio se usan tres y después se ocupan cuatro más. El programa imprime dos renglones. El rótulo Libres: acompaña al valor de libres, las plazas libres después de la reserva. El rótulo Antes: acompaña al valor de antes, la copia de las plazas usadas al inicio.\n\n¿Qué muestra la consola? Escribe los dos renglones en el mismo orden y con los mismos rótulos que usa el programa.",
+            "language": "cpp",
+            "code": "#include <iostream>\n\nint main() {\n    const int disponibles = 11;\n    int usados = 3;\n\n    const int antes = usados;\n\n    usados = usados + 4;\n\n    const int libres = disponibles - usados;\n    const bool queda_espacio = libres > 0;\n\n    if (queda_espacio) {\n        std::cout << \"Plazas libres ahora: \" << libres << \"\\n\";\n    } else {\n        std::cout << \"Completo\\n\";\n    }\n\n    std::cout << \"Plazas usadas al inicio: \" << antes;\n\n    return 0;\n}\n",
+            "answers": [
+              "Plazas libres ahora: 4\nPlazas usadas al inicio: 3"
+            ],
+            "explanation": "Al principio, usados vale 3. La instrucción const int antes = usados; copia ese tres en antes. Después, usados = usados + 4; actualiza la ocupación a siete plazas. La variable antes conserva el tres que se copió antes de ocupar las cuatro plazas nuevas.\n\nLa sala tiene once plazas y ahora se usan siete. La resta disponibles - usados da cuatro. Como libres > 0 da true, el bloque del if escribe Libres: 4 y pasa al siguiente renglón. La última instrucción de salida escribe Antes: 3. Ese tres cuenta las plazas que estaban ocupadas al principio. La salida completa es\n\nLibres: 4\nAntes: 3",
+            "reviewFeedback": "Para el renglón Libres:, calcula cuántas plazas están ocupadas después de la reserva y resta ese número del total de plazas. Para el renglón Antes:, lee la declaración const int antes = usados;. ¿Cuántas plazas estaban ocupadas cuando se hizo esa copia?"
+          },
+          "currentBlock": {
+            "type": "output_prediction",
+            "question": "Una sala tiene once plazas. Al principio están ocupadas tres. Una reserva ocupa cuatro plazas más. El programa muestra dos renglones. El primero lleva el rótulo Plazas libres ahora: y el segundo, Plazas usadas al inicio:.\n\n¿Qué muestra la consola después de la reserva? Escribe los dos renglones completos en el orden en que aparecen.",
+            "language": "cpp",
+            "code": "#include <iostream>\n\nint main() {\n    const int disponibles = 11;\n    int usados = 3;\n\n    const int antes = usados;\n\n    usados = usados + 4;\n\n    const int libres = disponibles - usados;\n    const bool queda_espacio = libres > 0;\n\n    if (queda_espacio) {\n        std::cout << \"Plazas libres ahora: \" << libres << \"\\n\";\n    } else {\n        std::cout << \"Completo\\n\";\n    }\n\n    std::cout << \"Plazas usadas al inicio: \" << antes;\n\n    return 0;\n}\n",
+            "answers": [
+              "Plazas libres ahora: 4\nPlazas usadas al inicio: 3"
+            ],
+            "explanation": "Al principio, usados vale 3. La instrucción const int antes = usados; copia ese tres en antes. Después, usados = usados + 4; suma las cuatro plazas de la reserva a las tres que ya estaban ocupadas. Ahora usados vale 7. La variable antes conserva el valor inicial, 3.\n\nDe las once plazas de la sala, siete están ocupadas. La resta disponibles - usados da cuatro. Como libres > 0 da true, el bloque del if escribe Plazas libres ahora: 4 y termina el renglón. Después del bloque de decisión, la última instrucción con std::cout escribe Plazas usadas al inicio: 3. La consola muestra estos dos renglones.\n\nPlazas libres ahora: 4\nPlazas usadas al inicio: 3",
+            "reviewFeedback": "Para el renglón Plazas libres ahora:, calcula cuántas plazas están ocupadas después de la reserva y resta ese número del total de plazas. Para el renglón Plazas usadas al inicio:, lee la declaración const int antes = usados;. ¿Cuántas plazas estaban ocupadas cuando se hizo esa copia?"
+          },
+          "semanticRootBefore": true,
+          "previousTextSemantics": [
+            {
+              "block": "block_0005_0001",
+              "path": "/question",
+              "sourceSha256": "77d783d7ca4076234aec4c957cb1858b5f3079a253388cc224adf8d0af8bbdcc",
+              "spans": [
+                {
+                  "start": 130,
+                  "end": 137,
+                  "text": "Libres:",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 159,
+                  "end": 165,
+                  "text": "libres",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 218,
+                  "end": 224,
+                  "text": "Antes:",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 246,
+                  "end": 251,
+                  "text": "antes",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0001",
+              "path": "/explanation",
+              "sourceSha256": "3cbb32143ecfba1934152a40c0e093782a871ee6a7d09d1fddefdbbe12bf2f5f",
+              "spans": [
+                {
+                  "start": 14,
+                  "end": 20,
+                  "text": "usados",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 26,
+                  "end": 27,
+                  "text": "3",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 44,
+                  "end": 69,
+                  "text": "const int antes = usados;",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 88,
+                  "end": 93,
+                  "text": "antes",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 104,
+                  "end": 124,
+                  "text": "usados = usados + 4;",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 176,
+                  "end": 181,
+                  "text": "antes",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 313,
+                  "end": 333,
+                  "text": "disponibles - usados",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 350,
+                  "end": 360,
+                  "text": "libres > 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 364,
+                  "end": 368,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 384,
+                  "end": 386,
+                  "text": "if",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 395,
+                  "end": 404,
+                  "text": "Libres: 4",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 474,
+                  "end": 482,
+                  "text": "Antes: 3",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 569,
+                  "end": 587,
+                  "text": "Libres: 4\nAntes: 3",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0001",
+              "path": "/reviewFeedback",
+              "sourceSha256": "4dff046ebb67106daacb4c36d675eeeeb7210a9da807f5547a5480b08ac7657e",
+              "spans": [
+                {
+                  "start": 16,
+                  "end": 23,
+                  "text": "Libres:",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 141,
+                  "end": 147,
+                  "text": "Antes:",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 168,
+                  "end": 193,
+                  "text": "const int antes = usados;",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            }
+          ],
+          "currentTextSemantics": [
+            {
+              "block": "block_0005_0001",
+              "path": "/question",
+              "sourceSha256": "cddb60d971bca5b7afa779b2ea5da4e5bcd50aadc4c84750caedcee6121ce466",
+              "spans": [
+                {
+                  "start": 161,
+                  "end": 181,
+                  "text": "Plazas libres ahora:",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 196,
+                  "end": 220,
+                  "text": "Plazas usadas al inicio:",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0001",
+              "path": "/explanation",
+              "sourceSha256": "186652c2ee4b783f9cc1ad074a7e86a2ddddc769d0fc332f5309334e6918a193",
+              "spans": [
+                {
+                  "start": 14,
+                  "end": 20,
+                  "text": "usados",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 26,
+                  "end": 27,
+                  "text": "3",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 44,
+                  "end": 69,
+                  "text": "const int antes = usados;",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 88,
+                  "end": 93,
+                  "text": "antes",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 104,
+                  "end": 124,
+                  "text": "usados = usados + 4;",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 204,
+                  "end": 210,
+                  "text": "usados",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 216,
+                  "end": 217,
+                  "text": "7",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 231,
+                  "end": 236,
+                  "text": "antes",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 264,
+                  "end": 265,
+                  "text": "3",
+                  "role": "data",
+                  "reading": "natural"
+                },
+                {
+                  "start": 330,
+                  "end": 350,
+                  "text": "disponibles - usados",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 367,
+                  "end": 377,
+                  "text": "libres > 0",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 381,
+                  "end": 385,
+                  "text": "true",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 401,
+                  "end": 403,
+                  "text": "if",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 412,
+                  "end": 434,
+                  "text": "Plazas libres ahora: 4",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 515,
+                  "end": 524,
+                  "text": "std::cout",
+                  "role": "cpp",
+                  "reading": "technical"
+                },
+                {
+                  "start": 533,
+                  "end": 559,
+                  "text": "Plazas usadas al inicio: 3",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 602,
+                  "end": 651,
+                  "text": "Plazas libres ahora: 4\nPlazas usadas al inicio: 3",
+                  "role": "output",
+                  "reading": "natural"
+                }
+              ]
+            },
+            {
+              "block": "block_0005_0001",
+              "path": "/reviewFeedback",
+              "sourceSha256": "46f265b7bb28cd56081e268557c13e3a82469a9db5ca30ebb526e2a41380bacd",
+              "spans": [
+                {
+                  "start": 16,
+                  "end": 36,
+                  "text": "Plazas libres ahora:",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 154,
+                  "end": 178,
+                  "text": "Plazas usadas al inicio:",
+                  "role": "output",
+                  "reading": "natural"
+                },
+                {
+                  "start": 199,
+                  "end": 224,
+                  "text": "const int antes = usados;",
+                  "role": "cpp",
+                  "reading": "technical"
+                }
+              ]
+            }
+          ]
+        }
+      },
+      {
+        "id": "block_0006_0003",
+        "beforeSha256": "439480038bea9cf540f4fbdc42a10c711bfd0439297c75659cef21c363ce90ea",
+        "afterSha256": "5f245cad98d1273a3c9010b68aa8f2defeb118a59ce7e6771b040dd3f63e6548"
+      },
+      {
+        "id": "block_0007_0003",
+        "beforeSha256": "a1aebaa3dc4840f933637bf6e46caed774f35f237cc69c56e423688f6090c680",
+        "afterSha256": "d3cd2a9279eea563479b4d810da24b7e011641efa2446e0e5ba4400de8f1bb9b"
+      },
+      {
+        "id": "block_0007_0003",
+        "beforeSha256": "d3cd2a9279eea563479b4d810da24b7e011641efa2446e0e5ba4400de8f1bb9b",
+        "afterSha256": "92eee4ffb78e1a1f9f32748bf8d1f107af57631dc0b500c914da94838b5b9c71"
       }
     ],
     "retired": [
@@ -12395,6 +12918,50 @@
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    const bool permiso = true;\n    const int solicitadas = 5;\n    const int disponibles = 4;\n\n    if (permiso) {\n        if (solicitadas <= disponibles) {\n            std::cout << \"Alcanza\\n\";\n        } else {\n            std::cout << \"No alcanza\\n\";\n        }\n    } else {\n        std::cout << \"Sin permiso\\n\";\n    }\n\n    std::cout << \"Revision terminada\";\n\n    return 0;\n}\n"
         }
+      }
+    ],
+    "outputLabelRevisions": [
+      {
+        "id": "block_0005_0001",
+        "block": {
+          "type": "output_prediction",
+          "question": "La sala tiene once plazas. Al principio se usan tres y después se ocupan cuatro más. El programa imprime dos renglones. El rótulo Libres: acompaña al valor de libres, las plazas libres después de la reserva. El rótulo Antes: acompaña al valor de antes, la copia de las plazas usadas al inicio.\n\n¿Qué muestra la consola? Escribe los dos renglones en el mismo orden y con los mismos rótulos que usa el programa.",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    const int disponibles = 11;\n    int usados = 3;\n\n    const int antes = usados;\n\n    usados = usados + 4;\n\n    const int libres = disponibles - usados;\n    const bool queda_espacio = libres > 0;\n\n    if (queda_espacio) {\n        std::cout << \"Libres: \" << libres << \"\\n\";\n    } else {\n        std::cout << \"Completo\\n\";\n    }\n\n    std::cout << \"Antes: \" << antes;\n\n    return 0;\n}\n",
+          "answers": [
+            "Libres: 4\nAntes: 3"
+          ],
+          "explanation": "Al principio, usados vale 3. La instrucción const int antes = usados; copia ese tres en antes. Después, usados = usados + 4; actualiza la ocupación a siete plazas. La variable antes conserva el tres que se copió antes de ocupar las cuatro plazas nuevas.\n\nLa sala tiene once plazas y ahora se usan siete. La resta disponibles - usados da cuatro. Como libres > 0 da true, el bloque del if escribe Libres: 4 y pasa al siguiente renglón. La última instrucción de salida escribe Antes: 3. Ese tres cuenta las plazas que estaban ocupadas al principio. La salida completa es\n\nLibres: 4\nAntes: 3",
+          "reviewFeedback": "Para el renglón Libres:, calcula cuántas plazas están ocupadas después de la reserva y resta ese número del total de plazas. Para el renglón Antes:, lee la declaración const int antes = usados;. ¿Cuántas plazas estaban ocupadas cuando se hizo esa copia?"
+        },
+        "literalIndex": 74,
+        "replacement": "Plazas usadas al inicio: ",
+        "answerLine": 1,
+        "editorialIndex": 65,
+        "historySha256": "568a7a0097f82a41958c8be68ab0798c548e3b064aa50b7426b3fff849d1e05c",
+        "beforeSha256": "1817747b5433bc2cbc9ae500db2e73358b2348310985d021ab1e95c309bc456a",
+        "afterSha256": "d945c54ce28e52d820f72c8ff4d58303b5f634c902372cd683a7cb0786b0013f"
+      },
+      {
+        "id": "block_0005_0001",
+        "block": {
+          "type": "output_prediction",
+          "question": "La sala tiene once plazas. Al principio se usan tres y después se ocupan cuatro más. El programa imprime dos renglones. El rótulo Libres: acompaña al valor de libres, las plazas libres después de la reserva. El rótulo Antes: acompaña al valor de antes, la copia de las plazas usadas al inicio.\n\n¿Qué muestra la consola? Escribe los dos renglones en el mismo orden y con los mismos rótulos que usa el programa.",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    const int disponibles = 11;\n    int usados = 3;\n\n    const int antes = usados;\n\n    usados = usados + 4;\n\n    const int libres = disponibles - usados;\n    const bool queda_espacio = libres > 0;\n\n    if (queda_espacio) {\n        std::cout << \"Libres: \" << libres << \"\\n\";\n    } else {\n        std::cout << \"Completo\\n\";\n    }\n\n    std::cout << \"Plazas usadas al inicio: \" << antes;\n\n    return 0;\n}\n",
+          "answers": [
+            "Libres: 4\nPlazas usadas al inicio: 3"
+          ],
+          "explanation": "Al principio, usados vale 3. La instrucción const int antes = usados; copia ese tres en antes. Después, usados = usados + 4; actualiza la ocupación a siete plazas. La variable antes conserva el tres que se copió antes de ocupar las cuatro plazas nuevas.\n\nLa sala tiene once plazas y ahora se usan siete. La resta disponibles - usados da cuatro. Como libres > 0 da true, el bloque del if escribe Libres: 4 y pasa al siguiente renglón. La última instrucción de salida escribe Antes: 3. Ese tres cuenta las plazas que estaban ocupadas al principio. La salida completa es\n\nLibres: 4\nAntes: 3",
+          "reviewFeedback": "Para el renglón Libres:, calcula cuántas plazas están ocupadas después de la reserva y resta ese número del total de plazas. Para el renglón Antes:, lee la declaración const int antes = usados;. ¿Cuántas plazas estaban ocupadas cuando se hizo esa copia?"
+        },
+        "literalIndex": 54,
+        "replacement": "Plazas libres ahora: ",
+        "answerLine": 0,
+        "editorialIndex": 66,
+        "historySha256": "efb49b3550207b3d40173b7b7ba9f320c8d46d542f44e65baa0cfc53d1f7e1af",
+        "beforeSha256": "d945c54ce28e52d820f72c8ff4d58303b5f634c902372cd683a7cb0786b0013f",
+        "afterSha256": "2393c4066068554478136081bd7de4987269012f2a0008b1971564389b61f1d3"
       }
     ]
   },
