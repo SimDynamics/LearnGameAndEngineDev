@@ -24,6 +24,9 @@ struct MathReadingRegion {
     // Preserve the original component's mode, including nested/config text.
     // Non-RichEdit anchors retain the containing block's existing context.
     std::optional<std::string> math_mode;
+    // Authenticated code-scope source remains visible in its syntax palette.
+    // Retain its identity for layout and exact prior-script migration.
+    bool silent_code = false;
 };
 using MathFeedbackSource=SemanticFieldOrigin;
 struct MathPuzzleCallbacks {

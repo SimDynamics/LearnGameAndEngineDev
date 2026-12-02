@@ -990,6 +990,7 @@ struct LessonView {
                     region.source_text,region.target,index,false,false,exercise(current.type),
                     exercise(current.type)?vm.response.correct:true});
                 reading_context(result.back(),current);
+                result.back().silent_code=region.silent_code;
                 if(current.type==BlockType::concept_diagram)result.back().anchor=result.back().key;
                 if(script_version==0&&region.math_mode&&*region.math_mode!=result.back().math_mode){
                     result.back().previous_math_mode=result.back().math_mode;
