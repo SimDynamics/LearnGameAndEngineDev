@@ -92,6 +92,7 @@ struct HiddenView {
     WindowsEnvironment environment;
     Lesson lesson;
     HWND host=nullptr,view=nullptr;
+    unsigned finished=0;
     HiddenView(const std::filesystem::path& root,std::wstring_view variant,Lesson model)
         :environment(resolve_windows_environment({ProfileId::Codex,
             L"page-reach-"+std::to_wstring(GetCurrentProcessId())+L"-"+
@@ -117,7 +118,9 @@ struct HiddenView {
     }
     void open() {
         require(!view,"Navigation reader already open");
-        LessonViewHooks hooks;hooks.lesson_completed=[](HWND){};
+        LessonViewHooks hooks;hooks.lesson_completed=[this](HWND owner){
+            require(owner==view,"The finish callback lost its owning reader");++finished;
+        };
         view=create_lesson_view(host,environment,lesson,std::move(hooks));
         require(view!=nullptr,"Cannot create the authentic U3L5 reader");
         MoveWindow(view,0,0,1100,850,TRUE);pump();
@@ -180,6 +183,12 @@ struct HiddenView {
         require(position!=std::string::npos&&source.find(wrong,position+wrong.size())==std::string::npos,
             "The pinned precedence-repair program changed");
         source.replace(position,wrong.size(),"(tiene_pase || tiene_invitacion) && sala_abierta");
+        run_compiler(index,source);
+    }
+    void run_compiler(std::size_t index,std::string_view source) {
+        const auto& block=lesson.pages.at(page()).blocks.at(index);
+        require(block.type==BlockType::cpp_compiler&&block.output_check&&!block.output_check->cases.empty(),
+            "The authentic compiler lost its required first case");
         replace(control(index,10),source);
         click(index,11);
         const auto deadline=GetTickCount64()+180000;
@@ -377,7 +386,7 @@ void heading_prefix_revision(const std::filesystem::path& profile_root,const Les
     preserve_history(prefix.ready,advanced,lesson,true);
     const auto options=lesson_options_snapshot(reader.view);
     require(options.finish_visible&&!options.finish_enabled,
-        "Finalization stopped requiring the new coverage and the remaining real final-page puzzles");
+        "Finalization stopped requiring the remaining real final-page puzzles");
     reader.close();
 
     HiddenView restored(profile_root,L"headings-native-restored",lesson);
@@ -415,6 +424,207 @@ void heading_prefix_revision(const std::filesystem::path& profile_root,const Les
             !lesson_options_snapshot(restored.view).finish_enabled,
         "Reopening after heading review lost coverage or bypassed final-page requirements");
     restored.close();
+}
+
+bool completed(const state::StateData& data,const Lesson& lesson) {
+    const auto value=state::find(data,"learning_progress","lesson_"+lesson.id+"_completed");
+    return value&&std::holds_alternative<bool>(*value)&&std::get<bool>(*value);
+}
+void require_finish_action(HiddenView& reader,bool expected) {
+    const auto before=reader.saved();const auto callbacks=reader.finished;
+    const auto options=lesson_options_snapshot(reader.view);
+    require(options.finish_enabled==expected,"The Finish option disagrees with mandatory completion");
+    if(reader.page()+1==reader.lesson.pages.size()) {
+        const auto footer=descendant(reader.view,117);
+        require(options.finish_visible&&footer&&(IsWindowEnabled(footer)!=FALSE)==expected,
+            "The last-page Finish button disagrees with its real action");
+    }
+    require(invoke_lesson_option(reader.view,LessonOptionAction::finish)==expected,
+        "The real Finish action accepted an incomplete lesson or rejected an eligible one");
+    pump();const auto after=reader.saved();
+    require(reader.finished==callbacks+(expected?1u:0u)&&completed(after,reader.lesson)==expected,
+        "Finish lost its callback or persisted the wrong completed achievement");
+    if(expected) {
+        preserve_history(before,after,reader.lesson);
+        require(coverage(before,reader.lesson,"blocks")==coverage(after,reader.lesson,"blocks"),
+            "Finishing a lesson credited text that was never presented");
+    }else require(after==before,"A rejected Finish action changed saved learning state");
+}
+void pending_finish_headings(const state::StateData& data,const Lesson& lesson,std::size_t expected_count) {
+    std::size_t count=0;
+    for(const auto& page:lesson.pages)for(const auto& block:page.blocks)
+        if(block.stable_id.starts_with("qa_finish_heading_")) {
+            ++count;require(block.type==BlockType::heading&&!covered(data,lesson,block.stable_id),
+                "A new finish-regression heading borrowed historical reading coverage");
+        }
+    require(count==expected_count&&!state::all_pages_reached(data,lesson),
+        "The finish regression lost its distinct pending reading");
+}
+struct FinishHistory {
+    state::StateData complete,partial,pending_compiler,pending_choice;
+};
+FinishHistory traverse_u3l6(HiddenView& reader) {
+    FinishHistory history;reader.seed();reader.open();
+    require(reader.lesson.pages.size()==7&&reader.lesson.compiler_puzzles_required&&reader.page()==0,
+        "The authenticated U3L6 finish fixture lost its original entry or required compilers");
+    std::size_t puzzles=0,compilers=0;
+    for(std::size_t page=0;page<reader.lesson.pages.size();++page) {
+        require(reader.page()==page,"The real U3L6 traversal skipped a page");
+        for(std::size_t index=0;index<reader.lesson.pages[page].blocks.size();++index) {
+            const auto& block=reader.lesson.pages[page].blocks[index];
+            if(block.type==BlockType::cpp_compiler) {
+                if(page==6)history.pending_compiler=reader.saved();
+                require(!lesson_options_snapshot(reader.view).finish_enabled,
+                    "An unresolved authentic compiler enabled Finish");
+                const auto reference=stable_block_position(reader.lesson,
+                    page==3?"block_0003_0005":"block_0006_0006");
+                require((page==3||page==6)&&reference&&reference->page==page&&
+                        reader.lesson.pages[page].blocks[reference->block].type==BlockType::code,
+                    "The U3L6 compiler lost its published solution reference");
+                // Execute the exact published program through its own real
+                // editor. Completion receipts are never synthesized.
+                reader.run_compiler(index,reader.lesson.pages[page].blocks[reference->block].code);
+                ++compilers;
+            }else if(ordinary(block.type)) {
+                reader.solve_ordinary(index,page==0);++puzzles;
+            }
+        }
+        if(page==3)history.partial=reader.saved();
+        if(page+1<reader.lesson.pages.size()) {
+            require(lesson_page_state(reader.view).can_next,"Solved U3L6 activities did not admit the next page");
+            reader.go(page+1);
+        }
+    }
+    require(puzzles==11&&compilers==2&&state::all_pages_visited(reader.saved(),reader.lesson),
+        "The authentic completion did not traverse all seven pages and eleven puzzles/two editors");
+    require_finish_action(reader,true);history.complete=reader.saved();
+    require(!history.partial.preferences.empty()&&!history.pending_compiler.preferences.empty(),
+        "The authentic U3L6 traversal omitted a required negative checkpoint");
+    // Invalidate one ordinary answer through its real Reset control after all
+    // seven arrivals. This isolates the all-page exercise gate from page visits.
+    reader.go(3);const auto choice=stable_block_position(reader.lesson,"block_0003_0007");
+    require(choice&&choice->page==3,"The U3L6 reset checkpoint lost its ordinary puzzle");
+    reader.click(choice->block,12);history.pending_choice=reader.saved();
+    const auto answer=state::get_response(history.pending_choice,reader.lesson,
+        reader.lesson.pages[choice->page].blocks[choice->block]);
+    require(answer&&!answer->correct&&state::all_pages_visited(history.pending_choice,reader.lesson)&&
+            !completed(history.pending_choice,reader.lesson),
+        "Resetting an earlier real puzzle did not revoke mandatory completion");
+    require_finish_action(reader,false);reader.close();return history;
+}
+std::filesystem::path mount_finish_source(const std::filesystem::path& profile_root,
+        const std::filesystem::path& fixtures,std::wstring_view variant) {
+    const auto root=profile_root/"page-reach-content"/
+        (L"finish-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64())+L"-"+std::wstring(variant));
+    require(!std::filesystem::exists(root),"The disposable finish content directory already exists");
+    const auto course=root/"es/programming/cpp_fundamentals";
+    const auto unit=course/"edition_es_1__expresiones_y_decisiones";
+    std::filesystem::create_directories(unit);
+    std::filesystem::copy_file(fixtures/"u3l6-course.json",course/"course_cpp_fundamentals.json");
+    std::filesystem::copy_file(fixtures/"u3l6-unit.json",unit/"unit_edition_es_1__expresiones_y_decisiones.json");
+    const auto path=unit/"lesson_validez_y_cortocircuito.json";
+    std::filesystem::copy_file(fixtures/"u3l6-before.json",path);return path;
+}
+void verify_finish_revision(HiddenView& reader,const state::StateData& historical,
+        std::size_t headings,bool eligible) {
+    const auto current=reader.saved();
+    require(reader.page()==6&&state::all_pages_visited(current,reader.lesson)&&
+            completed(current,reader.lesson)==eligible,
+        "A reading-only revision moved the final bookmark or changed mandatory completion");
+    pending_finish_headings(current,reader.lesson,headings);preserve_history(historical,current,reader.lesson);
+    require(coverage(current,reader.lesson,"blocks")==coverage(historical,reader.lesson,"blocks")&&
+            coverage(current,reader.lesson,"pages")==coverage(historical,reader.lesson,"pages"),
+        "Reload/reopen/restore changed authentic page arrivals or credited unseen headings");
+    require_finish_action(reader,eligible);
+    pending_finish_headings(reader.saved(),reader.lesson,headings);
+}
+void live_finish_revision(const std::filesystem::path& profile_root,const std::filesystem::path& fixtures,
+        std::wstring_view name,std::string_view candidate,const state::StateData& historical,
+        std::size_t headings,bool eligible) {
+    const auto path=mount_finish_source(profile_root,fixtures,name);
+    HiddenView reader(profile_root,name,windows::load_lesson(path));
+    restore_native_profile(reader,historical);reader.open();
+    require(reader.page()==6&&lesson_options_snapshot(reader.view).finish_enabled==eligible,
+        "The authentic pre-revision bookmark or Finish state was not restored");
+    const auto revision=lesson_page_state(reader.view).content_revision;
+    std::filesystem::copy_file(fixtures/std::string(candidate),path,std::filesystem::copy_options::overwrite_existing);
+    // Let the existing source timer observe a real changed file. No reload
+    // message, private callback or replacement model is injected into the view.
+    const auto deadline=GetTickCount64()+10000;
+    while(lesson_page_state(reader.view).content_revision==revision&&GetTickCount64()<deadline) {
+        pump();MsgWaitForMultipleObjects(0,nullptr,FALSE,10,QS_ALLINPUT);
+    }
+    require(lesson_page_state(reader.view).content_revision==revision+1,
+        "The real source timer did not adopt the valid QA heading revision");
+    reader.lesson=windows::load_lesson(path);
+    verify_finish_revision(reader,historical,headings,eligible);
+    reader.reopen();verify_finish_revision(reader,historical,headings,eligible);
+    const auto revised=reader.saved();reader.close();
+    HiddenView restored(profile_root,std::wstring(name)+L"-native",windows::load_lesson(path));
+    restore_native_profile(restored,revised);restored.open();
+    verify_finish_revision(restored,historical,headings,eligible);restored.close();
+}
+void finish_negative_profiles(const std::filesystem::path& profile_root,const Lesson& revised,
+        const FinishHistory& history) {
+    HiddenView ordinary_pending(profile_root,L"finish-ordinary-pending",revised);
+    restore_native_profile(ordinary_pending,history.pending_choice);ordinary_pending.open();
+    for(int reopen=0;reopen<2;++reopen) {
+        const auto saved=ordinary_pending.saved();
+        require(ordinary_pending.page()==3&&state::all_pages_visited(saved,revised)&&
+                !lesson_page_state(ordinary_pending.view).can_next&&
+                !navigate_lesson_view(ordinary_pending.view,6)&&ordinary_pending.page()==3,
+            "Historical visits bypassed the reset earlier ordinary puzzle");
+        pending_finish_headings(saved,revised,3);preserve_history(history.pending_choice,saved,revised);
+        require_finish_action(ordinary_pending,false);
+        if(!reopen)ordinary_pending.reopen();
+    }
+    ordinary_pending.close();
+    HiddenView partial(profile_root,L"finish-partial-prefix",revised);
+    restore_native_profile(partial,history.partial);partial.open();
+    require(partial.page()==3&&!state::all_pages_visited(partial.saved(),revised)&&
+            lesson_options_snapshot(partial.view).available_pages==std::vector<std::size_t>({0,1,2,3,4}),
+        "A heading revision admitted unseen pages beyond the real four-page prefix");
+    require_finish_action(partial,false);partial.go(4);
+    require(!navigate_lesson_view(partial.view,6)&&partial.page()==4,
+        "A partial U3L6 profile skipped the fifth page's unanswered puzzles");
+    const auto advanced=partial.saved();pending_finish_headings(advanced,revised,3);
+    preserve_history(history.partial,advanced,revised,true);
+    partial.reopen();require(partial.page()==4&&!state::all_pages_visited(partial.saved(),revised),
+        "Reopening a partial U3L6 profile invented final-page arrival");
+    require_finish_action(partial,false);partial.close();
+    HiddenView fresh(profile_root,L"finish-fresh",revised);fresh.seed();fresh.open();
+    require(fresh.page()==0&&!navigate_lesson_view(fresh.view,6)&&fresh.page()==0&&
+            !state::all_pages_visited(fresh.saved(),revised),
+        "Fresh arrival after heading additions skipped mandatory pages");
+    require_finish_action(fresh,false);fresh.close();
+}
+void reading_only_finish_revision(const std::filesystem::path& profile_root,const std::filesystem::path& fixtures) {
+    HiddenView reader(profile_root,L"finish-reading-only",
+        windows::parse_lesson_json(read(fixtures/"finish-theory-before.json"),"es"));
+    reader.seed();reader.open();reader.go(1);require_finish_action(reader,true);
+    const auto historical=reader.saved();reader.close();
+    reader.lesson=windows::parse_lesson_json(read(fixtures/"finish-theory-after.json"),"es");reader.open();
+    for(int reopen=0;reopen<2;++reopen) {
+        const auto saved=reader.saved();
+        require(reader.page()==1&&state::all_pages_visited(saved,reader.lesson)&&completed(saved,reader.lesson),
+            "Flushing a reading-only lesson revoked its existing completed achievement");
+        pending_finish_headings(saved,reader.lesson,1);preserve_history(historical,saved,reader.lesson);
+        require(coverage(saved,reader.lesson,"blocks")==coverage(historical,reader.lesson,"blocks"),
+            "Reading-only finalization fabricated coverage of a new heading");
+        require_finish_action(reader,true);
+        if(!reopen)reader.reopen();
+    }
+    reader.close();
+}
+void u3l6_finish_revision(const std::filesystem::path& profile_root,const std::filesystem::path& fixtures) {
+    const auto original=windows::parse_lesson_json(read(fixtures/"u3l6-before.json"),"es");
+    HiddenView reader(profile_root,L"finish-authentic",original);const auto history=traverse_u3l6(reader);
+    live_finish_revision(profile_root,fixtures,L"finish-headings-23","u3l6-headings-23.json",history.complete,3,true);
+    live_finish_revision(profile_root,fixtures,L"finish-heading-6","u3l6-heading-6.json",history.complete,1,true);
+    live_finish_revision(profile_root,fixtures,L"finish-editor-pending","u3l6-headings-23.json",history.pending_compiler,3,false);
+    finish_negative_profiles(profile_root,
+        windows::parse_lesson_json(read(fixtures/"u3l6-headings-23.json"),"es"),history);
+    reading_only_finish_revision(profile_root,fixtures);
 }
 
 std::string xml(std::string_view value) {
@@ -521,13 +731,16 @@ int main(int argc,char** argv) {
         require(state::inspect_android_export(export_path).data==exported,"Opening the imported profile modified its export source");
 
         HiddenView fresh(profile_root,L"fresh-revision",after);
-        traverse_new_profile(fresh);
+        traverse_new_profile(fresh);fresh.close();
+        u3l6_finish_revision(profile_root,directory);
         std::cout<<"PASS authentic U3L5: six-page real-control traversal, MSVC prerequisite, added paragraphs on pages 2/5, "
             "retired notes, full/progress loading, exact historical responses/attempts/drafts/compiler receipts, reopen and full native restore; "
             "verified Android XML navigation import without inventing Windows execution proofs; "
             "historical pages accessible while new reading stays pending; actual four-page prefix continues through pages 5/6 "
             "after three QA headings on pages 2/3, reopened/native-restored states and pending choice/final-puzzle gates; "
-            "fresh sequence and current-coverage finalization retained; no audio claim\n";
+            "authentic U3L6 seven-page traversal with eleven puzzles/two real MSVC first cases, live source reload, reopen/native restore, "
+            "Finish callback/achievement preserved after headings on pages 2/3 or 6 with exact pending coverage; "
+            "earlier ordinary reset, unresolved compiler, partial/fresh and reading-only controls retained; no audio claim\n";
     }catch(const std::exception& error) {
         std::cerr<<"FAIL page reach revision: "<<error.what()<<'\n';outcome=1;
     }

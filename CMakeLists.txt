@@ -1033,7 +1033,11 @@ function(lgaed_add_page_reach_revision_tests)
     set_tests_properties(native.lesson_page_reach PROPERTIES TIMEOUT 30)
     set(_page_reach_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/u3l5-page-reach-revision")
     set(_page_reach_files "${_page_reach_dir}/before.json" "${_page_reach_dir}/after.json"
-        "${_page_reach_dir}/headings.json")
+        "${_page_reach_dir}/headings.json"
+        "${_page_reach_dir}/u3l6-before.json" "${_page_reach_dir}/u3l6-headings-23.json"
+        "${_page_reach_dir}/u3l6-heading-6.json" "${_page_reach_dir}/u3l6-course.json"
+        "${_page_reach_dir}/u3l6-unit.json"
+        "${_page_reach_dir}/finish-theory-before.json" "${_page_reach_dir}/finish-theory-after.json")
     add_custom_command(OUTPUT ${_page_reach_files}
         COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/page_reach_revision_fixture.py"
@@ -1042,7 +1046,7 @@ function(lgaed_add_page_reach_revision_tests)
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/stable_state_layout.py"
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/text_semantics.py"
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/code_format_compat.py"
-        COMMENT "Authenticating the published U3L5 page map and additive paragraph/heading revisions"
+        COMMENT "Authenticating U3L5 navigation and U3L6 completion after additive reading revisions"
         VERBATIM)
     add_custom_target(lgaed_page_reach_revision_fixture DEPENDS ${_page_reach_files})
     add_executable(lgaed_page_reach_revision_view_tests

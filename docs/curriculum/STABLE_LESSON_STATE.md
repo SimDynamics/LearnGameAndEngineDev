@@ -1904,13 +1904,14 @@ incorporan los bloques nuevos a ese conjunto ni mueven el marcador de una págin
 visitada. Entrar efectivamente en una página registra los bloques presentes sólo
 en esa página.
 
-Una primera llegada sólo se admite hasta la primera página cuya cobertura
-actual está incompleta y con las puertas de ejercicios satisfechas. Las páginas
-visitadas posteriores siguen disponibles para revisión, sin inventar visitas
-intermedias. Un hueco teórico o un bloque añadido aún no recorrido impide
-finalizar la lección aunque todas las identidades de página tengan visitas
-históricas. Los requisitos de los puzles continúan controlando la entrada y el
-avance; conservar una visita no equivale a resolverlos.
+Una primera llegada sólo se admite hasta la primera página todavía no visitada
+y con las puertas de ejercicios satisfechas. Las páginas visitadas posteriores
+siguen disponibles para revisión, sin inventar visitas intermedias. Finalizar
+exige haber visitado todas las páginas y completar sus puzles y editores
+obligatorios. El texto nuevo en una página ya visitada queda pendiente de lectura
+y no revoca la finalización si se cumplen esos requisitos, tanto al guardar como
+al recargar, reabrir o restaurar el estado. Las actividades pendientes siguen
+controlando la entrada y el avance; conservar una visita no equivale a resolverlas.
 
 Para lecciones sin mapa se guarda únicamente la frontera máxima de llegada en
 `learning_progress/lesson_<id>_reached_page_v1_<locale>`. Volver atrás no reduce

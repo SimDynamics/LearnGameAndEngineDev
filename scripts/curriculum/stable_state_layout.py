@@ -8875,6 +8875,19 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
         predecessor = before[identity]
         actual_edges = [edge for edge in meta["editorial"][len(old_editorial):]
                         if edge["id"] == identity]
+        first_source = records[0]["block"]
+        if first_source != predecessor:
+            # The first option archive supplies the complete earlier prose
+            # endpoint. Hashes alone cannot invent an intermediate publication.
+            fields = ordinary_editorial_fields(predecessor, first_source)
+            require(bool(fields) and set(fields) <= {"question", "explanation"},
+                    "A multi-option prefix may revise only ordinary question/explanation prose")
+            prose_edge = {"id": identity, "beforeSha256": fingerprint(predecessor),
+                          "afterSha256": fingerprint(first_source)}
+            require(actual_edges[:1] == [prose_edge],
+                    "A multi-option prose prefix needs its exact published source and archived endpoint")
+            predecessor = first_source
+            actual_edges = actual_edges[1:]
         require(actual_edges == [_choice_record_edge(item) for item in records],
                 "A multi-option publication must authenticate every intervening owner edge")
         for item in records:
