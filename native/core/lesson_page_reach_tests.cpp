@@ -36,18 +36,18 @@ void sequence(bool mapped,int version=2){
     if(mapped)prepare_lesson_state(data,model);
     const auto initial=data;
     check(can_reach_page(data,model,0)&&!can_reach_page(data,model,1)&&!can_reach_page(data,model,2),"Fresh theory pages could be skipped");
-    check(page_reachability(data,model).first_unvisited==0&&clamp_reachable_page(data,model,99)==0&&!all_pages_reached(data,model)&&data==initial,"Reading reachability mutated data or inferred completion");
+    check(page_reachability(data,model).first_unvisited==0&&clamp_reachable_page(data,model,99)==0&&!all_pages_reached(data,model)&&!all_pages_visited(data,model)&&data==initial,"Reading reachability mutated data or inferred completion");
     check(mark_page_reached(data,model,0),"First theory arrival was not recorded");
     check(page_reachability(data,model).first_unvisited==1&&can_reach_page(data,model,1)&&!can_reach_page(data,model,2),"Theory-to-theory arrival admitted the puzzle too early");
     check(mark_page_reached(data,model,1),"Second theory arrival was not recorded");
-    check(can_reach_page(data,model,2)&&!all_pages_reached(data,model),"Unvisited puzzle was credited as a reached page");
-    check(mark_page_reached(data,model,2)&&all_pages_reached(data,model),"Admitted puzzle page remained unreachable");
+    check(can_reach_page(data,model,2)&&!all_pages_reached(data,model)&&!all_pages_visited(data,model),"Unvisited puzzle was credited as a reached page");
+    check(mark_page_reached(data,model,2)&&all_pages_reached(data,model)&&all_pages_visited(data,model),"Admitted puzzle page remained unreachable");
     const auto complete=page_reachability(data,model);
     check(complete.first_unvisited==model.pages.size()&&complete.visited==complete.reached&&std::ranges::all_of(complete.visited,[](bool value){return value;}),
         "Arrival and current coverage diverged without a content change");
     check(!mark_page_reached(data,model,0)&&can_reach_page(data,model,2),"Backward review reduced the frontier");
     check(!can_reach_page(data,model,3),"Out-of-range page was admitted");
-    const auto reopened=decode(encode(data));check(reopened==data&&all_pages_reached(reopened,model),"Reached pages changed across state persistence");
+    const auto reopened=decode(encode(data));check(reopened==data&&all_pages_reached(reopened,model)&&all_pages_visited(reopened,model),"Reached pages changed across state persistence");
     check(!find(data,"learning_progress","lesson_"+model.id+"_completed")&&!find(data,"lesson_narration_resume_bounded_v1","pages"),
         "Arrival invented an achievement or audio history");
 }
@@ -71,7 +71,7 @@ void legacy_migration(){
 void mapped_holes_and_new_content(){
     auto original=lesson(true);StateData data;prepare_lesson_state(data,original);mark_page_reached(data,original,2);
     const auto saved=data;
-    check(page_reachability(data,original).first_unvisited==0&&can_reach_page(data,original,2)&&can_reach_page(data,original,0)&&!can_reach_page(data,original,1)&&!all_pages_reached(data,original),
+    check(page_reachability(data,original).first_unvisited==0&&can_reach_page(data,original,2)&&can_reach_page(data,original,0)&&!can_reach_page(data,original,1)&&!all_pages_reached(data,original)&&!all_pages_visited(data,original),
         "An old isolated visit either unlocked its unseen gap or lost its review destination");
     auto reordered=original;std::swap(reordered.pages[0],reordered.pages[2]);std::swap(reordered.state_layout.current[0],reordered.state_layout.current[2]);
     prepare_lesson_state(data,reordered);unchanged(saved,data);
@@ -134,7 +134,7 @@ void multiple_reading_additions(){
             check(can_reach_page(candidate,revised,page),"A previously visited page became inaccessible after two reading additions");
         check(current_page(candidate,revised)==5&&clamp_reachable_page(candidate,revised,5)==5,
             "A reading addition moved the sixth-page bookmark");
-        check(!all_pages_reached(candidate,revised)
+        check(all_pages_visited(candidate,revised)&&!all_pages_reached(candidate,revised)
             &&*find(candidate,"learning_progress",pages_key)==old_pages
             &&*find(candidate,"learning_progress",blocks_key)==old_blocks,
             "Access to a historical page invented coverage of new reading");
@@ -228,7 +228,8 @@ void headings_behind_partial_arrival(){
         check(*find(candidate,"learning_progress",pages_key)==*find(historical,"learning_progress",pages_key)&&
             *find(candidate,"learning_progress",blocks_key)==*find(historical,"learning_progress",blocks_key),
             "Reading the next-page frontier modified prior page/block coverage");
-        pending(candidate);check(candidate==untouched,"A partial-frontier query rewrote saved data");
+        pending(candidate);check(!all_pages_visited(candidate,revised)&&candidate==untouched,
+            "A partial-frontier query inferred all pages visited or rewrote saved data");
     };
     verify_partial(data);
     for(const bool import_previous:{false,true}){
@@ -252,7 +253,7 @@ void headings_behind_partial_arrival(){
     pending(data);
     save_current_page(data,revised,5);
     check(page_reachability(data,revised).first_unvisited==6&&
-        page_reachability(data,revised).first_unreached==1&&current_page(data,revised)==5,
+        page_reachability(data,revised).first_unreached==1&&current_page(data,revised)==5&&all_pages_visited(data,revised),
         "Finishing the historical arrival sequence erased its pending earlier reading");
     pending(data);
     check(!find(data,"learning_progress",base+"_completed")&&
@@ -268,6 +269,7 @@ void headings_behind_partial_arrival(){
     StateData fresh;prepare_lesson_state(fresh,revised);
     for(std::size_t next=0;next<6;++next){
         const auto before=fresh;const auto reach=page_reachability(fresh,revised);
+        check(!all_pages_visited(fresh,revised),"A fresh heading profile completed its page-arrival requirement early");
         check(reach.first_unvisited==next&&reach.first_unreached==next,
             "Fresh arrival and current coverage diverged without an intervening edition");
         for(std::size_t requested=0;requested<6;++requested)
@@ -276,7 +278,8 @@ void headings_behind_partial_arrival(){
         check(fresh==before,"Querying fresh navigation mutated the heading edition's profile");
         mark_page_reached(fresh,revised,next);
     }
-    check(all_pages_reached(fresh,revised),"Fresh sequential visits left current heading coverage incomplete");
+    check(all_pages_reached(fresh,revised)&&all_pages_visited(fresh,revised),
+        "Fresh sequential visits left current heading coverage or page arrivals incomplete");
 }
 
 void v1_adoption_and_locale(){
@@ -285,7 +288,7 @@ void v1_adoption_and_locale(){
     const auto reached=page_reachability(data,v2);
     check(!reached.reached[0]&&!reached.reached[1]&&reached.reached[2],"v1-to-v2 migration fabricated a prefix from a mapped bookmark");
     const auto legacy=lesson();StateData localized;mark_page_reached(localized,legacy,2);auto french=legacy;french.locale="fr";
-    check(!all_pages_reached(localized,french)&&clamp_reachable_page(localized,french,2)==0,"A new legacy frontier leaked into another locale");
+    check(!all_pages_reached(localized,french)&&!all_pages_visited(localized,french)&&clamp_reachable_page(localized,french,2)==0,"A new legacy frontier leaked into another locale");
     StateData mapped;prepare_lesson_state(mapped,v2);mark_page_reached(mapped,v2,0);auto translated=v2;translated.locale="fr";
     translated.state_layout.locale="fr";translated.state_layout.lineage="qa-v2-french";translated.state_layout.family["fr"]=translated.state_layout.family.at("es");
     prepare_lesson_state(mapped,translated);check(!page_reachability(mapped,translated).reached[0],"Mapped coverage leaked across locale lineage pins");

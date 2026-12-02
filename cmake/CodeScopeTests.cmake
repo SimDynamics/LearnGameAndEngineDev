@@ -27,6 +27,13 @@ function(lgaed_add_code_scope_tests)
             "${_reading_unit}/unit_edition_es_1__expresiones_y_decisiones.json"
             "${_reading_unit}/lesson_alternativas_y_fronteras.json")
     endforeach()
+    set(_current_course "${_fixture_dir}/current-reading/content/es/programming/cpp_fundamentals")
+    set(_current_unit "${_current_course}/edition_es_1__expresiones_y_decisiones")
+    list(APPEND _reading_outputs "${_fixture_dir}/current-reading-source-manifest.json"
+        "${_current_course}/course_cpp_fundamentals.json"
+        "${_current_unit}/unit_edition_es_1__expresiones_y_decisiones.json"
+        "${_current_unit}/lesson_alternativas_y_fronteras.json"
+        "${_current_unit}/lesson_decisiones_compuestas_y_pruebas.json")
     add_custom_command(OUTPUT "${_baseline}" "${_course_index}" "${_unit_index}" "${_manifest}" ${_reading_outputs}
         COMMAND "${Python3_EXECUTABLE}" -B
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/code_scope_fixture_source.py"

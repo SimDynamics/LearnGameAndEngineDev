@@ -62,6 +62,9 @@ struct LessonReadingRegion {
     // mode even when the rendered component declared another mode.
     std::optional<std::string> previous_math_mode;
     bool compiler_guidance = false;
+    // Code-scope program lines are visual sources, not narration stops.
+    // Prose mentions of instructions keep their authored reading semantics.
+    bool silent_code = false;
 };
 struct LessonReadingArchive {
     std::string page_identity;

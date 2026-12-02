@@ -990,6 +990,7 @@ struct LessonView {
                     region.source_text,region.target,index,false,false,exercise(current.type),
                     exercise(current.type)?vm.response.correct:true});
                 reading_context(result.back(),current);
+                result.back().silent_code=region.silent_code;
                 if(current.type==BlockType::concept_diagram)result.back().anchor=result.back().key;
                 if(script_version==0&&region.math_mode&&*region.math_mode!=result.back().math_mode){
                     result.back().previous_math_mode=result.back().math_mode;
@@ -2720,9 +2721,12 @@ struct LessonView {
             const auto identity=curriculum::exercise_key(lesson,current);const auto response=state::get_response(data,lesson,current);
             return response&&response->correct&&!verified_math.contains(identity);
         });});
-        const bool reached_all=state::all_pages_reached(data,lesson);
-        if(!reached_all||!pending_math)data.preferences["learning_progress"]["lesson_"+lesson.id+"_completed"]=
-            reached_all&&complete.total>0&&complete.completed==complete.total;
+        const bool visited_all=state::all_pages_visited(data,lesson);
+        // Keep completion aligned with the finish action. The catalog may
+        // still show newly added reading as pending on an already visited page.
+        // The standalone laboratory retains its previous progress contract.
+        if(!visited_all||!pending_math)data.preferences["learning_progress"]["lesson_"+lesson.id+"_completed"]=
+            visited_all&&(laboratory()?complete.total>0&&complete.completed==complete.total:all_activities_complete());
         store.save(data); dirty = false;
     }
     void flush_selection() {
@@ -3225,10 +3229,12 @@ struct LessonView {
             return true;
         });
     }
-    bool can_finish_lesson() const {
-        if(!hooks.lesson_completed||!state::all_pages_reached(data,lesson))return false;
+    bool all_activities_complete() const {
         for(std::size_t required=0;required<lesson.pages.size();++required)if(!can_advance(required))return false;
         return true;
+    }
+    bool can_finish_lesson() const {
+        return hooks.lesson_completed&&state::all_pages_visited(data,lesson)&&all_activities_complete();
     }
     void update_navigation() {
         if (page_status && title) {

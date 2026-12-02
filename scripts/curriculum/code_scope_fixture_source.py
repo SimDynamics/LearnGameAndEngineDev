@@ -27,6 +27,14 @@ READING_SHA256 = "59262d6b7cb6721d3de2aff581a02722bb5d82a37402c1ceefdce66c991a98
 READING_OWNER = "u3l4_alcance_bolsas"
 NOTE_OWNER = "u3l4_limites_nombre_bolsas"
 READING_VARIANTS = ("published-reading", "reading-notes", "reading-notes-no-icon", "reading-notes-editorial")
+CURRENT_COMMIT = "f0d03c536c594e392b4fcb96eded2f5b552a60c4"
+CURRENT_LESSONS = (
+    (RELATIVE, "831aac9b560fd7f8967b53947c6940f423beb43c",
+     "0d68165ad2b62789c4d36fe792b9d301a4dcb705bf5476ee40d7ecf6893a96aa"),
+    (RELATIVE.replace("lesson_alternativas_y_fronteras.json", "lesson_decisiones_compuestas_y_pruebas.json"),
+     "6a280537df00c9d25e7fc9a07a92ccc9e4be746e",
+     "b32b05c90f10c0a07f42d0cf58e37cb7b0e109f4df4b3f344e7945d2f37eefaf"),
+)
 CONTENT_PREFIX = "app/src/main/assets/"
 COURSE_RELATIVE = "app/src/main/assets/content/es/programming/cpp_fundamentals/course_cpp_fundamentals.json"
 COURSE_BLOB = "a26324ca155efcbece1cf731348b0ff7b2367cab"
@@ -190,6 +198,33 @@ def reading_outputs() -> dict[str, bytes]:
     return result
 
 
+def current_reading_outputs() -> dict[str, bytes]:
+    """Export both exact published lessons for native prose-only scope reading."""
+    outputs = {}
+    sources = []
+    for relative, blob, digest in CURRENT_LESSONS:
+        payload = authenticated_bytes(relative, blob, digest, commit=CURRENT_COMMIT)
+        document = json.loads(payload)
+        blocks = stable_blocks(document)
+        entries = document["codeScopePresentations"]["entries"]
+        expected = {OWNER, READING_OWNER} if relative == RELATIVE else {"block_0002_0002"}
+        if {entry["block"] for entry in entries} != expected:
+            raise ValueError("The current reading fixture lost one of its three authentic scope owners")
+        for entry in entries:
+            if entry["block"] not in blocks:
+                raise ValueError("A current reading fixture has no authentic source owner")
+        outputs["current-reading/" + relative.removeprefix(CONTENT_PREFIX)] = payload
+        sources.append({"path": relative, "blob": blob, "sha256": digest})
+    for relative, blob, digest in ((COURSE_RELATIVE, COURSE_BLOB, COURSE_SHA256),
+                                   (UNIT_RELATIVE, UNIT_BLOB, UNIT_SHA256)):
+        outputs["current-reading/" + relative.removeprefix(CONTENT_PREFIX)] = authenticated_bytes(
+            relative, blob, digest, commit=CURRENT_COMMIT)
+    manifest = {"commit": CURRENT_COMMIT, "sources": sources,
+                "scope": "Exact U3L4 and U3L7 publications; native controls create responses; no curriculum write"}
+    outputs["current-reading-source-manifest.json"] = (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    return outputs
+
+
 def export(directory: Path) -> None:
     # Native course-edition loading checks the physical course/language/unit
     # route and both active indexes. Export their exact bytes from the SAME
@@ -222,6 +257,7 @@ def export(directory: Path) -> None:
     outputs = {lesson_file: payload, course_file: course_payload, unit_file: unit_payload,
                "manifest.json": (json.dumps(manifest, ensure_ascii=False, indent=2) + "\n").encode("utf-8")}
     outputs.update(reading_outputs())
+    outputs.update(current_reading_outputs())
     directory.mkdir(parents=True, exist_ok=True)
     for name, data in outputs.items():
         target = directory / name
@@ -239,6 +275,7 @@ def main() -> None:
           f"course-index={COURSE_BLOB} unit-index={UNIT_BLOB}; original physical edition route preserved.")
     print(f"Authenticated reading source: commit={READING_COMMIT} blob={READING_BLOB} sha256={READING_SHA256}; "
           f"QA variants={','.join(READING_VARIANTS)}; original code, notes, answer and indexes retained.")
+    print(f"Authenticated current prose-only scopes: commit={CURRENT_COMMIT}; U3L4 two owners and U3L7 program, exact source and indexes.")
 
 
 if __name__ == "__main__":

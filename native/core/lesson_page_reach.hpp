@@ -22,6 +22,9 @@ struct PageReachability {
 [[nodiscard]] PageReachability page_reachability(const StateData&,const curriculum::Lesson&);
 [[nodiscard]] bool can_reach_page(const StateData&,const curriculum::Lesson&,std::size_t page);
 [[nodiscard]] std::size_t clamp_reachable_page(const StateData&,const curriculum::Lesson&,std::size_t requested);
+// Finishing also requires every mandatory activity. New reading does not
+// revoke a recorded visit or acquire its own block coverage.
+[[nodiscard]] bool all_pages_visited(const StateData&,const curriculum::Lesson&);
 [[nodiscard]] bool all_pages_reached(const StateData&,const curriculum::Lesson&);
 // Call only after the page is admitted. Does not save a current bookmark or
 // create achievements, and must not dirty an otherwise untouched UI profile.

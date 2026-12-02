@@ -85,6 +85,9 @@ std::size_t clamp_reachable_page(const StateData& data,const curriculum::Lesson&
     const auto reach=page_reachability(data,lesson);requested=std::min(requested,reach.reached.size()-1);
     return reach.visited[requested]?requested:std::min(requested,reach.first_unvisited);
 }
+bool all_pages_visited(const StateData& data,const curriculum::Lesson& lesson){
+    const auto reach=page_reachability(data,lesson);return reach.first_unvisited==reach.visited.size();
+}
 bool all_pages_reached(const StateData& data,const curriculum::Lesson& lesson){
     const auto reach=page_reachability(data,lesson);return reach.first_unreached==reach.reached.size();
 }

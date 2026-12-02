@@ -76,7 +76,7 @@ void capture_png(HWND window,const std::filesystem::path& destination){
 std::vector<LessonReadingRegion> scope_regions(HWND view,std::size_t block){
     std::vector<LessonReadingRegion> result;for(const auto& region:lesson_reading_regions(view))
         if(region.block_index==block&&region.key.find("/code-scope/0/")!=std::string::npos)result.push_back(region);
-    check(result.size()==6,"Nested code must expose its title and five source lines exactly once");
+    check(result.size()==6,"Nested code must expose its title and five visible source lines exactly once");
     check(std::ranges::none_of(result,[](const auto& region){return region.key.find("/description")!=std::string::npos;}),
         "The alternate description was added to the visible code-scope reading script");
     for(std::size_t i=0;i<node_keys.size();++i){const auto& region=result[i];
@@ -85,6 +85,7 @@ std::vector<LessonReadingRegion> scope_regions(HWND view,std::size_t block){
         check(region.math_mode=="text"&&region.text_semantics&&region.text_semantics->source==node_sources[i],
             "A literal code scope entered mathematical inference or lost explicit source semantics");
         const auto& spans=region.text_semantics->spans;
+        check(region.silent_code==(i>0),"A nested scope confused code with its audible title");
         if(i==0)check(spans.empty(),"The main caption stopped being ordinary prose");
         else check(spans.size()==1&&spans.front().start==0&&spans.front().end==wide(region.source_text).size()
             &&spans.front().text==node_sources[i]&&spans.front().role==curriculum::SemanticRole::cpp
@@ -203,21 +204,11 @@ std::string alternate_description(HWND window){
 }
 
 void verify_single_scope_plan(const LessonReaderSnapshot& planned,std::size_t block){
-    std::string scope_text;
-    std::size_t count=0;
-    for(const auto& segment:planned.segments){
-        if(segment.block!=block||segment.region.find("/code-scope/0/")==std::string::npos)continue;
-        check(segment.region.find("/description")==std::string::npos,
-            "An alternate diagram description leaked into the actual voice plan");
-        scope_text+=segment.source;scope_text+='\n';++count;
-    }
-    check(count==node_sources.size(),"The representation voice plan must contain one title and five complete code lines");
-    for(std::size_t index=1;index<node_sources.size();++index){
-        const auto line=node_sources[index];std::size_t occurrences=0,at=0;
-        while((at=scope_text.find(line,at))!=std::string::npos){++occurrences;at+=line.size();}
-        check(occurrences==1,"A source line is repeated or absent inside the representation voice plan: "+std::string(line));
-        std::cout<<"CODE_SCOPE_VOICE_LINE source="<<line<<" occurrences="<<occurrences<<" local_representation_only=true\n";
-    }
+    std::vector<const LessonReaderSegmentSnapshot*> visible;
+    for(const auto& segment:planned.segments)
+        if(segment.block==block&&segment.region.find("/code-scope/0/")!=std::string::npos)visible.push_back(&segment);
+    check(visible.size()==1&&visible.front()->region.ends_with("/code-scope/0/main")&&visible.front()->source==node_sources[0],
+        "The exercise scope must narrate its title once and omit all five visible program lines");
 }
 
 HWND optional_child(HWND parent,int id){
@@ -234,6 +225,305 @@ std::vector<const curriculum::CodeScopeNode*> flattened_scope(const curriculum::
     };visit(root);return result;
 }
 
+struct CodeInk {
+    std::string key,source;std::vector<COLORREF> colors;
+};
+std::vector<CodeInk> code_ink(HWND view) {
+    std::vector<CodeInk> result;std::set<COLORREF> palette;
+    for(const auto& region:lesson_reading_regions(view))if(region.silent_code) {
+        check(region.key.find("/code-scope/")!=std::string::npos&&region.target,
+            "A silent code region is not an actual authored scope control");
+        const auto visible=edit_text(region.target);const auto source=wide(visible);
+        check(visible==region.source_text,"A scope changed its displayed code bytes or indentation");
+        CodeInk ink{region.key,region.source_text,{}};
+        for(std::size_t at=0;at<source.size();++at) {
+            const auto format=character_format(region.target,static_cast<LONG>(at));
+            ink.colors.push_back(format.crTextColor);
+            if(!iswspace(source[at])) {
+                check(std::wstring_view(format.szFaceName)==reader_theme::code_font_face(),
+                    "A permanently colored scope line lost its code font");
+                palette.insert(format.crTextColor);
+            }
+        }
+        result.push_back(std::move(ink));
+    }
+    if(!result.empty())check(palette.size()>1,"Code scopes lost their syntax palette before narration starts");
+    return result;
+}
+void unchanged_code_ink(HWND view,const std::vector<CodeInk>& expected,std::string_view phase) {
+    const auto actual=code_ink(view);
+    check(actual.size()==expected.size(),"A reader action removed or invented a silent code scope");
+    for(std::size_t at=0;at<actual.size();++at)
+        check(actual[at].key==expected[at].key&&actual[at].source==expected[at].source&&actual[at].colors==expected[at].colors,
+            "Narration changed permanently lit syntax or indentation during "+std::string(phase));
+}
+void no_silent_cursor(HWND view,const LessonReaderSnapshot& planned) {
+    const auto regions=lesson_reading_regions(view);
+    for(const auto& part:planned.segments)check(std::ranges::none_of(regions,[&](const auto& region){
+        return region.silent_code&&region.key==part.region;
+    }),"A silent program line remained in the voice plan or cursor sequence");
+}
+
+struct CurrentScope {
+    std::string_view owner,title,legacy_code;std::size_t prose_nodes;
+};
+void verify_current_scope(HWND view,const curriculum::Lesson& lesson,const LessonReaderSnapshot& planned,
+        const std::shared_ptr<windows::NarrationWorker>& backend,const CurrentScope& expected) {
+    const auto position=identity_position(lesson,expected.owner);const auto& block=lesson.pages[position.page].blocks[position.block];
+    check(block.code_scope_presentations.size()==1,"The current scope lost its unique published projection");
+    const auto& scope=block.code_scope_presentations.front();const auto nodes=flattened_scope(scope.root);
+    const auto all=lesson_reading_regions(view);std::vector<LessonReadingRegion> regions;
+    for(const auto& region:all)if(region.block_index==position.block&&region.key.find("/code-scope/0/")!=std::string::npos)regions.push_back(region);
+    check(nodes.size()==regions.size()&&nodes.front()->text==expected.title,
+        "The current scope changed its authentic title or complete visual node order");
+    std::size_t prose=0,segments=0,last=0;std::string complete_code;
+    for(std::size_t at=0;at<nodes.size();++at) {
+        const auto& node=*nodes[at];const auto& region=regions[at];
+        check(region.key.ends_with("/code-scope/0/"+node.key)&&region.source_text==node.text&&region.silent_code==node.code,
+            "A current scope changed a visible source or confused code with explanatory prose");
+        std::vector<std::size_t> indices;
+        for(std::size_t i=0;i<planned.segments.size();++i)if(planned.segments[i].region==region.key)indices.push_back(i);
+        if(node.code) {
+            check(indices.empty(),"A current program fragment was narrated despite its silent code role");
+            if(scope.read_only){check(node.source_path=="/code","A current reading program borrowed another field");complete_code+=node.text;}
+            continue;
+        }
+        const auto wanted=backend->plan(region.source_text,"es",{},region.reading_context,region.math_mode,
+            windows::NarrationOutputDataPolicy::current,region.text_semantics);
+        check(!wanted.empty()&&indices.size()==wanted.size()&&(!prose||indices.front()>last),
+            "A current title or explanation was omitted, duplicated or read out of visible order");
+        for(std::size_t i=0;i<wanted.size();++i) {
+            const auto& have=planned.segments[indices[i]];
+            check(have.source==wanted[i].text&&have.spoken==wanted[i].spoken&&have.start==wanted[i].start&&have.end==wanted[i].end,
+                "A program mention inside a real explanation lost its source-bound narration");
+        }
+        ++prose;segments+=indices.size();last=indices.back();
+    }
+    check(prose==expected.prose_nodes,"The current scope lost its exact title-and-explanations count");
+    if(scope.read_only)check(complete_code==block.code,"The silent code projection lost a brace, blank line or indentation");
+    for(const auto& consumed:scope.consumed_blocks) {
+        const auto note=identity_position(lesson,consumed);
+        check(std::ranges::none_of(all,[&](const auto& region){return region.block_index==note.block;}),
+            "An explanation remained duplicated outside its authored scope");
+    }
+    std::cout<<"PASS current code scope owner="<<expected.owner<<" prose_sources="<<prose
+        <<" voice_segments="<<segments<<" code_narration=0 full_visual_sources=true\n";
+}
+void solve_scope_prerequisites(HWND view,const curriculum::Lesson& lesson,std::size_t page,std::size_t before) {
+    check(lesson_page_state(view).index==page,"The scope prerequisite traversal skipped a page");
+    for(std::size_t block=0;block<std::min(before,lesson.pages[page].blocks.size());++block) {
+        const auto& goal=lesson.pages[page].blocks[block];
+        if(goal.type==curriculum::BlockType::multiple_choice) {
+            check(goal.correct_index.has_value(),"A current scope prerequisite lost its published answer");
+            SendMessageW(child(view,1020+static_cast<int>(block)*100+static_cast<int>(*goal.correct_index)*2),BM_CLICK,0,0);
+        }else if(goal.type==curriculum::BlockType::output_prediction||goal.type==curriculum::BlockType::fill_code) {
+            check(!goal.answers.empty(),"A current scope prerequisite lost its published text answer");
+            const auto edit=child(view,1002+static_cast<int>(block)*100);CHARRANGE range{0,-1};
+            SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&range));
+            const auto answer=wide(goal.answers.front());SendMessageW(edit,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(answer.c_str()));
+        }else continue;
+        const auto action=child(view,1003+static_cast<int>(block)*100);
+        check(IsWindowEnabled(action),"A real prerequisite answer did not enable Check");
+        SendMessageW(action,BM_CLICK,0,0);pump();
+        const auto response=state::get_response(read_lesson_state(view),lesson,goal);
+        check(response&&response->correct,"A scope prerequisite was not solved through its native controls");
+    }
+}
+state::StateData without_narration(state::StateData data) {
+    data.preferences.erase(std::string(narration::resume_domain));return data;
+}
+void scope_reader_key(Fixture& fixture,UINT key) {
+    // Dispatch only to this test's own HWND. It is visible off screen without
+    // activation because production correctly rejects shortcuts to hidden UI.
+    check(SetWindowPos(fixture.host,nullptr,-32000,-32000,0,0,SWP_NOSIZE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW)!=FALSE,
+        "Cannot expose the isolated off-screen reader to its own shortcuts");
+    KeyboardStateScope keyboard;MSG message{};message.hwnd=fixture.view;message.message=WM_KEYDOWN;message.wParam=key;message.lParam=1;
+    check(fixture.reader->dispatch_shortcut(message),"The actual current-scope reader rejected its native shortcut");
+}
+struct PreviousScopePart {LessonReadingRegion region;windows::NarrationSegment sentence;};
+struct PreviousScopePlan {
+    std::vector<PreviousScopePart> parts;std::string key,page;narration::SemanticPlanProof proof;
+};
+PreviousScopePlan previous_scope_plan(HWND view,const std::shared_ptr<windows::NarrationWorker>& backend) {
+    PreviousScopePlan previous;previous.page=lesson_page_state(view).narration_page_identity;
+    std::vector<windows::NarrationSegment> script;std::set<std::string> owners;
+    // Reconstruct exactly f0's public-source planner. This is a compatibility
+    // fixture, not a claim that an old binary played or heard these recordings.
+    for(const auto& region:lesson_reading_regions(view)) {
+        const auto sentences=backend->plan(region.source_text,"es",{},region.reading_context,region.math_mode,
+            windows::NarrationOutputDataPolicy::current,region.text_semantics,windows::NarrationSemanticPolicy::current,false,"ef_dora");
+        for(const auto& sentence:sentences){script.push_back(sentence);previous.parts.push_back({region,sentence});}
+        const auto owner=region.anchor.empty()?region.key:region.anchor;
+        if(!sentences.empty()&&owners.insert(owner).second)
+            previous.proof.regions.push_back({owner,region.source_text,region.reading_context,region.math_mode,region.text_semantics});
+    }
+    check(!script.empty(),"The authenticated old scope script is empty");
+    previous.key=backend->identity(previous.page,"es","ef_dora",script,{},"KOKORO");return previous;
+}
+narration::HeardPrefix previous_code_preview(HWND view,const PreviousScopePart& part,
+        const std::shared_ptr<windows::NarrationWorker>& backend,const std::filesystem::path& cache) {
+    const auto audio=backend->prepare(part.sentence,"es","ef_dora",cache/L"kokoro",0);
+    LessonReaderSegmentSnapshot evidence;evidence.region=part.region.key;evidence.block=part.region.block_index;
+    evidence.source=part.sentence.text;evidence.spoken=part.sentence.spoken;
+    evidence.start=part.sentence.start;evidence.end=part.sentence.end;
+    evidence.recording=audio.wav;evidence.duration_ms=audio.duration_ms;evidence.timings=audio.timings;
+    const auto wav_hash=verify_feedback_recording(evidence);const auto page=lesson_page_state(view);
+    const auto scope=(page.narration_scope.empty()?page.narration_page_identity:page.narration_scope)+
+        '\0'+std::string("es")+'\0'+"ef_dora"+'\0'+"KOKORO";
+    const auto identity=(part.region.anchor.empty()?part.region.key:part.region.anchor)+'\0'+part.sentence.prepared+'\0'+"0";
+    std::string semantics=std::string(1,'\0')+(part.region.text_semantics?"semantic-v1":"unmarked");
+    const auto semantic_field=[&](std::string_view value){semantics+=std::to_string(value.size())+':';semantics.append(value);};
+    if(part.region.text_semantics) {
+        const auto& value=*part.region.text_semantics;curriculum::validate_text_semantics(value);semantic_field(value.source);
+        for(const auto& span:value.spans){semantic_field(std::to_string(span.start));semantic_field(std::to_string(span.end));
+            semantic_field(span.text);semantic_field(curriculum::semantic_role_name(span.role));semantic_field(curriculum::semantic_reading_name(span.reading));}
+    }
+    // Exact f0 certificate framing, derived from this real PCM. Zero listened
+    // microseconds describes an explicit preview, not fabricated playback.
+    std::string material="lgaed-heard-passage-v2";
+    const auto append=[&](std::string_view value){material+=std::to_string(value.size())+':';material.append(value);};
+    append(scope);append(identity);append(part.region.source_text);append(part.region.reading_context);append(part.region.math_mode);
+    append(semantics);append(part.sentence.text);append(part.sentence.spoken);append(std::to_string(part.sentence.start));
+    append(std::to_string(part.sentence.end));append(audio.key);append(wav_hash);
+    const auto duration=static_cast<std::int64_t>(std::floor(audio.duration_ms*1000.));
+    check(duration>177000,"The authentic former code preview has no real offset to migrate");
+    return {state::sha256(material),0,duration,std::string(narration::passage_binding)};
+}
+void reopen_scope_marker(Fixture& fixture,const curriculum::Lesson& lesson,const std::shared_ptr<windows::NarrationWorker>& backend,
+        const PreviousScopePlan& previous,std::size_t old_index,bool with_proof,bool same_text,const std::vector<CodeInk>& ink) {
+    check(old_index<previous.parts.size(),"The legacy scope bookmark is outside its exact former script");
+    const auto current=fixture.snapshot();std::size_t destination=old_index;
+    while(destination<previous.parts.size()&&previous.parts[destination].region.silent_code)++destination;
+    check(destination<previous.parts.size(),"The legacy scope fixture has no surviving next text");
+    const auto& expected=previous.parts[destination];
+    const auto target=std::ranges::find_if(current.segments,[&](const auto& part){return part.region==expected.region.key&&
+        part.source==expected.sentence.text&&part.start==expected.sentence.start&&part.end==expected.sentence.end;});
+    check(target!=current.segments.end(),"The exact surviving legacy text is absent from the current plan");
+    const auto target_index=static_cast<std::size_t>(target-current.segments.begin());
+    const bool can_next=lesson_page_state(fixture.view).can_next;
+    std::optional<narration::HeardPrefix> old_preview;
+    if(with_proof&&!same_text&&previous.parts[old_index].region.key.ends_with("/code-scope/0/faltan_piezas")) {
+        const auto& part=previous.parts[old_index];
+        check(std::none_of(previous.parts.begin(),previous.parts.begin()+old_index,[&](const auto& candidate){return
+            candidate.region.key==part.region.key&&candidate.sentence.prepared==part.sentence.prepared;}),
+            "The real old code preview no longer names the first source occurrence");
+        old_preview=previous_code_preview(fixture.view,part,backend,fixture.environment.paths.cache);
+    }
+    fixture.reader.reset();check(flush_lesson_view(fixture.view),"Cannot save the current scope before compatibility reopening");
+    DestroyWindow(fixture.view);fixture.view=nullptr;
+    state::StateStore store(fixture.environment.paths.root);auto data=store.load();const auto preserved=without_narration(data);
+    auto history=narration::read_history(data);narration::Position position;
+    position.segment=static_cast<std::int64_t>(old_index);position.milliseconds=177;position.heard_through=0;
+    position.heard_prefix=old_preview;
+    // An old cursor offset is navigation. The one real-WAV preview certificate
+    // carries zero listened time; no successful response or heard PCM is invented.
+    narration::Bookmark bookmark{previous.key,{},position,previous.page,with_proof?std::optional(previous.proof):std::nullopt};
+    const auto slot=std::ranges::find(history.entries,previous.page,&narration::Bookmark::page);
+    if(slot==history.entries.end())history.entries.push_back(bookmark);else *slot=bookmark;
+    history.active_key=previous.key;history.active_owner.clear();narration::write_history(data,history);store.save(data);
+    fixture.view=create_lesson_view(fixture.host,fixture.environment,lesson);check(fixture.view,"Cannot reopen a current scope from its old marker");
+    MoveWindow(fixture.view,0,0,980,720,TRUE);LessonViewHooks hooks;
+    hooks.before_page_change=[&](HWND){if(fixture.reader)fixture.reader->pause();};
+    hooks.content_changed=[&](HWND){if(fixture.reader)fixture.reader->content_changed();};
+    hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(fixture.reader)fixture.reader->feedback(block,correct);};
+    hooks.validate_math=[backend](std::string_view block,std::string_view answer,std::string_view locale,std::stop_token stop){return backend->validate_math(block,answer,locale,stop);};
+    set_lesson_view_hooks(fixture.view,std::move(hooks));unchanged_code_ink(fixture.view,ink,"historical reopen before reader");
+    fixture.reader=std::make_unique<LessonReader>(fixture.view,fixture.environment,backend,[]{});
+    wait([&]{return fixture.snapshot().planned;},"authenticated previous code-scope marker migration",180000);
+    const auto migrated=fixture.snapshot();
+    check(migrated.key==current.key&&migrated.key!=previous.key&&migrated.index==target_index&&
+        migrated.offset==(same_text?177:0)&&!migrated.playing&&!migrated.allocated&&!migrated.finished&&migrated.heard_through==0,
+        "An old scope cursor skipped the next text, changed a compatible offset or invented playback credit");
+    const auto actual=read_lesson_state(fixture.view);const auto adopted=narration::read_history(actual);
+    const auto saved=std::ranges::find(adopted.entries,migrated.key,&narration::Bookmark::key);
+    check(saved!=adopted.entries.end()&&!saved->position.heard_prefix&&adopted.entries.size()==history.entries.size()&&
+        std::ranges::none_of(adopted.entries,[&](const auto& item){return item.key==previous.key;}),
+        "A removed code passage retained listening evidence or duplicated the bounded bookmark");
+    check(without_narration(actual)==preserved&&lesson_page_state(fixture.view).can_next==can_next,
+        "Migrating an old code cursor changed answers, page gates or unrelated saved state");
+    unchanged_code_ink(fixture.view,ink,"historical marker migration");no_silent_cursor(fixture.view,migrated);
+    std::cout<<"PASS legacy scope marker proof="<<with_proof<<" same_text="<<same_text
+        <<" source="<<previous.parts[old_index].region.key<<" destination="<<expected.region.key
+        <<" offset="<<migrated.offset<<" real_zero_preview="<<old_preview.has_value()<<" credited_audio=false\n";
+}
+void current_scope_reading(const std::shared_ptr<windows::NarrationWorker>& backend,const std::filesystem::path& fixture_root,
+        const std::filesystem::path& artifacts) {
+    const auto directory=fixture_root/"current-reading/content/es/programming/cpp_fundamentals/edition_es_1__expresiones_y_decisiones";
+    const std::array<std::string_view,2> names{"lesson_alternativas_y_fronteras.json","lesson_decisiones_compuestas_y_pruebas.json"};
+    for(std::size_t item=0;item<names.size();++item) {
+        const auto path=directory/names[item];const auto original=state::read_bytes(path);const auto lesson=windows::load_lesson(path);
+        const std::vector<CurrentScope> scopes=item==0?std::vector<CurrentScope>{
+            {reading_owner,"Alcance de fichas y bolsas","salida",3},{owner,"Cuerpo de main","fichas",1}}:
+            std::vector<CurrentScope>{{"block_0002_0002","Los bloques del programa de entrega","faltan_piezas",5}};
+        const auto target_page=item==0?1u:2u;std::vector<CodeInk> ink;
+        Fixture fixture(backend,false,true,false,"es",lesson,false,0,true,false,[&](HWND view){
+            for(std::size_t page=0;page<target_page;++page){solve_scope_prerequisites(view,lesson,page,lesson.pages[page].blocks.size());
+                check(navigate_lesson_view(view,page+1),"Real scope prerequisites failed to unlock the next page");pump();}
+            if(item==0)solve_scope_prerequisites(view,lesson,target_page,identity_position(lesson,owner).block);
+            ink=code_ink(view);check(!ink.empty(),"The current scope has no initial syntax-colored source");
+        },{}, {},true);
+        wait([&]{const auto value=fixture.snapshot();return value.planned&&!value.segments.empty()&&value.segments[value.index].available;},
+            "current published code-scope plan",180000);
+        unchanged_code_ink(fixture.view,ink,"initial paused reader");
+        auto planned=fixture.snapshot();check(!planned.playing&&!planned.allocated&&planned.heard_through==0,
+            "A new prose-only scope credited or played audio before Play");
+        for(const auto& scope:scopes)verify_current_scope(fixture.view,lesson,planned,backend,scope);
+        no_silent_cursor(fixture.view,planned);
+        for(const auto& scope:scopes){const auto position=identity_position(lesson,scope.owner);
+            const auto regions=lesson_reading_regions(fixture.view);const auto root=std::ranges::find_if(regions,[&](const auto& region){return
+                region.block_index==position.block&&region.key.ends_with("/code-scope/0/"+lesson.pages[position.page].blocks[position.block].code_scope_presentations.front().root.key);});
+            check(root!=regions.end(),"Cannot capture the current scope title");
+            capture_png(GetParent(root->target),artifacts/(std::string("current-")+std::string(scope.owner)+"-initial.png"));}
+        fixture.reader->set_qa_playback_muted(true);scope_reader_key(fixture,VK_F1);
+        wait([&]{const auto value=fixture.snapshot();return value.playing&&value.offset>180;},"current-scope native Play shortcut");
+        scope_reader_key(fixture,VK_F1);const auto paused=fixture.snapshot();
+        check(!paused.playing&&!paused.allocated&&paused.offset>0,"Current-scope Pause did not retain its real position");
+        (void)verify_feedback_recording(paused.segments[paused.index]);unchanged_code_ink(fixture.view,ink,"native Pause");
+        scope_reader_key(fixture,VK_F1);await_resumed_player([&]{return fixture.snapshot();},paused,"current-scope native Resume");
+        unchanged_code_ink(fixture.view,ink,"native Resume");scope_reader_key(fixture,VK_F1);
+        scope_reader_key(fixture,VK_F8);fixture.reader->pause();
+        unchanged_code_ink(fixture.view,ink,"native forward shortcut");no_silent_cursor(fixture.view,fixture.snapshot());
+        check(!lesson_page_state(fixture.view).can_next&&!navigate_lesson_view(fixture.view,target_page+1),
+            "Prose-only reading bypassed the current page's unresolved exercises");
+        const auto previous=previous_scope_plan(fixture.view,backend);
+        for(const auto& scope:scopes) {
+            const auto position=identity_position(lesson,scope.owner);
+            const auto part=std::ranges::find_if(previous.parts,[&](const auto& candidate){return candidate.region.block_index==position.block&&
+                candidate.region.silent_code&&candidate.region.key.ends_with("/code-scope/0/"+std::string(scope.legacy_code));});
+            check(part!=previous.parts.end(),"The exact former code cursor is absent from its published source");
+            for(const bool proof:{false,true})reopen_scope_marker(fixture,lesson,backend,previous,
+                static_cast<std::size_t>(part-previous.parts.begin()),proof,false,ink);
+        }
+        if(item==1) {
+            const auto prose=std::ranges::find_if(previous.parts,[](const auto& part){return part.region.key.ends_with("/code-scope/0/explica_interior");});
+            check(prose!=previous.parts.end()&&!prose->region.silent_code,"The current explanation has no authentic former prose cursor");
+            const auto audio=backend->prepare(prose->sentence,"es","ef_dora",fixture.environment.paths.cache/L"kokoro",0);
+            check(audio.duration_ms>177,"The compatible prose offset exceeds its real recording");
+            reopen_scope_marker(fixture,lesson,backend,previous,static_cast<std::size_t>(prose-previous.parts.begin()),true,true,ink);
+            const auto resumed_region=prose->region.key;
+            fixture.reader->set_qa_playback_muted(true);scope_reader_key(fixture,VK_F1);
+            wait([&]{const auto value=fixture.snapshot();check(value.segments[value.index].region==resumed_region,
+                "Resuming the migrated prose cursor selected a code line or another explanation");
+                return value.playing&&value.offset>180;},"actual playback of the migrated U3L7 explanation");
+            scope_reader_key(fixture,VK_F1);const auto heard=fixture.snapshot();
+            check(heard.segments[heard.index].region==resumed_region&&!heard.playing&&!heard.allocated,
+                "The migrated explanation did not pause on its real current phrase");
+            (void)verify_feedback_recording(heard.segments[heard.index]);
+            unchanged_code_ink(fixture.view,ink,"actual explanation playback and Pause");
+            scope_reader_key(fixture,VK_F1);await_resumed_player([&]{return fixture.snapshot();},heard,
+                "real recorded U3L7 explanation Resume");
+            unchanged_code_ink(fixture.view,ink,"actual explanation Resume");scope_reader_key(fixture,VK_F1);
+            scope_reader_key(fixture,VK_F8);fixture.reader->pause();
+            unchanged_code_ink(fixture.view,ink,"forward from the actual explanation");no_silent_cursor(fixture.view,fixture.snapshot());
+        }
+        check(state::read_bytes(path)==original,"Native scope QA changed its authenticated publication");
+    }
+    std::cout<<"PASS three current published scopes: static syntax/indentation before Play and across native Pause/Resume/Forward, "
+        <<"prose-only ordered plans, authenticated old-code markers with/without proofs, compatible prose offsets, "
+        <<"unchanged responses and exercise gates; isolated QA profiles only\n";
+}
+
+
 std::vector<std::string> inspect_reading_scope(HWND view,const curriculum::Lesson& lesson,
         const LessonReaderSnapshot& planned,const std::shared_ptr<windows::NarrationWorker>& backend,
         bool icon,const std::filesystem::path& capture){
@@ -246,11 +536,7 @@ std::vector<std::string> inspect_reading_scope(HWND view,const curriculum::Lesso
     const auto& presentation=block.code_scope_presentations.front();
     const auto exercise_position=identity_position(lesson,owner);
     verify_single_scope_plan(planned,exercise_position.block);
-    for(const auto expected_block:{position.block,exercise_position.block}){
-        check(std::ranges::any_of(planned.segments,[&](const auto& segment){
-            return segment.block==expected_block&&segment.source.find("std::cout << bolsas;")!=std::string::npos;
-        }),"The same instruction must still be read independently in both the reading example and the exercise");
-    }
+    no_silent_cursor(view,planned);
     check(presentation.consumed_blocks==std::vector<std::string>{std::string(note_owner)},
         "The reading example consumed a different or extra paragraph");
     const auto nodes=flattened_scope(presentation.root);
@@ -291,7 +577,7 @@ std::vector<std::string> inspect_reading_scope(HWND view,const curriculum::Lesso
     std::size_t expected_segments=0,last_index=0;
     for(std::size_t index=0;index<nodes.size();++index){const auto& node=*nodes[index];const auto& region=regions[index];
         check(node.key==expected_keys[index]&&region.key.ends_with("/code-scope/0/"+node.key)&&
-            region.source_text==node.text&&!region.is_exercise&&!region.feedback&&
+            region.source_text==node.text&&region.silent_code==node.code&&!region.is_exercise&&!region.feedback&&
             region.source_text.find("✓")==std::string::npos,
             "A reading source changed its exact order, text, role or silent-decoration boundary");
         if(node.code){reconstructed+=node.text;
@@ -303,12 +589,13 @@ std::vector<std::string> inspect_reading_scope(HWND view,const curriculum::Lesso
                 region.text_semantics->source==node.text,
                 "A prose note lost its authentic source, exact semantics or optional decorative check");
         }
-        const auto expected=backend->plan(region.source_text,"es",{},region.reading_context,region.math_mode,
-            windows::NarrationOutputDataPolicy::current,region.text_semantics);
         std::vector<std::size_t> indices;
         for(std::size_t segment=0;segment<planned.segments.size();++segment)
             if(planned.segments[segment].block==position.block&&planned.segments[segment].region==region.key)indices.push_back(segment);
-        check(!expected.empty()&&indices.size()==expected.size()&&(!index||indices.front()>last_index),
+        if(node.code){check(indices.empty(),"A read-only code fragment remained in the voice plan");continue;}
+        const auto expected=backend->plan(region.source_text,"es",{},region.reading_context,region.math_mode,
+            windows::NarrationOutputDataPolicy::current,region.text_semantics);
+        check(!expected.empty()&&indices.size()==expected.size()&&(!expected_segments||indices.front()>last_index),
             "The actual voice plan omitted, repeated or reordered an authenticated reading node");
         expected_segments+=expected.size();last_index=indices.back();
         for(std::size_t item=0;item<expected.size();++item){const auto& actual=planned.segments[indices[item]];const auto& wanted=expected[item];
@@ -502,20 +789,13 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend,const std::fil
     check(alternate_description(GetParent(regions.front().target))==description,
         "The silent alternate description is unavailable through the native accessibility API");
     const auto planned=snapshot();verify_single_scope_plan(planned,position.block);
-    std::size_t last_index=0,instructions=0;
-    for(std::size_t node=0;node<node_keys.size();++node){const auto& region=regions[node];
-        const auto expected=backend->plan(region.source_text,"es",{},region.reading_context,region.math_mode,windows::NarrationOutputDataPolicy::current,region.text_semantics);
-        std::vector<std::size_t> indices;for(std::size_t i=0;i<planned.segments.size();++i)if(planned.segments[i].region==region.key)indices.push_back(i);
-        check(!expected.empty()&&indices.size()==expected.size()&&(!node||indices.front()>last_index),"The real reader omitted or reordered a complete nested-code instruction");
-        for(std::size_t i=0;i<indices.size();++i){const auto& have=planned.segments[indices[i]];const auto& want=expected[i];
-            check(have.source==want.text&&have.spoken==want.spoken&&have.start==want.start&&have.end==want.end,"The actual scope reader ignored its typed semantic plan");
-            if(node>0){const auto audio=backend->prepare(want,"es","ef_dora",environment.paths.cache/L"kokoro",0);
-                auto evidence=have;evidence.recording=audio.wav;evidence.duration_ms=audio.duration_ms;evidence.timings=audio.timings;
-                (void)verify_feedback_recording(evidence);}
-        }
-        if(node>0)++instructions;last_index=indices.back();
-    }
-    check(instructions==5,"The scope fixture did not cover all five exact authored code lines");
+    no_silent_cursor(view,planned);
+    const auto title_plan=backend->plan(regions.front().source_text,"es",{},regions.front().reading_context,
+        regions.front().math_mode,windows::NarrationOutputDataPolicy::current,regions.front().text_semantics);
+    check(title_plan.size()==1,"The exact scope title unexpectedly changed its sentence plan");
+    const auto title_part=std::ranges::find_if(planned.segments,[&](const auto& part){return part.region==regions.front().key;});
+    check(title_part!=planned.segments.end()&&title_part->source==title_plan.front().text&&title_part->spoken==title_plan.front().spoken,
+        "The scope title lost its actual typed semantic plan");
     // A current source-bound pause must reopen exactly; unlike a historical
     // plan transition it has no newly inserted region requiring new listening.
     reader->toggle();wait([&]{const auto value=snapshot();return value.playing&&value.offset>180;},"real current-presentation playback");reader->pause();
@@ -640,8 +920,9 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend,const std::fil
         state::read_bytes(asset)==original_bytes&&state::read_bytes(baseline_path)==baseline_bytes&&
         state::read_bytes(published_path)==published_bytes,
         "Physical reopen after both revised verdicts changed original files, answer or unrelated state");
-    std::cout<<"PASS native code scopes: title plus five code lines spoken once per representation; accessible silent description; "
-        <<"authentic complete main reading with two consumed notes, optional silent check and unchanged note/code plan; "
+    close();current_scope_reading(backend,fixture_root,artifacts);
+    std::cout<<"PASS native code scopes: titles and notes spoken once, all code retained visually and silent; accessible silent description; "
+        <<"authentic complete main reading with two consumed notes, optional silent check and unchanged prose plan; "
         <<"real before-return selection survives prompt, labels, feedback and physical reopening.\n";
 }
 } // namespace code_scope_reader_test

@@ -1031,7 +1031,7 @@ struct MathPuzzleView::Impl {
         SendMessageW(item,EM_SETPARAFORMAT,0,reinterpret_cast<LPARAM>(&paragraph));
         SendMessageW(item,EM_SETEVENTMASK,0,ENM_REQUESTRESIZE);
         SetWindowSubclass(item,text_wheel_proc,14,reinterpret_cast<DWORD_PTR>(&callbacks));
-        regions.push_back({std::string(prefix)+node.key,node.text,item,std::move(semantics),std::string("text")});
+        regions.push_back({std::string(prefix)+node.key,node.text,item,std::move(semantics),std::string("text"),node.code});
         // These literal source fields intentionally stay outside label_formats:
         // installing the mathematical layout service must not rewrite them.
         // Source slices end at the original line boundary. The next slice
@@ -1067,7 +1067,8 @@ struct MathPuzzleView::Impl {
         const auto description=text(config,L"description");
         if(!description.empty()){
             // The alternate description remains available to accessibility,
-            // separately from the visible title/code/notes spoken exactly once.
+            // separately from the titles and notes spoken exactly once.
+            // Program lines retain their visible source and syntax palette.
             const auto alternate=wide(description);
             if(!accessibility||FAILED(accessibility->SetHwndPropStr(container,
                 static_cast<DWORD>(OBJID_CLIENT),CHILDID_SELF,PROPID_ACC_DESCRIPTION,alternate.c_str())))

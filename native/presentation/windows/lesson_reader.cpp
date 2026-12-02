@@ -622,7 +622,12 @@ struct LessonReader::Impl {
             previous_offset=0;previous_priority.reset();answer_priority.reset();feedback_target.reset();previous_feedback_departure.reset();
             content_revision=page.content_revision;signature.clear();
         }
-        const auto next_regions=lesson_reading_regions(view);std::string next_signature=next_page;
+        const auto displayed_regions=lesson_reading_regions(view);
+        // Source code remains visible with its syntax palette. Only the
+        // authored titles and prose enter playback, cursor positions or shades.
+        auto next_regions=displayed_regions;
+        std::erase_if(next_regions,[](const auto& region){return region.silent_code;});
+        std::string next_signature=next_page;
         for(const auto& region:next_regions)next_signature+='\0'+region.key+'\0'+region.source_text
             +'\0'+region.reading_context+'\0'+region.math_mode+semantic_signature(region.text_semantics);
         if(next_signature==signature){
@@ -677,7 +682,12 @@ struct LessonReader::Impl {
         const auto legacy_title=page.index>0&&(has_bookmark||!retired_archives.empty()||!editorial_archives.empty())?page.lesson_title:std::string{};
         const auto legacy_snapshot=has_bookmark?legacy_lesson_reading_regions(view):std::vector<LessonReadingRegion>{};
         const auto pre_caption_snapshot=has_bookmark?pre_caption_lesson_reading_regions(view):std::vector<LessonReadingRegion>{};
-        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,retired_archives,editorial_archives,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
+        // Rebuild the preceding complete script only to authenticate an old
+        // bookmark, including bookmarks saved before semantic proofs existed.
+        // This private plan never produces audio or listening credit for code.
+        const auto previous_scope_snapshot=has_bookmark&&std::ranges::any_of(displayed_regions,
+            [](const auto& region){return region.silent_code;})?displayed_regions:std::vector<LessonReadingRegion>{};
+        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,retired_archives,editorial_archives,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
             try{auto page_priority=backend->current_page_lease(stop);
                 std::optional<windows::NarrationPagePlan> canonical;
                 if(!source.raw_json.empty())canonical=backend->page_plan(source.raw_json,source.page,lang,selected_voice,selected_ui,stop,
@@ -791,6 +801,7 @@ struct LessonReader::Impl {
                     }
                     std::vector<LessonReadingArchive> prior_scripts;
                     prior_scripts.push_back({current_page,pre_caption_snapshot});prior_scripts.push_back({current_page,legacy_snapshot});
+                    prior_scripts.push_back({current_page,previous_scope_snapshot});
                     prior_scripts.insert(prior_scripts.end(),retired_archives.begin(),retired_archives.end());
                     const auto first_editorial=prior_scripts.size();
                     prior_scripts.insert(prior_scripts.end(),editorial_archives.begin(),editorial_archives.end());
@@ -921,10 +932,10 @@ struct LessonReader::Impl {
                     const auto mapped=static_cast<std::size_t>(found-parts.begin());found_position=true;
                     if(part_id(*found)!=part_id(old_part))position.heard_prefix.reset();
                     if(previous-1==old_at){position.segment=static_cast<std::int64_t>(mapped);preserve_recording=part_id(*found)==part_id(old_part);}
-                    else{position.segment=static_cast<std::int64_t>(std::min(mapped+1,parts.size()-1));position.milliseconds=0;position.finished=false;}
+                    else{position.segment=static_cast<std::int64_t>(std::min(mapped+1,parts.size()-1));position.milliseconds=0;position.finished=false;position.heard_prefix.reset();}
                     break;
                 }
-                if(!found_position){position.segment=0;position.milliseconds=0;position.finished=false;}
+                if(!found_position){position.segment=0;position.milliseconds=0;position.finished=false;position.heard_prefix.reset();}
                 if(legacy.previous_context_policy)position=narration_legacy::changed_speech_position(position,preserve_recording);
                 if(position.finished&&static_cast<std::size_t>(position.segment)+1<parts.size()&&
                     std::ranges::all_of(parts.begin()+position.segment+1,parts.end(),[](const auto& part){return part.region.passive_label;})){
