@@ -4,7 +4,8 @@ include_guard(GLOBAL)
 function(lgaed_add_concept_diagram_narration_test)
     add_test(NAME native.concept_diagram_narration COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_SOURCE_DIR}/native/narration/worker/test_curriculum_visible_semantics.py"
-        CurriculumVisibleSemanticsTest.test_concept_diagram_prepares_exact_native_fields_in_authored_order)
+        CurriculumVisibleSemanticsTest.test_concept_diagram_prepares_exact_native_fields_in_authored_order
+        CurriculumVisibleSemanticsTest.test_flowchart_reads_each_branch_at_its_source)
     set_tests_properties(native.concept_diagram_narration PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)
 endfunction()
 

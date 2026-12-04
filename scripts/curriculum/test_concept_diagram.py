@@ -16,6 +16,15 @@ def example():
     return json.loads(EXAMPLE.read_text(encoding="utf-8"))
 
 
+def flow_example():
+    return json.loads(EXAMPLE.with_name("for_flow_diagram.json").read_text(encoding="utf-8"))
+
+
+def shaped_example():
+    lesson = json.loads(EXAMPLE.with_name("for_visual_lesson.json").read_text(encoding="utf-8"))
+    return next(block for block in lesson["pages"][0]["blocks"] if block["type"] == "concept_diagram")
+
+
 def alternate():
     return {"type": "concept_diagram", "schemaVersion": 1, "id": "recorrido",
             "title": "Flujo de datos",
@@ -34,7 +43,8 @@ def raw_lesson():
                 {"title": "Flujo", "blocks": [alternate(),
                     {"type": "multiple_choice", "id": "pregunta", "question": "¿Cuál es el doble de doce?",
                      "options": ["24", "12"], "correctIndex": 0, "explanation": "Veinticuatro."}]},
-                {"title": "Continuación", "blocks": [{"type": "paragraph", "text": "Continúa."}]}]}
+                {"title": "Continuación", "blocks": [{"type": "paragraph", "text": "Continúa."},
+                                                       flow_example(), shaped_example()]}]}
 
 
 def fixture():
@@ -68,6 +78,35 @@ class ConceptDiagramTests(unittest.TestCase):
                            ("explanation", "hidden"), ("nodes", []), ("links", [])):
             with self.subTest(key=key, value=value), self.assertRaises(ValueError):
                 concept_diagram.validate_contract(dict(example(), **{key: value}))
+
+    def test_flow_branches_and_cycle(self):
+        block = flow_example()
+        self.assertIs(concept_diagram.validate_contract(block), block)
+        for edge in ({"from": "fuera", "to": "prueba", "label": "Volver"},
+                     {"from": "prueba", "to": "fin", "label": "Duplicada"},
+                     {"from": "fin", "to": "inicio"}):
+            with self.subTest(edge=edge), self.assertRaises(ValueError):
+                concept_diagram.validate_contract(dict(block, links=[*block["links"], edge]))
+
+    def test_shaped_chart_grid_and_terminal(self):
+        block = shaped_example()
+        concept_diagram.validate_contract(block)
+        for change in ({"row": 8}, {"row": False}, {"column": 2}, {"row": 1, "column": 0}):
+            bad = deepcopy(block)
+            bad["nodes"][0].update(change)
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                concept_diagram.validate_contract(bad)
+
+    def test_branch_outcome_is_independent_of_label_and_destination(self):
+        block = shaped_example()
+        edge = next(e for e in block["links"] if e.get("when") is False)
+        edge["label"] = "Continuar por la alternativa"
+        concept_diagram.validate_contract(block)
+        for bad in ({"when": "false"}, {"from": "inicio"}):
+            broken = deepcopy(block)
+            next(e for e in broken["links"] if e.get("when") is False).update(bad)
+            with self.assertRaises(ValueError):
+                concept_diagram.validate_contract(broken)
 
     def test_invalid_nodes_and_links(self):
         for path, key, value in (("nodes", "kind", "other"), ("nodes", "id", "consola"),

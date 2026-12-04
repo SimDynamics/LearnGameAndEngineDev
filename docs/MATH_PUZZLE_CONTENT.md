@@ -517,6 +517,25 @@ Los cargadores completo y de progreso y el validador Python comprueban las misma
 
 El bloque independiente `concept_diagram` no es un puzzle ni una simulación. Reutiliza los controles nativos de lectura, la paleta y el tamaño de texto de la lección. Work puede incorporarlo a cualquier ruta mediante JSON; no requiere imágenes ni código ejecutable.
 
+### Flechas con condiciones, ramas y retornos
+
+Para un flujo con varios caminos usa `schemaVersion: 2`. El [ejemplo del bucle](examples/for_flow_diagram.json) contiene una comprobación con dos salidas y una flecha desde el incremento hasta la condición.
+
+- Escribe los nodos en el orden en que debe explicarlos el lector. Además de `generic`, `memory` y `console`, puedes usar `kind: "condition"`. Dale al nodo una etiqueta explícita, por ejemplo «Comprobar la condición», y pon `i < 4` en su valor.
+- Para cada camino, `links[].from` y `to` identifican sus dos nodos. La punta señala el destino. `label` es obligatoria en esta versión. Nombra el resultado y el destino en esa frase, por ejemplo «Falsa. Salir del bucle e imprimir Fin». Aparece en el nodo de origen y se narra después de sus campos. Si hay varios caminos desde ese nodo, se presentan en el orden de `links`.
+- El grafo admite hasta 8 nodos y 24 conexiones dirigidas con extremos únicos por pareja. Los retornos pueden apuntar a un nodo anterior. El lector recorre una sola vez los nodos en orden de autoría para que una flecha de regreso no cree un ciclo en la narración.
+
+### Diagrama de flujo con figuras
+
+Para dibujar la decisión con un rombo, usa `schemaVersion: 3`. La [lección con el recorrido completo](examples/for_visual_lesson.json) muestra las dos salidas de la condición y la flecha que regresa desde el incremento.
+
+- Cada nodo lleva `id`, `kind`, `label`, `row` y `column`. Puedes añadir `value` para el código y `caption` para una nota. El terminal del ejemplo solo necesita la etiqueta «Termina».
+- Las filas van de 0 a 7 y las columnas de 0 a 1. Coloca cada nodo en una celda distinta. En el ejemplo, el cuerpo y la salida comparten fila. La versión estrecha de la vista apila las columnas para conservar el tamaño de lectura.
+- Los tipos disponibles son `initialization`, `condition`, `body`, `increment`, `exit` y `end`. La condición se representa con un rombo y el final con una cápsula. El resto de las etapas usa rectángulos redondeados.
+- Cada flecha une `from` con `to`. Escribe `label` en las ramas que necesiten texto, por ejemplo «Se cumple» y «Salir». En las flechas que parten de una condición, `when: true` usa verde y `when: false` usa coral. La etiqueta y el destino se eligen por separado. El lector recorre los nodos en el orden del JSON y lee estas etiquetas junto a su nodo de origen.
+
+### Cadena de nodos consecutivos
+
 ```json
 {
   "type": "concept_diagram",

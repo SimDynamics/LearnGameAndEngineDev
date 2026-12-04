@@ -1,0 +1,25 @@
+{
+  "type": "simulation",
+  "id": "for_case_table",
+  "title": "Comparar dos límites del bucle",
+  "description": "El contador comienza en cero en ambos casos. Observa cuántas veces se ejecuta el cuerpo y qué queda en la consola.",
+  "simulation": {
+    "version": 1,
+    "model": "executionTraceV1",
+    "view": "table",
+    "steps": [
+      {
+        "explanation": "Límite de cuatro",
+        "variables": [{"name": "Vueltas completadas", "before": "0", "after": "4"}],
+        "condition": {"expression": "0 < 4", "result": true},
+        "output": "0:1:2:3:Fin"
+      },
+      {
+        "explanation": "Límite de cero",
+        "variables": [{"name": "Vueltas completadas", "before": "0", "after": "0"}],
+        "condition": {"expression": "0 < 0", "result": false},
+        "output": "Fin"
+      }
+    ]
+  }
+}

@@ -4,6 +4,8 @@
 
 #include <commctrl.h>
 #include <richedit.h>
+#include "presentation/windows/simulation_step_card_style.hpp"
+#include "presentation/windows/execution_visual_view.hpp"
 #include <oleacc.h>
 #include <wrl/client.h>
 #include <windowsx.h>
@@ -32,7 +34,10 @@ constexpr int title_id=100,description_id=101,scenario_label_id=102,scenario_id=
     groups_label_id=119,input_format_id=120,step_selector_id=121,original_order_id=122,transition_id=123,
     previous_decision_id=124,next_decision_id=125,result_comparison_id=126,
     frequencies_id=127,frequencies_label_id=128,frequency_filter_id=129,
-    progress_label_id=130,progress_id=131,add_empty_id=132,group_first_id=200;
+    progress_label_id=130,progress_id=131,add_empty_id=132,source_id=133,condition_id=134,
+    visual_id=135,card_active_label_id=136,group_first_id=200,table_first_id=1000,
+    card_fragment_first_id=1600,card_variable_first_id=1800;
+constexpr std::array<std::string_view,4> table_headers{"Paso e instrucción","Variables","Condición","Consola acumulada"};
 // A child with a real scrollbar consumes a wheel gesture only while it can
 // move in that direction. At either edge the lesson must continue scrolling.
 int vertical_scroll_end(HWND child,const SCROLLINFO& range) {
@@ -179,11 +184,19 @@ struct SimulationView::Impl {
         COLORREF text=0,muted=0,accent=0,card=0,field=0,
             foreground=0,background=0;
         bool high_contrast=false;
+        const TextSemantics* authored=nullptr;
         bool operator==(const StaticTextStamp&)const=default;
     };
     std::map<int,StaticTextStamp> static_text_stamps;
     std::size_t fonts_revision=0;
     std::map<int,int> requested_heights;
+    std::vector<std::array<std::string,table_headers.size()>> execution_table;
+    std::optional<bool> table_stacked;
+    std::unique_ptr<ExecutionVisualView> execution_visual;
+    struct CardGeometry {
+        RECT outer{},progress{},listing{},active{},console{},cursor{};
+        std::vector<RECT> variables;
+    } step_card_layout;
     std::size_t position=0,scenario=0;
     // A reentrant reader action supersedes the target of an older mouse gesture.
     std::uint64_t interaction_epoch=0;
@@ -215,8 +228,10 @@ struct SimulationView::Impl {
         // Cache only the authored final statistics, not a second 8 MiB trace.
         // Student data, scenarios and invalid drafts never rewrite this base.
         authored_group_count=trace.groups.size();
-        authored_maximum=trace.frames.back().maximum;
-        authored_leaders=trace.frames.back().leaders;
+        if(!spec.execution){
+            authored_maximum=trace.frames.back().maximum;
+            authored_leaders=trace.frames.back().leaders;
+        }
     }
     ~Impl() {
         *alive=false;
@@ -376,6 +391,7 @@ struct SimulationView::Impl {
         const auto found=semantics.find(std::string(path));return found==semantics.end()?nullptr:&found->second;
     }
     std::size_t count()const {
+        if(spec.execution)return spec.view==SimulationViewMode::table||is_execution_visual(spec.view)?1:spec.execution->steps.size();
         if(spec.view==SimulationViewMode::walkthrough)return trace.frames.size();
         if(spec.view==SimulationViewMode::candidates)return std::max<std::size_t>(1,trace.candidate_frames.size());
         if(spec.view==SimulationViewMode::groups)return std::max<std::size_t>(1,trace.groups.size());
@@ -495,7 +511,8 @@ struct SimulationView::Impl {
         SetWindowTextW(child,literal_button_caption(wide(text)).c_str());
         SetWindowSubclass(child,button_proc,2,reinterpret_cast<DWORD_PTR>(this));return child;
     }
-    void set_label(int id,std::string text,RichTextRole role=RichTextRole::body,const TextSemantics* authored=nullptr) {
+    void set_label(int id,std::string text,RichTextRole role=RichTextRole::body,const TextSemantics* authored=nullptr,
+            bool literal=false) {
         // Authored prose, calculated explanations and unchanged diagnostic
         // feedback can remain identical across several model steps.
         // Avoid restreaming their RichEdit documents: it resets the learner's
@@ -508,7 +525,7 @@ struct SimulationView::Impl {
             stamp=StaticTextStamp{fonts_revision,scale,GetDpiForWindow(host),
                 palette.text,palette.muted,palette.accent,palette.card,
                 palette.field,reader_theme::foreground(item(id)),
-                reader_theme::background(item(id)),palette.high_contrast};
+                reader_theme::background(item(id)),palette.high_contrast,authored};
             const auto previous=visible_text.find(id);
             const auto cached=static_text_stamps.find(id);
             if(previous!=visible_text.end()&&previous->second==text&&
@@ -519,7 +536,8 @@ struct SimulationView::Impl {
             static_text_stamps.erase(id);
         }
         visible_text[id]=std::move(text);
-        set_rich_text(item(id),visible_text.at(id),{},false,role,locale,{}, {},authored);
+        RichTextContext context{};context.literal_display=literal;
+        set_rich_text(item(id),visible_text.at(id),{},false,role,locale,{},context,authored);
         PARAFORMAT2 paragraph{};paragraph.cbSize=sizeof(paragraph);paragraph.dwMask=PFM_LINESPACING|PFM_SPACEAFTER;
         paragraph.bLineSpacingRule=5;paragraph.dyLineSpacing=20;paragraph.dySpaceAfter=0;
         SendMessageW(item(id),EM_SETPARAFORMAT,0,reinterpret_cast<LPARAM>(&paragraph));
@@ -631,6 +649,11 @@ struct SimulationView::Impl {
         if(!host)throw std::runtime_error("No se pudo abrir la simulación.");
         reader_theme::apply(host,reader_theme::Surface::card);fonts();
         (void)CoCreateInstance(CLSID_AccPropServices,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(accessibility.GetAddressOf()));
+        if(spec.execution){
+            initialize_execution();
+            update();initializing=false;
+            return;
+        }
         for(const auto id:{title_id,description_id,scenario_label_id,array_label_id,original_order_id,
                 step_id,explanation_id,transition_id,output_label_id,output_id,result_comparison_id,
                 input_label_id,error_id,groups_label_id,frequencies_label_id,
@@ -686,6 +709,213 @@ struct SimulationView::Impl {
     void accessible(HWND target,const std::string& name) {
         if(accessibility)(void)accessibility->SetHwndPropStr(target,static_cast<DWORD>(OBJID_CLIENT),CHILDID_SELF,
             PROPID_ACC_NAME,wide(name).c_str());
+    }
+    const SimulationFragment& step_fragment(const SimulationExecutionStep& step)const {
+        const auto& fragments=spec.execution->fragments;
+        const auto match=std::ranges::find(fragments,step.fragment,&SimulationFragment::id);
+        if(match==fragments.end())throw std::logic_error("El paso perdió el fragmento de código que lo identifica.");
+        return *match;
+    }
+    static std::string execution_variables(const SimulationExecutionStep& step) {
+        const auto display=[](const std::optional<std::string>& value)->std::string{
+            if(!value)return "fuera de alcance";
+            if(value->find_first_not_of(" \t\r\n")==std::string::npos)return simulation_value_display_text(*value);
+            return *value;
+        };
+        std::string result;
+        for(const auto& value:step.variables){
+            if(!result.empty())result+='\n';
+            result+=value.name+" · anterior: "+display(value.before)+" · actual: "+display(value.after);
+        }
+        return result;
+    }
+    static std::string execution_condition(const SimulationExecutionStep& step){
+        if(!step.condition)return {};
+        return step.condition->expression+" → "+(step.condition->result?"true":"false");
+    }
+    static int table_cell_id(std::size_t row,std::size_t column) {
+        return table_first_id+static_cast<int>(row*table_headers.size()+column);
+    }
+    std::string_view table_header(std::size_t column)const{
+        return column==0&&spec.execution->fragments.empty()?"Caso":table_headers[column];
+    }
+    void initialize_execution() {
+        for(const int id:{title_id,description_id,error_id})label(id);
+        if(is_execution_visual(spec.view)){
+            execution_visual=std::make_unique<ExecutionVisualView>(host,spec,callbacks);
+            SetWindowLongPtrW(execution_visual->window(),GWLP_ID,visual_id);
+            return;
+        }
+        if(spec.view==SimulationViewMode::stepCard){
+            reader_theme::apply(item(description_id),reader_theme::Surface::canvas);
+            for(const int id:{step_id,explanation_id,output_label_id,output_id,card_active_label_id})label(id);
+            const auto condition=create(L"STATIC",condition_id,SS_OWNERDRAW|SS_NOTIFY);
+            SetWindowSubclass(condition,passive_proc,1,reinterpret_cast<DWORD_PTR>(this));
+            for(std::size_t i=0;i<spec.execution->fragments.size();++i)label(card_fragment_first_id+static_cast<int>(i));
+            std::size_t max_variables=0;
+            for(const auto& step:spec.execution->steps)max_variables=std::max(max_variables,step.variables.size());
+            for(std::size_t i=0;i<max_variables;++i)label(card_variable_id(i));
+            for(const auto& [id,name]:std::array<std::pair<int,const char*>,3>{{{reset_id,"Reiniciar"},{previous_id,"Anterior"},{next_id,"Siguiente"}}})
+                button(id,name);
+            return;
+        }
+        if(spec.view==SimulationViewMode::table){
+            execution_table.emplace_back();
+            for(std::size_t col=0;col<table_headers.size();++col)execution_table.front()[col]=table_header(col);
+            for(const auto& step:spec.execution->steps){
+                auto caption=step.explanation;
+                if(!step.fragment.empty()){
+                    const auto& fragment=step_fragment(step);
+                    caption=std::to_string(execution_table.size())+" · "+fragment.label+"\n"+fragment.text;
+                }
+                auto vars=execution_variables(step),condition=execution_condition(step);
+                execution_table.push_back({std::move(caption),
+                    vars.empty()?"—":std::move(vars),condition.empty()?"—":std::move(condition),
+                    step.output.empty()?"(vacía)":step.output});
+            }
+            for(std::size_t row=0;row<execution_table.size();++row){
+                for(std::size_t column=0;column<table_headers.size();++column){
+                    const auto cell=label(table_cell_id(row,column));
+                    reader_theme::apply(cell,row%2?reader_theme::Surface::card:reader_theme::Surface::inset);
+                }
+            }
+            return;
+        }
+        for(const int id:{step_id,explanation_id,transition_id})label(id);
+        if(spec.view!=SimulationViewMode::variables){
+            reader_theme::apply(label(source_id),reader_theme::Surface::compiler_editor);
+            accessible(item(source_id),"Código del ejemplo");
+        }
+        if(spec.view!=SimulationViewMode::fragment)label(variables_id);
+        if(spec.view==SimulationViewMode::walkthrough){
+            label(condition_id);label(output_label_id);
+            reader_theme::apply(label(output_id),reader_theme::Surface::compiler_output);
+            accessible(item(output_id),"Salida acumulada de la consola");
+        }
+        button(previous_id,"Anterior");button(next_id,"Siguiente");button(reset_id,"Reiniciar");
+        reader_theme::primary_button(item(next_id));
+    }
+    void highlight_execution_fragment(const SimulationFragment& fragment) {
+        const auto code_window=item(source_id);
+        const auto& code=spec.execution->code;
+        const auto offset=execution_fragment_offset(*spec.execution,fragment);
+        // RichEdit positions count UTF-16 units and one mark per paragraph.
+        const auto first=wide(normalized_rich_edit_lines(std::string_view(code).substr(0,offset))).size();
+        const auto last=first+wide(fragment.text).size();
+        CHARRANGE selection{};
+        SendMessageW(code_window,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selection));
+        set_rich_text(code_window,code,{},true);
+        if(!set_rich_text_zoom(code_window,scale))throw std::runtime_error("No se pudo ampliar el código del recorrido.");
+        const CHARRANGE active{static_cast<LONG>(first),static_cast<LONG>(last)};
+        SendMessageW(code_window,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&active));
+        CHARFORMAT2W style{};style.cbSize=sizeof(style);style.dwMask=CFM_BACKCOLOR|CFM_COLOR;
+        style.crBackColor=reader_theme::palette(host).accent;
+        style.crTextColor=reader_theme::accent_foreground(host);
+        const auto highlighted=SendMessageW(code_window,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&style));
+        SendMessageW(code_window,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&selection));
+        if(!highlighted)throw std::runtime_error("No se pudo señalar el fragmento activo.");
+        visible_text[source_id]=code;
+    }
+    void update_execution(){
+        set_label(error_id,error);
+        if(execution_visual){execution_visual->set_text_scale(scale);return;}
+        if(spec.view==SimulationViewMode::stepCard){update_step_card();return;}
+        if(spec.view==SimulationViewMode::table){
+            table_stacked.reset();return;
+        }
+        const auto& trace_steps=spec.execution->steps;
+        const auto& step=trace_steps.at(position);
+        auto active="Paso activo "+std::to_string(position+1)+" de "+std::to_string(count());
+        if(!step.fragment.empty()){
+            const auto& fragment=step_fragment(step);
+            active+=" · "+fragment.label+" · línea "+std::to_string(fragment.line)+" · "+fragment.text;
+            if(item(source_id))highlight_execution_fragment(fragment);
+        }
+        set_label(step_id,std::move(active),RichTextRole::body,nullptr,true);
+        set_label(explanation_id,step.explanation,RichTextRole::body,
+            semantic("/simulation/steps/"+std::to_string(position)+"/explanation"));
+        if(item(variables_id))set_label(variables_id,execution_variables(step),RichTextRole::body,nullptr,true);
+        if(item(condition_id)){
+            const auto condition=execution_condition(step);
+            set_label(condition_id,condition.empty()?std::string{}:"Condición: "+condition,RichTextRole::body,nullptr,true);
+            set_label(output_label_id,step.output.empty()?"Consola acumulada (vacía)":"Consola acumulada");
+            set_label(output_id,step.output,RichTextRole::body,nullptr,true);
+        }
+        std::string destination;
+        if(position+1<trace_steps.size()&&!trace_steps[position+1].fragment.empty()){
+            const auto& next=step_fragment(trace_steps[position+1]);
+            destination="Siguiente → "+next.label+" · línea "+std::to_string(next.line)+" · "+next.text;
+        }
+        set_label(transition_id,std::move(destination),RichTextRole::body,nullptr,true);
+        EnableWindow(item(previous_id),position>0);
+        EnableWindow(item(next_id),position+1<count());
+        EnableWindow(item(reset_id),position>0);
+    }
+    static int card_variable_id(std::size_t index){
+        return index?card_variable_first_id+static_cast<int>(index):variables_id;
+    }
+    void update_step_card(){
+        const auto c=step_card::colors(host);
+        const auto& execution=*spec.execution;
+        const auto& step=execution.steps[position];
+        const auto tint=[&](int id,COLORREF bg,COLORREF ink,bool bold=false,bool code=false){
+            const auto field=item(id);
+            SendMessageW(field,EM_SETBKGNDCOLOR,0,bg);
+            // Console output, code rows and counters own their full background.
+            // Discard any inline number highlighting added by the prose renderer.
+            CHARFORMAT2W style{};style.cbSize=sizeof(style);
+            style.dwMask=CFM_BACKCOLOR;style.dwEffects=CFE_AUTOBACKCOLOR;
+            if(code){style.dwMask|=CFM_FACE;wcscpy_s(style.szFaceName,L"Consolas");}
+            SendMessageW(field,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&style));
+            step_card::text_style(field,{0,-1},ink,0,bold);
+        };
+        set_label(step_id,"Paso "+std::to_string(position+1)+" de "+std::to_string(count()));
+        tint(title_id,c.card,c.text,true);tint(step_id,c.card,c.muted);
+        set_label(card_active_label_id,"Activo");
+        tint(card_active_label_id,c.active,c.high_contrast?GetSysColor(COLOR_HIGHLIGHTTEXT):c.green);
+        for(std::size_t i=0;i<execution.fragments.size();++i){
+            const auto& fragment=execution.fragments[i];const bool active=fragment.id==step.fragment;
+            const int id=card_fragment_first_id+static_cast<int>(i);
+            const auto color=fragment.role=="init"?c.blue:fragment.role=="condition"?c.yellow:
+                fragment.role=="body"?c.green:fragment.role=="update"?c.violet:c.text;
+            set_label(id,(active?"→  ":"–  ")+fragment.text,RichTextRole::body,nullptr,true);
+            const auto on_active=c.high_contrast?GetSysColor(COLOR_HIGHLIGHTTEXT):
+                fragment.role=="init"?RGB(132,188,255):fragment.role=="update"?RGB(216,175,255):color;
+            tint(id,active?c.active:c.code,active?on_active:color,false,true);
+            step_card::text_style(item(id),{0,1},active?(c.high_contrast?on_active:c.green):c.muted);
+            accessible(item(id),(active?"Activo · ":"")+fragment.label+" · "+fragment.text);
+        }
+        set_label(explanation_id,step.explanation,RichTextRole::body,semantic("/simulation/steps/"+std::to_string(position)+"/explanation"));
+        SendMessageW(item(explanation_id),EM_SETBKGNDCOLOR,0,c.card);
+        visible_text[condition_id]=execution_condition(step);
+        SetWindowTextW(item(condition_id),wide(visible_text.at(condition_id)).c_str());
+        accessible(item(condition_id),visible_text.at(condition_id));
+        for(std::size_t i=0;item(card_variable_id(i));++i){
+            const auto id=card_variable_id(i);
+            if(i>=step.variables.size()){ShowWindow(item(id),SW_HIDE);visible_text.erase(id);continue;}
+            const auto& variable=step.variables[i];
+            auto label=(variable.name==execution.counter?"Contador ":"Variable ")+variable.name;
+            const auto value=variable.after?(*variable.after==""?std::string("“”"):*variable.after):std::string("—");
+            auto detail=variable.after?"Valor actual":std::string("Fuera de alcance");
+            if(variable.after&&variable.before&&variable.before!=variable.after){
+                const auto previous=variable.before->empty()?std::string("“”"):*variable.before;
+                detail+="\n"+previous+" → "+value;
+            }
+            const auto body=label+"\n"+value+"\n"+detail;
+            set_label(id,body,RichTextRole::body,nullptr,true);
+            tint(id,c.card,c.muted);
+            const auto offset=static_cast<LONG>(wide(label).size()+1);
+            const auto count=static_cast<LONG>(wide(normalized_rich_edit_lines(value)).size());
+            step_card::text_style(item(id),{offset,offset+count},c.blue,rich_text_height()*2,true);
+            set_rich_text_paragraph_layout(item(id),true);
+            accessible(item(id),body);
+        }
+        set_label(output_label_id,"Salida acumulada en la consola");
+        set_label(output_id,step.output,RichTextRole::body,nullptr,true);
+        tint(output_label_id,c.terminal,c.muted);tint(output_id,c.terminal,c.green,false,true);
+        EnableWindow(item(previous_id),position>0);
+        EnableWindow(item(next_id),position+1<count());
+        EnableWindow(item(reset_id),position>0);
     }
     // Failures in native navigation can originate in the array and histogram
     // child window procedures, not only the parent's WM_COMMAND handler.
@@ -887,9 +1117,14 @@ struct SimulationView::Impl {
     }
     void update() {
         layout_valid=false;requested_heights.clear();
-        const auto& state=frame();
         set_label(title_id,spec.title,RichTextRole::heading,semantic("/title"));
         set_label(description_id,spec.description,RichTextRole::body,semantic("/description"));
+        if(spec.execution){
+            update_execution();
+            if(!initializing)arrange(width,true);
+            return;
+        }
+        const auto& state=frame();
         set_label(scenario_label_id,"Escenario");
         const auto original=original_order_text();
         const auto elements=trace.ordered.size();
@@ -1780,6 +2015,150 @@ struct SimulationView::Impl {
         }
         return std::max(1,top);
     }
+    int arrange_step_card(int requested,int top){
+        const auto& execution=*spec.execution;
+        const auto& step=execution.steps[position];
+        const int card_width=std::min(requested,sp(880));
+        const int x=(requested-card_width)/2;
+        const int pad=std::min(sp(18),std::max(0,(card_width-1)/8));
+        const int left=x+pad,w=std::max(1,card_width-2*pad);
+        auto& box=step_card_layout;
+        box.outer={x,top,x+card_width,0};top+=pad;
+        const auto place=[&](int id,int at_x,int y,int width,int h){
+            MoveWindow(item(id),at_x,y,std::max(1,width),std::max(1,h),TRUE);ShowWindow(item(id),SW_SHOWNOACTIVATE);
+        };
+        const auto text_height=[&](int id,int width){
+            width=std::max(1,width);
+            int h=std::max(sp(24),measure(visible_text.at(id),width));
+            SetWindowPos(item(id),nullptr,0,0,width,h,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW);
+            requested_heights.erase(id);SendMessageW(item(id),EM_REQUESTRESIZE,0,0);
+            if(const auto it=requested_heights.find(id);it!=requested_heights.end())h=std::max(h,it->second);
+            return h;
+        };
+        const int number_width=std::min(w,sp(140));
+        const bool stacked_heading=w<sp(340);
+        const int title_width=stacked_heading?w:std::max(1,w-number_width-sp(10));
+        const int h_title=text_height(title_id,title_width),h_number=text_height(step_id,number_width);
+        place(title_id,left,top,title_width,h_title);
+        place(step_id,stacked_heading?left:left+w-number_width,stacked_heading?top+h_title:top,number_width,h_number);
+        top+=stacked_heading?h_title+h_number:std::max(h_title,h_number);
+        top+=sp(6);box.progress={left,top,left+w,top+sp(5)};top=box.progress.bottom+sp(12);
+        box.listing={left,top,left+w,0};
+        const auto stripe_pad=std::min(sp(8),w/8);
+        int row_left=left+stripe_pad, row_width=std::max(1,w-2*stripe_pad);
+        top+=stripe_pad;
+        const int inset=std::min(sp(10),row_width/10);
+        for(std::size_t i=0;i<execution.fragments.size();++i){
+            const int id=card_fragment_first_id+static_cast<int>(i);
+            const bool active=execution.fragments[i].id==step.fragment;
+            const bool inline_badge=active&&row_width>=sp(265);
+            const int badge_width=std::min(sp(66),row_width);
+            const int code_width=std::max(1,row_width-2*inset-(inline_badge?badge_width:0));
+            const int code_height=text_height(id,code_width);
+            const int badge_height=active?text_height(card_active_label_id,badge_width):0;
+            const int row_height=2*sp(5)+(inline_badge?std::max(code_height,badge_height):code_height+badge_height);
+            if(active)box.active={row_left,top,row_left+row_width,top+row_height};
+            place(id,row_left+inset,top+sp(5),code_width,code_height);
+            if(active)place(card_active_label_id,inline_badge?row_left+row_width-inset-badge_width:row_left+inset,
+                top+sp(5)+(inline_badge?0:code_height),badge_width,badge_height);
+            top+=row_height+sp(4);
+        }
+        top+=stripe_pad;box.listing.bottom=top;top+=sp(12);
+        const bool columns=!step.variables.empty()&&w>=sp(430);
+        const int column=columns?std::min(sp(152),w/3):w;
+        const int text_inset=std::min(sp(10),column/10);
+        int stats_bottom=top;box.variables.clear();
+        for(std::size_t i=0;i<step.variables.size();++i){
+            const int id=card_variable_id(i),text_width=std::max(1,column-2*text_inset);
+            const int text_h=text_height(id,text_width),h=std::max(sp(108),text_h+2*text_inset);
+            box.variables.push_back({left,stats_bottom,left+column,stats_bottom+h});
+            place(id,left+text_inset,stats_bottom+(h-text_h)/2,text_width,text_h);
+            stats_bottom+=h+sp(5);
+        }
+        const int exp_width=columns?w-column-sp(16):w;
+        const int exp_height=text_height(explanation_id,exp_width);
+        int test_height=0;
+        if(step.condition){
+            const auto mono=step_card::condition_font(font);
+            test_height=measure(visible_text.at(condition_id),exp_width,mono)+sp(4);
+            if(mono)DeleteObject(mono);
+        }
+        const int group_height=test_height+exp_height;
+        const int exp_top=columns?top+std::max(0,(stats_bottom-sp(5)-top-group_height)/2):stats_bottom;
+        const int exp_left=columns?left+column+sp(16):left;
+        if(step.condition)place(condition_id,exp_left,exp_top,exp_width,test_height-sp(4));
+        else ShowWindow(item(condition_id),SW_HIDE);
+        place(explanation_id,exp_left,exp_top+test_height,exp_width,exp_height);
+        top=std::max(stats_bottom,exp_top+group_height)+sp(12);
+        box.console={left,top,left+w,0};
+        const int inset_console=std::min(sp(12),w/8);
+        const int out_width=std::max(1,w-2*inset_console);
+        const int h_label=text_height(output_label_id,out_width),h_output=text_height(output_id,out_width);
+        top+=inset_console;place(output_label_id,left+inset_console,top,out_width,h_label);top+=h_label+sp(4);
+        place(output_id,left+inset_console,top,out_width,h_output);
+        box.cursor={left+inset_console,top+sp(3),left+inset_console+std::max(2,sp(2)),top+sp(20)};
+        if(step.output.empty())ShowWindow(item(output_id),SW_HIDE);
+        top+=h_output+inset_console;box.console.bottom=top;top+=sp(14);
+        const int button_h=sp(40),gap=sp(8);
+        const int back_width=sp(125),prev_width=sp(120),next_width=sp(127);
+        if(w>=back_width+prev_width+next_width+2*gap){
+            place(reset_id,left,top,back_width,button_h);
+            place(previous_id,left+w-next_width-gap-prev_width,top,prev_width,button_h);
+            place(next_id,left+w-next_width,top,next_width,button_h);top+=button_h;
+        }else{
+            for(const int id:{reset_id,previous_id,next_id}){
+                place(id,left,top,w,button_h);top+=button_h+gap;
+            }
+        }
+        top+=pad;box.outer.bottom=top;
+        InvalidateRect(host,nullptr,FALSE);
+        return top;
+    }
+    int arrange_execution_table(int left,int top,int available,bool move) {
+        const bool stacked=available<sp(124)*static_cast<int>(table_headers.size());
+        const bool refresh=table_stacked!=stacked;
+        const int columns=stacked?1:static_cast<int>(table_headers.size());
+        const int gap=px(2);
+        const int cell_width=std::max(1,(available-gap*(columns-1))/columns);
+        for(std::size_t row=0;row<execution_table.size();++row){
+            int row_height=0;
+            for(std::size_t col=0;col<table_headers.size();++col){
+                const auto id=table_cell_id(row,col);
+                const auto cell=item(id);
+                if(stacked&&row==0){if(move)ShowWindow(cell,SW_HIDE);continue;}
+                if(refresh){
+                    const auto& value=execution_table[row][col];
+                    const auto caption=(row>0&&stacked?std::string(table_header(col))+" · ":"")+value;
+                    set_label(id,caption,RichTextRole::body,nullptr,true);
+                    const auto name=row==0?value:std::string(table_header(col))+" · "+value;
+                    accessible(cell,name);
+                }
+                const auto x=left+(stacked?0:static_cast<int>(col)*(cell_width+gap));
+                const auto w=stacked||col+1<table_headers.size()?cell_width:left+available-x;
+                int h=measure(visible_text.at(id),w);
+                if(move){
+                    ShowWindow(cell,SW_SHOWNOACTIVATE);
+                    MoveWindow(cell,x,top,w,h,FALSE);
+                    requested_heights.erase(id);SendMessageW(cell,EM_REQUESTRESIZE,0,0);
+                    if(const auto native=requested_heights.find(id);native!=requested_heights.end())
+                        h=std::max(h,native->second);
+                    MoveWindow(cell,x,top,w,h,TRUE);
+                }
+                if(stacked)top+=h+gap;else row_height=std::max(row_height,h);
+            }
+            if(stacked){
+                if(row)top+=px(8);
+            }else{
+                if(move)for(std::size_t col=0;col<table_headers.size();++col){
+                    const auto x=left+static_cast<int>(col)*(cell_width+gap);
+                    MoveWindow(item(table_cell_id(row,col)),x,top,
+                        col+1<table_headers.size()?cell_width:left+available-x,row_height,TRUE);
+                }
+                top+=row_height+gap;
+            }
+        }
+        table_stacked=stacked;return top;
+    }
     int arrange(int requested,bool move) {
         if(arranging||!host)return height;arranging=true;
         struct Guard{bool& value;~Guard(){value=false;}} guard{arranging};
@@ -1790,7 +2169,10 @@ struct SimulationView::Impl {
         pressed_target.reset();
         pressed_frequency_group.reset();
         layout_valid=false;
-        width=std::max(1,requested);const auto margin=std::min(px(16),std::max(0,(width-1)/4));
+        width=std::max(1,requested);
+        int margin=std::min(px(16),std::max(0,(width-1)/4));
+        if(execution_visual)margin=std::max(margin,(width-px(940))/2);
+        if(spec.view==SimulationViewMode::stepCard)margin=std::max(margin,(width-std::min(width,sp(880)))/2);
         const auto available=std::max(1,width-2*margin);int top=px(16);
         const auto place=[&](int id,int x,int y,int w,int h,bool shown){const auto child=item(id);if(!child)return;
             if(move){ShowWindow(child,shown?SW_SHOWNOACTIVATE:SW_HIDE);if(shown)MoveWindow(child,x,y,std::max(1,w),std::max(1,h),TRUE);}};
@@ -1815,7 +2197,43 @@ struct SimulationView::Impl {
             if(scrolling&&move){const auto child=item(id);const auto style=GetWindowLongPtrW(child,GWL_STYLE);
                 SetWindowLongPtrW(child,GWL_STYLE,shown&&full_height>h?style|WS_TABSTOP:style&~WS_TABSTOP);}
             place(id,margin,top,available,h,shown);if(shown)top+=h+px(8);};
+        const auto buttons=[&](std::initializer_list<int> ids,bool shown){
+            if(!shown){for(const auto id:ids)place(id,0,0,1,1,false);return;}
+            const int gap=px(8),n=static_cast<int>(ids.size());
+            int minimum=sp(136);for(const auto id:ids){const auto caption=window_text(item(id));minimum=std::max(minimum,measure(caption,sp(240))+sp(75));}
+            const bool horizontal=available>=minimum*n+gap*(n-1);const auto bw=horizontal?(available-gap*(n-1))/n:available;
+            const auto h=std::max(sp(44),sp(30)+px(12));int column=0;
+            for(const auto id:ids){place(id,margin+(horizontal?column*(bw+gap):0),top,bw,h,true);if(!horizontal)top+=h+gap;++column;}
+            if(horizontal)top+=h+gap;top+=px(8);
+        };
+        if(spec.view==SimulationViewMode::stepCard){
+            text_row(description_id);
+            top=arrange_step_card(width,top);
+            text_row(error_id,!error.empty());height=top+px(8);layout_valid=move;return height;
+        }
         text_row(title_id);text_row(description_id);
+        if(execution_visual){
+            const auto child=execution_visual->window();
+            const int h=execution_visual->height_for_width(available);
+            if(move)MoveWindow(child,margin,top,available,h,TRUE);
+            height=top+h+px(8);layout_valid=move;return height;
+        }
+        if(spec.execution){
+            if(spec.view==SimulationViewMode::table)top=arrange_execution_table(margin,top,available,move);
+            else {
+                text_row(step_id);
+                if(item(source_id))text_row(source_id);
+                text_row(explanation_id);
+                if(item(variables_id))text_row(variables_id);
+                if(item(condition_id)){
+                    text_row(condition_id);text_row(output_label_id);text_row(output_id,true,sp(34));
+                }
+                text_row(transition_id);
+                buttons({previous_id,next_id,reset_id},count()>1);
+            }
+            text_row(error_id,!error.empty());
+            height=top+px(8);layout_valid=move;return height;
+        }
         text_row(scenario_label_id,!spec.scenarios.empty());
         place(scenario_id,margin,top,available,sp(240),!spec.scenarios.empty());if(!spec.scenarios.empty())top+=sp(38)+px(12);
         const bool groups=spec.view==SimulationViewMode::groups;
@@ -1901,15 +2319,6 @@ struct SimulationView::Impl {
         const bool output=spec.view==SimulationViewMode::walkthrough||spec.view==SimulationViewMode::candidates||spec.view==SimulationViewMode::summary;
         text_row(output_label_id,output);text_row(output_id,output,sp(34));
         text_row(result_comparison_id);
-        const auto buttons=[&](std::initializer_list<int> ids,bool shown){
-            if(!shown){for(const auto id:ids)place(id,0,0,1,1,false);return;}
-            const int gap=px(8),n=static_cast<int>(ids.size());
-            int minimum=sp(136);for(const auto id:ids){const auto caption=window_text(item(id));minimum=std::max(minimum,measure(caption,sp(240))+sp(75));}
-            const bool horizontal=available>=minimum*n+gap*(n-1);const auto bw=horizontal?(available-gap*(n-1))/n:available;
-            const auto h=std::max(sp(44),sp(30)+px(12));int column=0;
-            for(const auto id:ids){place(id,margin+(horizontal?column*(bw+gap):0),top,bw,h,true);if(!horizontal)top+=h+gap;++column;}
-            if(horizontal)top+=h+gap;top+=px(8);
-        };
         buttons({previous_id,next_id,reset_id},stepping());
         buttons({previous_decision_id,next_decision_id},
             spec.view==SimulationViewMode::walkthrough&&!trace.candidate_frames.empty());
@@ -2103,13 +2512,70 @@ struct SimulationView::Impl {
         }
     }
     void paint(HDC dc)const {
-        RECT area{};GetClientRect(host,&area);FillRect(dc,&area,reader_theme::brush(reader_theme::Surface::card));
+        RECT area{};GetClientRect(host,&area);
+        if(spec.view!=SimulationViewMode::stepCard){
+            FillRect(dc,&area,reader_theme::brush(reader_theme::Surface::card));return;
+        }
+        FillRect(dc,&area,reader_theme::brush(reader_theme::Surface::canvas));
+        const auto c=step_card::colors(host);const auto& box=step_card_layout;
+        step_card::rounded(dc,box.outer,sp(16),c.card,c.border);
+        step_card::rounded(dc,box.progress,sp(3),c.track,c.high_contrast?c.border:c.track);
+        auto done=box.progress;
+        done.right=done.left+MulDiv(done.right-done.left,static_cast<int>(position+1),static_cast<int>(count()));
+        step_card::rounded(dc,done,sp(3),c.blue,c.blue);
+        step_card::rounded(dc,box.listing,sp(10),c.code,c.high_contrast?c.border:c.code);
+        step_card::rounded(dc,box.active,sp(7),c.active,c.active);
+        for(const auto& rect:box.variables)step_card::rounded(dc,rect,sp(9),c.card,c.border);
+        step_card::rounded(dc,box.console,sp(9),c.terminal,c.high_contrast?c.border:c.terminal);
+        if(spec.execution->steps[position].output.empty()){
+            SetDCBrushColor(dc,c.green);
+            FillRect(dc,&box.cursor,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+        }
     }
     std::vector<SimulationReadingRegion> regions()const {
         std::vector<SimulationReadingRegion> result;
         const auto add=[&](int id,std::string key){const auto text=visible_text.find(id);if(text!=visible_text.end()&&!text->second.empty()&&
-            (GetWindowLongPtrW(item(id),GWL_STYLE)&WS_VISIBLE))result.push_back({std::move(key),text->second,item(id),id==variables_id});};
-        add(title_id,"title");add(description_id,"description");
+            (GetWindowLongPtrW(item(id),GWL_STYLE)&WS_VISIBLE))result.push_back({std::move(key),text->second,item(id),id==variables_id&&!spec.execution});};
+        if(spec.view==SimulationViewMode::stepCard){
+            add(description_id,"description");add(title_id,"title");
+        }else{add(title_id,"title");add(description_id,"description");}
+        if(spec.execution){
+            if(execution_visual){
+                const auto detail=execution_visual->reading_regions();
+                result.insert(result.end(),detail.begin(),detail.end());return result;
+            }
+            if(spec.view==SimulationViewMode::stepCard){
+                const auto& execution=*spec.execution;
+                const auto& step=execution.steps[position];
+                const auto prefix="execution/"+std::to_string(position)+"/";
+                add(step_id,prefix+"step");
+                const auto& fragment=step_fragment(step);
+                const auto at=static_cast<int>(&fragment-execution.fragments.data());
+                result.push_back({prefix+"fragment","Activo · "+fragment.label+" · "+fragment.text,
+                    item(card_fragment_first_id+at),true});
+                for(std::size_t i=0;i<step.variables.size();++i)add(card_variable_id(i),prefix+"variable/"+step.variables[i].name);
+                if(step.condition)result.push_back({prefix+"condition",visible_text.at(condition_id),item(condition_id),true});
+                add(explanation_id,prefix+"explanation");
+                add(output_label_id,prefix+"output-label");add(output_id,prefix+"output");add(error_id,prefix+"error");
+                return result;
+            }
+            if(spec.view==SimulationViewMode::table){
+                for(std::size_t row=1;row<execution_table.size();++row){
+                    for(std::size_t col=0;col<table_headers.size();++col){
+                        const auto field=item(table_cell_id(row,col));
+                        result.push_back({"table/"+std::to_string(row)+"/"+std::to_string(col),
+                            std::string(table_header(col))+" · "+execution_table[row][col],field,true});
+                    }
+                }
+                return result;
+            }
+            const auto prefix="execution/"+std::to_string(position)+"/";
+            add(step_id,prefix+"step");add(explanation_id,prefix+"explanation");
+            add(variables_id,prefix+"variables");add(condition_id,prefix+"condition");
+            add(output_label_id,prefix+"output-label");add(output_id,prefix+"output");
+            add(transition_id,prefix+"next");add(error_id,prefix+"error");
+            return result;
+        }
         const auto prefix="state/"+std::to_string(scenario)+"/"+input_key+"/"+std::to_string(position)+"/";
         add(array_label_id,prefix+"array-label");
         add(original_order_id,"state/"+std::to_string(scenario)+"/"+input_key+"/original-order");
@@ -2487,7 +2953,25 @@ struct SimulationView::Impl {
             if(message==WM_NOTIFY&&lp){const auto* notification=reinterpret_cast<NMHDR*>(lp);
                 if(notification->code==EN_REQUESTRESIZE){const auto* request=reinterpret_cast<REQRESIZE*>(lp);
                     self->requested_heights[GetDlgCtrlID(notification->hwndFrom)]=static_cast<int>(request->rc.bottom-request->rc.top);return 0;}}
-            if(message==WM_DRAWITEM&&lp&&reader_theme::draw_button(*reinterpret_cast<DRAWITEMSTRUCT*>(lp)))return TRUE;
+            if(message==WM_DRAWITEM&&lp){
+                const auto& item_draw=*reinterpret_cast<DRAWITEMSTRUCT*>(lp);
+                if(self->spec.view==SimulationViewMode::stepCard&&item_draw.CtlType==ODT_STATIC&&item_draw.CtlID==condition_id){
+                    const auto c=step_card::colors(item);const auto held=SaveDC(item_draw.hDC);
+                    const auto mono=step_card::condition_font(self->font);
+                    SelectObject(item_draw.hDC,mono?mono:self->font);
+                    SetDCBrushColor(item_draw.hDC,c.card);
+                    FillRect(item_draw.hDC,&item_draw.rcItem,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+                    SetTextColor(item_draw.hDC,c.yellow);SetBkMode(item_draw.hDC,TRANSPARENT);
+                    auto box=item_draw.rcItem;
+                    const auto content=wrapped_text(item_draw.hDC,window_text(item_draw.hwndItem),std::max(1L,box.right-box.left));
+                    DrawTextW(item_draw.hDC,content.c_str(),static_cast<int>(content.size()),&box,DT_WORDBREAK|DT_NOPREFIX|DT_EDITCONTROL);
+                    RestoreDC(item_draw.hDC,held);if(mono)DeleteObject(mono);return TRUE;
+                }
+                if(self->spec.view==SimulationViewMode::stepCard&&item_draw.CtlType==ODT_BUTTON){
+                    step_card::pressable(item_draw,self->font,previous_id,next_id);return TRUE;
+                }
+                if(reader_theme::draw_button(item_draw))return TRUE;
+            }
             if(message==WM_SIZE&&!self->initializing&&!self->arranging){RECT area{};GetClientRect(item,&area);
                 const auto requested=std::max(1,static_cast<int>(area.right-area.left));
                 if(!self->layout_valid||requested!=self->width){int required=0;
@@ -2500,6 +2984,10 @@ struct SimulationView::Impl {
             if(message==WM_DPICHANGED_AFTERPARENT&&!self->initializing){
                 {SimulationReadingRestorer reading{*self};self->fonts();self->update();}
                 self->publish();return 0;}
+            if((message==WM_SYSCOLORCHANGE||message==WM_SETTINGCHANGE||message==WM_THEMECHANGED)&&
+                self->spec.view==SimulationViewMode::stepCard&&!self->initializing&&!self->arranging){
+                self->update();return 0;
+            }
             if(message==WM_PAINT){PAINTSTRUCT paint{};const auto dc=BeginPaint(item,&paint);self->paint(dc);EndPaint(item,&paint);return 0;}
             if(message==WM_PRINTCLIENT){self->paint(reinterpret_cast<HDC>(wp));return 0;}
             if(message==WM_ERASEBKGND)return 1;

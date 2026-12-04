@@ -1923,11 +1923,84 @@ SimulationSpec read_simulation(const JsonObject& block) {
             "A simulation block id must be nonblank bounded text");
     }
     const auto value=block.GetNamedObject(L"simulation");
-    allowed_keys(value,{"version","model","view","valueType","values","sort",
-        "editable","labels","explanations","outputTemplate","scenarios"});
     require(integer(value.GetNamedValue(L"version"),1)==1,
         "Unsupported simulation version");
     spec.model=strict_text(value,"model");
+    if(spec.model=="executionTraceV1") {
+        allowed_keys(value,{"version","model","view","code","fragments","steps","counter"});
+        const std::map<std::string,SimulationViewMode> views{
+            {"walkthrough",SimulationViewMode::walkthrough},{"table",SimulationViewMode::table},
+            {"fragment",SimulationViewMode::fragment},{"variables",SimulationViewMode::variables},
+            {"annotatedHeader",SimulationViewMode::annotatedHeader},{"stepCard",SimulationViewMode::stepCard},
+            {"iterationTable",SimulationViewMode::iterationTable},{"outputTiles",SimulationViewMode::outputTiles}};
+        const auto view=strict_text(value,"view");
+        require(views.contains(view),"Unknown execution trace view");
+        spec.view=views.at(view);
+        auto& execution=spec.execution.emplace();
+        if(value.HasKey(L"counter")) {
+            execution.counter=strict_text(value,"counter");
+            require(!execution.counter.empty(),"An authored counter name cannot be empty");
+        }
+        const bool has_source=value.HasKey(L"code");
+        require(has_source==value.HasKey(L"fragments"),"Execution code and fragments must be authored together");
+        if(has_source) {
+            execution.code=strict_text(value,"code");
+            const auto fragments=array(value,"fragments");
+            require(!execution.code.empty()&&fragments.Size()>0&&fragments.Size()<=128,
+                "A source-based execution trace needs code and 1 to 128 fragments");
+            for(const auto& entry:fragments) {
+                const auto item=entry.GetObject();
+                allowed_keys(item,{"id","text","label","line","occurrence","role","description"});
+                SimulationFragment fragment{strict_text(item,"id"),strict_text(item,"text"),strict_text(item,"label"),
+                    integer(item.GetNamedValue(L"line"),16384)};
+                if(item.HasKey(L"occurrence"))fragment.occurrence=integer(item.GetNamedValue(L"occurrence"),16384);
+                if(item.HasKey(L"role")){
+                    fragment.role=strict_text(item,"role");
+                    require(!fragment.role.empty(),"An authored execution role cannot be empty");
+                }
+                if(item.HasKey(L"description")){
+                    fragment.description=strict_text(item,"description");
+                    require(!fragment.description.empty(),"An authored fragment description cannot be empty");
+                }
+                execution.fragments.push_back(std::move(fragment));
+            }
+        }
+        if(spec.view==SimulationViewMode::annotatedHeader) {
+            require(!value.HasKey(L"steps"),"An annotated header declares fragments without execution steps");
+            validate_simulation_spec(spec);
+            return spec;
+        }
+        const auto steps=array(value,"steps");
+        require(steps.Size()<=256,"An execution trace accepts at most 256 steps");
+        for(const auto& entry:steps) {
+            const auto item=entry.GetObject();
+            allowed_keys(item,{"fragment","explanation","output","variables","condition"});
+            auto& step=execution.steps.emplace_back();
+            require(has_source==item.HasKey(L"fragment"),"A source-based step must name one fragment");
+            if(has_source)step.fragment=strict_text(item,"fragment");
+            step.explanation=strict_text(item,"explanation");
+            step.output=strict_text(item,"output");
+            if(item.HasKey(L"condition")) {
+                const auto condition=item.GetNamedObject(L"condition");
+                allowed_keys(condition,{"expression","result"},true);
+                step.condition=SimulationCondition{strict_text(condition,"expression"),condition.GetNamedBoolean(L"result")};
+            }
+            const auto variables=array(item,"variables");
+            require(variables.Size()<=32,"An execution step accepts at most 32 variables");
+            for(const auto& variable: variables) {
+                const auto values=variable.GetObject();
+                allowed_keys(values,{"name","before","after"});
+                auto& change=step.variables.emplace_back();
+                change.name=strict_text(values,"name");
+                if(values.HasKey(L"before"))change.before=strict_text(values,"before");
+                if(values.HasKey(L"after"))change.after=strict_text(values,"after");
+            }
+        }
+        validate_simulation_spec(spec);
+        return spec;
+    }
+    allowed_keys(value,{"version","model","view","valueType","values","sort",
+        "editable","labels","explanations","outputTemplate","scenarios"});
     const std::map<std::string,SimulationViewMode> modes{
         {"array",SimulationViewMode::array},{"groups",SimulationViewMode::groups},
         {"walkthrough",SimulationViewMode::walkthrough},
@@ -4624,9 +4697,8 @@ ConceptDiagramSpec read_concept_diagram(const JsonObject& block,std::string_view
     allowed_keys(block,{"type","id","schemaVersion","title","nodes","links"});
     const OriginalJson original(raw);
     (void)original.ordered_frame(original.root()); // reject duplicate authored members before accepting the WinRT projection
-    require(integer(block.GetNamedValue(L"schemaVersion"),1)==1&&
-        original.text(original.member(original.root(),"schemaVersion"))=="1",
-        "Concept diagram requires integer schemaVersion 1");
+    const auto version=original.text(original.member(original.root(),"schemaVersion"));
+    require(version=="1"||version=="2"||version=="3","Concept diagram requires integer schemaVersion 1, 2 or 3");
     const auto identifier=[](std::string_view value){
         return !value.empty()&&value.size()<=64&&value.front()>='a'&&value.front()<='z'&&
             std::ranges::all_of(value,[](char c){return (c>='a'&&c<='z')||(c>='0'&&c<='9')||c=='_';});
@@ -4644,29 +4716,53 @@ ConceptDiagramSpec read_concept_diagram(const JsonObject& block,std::string_view
     };
     if(block.HasKey(L"id"))require(identifier(text(block,"id")),"Invalid concept diagram block ID");
     ConceptDiagramSpec result;
+    result.version=version.front()-'0';
     result.title=visible(block,"title",512);
     const auto nodes=array(block,"nodes"),links=array(block,"links");
-    require(nodes.Size()>=1&&nodes.Size()<=8&&links.Size()+1==nodes.Size(),
-        "Concept diagram requires one to eight ordered nodes and consecutive links");
+    require(nodes.Size()>=1&&nodes.Size()<=8&&
+        (result.version==1?links.Size()+1==nodes.Size():links.Size()<=24),
+        "Invalid number of concept diagram nodes or links");
     std::set<std::string> ids;
+    std::set<std::pair<unsigned,unsigned>> cells;
     for(const auto& entry:nodes){
         const auto node=entry.GetObject();
-        allowed_keys(node,{"id","kind","label","value","caption"});
+        if(result.version==3)allowed_keys(node,{"id","kind","label","value","caption","row","column"});
+        else allowed_keys(node,{"id","kind","label","value","caption"});
         ConceptDiagramNode parsed;
         parsed.id=text(node,"id");parsed.kind=text(node,"kind");
         require(identifier(parsed.id)&&ids.insert(parsed.id).second,"Invalid or duplicate concept diagram node ID");
-        require(parsed.kind=="generic"||parsed.kind=="memory"||parsed.kind=="console","Unknown concept diagram node kind");
+        if(result.version==3){
+            static const std::set<std::string> kinds{"initialization","condition","body","increment","exit","end"};
+            require(kinds.contains(parsed.kind),"Unknown flowchart node kind");
+            parsed.row=static_cast<unsigned>(integer(node.GetNamedValue(L"row"),7));
+            parsed.column=static_cast<unsigned>(integer(node.GetNamedValue(L"column"),1));
+            require(cells.emplace(parsed.row,parsed.column).second,"Overlapping flowchart nodes");
+        }else require(parsed.kind=="generic"||parsed.kind=="memory"||parsed.kind=="console"||
+            (result.version==2&&parsed.kind=="condition"),"Unknown concept diagram node kind");
         parsed.label=visible(node,"label",512);
-        parsed.value=visible(node,"value",2048,true);
+        if(result.version!=3||node.HasKey(L"value"))parsed.value=visible(node,"value",2048,true);
         if(node.HasKey(L"caption"))parsed.caption=visible(node,"caption",512);
         result.nodes.push_back(std::move(parsed));
     }
+    std::set<std::pair<std::string,std::string>> edges;
     for(unsigned index=0;index<links.Size();++index){
         const auto link=links.GetObjectAt(index);
-        allowed_keys(link,{"from","to","label"});
+        if(result.version==3)allowed_keys(link,{"from","to","label","when"});
+        else allowed_keys(link,{"from","to","label"});
         ConceptDiagramLink parsed{text(link,"from"),text(link,"to"),{}};
-        require(parsed.from==result.nodes[index].id&&parsed.to==result.nodes[index+1].id,
-            "Concept diagram links must connect consecutive nodes in declared direction");
+        if(result.version==1){
+            require(parsed.from==result.nodes[index].id&&parsed.to==result.nodes[index+1].id,
+                "Concept diagram links must connect consecutive nodes in declared direction");
+        }else{
+            require(ids.contains(parsed.from)&&ids.contains(parsed.to)&&edges.emplace(parsed.from,parsed.to).second,
+                "Unknown or duplicate directed concept diagram link");
+            if(result.version==2)require(link.HasKey(L"label"),"A flowchart link needs a spoken path label");
+        }
+        if(link.HasKey(L"when")){
+            const auto source=std::ranges::find(result.nodes,parsed.from,&ConceptDiagramNode::id);
+            require(source!=result.nodes.end()&&source->kind=="condition","Only a decision may declare a branch result");
+            parsed.when=link.GetNamedBoolean(L"when");
+        }
         if(link.HasKey(L"label"))parsed.label=visible(link,"label",512);
         result.links.push_back(std::move(parsed));
     }
@@ -4896,7 +4992,16 @@ struct SemanticPublicFields {
         const auto type=kind(source);
         if(type=="heading"||type=="paragraph"||type=="note")string_field(source,"text","");
         else if(type=="image")for(const auto name:{"alt","caption"})string_field(source,name,"");
-        else if(type=="simulation")for(const auto name:{"title","description"})string_field(source,name,"");
+        else if(type=="simulation"){
+            for(const auto name:{"title","description"})string_field(source,name,"");
+            const auto spec=object(source,"simulation");
+            const auto view=optional_text(spec,"view");
+            if(optional_text(spec,"model")=="executionTraceV1"&&(view=="walkthrough"||view=="fragment"||view=="variables"||view=="stepCard")){
+                const auto steps=values(spec,"steps");
+                for(unsigned i=0;i<steps.Size();++i)if(steps.GetAt(i).ValueType()==JsonValueType::Object)
+                    string_field(steps.GetObjectAt(i),"explanation","/simulation/steps/"+std::to_string(i));
+            }
+        }
         else if(type=="concept_diagram"){
             string_field(source,"title","");
             const auto nodes=values(source,"nodes"),links=values(source,"links");

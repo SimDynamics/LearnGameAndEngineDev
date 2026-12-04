@@ -1,0 +1,20 @@
+{
+  "type": "concept_diagram",
+  "schemaVersion": 2,
+  "id": "flujo_del_for",
+  "title": "¿Cuándo se incrementa el contador?",
+  "nodes": [
+    {"id": "inicio", "kind": "generic", "label": "Inicializar una vez", "value": "int i{0}"},
+    {"id": "prueba", "kind": "condition", "label": "Comprobar la condición", "value": "i < 4"},
+    {"id": "imprimir", "kind": "console", "label": "Imprimir el número y los dos puntos", "value": "std::cout << i << \":\";"},
+    {"id": "incrementar", "kind": "memory", "label": "Incrementar el contador", "value": "++i"},
+    {"id": "fin", "kind": "console", "label": "Continuar fuera del bucle", "value": "std::cout << \"Fin\";"}
+  ],
+  "links": [
+    {"from": "inicio", "to": "prueba", "label": "Con el contador a cero, ir a la condición."},
+    {"from": "prueba", "to": "imprimir", "label": "Verdadera. Ir a imprimir el número."},
+    {"from": "prueba", "to": "fin", "label": "Falsa. Salir del bucle e imprimir Fin."},
+    {"from": "imprimir", "to": "incrementar", "label": "Después de imprimir, ir al incremento."},
+    {"from": "incrementar", "to": "prueba", "label": "Regresar a la condición con el nuevo valor."}
+  ]
+}

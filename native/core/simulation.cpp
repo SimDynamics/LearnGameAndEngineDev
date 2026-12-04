@@ -125,15 +125,130 @@ bool scenario_id(std::string_view id) {
     });
 }
 
+struct LoopSummary {
+    std::vector<SimulationIterationRow> rows;
+    std::vector<SimulationOutputTile> tiles;
+};
+
+LoopSummary summarize_loop(const SimulationExecution& trace) {
+    LoopSummary result;
+    std::size_t iteration = 0;
+    bool in_body = false;
+    std::string_view previous;
+    for (const auto& step : trace.steps) {
+        const auto fragment = std::find_if(trace.fragments.begin(), trace.fragments.end(),
+            [&](const SimulationFragment& candidate) { return candidate.id == step.fragment; });
+        require(fragment != trace.fragments.end(), "El paso necesita un fragmento válido.");
+        const auto& role = fragment->role;
+        const auto value = std::find_if(step.variables.begin(), step.variables.end(),
+            [&](const SimulationVariableChange& variable) { return variable.name == trace.counter; });
+        if (role == "condition") {
+            require(step.condition.has_value(), "Cada comprobación necesita su expresión y su resultado.");
+            require(trace.counter.empty() || (value != step.variables.end() && value->after),
+                "Falta el valor del contador en la comprobación.");
+            result.rows.push_back({trace.counter.empty() ? "" : *value->after, *step.condition, {}, {}});
+            in_body = step.condition->result;
+            if (in_body) ++iteration;
+        } else if (role == "update") {
+            require(in_body, "El incremento debe pertenecer a una vuelta que entró en el cuerpo.");
+            if (!trace.counter.empty()) {
+                require(value != step.variables.end() && value->after, "Falta el nuevo valor del contador.");
+                result.rows.back().next = value->after;
+            }
+        } else if (role == "body") {
+            require(in_body, "Un paso del cuerpo necesita una condición verdadera.");
+        } else if (role == "exit") {
+            in_body = false;
+        }
+        const std::string_view output = step.output;
+        require(output.starts_with(previous), "La salida de un resumen debe ser acumulativa.");
+        const auto added = output.substr(previous.size());
+        if (!added.empty()) {
+            require(role == "body" || role == "exit",
+                "Cada escritura del resumen debe pertenecer al cuerpo o a la salida del bucle.");
+            if (in_body) result.rows.back().written += added;
+            const auto turn = in_body ? iteration : 0;
+            if (result.tiles.empty() || result.tiles.back().iteration != turn)
+                result.tiles.push_back({{}, turn});
+            result.tiles.back().text += added;
+        }
+        previous = output;
+    }
+    require(!result.rows.empty(), "El resumen necesita al menos una comprobación del bucle.");
+    return result;
+}
+
+void validate_execution(const SimulationSpec& spec) {
+    require(spec.execution.has_value(), "Faltan los datos del recorrido.");
+    const bool header = spec.view == SimulationViewMode::annotatedHeader;
+    const bool summary = spec.view == SimulationViewMode::iterationTable || spec.view == SimulationViewMode::outputTiles;
+    const bool role_view = header || summary || spec.view == SimulationViewMode::stepCard;
+    require(role_view || spec.view == SimulationViewMode::walkthrough || spec.view == SimulationViewMode::table ||
+        spec.view == SimulationViewMode::fragment || spec.view == SimulationViewMode::variables, "Vista de recorrido no admitida.");
+    const auto& trace = *spec.execution;
+    if (!trace.counter.empty()) public_text(trace.counter, 128, "counter");
+    require(spec.view != SimulationViewMode::iterationTable || !trace.counter.empty(),
+        "La tabla de vueltas necesita el nombre del contador.");
+    if (trace.code.empty()) {
+        require(trace.fragments.empty() && (spec.view == SimulationViewMode::table || spec.view == SimulationViewMode::variables),
+            "La vista necesita código y fragmentos.");
+    } else {
+        public_text(trace.code, 16384, "code");
+        require(!trace.fragments.empty() && trace.fragments.size() <= 128, "Se necesitan de 1 a 128 fragmentos.");
+    }
+    require(header ? trace.steps.empty() : !trace.steps.empty() && trace.steps.size() <= 256,
+        "Un encabezado anotado se declara sin pasos; un recorrido necesita de 1 a 256.");
+    std::set<std::string> ids;
+    std::size_t previous_end = 0;
+    for (const auto& fragment : trace.fragments) {
+        require(scenario_id(fragment.id) && ids.insert(fragment.id).second,
+            "Los fragmentos necesitan identificadores válidos y únicos.");
+        public_text(fragment.text, 1024, "fragments/text");
+        public_text(fragment.label, 160, "fragments/label");
+        const auto offset = execution_fragment_offset(trace, fragment);
+        require((!role_view && fragment.role.empty()) || fragment.role == "init" || fragment.role == "condition" ||
+            fragment.role == "body" || fragment.role == "update" || fragment.role == "exit", "Rol de fragmento desconocido.");
+        if (header || !fragment.description.empty()) public_text(fragment.description, 1024, "fragments/description");
+        if (header) {
+            require(trace.code.find_first_of("\r\n") == trace.code.npos && offset >= previous_end,
+                "Las partes de un encabezado deben estar en una línea, ordenadas y sin superponerse.");
+            previous_end = offset + fragment.text.size();
+        }
+    }
+    for (const auto& step : trace.steps) {
+        require(ids.empty() ? step.fragment.empty() : ids.contains(step.fragment),
+            "Un paso se refiere a un fragmento inexistente.");
+        public_text(step.explanation, 2000, "steps/explanation");
+        require(step.output.size() <= 8192 && valid_utf8(step.output), "Salida demasiado larga o inválida.");
+        if (step.condition) public_text(step.condition->expression, 256, "steps/condition/expression");
+        require(step.variables.size() <= 32, "Un paso admite hasta 32 variables.");
+        std::set<std::string> names;
+        for (const auto& var : step.variables) {
+            public_text(var.name, 128, "variables/name");
+            require(names.insert(var.name).second && (var.before || var.after),
+                "Una variable debe ser única en el paso y declarar un valor anterior o actual.");
+            for (const auto* value : {&var.before, &var.after})
+                if (*value) require((*value)->size() <= 256 && valid_utf8(**value),
+                    "Valor de variable demasiado largo o inválido.");
+        }
+    }
+    if (summary) (void)summarize_loop(trace);
+}
+
 void validate_contract(const SimulationSpec& spec) {
-    require(spec.version == 1 && spec.model == "arrayRunsV1", "Versión o modelo de simulación desconocido.");
+    require(spec.version == 1, "Versión de simulación desconocida.");
+    public_text(spec.title, 120, "title");
+    public_text(spec.description, 4000, "description");
+    if (spec.model == "executionTraceV1") {
+        validate_execution(spec);
+        return;
+    }
+    require(spec.model == "arrayRunsV1" && !spec.execution, "Modelo de simulación desconocido.");
     switch (spec.view) {
     case SimulationViewMode::array: case SimulationViewMode::groups: case SimulationViewMode::walkthrough:
     case SimulationViewMode::candidates: case SimulationViewMode::summary: break;
     default: throw std::invalid_argument("Vista de simulación desconocida.");
     }
-    public_text(spec.title, 120, "title");
-    public_text(spec.description, 4000, "description");
     for (const auto* label : {&spec.labels.array, &spec.labels.start, &spec.labels.end,
              &spec.labels.frequency, &spec.labels.maximum, &spec.labels.leaders, &spec.labels.output})
         public_text(*label, 80, "labels");
@@ -311,6 +426,7 @@ std::string expanded(std::string_view source, const SimulationTrace& trace, cons
 }
 
 SimulationTrace make_trace(const SimulationSpec& spec, const std::vector<SimulationValue>& values) {
+    require(!spec.execution, "El recorrido publicado no admite una entrada de array.");
     SimulationTrace trace;
     trace.original = values;
     trace.source_indices.resize(values.size());
@@ -387,6 +503,7 @@ SimulationTrace make_trace(const SimulationSpec& spec, const std::vector<Simulat
 
 SimulationTrace validated_trace(const SimulationSpec& spec) {
     validate_contract(spec);
+    if (spec.execution) return {};
     auto trace = make_trace(spec, spec.values);
     // Validate authored scenarios at load time too: the UI never first
     // discovers an overlarge expansion after the learner selects an option.
@@ -544,6 +661,36 @@ std::vector<SimulationValue> parse_values_checked(const SimulationSpec& spec,
 }
 
 } // namespace
+
+std::size_t execution_fragment_offset(const SimulationExecution& trace, const SimulationFragment& fragment) {
+    require(fragment.line >= 1 && fragment.line <= 16384 && fragment.occurrence >= 1 &&
+        fragment.occurrence <= 16384 && !fragment.text.empty() && fragment.text.find_first_of("\r\n") == fragment.text.npos,
+        "Se esperaba un fragmento de una línea con coordenadas positivas.");
+    const std::string_view code = trace.code;
+    std::size_t start = 0;
+    for (std::size_t line = 1; line < fragment.line; ++line) {
+        const auto newline = code.find_first_of("\r\n", start);
+        require(newline != code.npos, "El fragmento indica una línea inexistente.");
+        start = newline + 1;
+        if (code[newline] == '\r' && start < code.size() && code[start] == '\n') ++start;
+    }
+    const auto line = code.substr(start, code.find_first_of("\r\n", start) - start);
+    std::size_t cursor = 0, found = 0;
+    for (std::size_t occurrence = 0; occurrence < fragment.occurrence; ++occurrence) {
+        found = line.find(fragment.text, cursor);
+        require(found != line.npos, "El fragmento indicado no aparece en esa línea de código.");
+        cursor = found + fragment.text.size();
+    }
+    return start + found;
+}
+
+std::vector<SimulationIterationRow> simulation_iterations(const SimulationExecution& trace) {
+    return summarize_loop(trace).rows;
+}
+
+std::vector<SimulationOutputTile> simulation_output_tiles(const SimulationExecution& trace) {
+    return summarize_loop(trace).tiles;
+}
 
 void validate_simulation_spec(const SimulationSpec& spec) {
     (void)validated_trace(spec);

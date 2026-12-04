@@ -5,7 +5,39 @@ variables, agrupaciones, explicaciones y salida. Work puede declarar sus textos,
 valores, escenarios y vista en el JSON de una lección. No hace falta añadir una
 regla al motor por cada nombre de variable o conjunto de datos.
 
-La primera versión implementa el modelo `arrayRunsV1`: ordenar una copia de un
+## Elegir un recurso para una explicación
+
+| Qué necesita ver el estudiante | Recurso que puede colocar Work junto al párrafo |
+|---|---|
+| Qué instrucción sigue y por qué | [Diagrama del bucle con dos ramas y una flecha de regreso](examples/for_flow_diagram.json). Cada flecha tiene origen, destino y una etiqueta narrable. |
+| Qué parte de una expresión se explica | `executionTraceV1` con `view: "fragment"`. Marca la aparición exacta y muestra su función. Un solo paso basta para una anotación fija. |
+| Dónde vive una variable y dónde queda visible | Un bloque `code` con `codeScopePresentations` versión 2. Los nodos `children` contienen el código y las notas del ámbito que explican. Véase el [formato de recuadros anidados](MATH_PUZZLE_CONTENT.md#recuadros-de-código-anidados-en-windows). |
+| Cómo cambia un dato | `view: "variables"` muestra el valor anterior y el actual de cada nombre. |
+| Qué pasó en cada vuelta o qué diferencia hay entre dos casos | `view: "table"` muestra las filas juntas. Se puede copiar esta [tabla independiente de dos casos](examples/for_case_table.json). |
+| En qué orden cambian código, condición, contador y consola | `view: "walkthrough"`. La [lección de referencia completa](examples/for_execution_trace_lesson.json) reúne la versión de cuatro vueltas y la de cero. |
+
+### Preparar un recorrido de ejecución
+
+Copia el bloque `simulation` de la página que más se parezca a tu ejemplo. Colócalo en `pages[].blocks` junto al párrafo correspondiente. Puedes combinarlo con otros bloques de lectura. Para agregarlo a una lección ya publicada, conserva las identidades existentes y declara la adición en su [mapa de estado](curriculum/STABLE_LESSON_STATE.md).
+
+1. Escribe el título y la descripción. En `simulation`, conserva `version: 1` y `model: "executionTraceV1"`. Elige la vista. En `code` va la fuente visible completa.
+2. En `fragments` asigna a cada selección un `id`, un `label` que explique su función, la `line` (empieza en 1) y el `text` literal de esa línea. Si se repite, usa `occurrence` (también desde 1). En el ejemplo, inicialización, condición e incremento comparten la línea 1 y tienen tres selecciones distintas.
+3. Ordena `steps` por **ejecución**. Cada paso apunta al `fragment` activo y contiene `explanation`, `variables` y `output`. Para una comprobación añade `condition` con los operandos concretos en `expression` y el booleano JSON en `result`. En una variable, `name`, `before` y `after` describen el cambio. Omite `before` al crearla y `after` al salir de su alcance. La explicación del incremento en el primer recorrido dice «i pasa de cero a uno».
+4. Guarda en `output` la **salida acumulada completa** de cada paso, incluidos sus espacios y saltos de línea. Escribe `""` para la consola vacía. Tras la primera impresión y en el incremento siguiente, ambos pasos llevan `"0:"`. Así, **Anterior** recupera la salida correspondiente al paso anterior y **Siguiente** recupera la del actual, incluso después de varias idas y vueltas. **Reiniciar** selecciona el primer paso.
+5. Para una tabla o una comparación de variables sin código, omite `code`, `fragments` y la referencia `fragment` de cada paso. Usa `explanation` para identificar los casos. La tabla presenta todos sus resultados al abrirla. Para un ejercicio de predicción, coloca la pregunta evaluable **en la página anterior** y el recorrido que revela la respuesta en la siguiente. El ejemplo resuelto se puede explorar y abandonar en cualquier paso.
+6. En las vistas por pasos (`walkthrough`, `fragment`, `variables` y `stepCard`), puedes marcar el texto de cada explicación con `textSemantics` en una lección con `stateLayout` versión 2. Usa el identificador estable del bloque y la ruta `/simulation/steps/N/explanation`, con `N` desde cero. El lector incorpora esa explicación y su marcado cuando el estudiante elige el paso.
+
+El recorrido reproduce los estados escritos por Work. Al cambiar un límite, revisa el código, la condición, las filas y la salida con el programa real. Para los dos ejemplos suministrados, ejecuta `python -B scripts/windows/test_for_execution_trace_msvc.py` desde la raíz del repositorio en una consola de desarrollador MSVC x64. La prueba compara la salida exacta y observa cada instrucción, el contador y la condición durante la ejecución. Para comprobar los botones en el lector Windows, ejecuta `scripts/windows/Test-Simulation.ps1` desde PowerShell.
+
+| Comprobación del ejemplo | Resultado esperado |
+|---|---|
+| Imprimir por primera vez, pulsar Anterior y volver a avanzar | `0:` → consola vacía → `0:` |
+| `i < 4`, empezando en cero | 5 comprobaciones, 4 impresiones del cuerpo, salida exacta `0:1:2:3:Fin` |
+| `i < 0`, empezando en cero | 1 comprobación falsa, 0 impresiones del cuerpo, salida exacta `Fin` |
+
+## Simular grupos de un arreglo
+
+El modelo `arrayRunsV1` permite ordenar una copia de un
 array, recorrer grupos consecutivos de valores iguales, contar sus frecuencias
 y conservar todos los valores que alcanzan la frecuencia máxima. Es un modelo
 determinista de ese algoritmo. No interpreta ni ejecuta el código C++ de un
@@ -1280,3 +1312,53 @@ La integración del lector completo, incluido `native.simulation_lesson`,
 se comprueba por separado mediante `Test-Simulation.ps1` o la batería
 ReaderBuild con su toolchain declarado. La ejecución de estos controles
 no supone una compilación integral de la aplicación ni una escucha humana.
+
+## Vistas del bucle en una misma página
+
+Work puede copiar una página completa o insertar cualquiera de sus bloques en la posición
+de `pages[].blocks` que corresponda. El ejemplo reúne el encabezado anotado, un diagrama
+de flujo, la tarjeta de pasos, la tabla de vueltas y el resultado final.
+[Lección de ejemplo](examples/for_visual_lesson.json)
+
+| `simulation.view` | Datos de autoría | Qué verá el estudiante |
+| --- | --- | --- |
+| `annotatedHeader` | `code` de una sola línea y `fragments` de izquierda a derecha; se omite `steps` | Los fragmentos señalados simultáneamente, cada uno con su etiqueta y explicación. |
+| `stepCard` | `code`, `fragments`, `steps` y, si se desea identificar el contador, `counter` | Instrucción activa, progreso del recorrido, variables, explicación y consola del paso elegido. |
+| `iterationTable` | Los mismos pasos, con el nombre de la variable en `counter` | Una fila por comprobación, incluso la última falsa. Muestra el valor comprobado, la expresión y su resultado, la escritura del cuerpo y el nuevo valor tras el incremento. |
+| `outputTiles` | Los mismos pasos con su salida acumulada | Una ficha por vuelta que haya escrito algo, otra por la escritura al salir y la consola completa. |
+
+En estos bloques `type` es `simulation`, `simulation.version` es `1` y
+`simulation.model` es `executionTraceV1`. El título y la descripción pertenecen al bloque.
+Cada fragmento lleva un `id` propio, `line` contando desde uno, el `text` exacto de la fuente,
+su `label` y un `role` de entre `init`, `condition`, `body`, `update` o `exit`.
+Si el texto aparece más de una vez en la misma línea, `occurrence` selecciona la aparición,
+también desde uno. En el encabezado, cada fragmento lleva además su `description`.
+
+En los otros tres visuales, cada paso identifica su fragmento por `fragment` y aporta
+la `explanation`, la lista `variables` y el texto completo de `output` en ese momento.
+Cada variable declara su `name` y su valor `before`, `after` o ambos. Al crearla
+se omite `before` y al abandonar su alcance se omite `after`. La cadena vacía
+`""` representa un valor presente. En un paso de comprobación se añade
+`condition`, por ejemplo `{"expression":"0 < 4","result":true}`.
+
+Para mostrar la misma ejecución en tres bloques, copia sus `code`, `fragments`, `counter`
+y `steps`. Cada bloque puede insertarse por separado. Las filas y las fichas se calculan
+a partir de los pasos. En cada comprobación y cada incremento se necesita el valor actual
+del contador declarado. Un paso del cuerpo o del incremento pertenece a una vuelta cuya
+condición se cumplió. Las escrituras de `body` o `exit` añaden texto a la salida anterior.
+
+En el ejemplo, la última fila corresponde a `4 < 4`. La escritura final de `Fin` ocurre
+fuera del bucle y aparece en su propia ficha. Para comprobar la variante sin vueltas,
+se puede aplicar el mismo formato al segundo recorrido de la lección de referencia,
+usando los mismos roles en sus fragmentos. [Recorrido con cuatro y con cero vueltas](examples/for_execution_trace_lesson.json)
+
+### Abrir el ejemplo en Windows
+
+Desde la raíz de la copia local, ejecuta estos comandos de PowerShell para abrir el ejemplo
+con los controles del lector de Windows. La vista previa usa un perfil temporal y carga el
+JSON de `docs/examples` cada vez que se abre.
+
+```powershell
+.\scripts\windows\Build-Native.ps1 -Profile Codex -SkipTests -Target lgaed_simulation_lesson_tests
+& .\out\build\windows-x64-debug\lgaed_simulation_lesson_tests.exe --preview-for
+```

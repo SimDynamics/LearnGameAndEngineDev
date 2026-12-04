@@ -208,6 +208,118 @@ def _trace_text_bytes(spec, values):
     return total
 
 
+def _validate_loop_summary(spec):
+    roles = {item["id"]: item["role"] for item in spec["fragments"]}
+    counter = spec.get("counter")
+    found_condition = False
+    in_body = False
+    previous = ""
+    for step in spec["steps"]:
+        role = roles[step["fragment"]]
+        if role == "condition":
+            _require("condition" in step, "Cada comprobación necesita su expresión y su resultado")
+            found_condition = True
+            in_body = step["condition"]["result"]
+        elif role in ("body", "update"):
+            _require(in_body, "El cuerpo y el incremento deben seguir una condición verdadera")
+        elif role == "exit":
+            in_body = False
+        if counter and role in ("condition", "update"):
+            _require(any(var["name"] == counter and "after" in var for var in step["variables"]),
+                     "Falta el valor actual del contador")
+        output = step["output"]
+        _require(output.startswith(previous), "La salida del resumen debe ser acumulativa")
+        _require(output == previous or role in ("body", "exit"),
+                 "Cada escritura debe pertenecer al cuerpo o a la salida del bucle")
+        previous = output
+    _require(found_condition, "El resumen necesita al menos una comprobación del bucle")
+
+
+def _execution(spec):
+    view = spec.get("view")
+    header = view == "annotatedHeader"
+    summary = view in ("iterationTable", "outputTiles")
+    role_view = header or summary or view == "stepCard"
+    required = {"version", "model", "view"}
+    if not header:
+        required.add("steps")
+    has_source = "code" in spec
+    if has_source:
+        required.update(("code", "fragments"))
+    _require(required <= set(spec) <= required | {"counter"}, "Campos incorrectos para la vista de executionTraceV1")
+    _require(role_view or view in ("walkthrough", "fragment", "variables", "table"),
+             "Vista de recorrido no admitida")
+    _require(view != "iterationTable" or "counter" in spec, "La tabla de vueltas requiere un contador")
+    if "counter" in spec:
+        _text(spec["counter"], "counter", 128)
+    fragments = spec.get("fragments", [])
+    if has_source:
+        _text(spec["code"], "code", 16384)
+        lines = spec["code"].replace("\r\n", "\n").replace("\r", "\n").split("\n")
+        _require(type(fragments) is list and 1 <= len(fragments) <= 128, "Se necesitan de 1 a 128 fragmentos")
+    else:
+        _require(spec["view"] in ("table", "variables"), "La vista necesita código y fragmentos")
+    ids = set()
+    previous_end = 0
+    for fragment in fragments:
+        _require(type(fragment) is dict and {"id", "text", "label", "line"} <= set(fragment)
+                 <= {"id", "text", "label", "line", "occurrence", "role", "description"}, "Fragmento incompleto o desconocido")
+        ident = fragment["id"]
+        _require(type(ident) is str and _SCENARIO_ID.fullmatch(ident) and ident not in ids,
+                 "Los fragmentos necesitan identificadores válidos y únicos")
+        ids.add(ident)
+        _text(fragment["label"], "fragments/label", 160)
+        _text(fragment["text"], "fragments/text", 1024, single_line=True)
+        line, occurrence = fragment["line"], fragment.get("occurrence", 1)
+        _require(_integer(line, 1, min(16384, len(lines))) and _integer(occurrence, 1, 16384)
+                 and lines[int(line) - 1].count(fragment["text"]) >= occurrence,
+                 "El fragmento indicado no aparece en esa línea de código")
+        if role_view or "role" in fragment:
+            _require(fragment.get("role") in ("init", "condition", "body", "update", "exit"), "Rol de fragmento desconocido")
+        if header or "description" in fragment:
+            _text(fragment.get("description"), "fragments/description", 1024)
+        if header:
+            _require(len(lines) == 1, "El encabezado debe ocupar una sola línea")
+            matches = re.finditer(re.escape(fragment["text"]), lines[0])
+            for _ in range(int(occurrence)):
+                match = next(matches)
+            _require(match.start() >= previous_end, "El encabezado necesita fragmentos ordenados sin superposición")
+            previous_end = match.end()
+    if header:
+        return
+    steps = spec["steps"]
+    _require(type(steps) is list and 1 <= len(steps) <= 256, "Se necesitan de 1 a 256 pasos")
+    for step in steps:
+        required_step = {"variables", "explanation", "output"}
+        if has_source:
+            required_step.add("fragment")
+        _require(type(step) is dict and required_step <= set(step) <= required_step | {"condition"},
+                 "Paso incompleto o desconocido")
+        if has_source:
+            _require(type(step["fragment"]) is str and step["fragment"] in ids, "El paso usa un fragmento inexistente")
+        _text(step["explanation"], "steps/explanation", 2000)
+        _text(step["output"], "steps/output", 8192, nonblank=False, allow_empty=True)
+        if "condition" in step:
+            condition = step["condition"]
+            _require(type(condition) is dict and set(condition) == {"expression", "result"}
+                     and type(condition["result"]) is bool, "Se esperaba una condición con un resultado booleano")
+            _text(condition["expression"], "steps/condition/expression", 256)
+        variables = step["variables"]
+        _require(type(variables) is list and len(variables) <= 32, "Un paso admite hasta 32 variables")
+        names = set()
+        for change in variables:
+            _require(type(change) is dict and "name" in change and set(change) <= {"name", "before", "after"}
+                     and ("before" in change or "after" in change), "Una variable necesita un valor anterior o actual")
+            _text(change["name"], "variables/name", 128)
+            _require(change["name"] not in names, "Nombre de variable repetido en el mismo paso")
+            names.add(change["name"])
+            for field in ("before", "after"):
+                if field in change:
+                    _text(change[field], f"variables/{field}", 256, nonblank=False, allow_empty=True)
+    if summary:
+        _validate_loop_summary(spec)
+
+
 def validate_contract(block):
     """Validate the complete v1 block without changing any authored value."""
     _require(type(block) is dict and block.get("type") == "simulation",
@@ -219,9 +331,12 @@ def validate_contract(block):
     _text(block["title"], "simulation.title", 120)
     _text(block["description"], "simulation.description", 4000)
     spec = block["simulation"]
-    _require(type(spec) is dict and SPEC_FIELDS - {"scenarios"} <= set(spec) <= SPEC_FIELDS,
+    _require(type(spec) is dict and _integer(spec.get("version"), 1, 1), "simulation.version debe ser 1")
+    if spec.get("model") == "executionTraceV1":
+        _execution(spec)
+        return spec
+    _require(SPEC_FIELDS - {"scenarios"} <= set(spec) <= SPEC_FIELDS,
              "simulation requiere su configuración completa sin campos desconocidos")
-    _require(_integer(spec["version"], 1, 1), "simulation.version debe ser 1")
     _require(spec["model"] == "arrayRunsV1", "Modelo de simulación no admitido")
     _require(type(spec["view"]) is str and spec["view"] in VIEWS,
              "Vista de simulación no admitida")
@@ -273,7 +388,11 @@ def validate_document(document):
         # simulation adapter or changing historical fingerprint normalization.
         _require(type(spec["version"]) is int,
                  "Una simulación con stateLayout requiere version como entero JSON sin punto ni exponente")
-        if spec["valueType"] == "integer":
+        if spec["model"] == "executionTraceV1":
+            for fragment in spec.get("fragments", []):
+                _require(all(type(fragment.get(field, 1)) is int for field in ("line", "occurrence")),
+                         "Una simulación con stateLayout requiere coordenadas enteras JSON")
+        elif spec["valueType"] == "integer":
             sources = [spec["values"]] + [item["values"] for item in spec.get("scenarios", [])]
             _require(all(type(value) is int for values in sources for value in values),
                      "Una simulación con stateLayout requiere valores enteros JSON sin punto ni exponente")

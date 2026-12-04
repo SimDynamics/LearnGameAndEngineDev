@@ -1,0 +1,375 @@
+{
+  "id": "qa_for__unit__recorrido",
+  "title": "Seguir el orden de ejecución de un for",
+  "pages": [
+    {
+      "title": "Cuatro vueltas",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Sigue una vuelta y observa cuándo cambia el contador respecto a la impresión."
+        },
+        {
+          "type": "simulation",
+          "id": "for_four",
+          "title": "El incremento del for",
+          "description": "Avanza una instrucción cada vez. Puedes volver al paso anterior para comparar el contador y la salida.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "walkthrough",
+            "code": "for (int i{0}; i < 4; ++i) {\n    std::cout << i << \":\";\n}\nstd::cout << \"Fin\";",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 1,
+                "text": "int i{0}",
+                "label": "Inicialización"
+              },
+              {
+                "id": "prueba",
+                "line": 1,
+                "text": "i < 4",
+                "label": "Condición"
+              },
+              {
+                "id": "cuerpo",
+                "line": 2,
+                "text": "std::cout << i << \":\";",
+                "label": "Salida del cuerpo"
+              },
+              {
+                "id": "incremento",
+                "line": 1,
+                "text": "++i",
+                "label": "Incremento"
+              },
+              {
+                "id": "fin",
+                "line": 4,
+                "text": "std::cout << \"Fin\";",
+                "label": "Salida después del bucle"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "inicio",
+                "variables": [{"name": "i", "after": "0"}],
+                "output": "",
+                "explanation": "Se crea i con el valor cero. La consola está vacía."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "condition": {
+                  "expression": "0 < 4",
+                  "result": true
+                },
+                "output": "",
+                "explanation": "Se compara cero con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "output": "0:",
+                "explanation": "Se imprimen cero y dos puntos. El contador todavía vale cero."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "0", "after": "1"}],
+                "output": "0:",
+                "explanation": "i pasa de cero a uno. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "1", "after": "1"}],
+                "condition": {
+                  "expression": "1 < 4",
+                  "result": true
+                },
+                "output": "0:",
+                "explanation": "Se compara uno con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "1", "after": "1"}],
+                "output": "0:1:",
+                "explanation": "Se imprimen uno y dos puntos. El contador todavía vale uno."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "1", "after": "2"}],
+                "output": "0:1:",
+                "explanation": "i pasa de uno a dos. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "2", "after": "2"}],
+                "condition": {
+                  "expression": "2 < 4",
+                  "result": true
+                },
+                "output": "0:1:",
+                "explanation": "Se compara dos con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "2", "after": "2"}],
+                "output": "0:1:2:",
+                "explanation": "Se imprimen dos y dos puntos. El contador todavía vale dos."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "2", "after": "3"}],
+                "output": "0:1:2:",
+                "explanation": "i pasa de dos a tres. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "3", "after": "3"}],
+                "condition": {
+                  "expression": "3 < 4",
+                  "result": true
+                },
+                "output": "0:1:2:",
+                "explanation": "Se compara tres con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "3", "after": "3"}],
+                "output": "0:1:2:3:",
+                "explanation": "Se imprimen tres y dos puntos. El contador todavía vale tres."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "3", "after": "4"}],
+                "output": "0:1:2:3:",
+                "explanation": "i pasa de tres a cuatro. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "4", "after": "4"}],
+                "condition": {
+                  "expression": "4 < 4",
+                  "result": false
+                },
+                "output": "0:1:2:3:",
+                "explanation": "Se compara cuatro con cuatro. La condición es falsa y el bucle termina."
+              },
+              {
+                "fragment": "fin",
+                "variables": [{"name": "i", "before": "4"}],
+                "output": "0:1:2:3:Fin",
+                "explanation": "La variable i ha quedado fuera de alcance. Se imprime Fin."
+              }
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Al terminar el cuerpo se ejecuta el incremento del encabezado. Después se vuelve a comprobar la condición."
+        }
+      ]
+    },
+    {
+      "title": "Cero vueltas",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Observa qué ocurre cuando la condición ya es falsa al comenzar."
+        },
+        {
+          "type": "simulation",
+          "id": "for_zero",
+          "title": "Un for que empieza con la condición falsa",
+          "description": "Avanza una instrucción cada vez. Puedes volver al paso anterior para comparar el contador y la salida.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "walkthrough",
+            "code": "for (int i{0}; i < 0; ++i) {\n    std::cout << i << \":\";\n}\nstd::cout << \"Fin\";",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 1,
+                "text": "int i{0}",
+                "label": "Inicialización"
+              },
+              {
+                "id": "prueba",
+                "line": 1,
+                "text": "i < 0",
+                "label": "Condición"
+              },
+              {
+                "id": "cuerpo",
+                "line": 2,
+                "text": "std::cout << i << \":\";",
+                "label": "Salida del cuerpo"
+              },
+              {
+                "id": "incremento",
+                "line": 1,
+                "text": "++i",
+                "label": "Incremento"
+              },
+              {
+                "id": "fin",
+                "line": 4,
+                "text": "std::cout << \"Fin\";",
+                "label": "Salida después del bucle"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "inicio",
+                "variables": [{"name": "i", "after": "0"}],
+                "output": "",
+                "explanation": "Se crea i con el valor cero. La consola está vacía."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "condition": {
+                  "expression": "0 < 0",
+                  "result": false
+                },
+                "output": "",
+                "explanation": "Se compara cero con cero. La condición es falsa y el bucle termina."
+              },
+              {
+                "fragment": "fin",
+                "variables": [{"name": "i", "before": "0"}],
+                "output": "Fin",
+                "explanation": "La variable i ha quedado fuera de alcance. Se imprime Fin."
+              }
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "La comprobación inicial decide si se entra al cuerpo. La instrucción posterior al bucle se ejecuta también cuando hubo cero vueltas."
+        }
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "938c5ba54cbccc7ff65606f02358b0fca0fc5120a77eeb102412e1a07b052902"
+          },
+          {
+            "id": "block_0000_0002",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "86e17570ac224c607bfd11a4a6da223dee5abec0103066aa48e7078379a69293"
+          },
+          {
+            "id": "block_0001_0002",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001",
+          "block_0000_0002"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001",
+          "block_0001_0002"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "c8501c8197d53eab3e0fae027ea63fc2999ba7c1190a7e9ceaeb2235cdfc01e7",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "938c5ba54cbccc7ff65606f02358b0fca0fc5120a77eeb102412e1a07b052902"
+              },
+              {
+                "id": "block_0000_0002",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "86e17570ac224c607bfd11a4a6da223dee5abec0103066aa48e7078379a69293"
+              },
+              {
+                "id": "block_0001_0002",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  },
+  "textSemantics": {
+    "version": 1,
+    "fields": [
+      {
+        "block": "block_0000_0001",
+        "path": "/simulation/steps/3/explanation",
+        "sourceSha256": "0affbb199e2415c8bc6c0a6032f2ec25701c8949207be30e4140497ac6a2434c",
+        "spans": [
+          {
+            "start": 0,
+            "end": 1,
+            "text": "i",
+            "role": "cpp"
+          }
+        ]
+      }
+    ]
+  }
+}

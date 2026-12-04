@@ -17,6 +17,7 @@ add_library(lgaed_curricular_windows STATIC
     "${_lgaed_curricular_root}/native/presentation/windows/order_code_view.cpp"
     "${_lgaed_curricular_root}/native/presentation/windows/curricular_image_view.cpp"
     "${_lgaed_curricular_root}/native/presentation/windows/simulation_view.cpp"
+    "${_lgaed_curricular_root}/native/presentation/windows/execution_visual_view.cpp"
     "${_lgaed_curricular_root}/native/presentation/windows/math_puzzle_view.cpp"
     "${_lgaed_curricular_root}/native/presentation/windows/math_expression_editor.cpp"
     "${_lgaed_curricular_root}/native/presentation/windows/native_math_text.cpp"

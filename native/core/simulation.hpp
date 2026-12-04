@@ -12,7 +12,8 @@ namespace lgaed::curriculum {
 
 using SimulationValue = std::variant<std::int64_t, std::string>;
 
-enum class SimulationViewMode { array, groups, walkthrough, candidates, summary };
+enum class SimulationViewMode { array, groups, walkthrough, candidates, summary, table, fragment, variables,
+    annotatedHeader, stepCard, iterationTable, outputTiles };
 enum class SimulationInputFormat { lines, json };
 enum class SimulationPhase { initial, start, advance, new_maximum, tie, below_maximum, done, empty };
 
@@ -29,6 +30,45 @@ struct SimulationScenario {
     std::vector<SimulationValue> values;
     bool operator==(const SimulationScenario&) const = default;
 };
+struct SimulationFragment {
+    std::string id, text, label;
+    std::size_t line = 1, occurrence = 1;
+    std::string role, description;
+    bool operator==(const SimulationFragment&) const = default;
+};
+struct SimulationVariableChange {
+    std::string name;
+    std::optional<std::string> before, after;
+    bool operator==(const SimulationVariableChange&) const = default;
+};
+struct SimulationCondition {
+    std::string expression;
+    bool result = false;
+    bool operator==(const SimulationCondition&) const = default;
+};
+struct SimulationExecutionStep {
+    std::string fragment, explanation, output;
+    std::vector<SimulationVariableChange> variables;
+    std::optional<SimulationCondition> condition;
+    bool operator==(const SimulationExecutionStep&) const = default;
+};
+struct SimulationExecution {
+    std::string code;
+    std::vector<SimulationFragment> fragments;
+    std::vector<SimulationExecutionStep> steps;
+    std::string counter;
+    bool operator==(const SimulationExecution&) const = default;
+};
+struct SimulationIterationRow {
+    std::string value;
+    SimulationCondition condition;
+    std::string written;
+    std::optional<std::string> next;
+};
+struct SimulationOutputTile {
+    std::string text;
+    std::size_t iteration = 0;  // 1-based, or zero for output outside the loop.
+};
 struct SimulationSpec {
     std::string title, description;
     int version = 1;
@@ -40,6 +80,7 @@ struct SimulationSpec {
     SimulationExplanations explanations;
     std::string output_template;
     std::vector<SimulationScenario> scenarios;
+    std::optional<SimulationExecution> execution;
     bool operator==(const SimulationSpec&) const = default;
 };
 struct SimulationGroup {
@@ -98,6 +139,10 @@ private:
 // Text sorting compares UTF-8 bytes, without locale/case/accent folding.
 // All rejected contracts/inputs throw std::invalid_argument before publication.
 void validate_simulation_spec(const SimulationSpec& spec);
+// UTF-8 byte offset in the original source. Both authored coordinates are one-based.
+[[nodiscard]] std::size_t execution_fragment_offset(const SimulationExecution&, const SimulationFragment&);
+[[nodiscard]] std::vector<SimulationIterationRow> simulation_iterations(const SimulationExecution&);
+[[nodiscard]] std::vector<SimulationOutputTile> simulation_output_tiles(const SimulationExecution&);
 [[nodiscard]] SimulationTrace build_simulation_trace(const SimulationSpec& spec,
     std::optional<std::vector<SimulationValue>> inputs = std::nullopt);
 // Raw data for exact output and identity; display labels never replace values.

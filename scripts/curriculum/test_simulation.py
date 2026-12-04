@@ -16,6 +16,7 @@ import verificar_secuencia_pedagogica as sequence
 
 EXAMPLE = Path(__file__).resolve().parents[2] / "docs/examples/array_runs_simulation.json"
 EMPTY_TEXT_EXAMPLE = Path(__file__).resolve().parents[2] / "docs/examples/array_runs_empty_text_simulation.json"
+EXECUTION_EXAMPLE = EXAMPLE.with_name("for_execution_trace_lesson.json")
 
 
 def block():
@@ -67,6 +68,109 @@ def lesson(include_simulation=True):
 
 
 class SimulationContractTest(unittest.TestCase):
+    def test_for_example_matches_each_instruction_and_its_complete_state(self):
+        document = json.loads(EXECUTION_EXAMPLE.read_text(encoding="utf-8"))
+        simulation.validate_document(document)
+        state.validate(state.prepare_v2(document, "es", {"es": document}))
+        for page, limit in zip(document["pages"], (4, 0), strict=True):
+            resource, = [block for block in page["blocks"] if block["type"] == "simulation"]
+            spec = resource["simulation"]
+            fragments = {fragment["id"]: fragment["text"] for fragment in spec["fragments"]}
+            expected = [("int i{0}", None, "0", None, "")]
+            output = ""
+            for i in range(limit + 1):
+                value = str(i)
+                predicate = {"expression": f"{i} < {limit}", "result": i < limit}
+                expected.append((f"i < {limit}", value, value, predicate, output))
+                if i < limit:
+                    output += f"{i}:"
+                    expected.append(('std::cout << i << ":";', value, value, None, output))
+                    expected.append(("++i", value, str(i + 1), None, output))
+            expected.append(('std::cout << "Fin";', str(limit), None, None, output + "Fin"))
+            observed = []
+            for step in spec["steps"]:
+                variable, = step["variables"]
+                self.assertEqual(variable["name"], "i")
+                observed.append((fragments[step["fragment"]], variable.get("before"), variable.get("after"),
+                                 step.get("condition"), step["output"]))
+            self.assertEqual(expected, observed)
+
+    def test_execution_fragment_coordinates_values_and_declarative_views(self):
+        document = json.loads(EXECUTION_EXAMPLE.read_text(encoding="utf-8"))
+        resource = document["pages"][0]["blocks"][1]
+        for view in ("walkthrough", "fragment", "variables", "table"):
+            candidate = deepcopy(resource)
+            candidate["simulation"]["view"] = view
+            simulation.validate_contract(candidate)
+        mutations = (
+            lambda s: s["fragments"][0].update(line=0),
+            lambda s: s["fragments"][0].update(occurrence=2),
+            lambda s: s["fragments"][0].update(text="int i", line=4),
+            lambda s: s["fragments"][0].update(line=1.5),
+            lambda s: s["fragments"][0].update(id=s["fragments"][1]["id"]),
+            lambda s: s["steps"][0].update(fragment="inexistente"),
+            lambda s: s["steps"][1]["condition"].update(result=1),
+            lambda s: s["steps"][0].update(variables=[{"name": "i"}]),
+            lambda s: s["steps"][0].update(variables=[{"name": "i", "after":"0"}] * 2),
+            lambda s: s["steps"][0].update(output="x" * 8193),
+        )
+        for index, mutation in enumerate(mutations):
+            candidate = deepcopy(resource)
+            mutation(candidate["simulation"])
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                simulation.validate_contract(candidate)
+
+    def test_case_table_stands_on_its_own_without_a_source_or_anchors(self):
+        resource = json.loads(EXAMPLE.with_name("for_case_table.json").read_text(encoding="utf-8"))
+        spec = simulation.validate_contract(resource)
+        self.assertNotIn("code", spec)
+        self.assertEqual([(row["condition"]["result"], row["output"]) for row in spec["steps"]],
+                         [(True, "0:1:2:3:Fin"), (False, "Fin")])
+        for mutation in (lambda s: s.update(view="walkthrough"), lambda s: s.update(fragments=[]),
+                         lambda s: s["steps"][0].update(fragment="")):
+            candidate = deepcopy(resource)
+            mutation(candidate["simulation"])
+            with self.assertRaises(ValueError):
+                simulation.validate_contract(candidate)
+
+    def test_visual_loop_uses_one_trace_for_the_card_iterations_and_output(self):
+        document = json.loads(EXAMPLE.with_name("for_visual_lesson.json").read_text(encoding="utf-8"))
+        simulation.validate_document(document)
+        resources = [b for b in document["pages"][0]["blocks"] if b["type"] in ("simulation", "concept_diagram")]
+        self.assertEqual([b["simulation"]["view"] if b["type"] == "simulation" else b["type"] for b in resources],
+                         ["annotatedHeader", "concept_diagram", "stepCard", "iterationTable", "outputTiles"])
+        header = resources[0]["simulation"]
+        self.assertEqual([(f["text"], f["role"]) for f in header["fragments"]],
+                         [("int i{0}", "init"), ("i < 4", "condition"), ("++i", "update")])
+        self.assertNotIn("steps", header)
+        expected = json.loads(EXECUTION_EXAMPLE.read_bytes())["pages"][0]["blocks"][1]["simulation"]
+        for block in resources[2:]:
+            spec = block["simulation"]
+            self.assertEqual((spec["code"], spec["steps"]), (expected["code"], expected["steps"]))
+            self.assertEqual(spec["fragments"], resources[2]["simulation"]["fragments"])
+            self.assertEqual(spec["counter"], "i")
+
+    def test_reject_ambiguous_header_and_unusable_loop_summaries(self):
+        blocks = json.loads(EXAMPLE.with_name("for_visual_lesson.json").read_bytes())["pages"][0]["blocks"]
+        header, = [b for b in blocks if b.get("simulation", {}).get("view") == "annotatedHeader"]
+        table, = [b for b in blocks if b.get("simulation", {}).get("view") == "iterationTable"]
+        mutations = (
+            (header, lambda s: s["fragments"].reverse()),
+            (header, lambda s: s["fragments"][0].pop("description")),
+            (header, lambda s: s["fragments"][0].update(role="orange")),
+            (header, lambda s: s.update(steps=[])),
+            (table, lambda s: s.pop("counter")),
+            (table, lambda s: s.update(counter="otro")),
+            (table, lambda s: s["steps"][1].pop("condition")),
+            (table, lambda s: s["steps"][1]["condition"].update(result=False)),
+            (table, lambda s: s["steps"][-1].update(output="Fin")),
+        )
+        for index, (block, mutation) in enumerate(mutations):
+            candidate = deepcopy(block)
+            mutation(candidate["simulation"])
+            with self.subTest(index=index), self.assertRaises(ValueError):
+                simulation.validate_contract(candidate)
+
     def test_native_state_layout_fixture_tracks_the_exact_documented_example(self):
         """Pin the native synthetic lesson to its actual current source.
 
@@ -739,6 +843,25 @@ class SimulationIntegrationTest(unittest.TestCase):
                      "/simulation/labels/array", "/simulation/values/0"):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 text_semantics.make_field(document, identity, path, [])
+
+    def test_published_execution_step_annotations_belong_only_to_step_prose(self):
+        document = json.loads(EXECUTION_EXAMPLE.read_bytes())
+        field, = document["textSemantics"]["fields"]
+        block = document["pages"][0]["blocks"][1]
+        expected = "/simulation/steps/3/explanation"
+        self.assertEqual(field["path"], expected)
+        resolved = text_semantics.validate(document)[field["block"]][expected]
+        self.assertEqual(resolved["source"], block["simulation"]["steps"][3]["explanation"])
+        self.assertEqual(resolved["spans"][0]["role"], "cpp")
+        for mode in ("walkthrough", "fragment", "variables", "stepCard"):
+            block["simulation"]["view"] = mode
+            fields = text_semantics.public_text_fields(block)
+            self.assertEqual(len(fields), 2 + len(block["simulation"]["steps"]))
+            self.assertEqual(fields[expected], resolved["source"])
+            self.assertNotIn("/simulation/steps/3/output", fields)
+            self.assertNotIn("/simulation/steps/3/fragment", fields)
+        block["simulation"]["view"] = "table"
+        self.assertEqual(set(text_semantics.public_text_fields(block)), {"/title", "/description"})
 
     def test_reordering_preserves_every_original_storage_address(self):
         source = state.prepare(lesson())

@@ -9,6 +9,8 @@ function(lgaed_add_concept_diagram_tests)
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/stable_state_layout.py"
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/text_semantics.py"
             "${CMAKE_SOURCE_DIR}/docs/examples/concept_diagram_memory_console.json"
+            "${CMAKE_SOURCE_DIR}/docs/examples/for_flow_diagram.json"
+            "${CMAKE_SOURCE_DIR}/docs/examples/for_visual_lesson.json"
         VERBATIM)
     add_custom_target(lgaed_concept_diagram_fixture DEPENDS "${_diagram_fixture}")
     add_dependencies(lgaed_lesson_reader_tests lgaed_concept_diagram_fixture)

@@ -1,4 +1,5 @@
 #include "presentation/windows/lesson_view.hpp"
+#include "presentation/windows/simulation_test_capture.hpp"
 #include "presentation/windows/reader_theme.hpp"
 #include "presentation/windows/rich_text.hpp"
 #include "platform/windows/content_loader.hpp"
@@ -54,6 +55,285 @@ void rejected_text(std::string_view text) {
     check(full&&metadata,"Simulation contract differs between full and metadata loaders");
 }
 void rejected(const JsonObject& root) {rejected_text(winrt::to_string(root.Stringify()));}
+LRESULT CALLBACK preview_proc(HWND host,UINT message,WPARAM wp,LPARAM lp) {
+    const auto lesson=reinterpret_cast<HWND>(GetWindowLongPtrW(host,GWLP_USERDATA));
+    if(message==WM_SIZE&&lesson){MoveWindow(lesson,0,0,LOWORD(lp),HIWORD(lp),TRUE);return 0;}
+    if(message==WM_DESTROY){PostQuitMessage(0);return 0;}
+    return DefWindowProcW(host,message,wp,lp);
+}
+int preview_loop_lesson(){
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+    check(SUCCEEDED(OleInitialize(nullptr)),"Cannot initialize the example preview");
+    const auto edits=LoadLibraryW(L"Msftedit.dll");check(edits,"Missing native RichEdit");
+    INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};InitCommonControlsEx(&common);
+    reader_theme::prepare_fonts();
+    const auto environment=resolve_windows_environment({ProfileId::Codex,
+        L"for-preview-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false});
+    initialize_profile_directories(environment.paths);
+    const auto lesson=windows::load_lesson(LGAED_FOR_PREVIEW,"es");
+    WNDCLASSW wc{};wc.lpfnWndProc=preview_proc;wc.hInstance=GetModuleHandleW(nullptr);
+    wc.lpszClassName=L"LGAED.VisualForPreview";wc.hCursor=LoadCursorW(nullptr,IDC_ARROW);
+    check(RegisterClassW(&wc)!=0,"Cannot register the example preview");
+    RECT work{};SystemParametersInfoW(SPI_GETWORKAREA,0,&work,0);
+    Window host{CreateWindowExW(WS_EX_CONTROLPARENT,wc.lpszClassName,L"Seguir un bucle for · Vista previa",
+        WS_OVERLAPPEDWINDOW|WS_CLIPCHILDREN,CW_USEDEFAULT,CW_USEDEFAULT,
+        std::min(1160L,work.right-work.left),std::min(900L,work.bottom-work.top),nullptr,nullptr,wc.hInstance,nullptr)};
+    check(host.value,"Cannot create the example preview");
+    LessonViewHooks hooks;hooks.back_to_catalog=hooks.lesson_completed=[&](HWND){PostMessageW(host.value,WM_CLOSE,0,0);};
+    const auto view=create_lesson_view(host.value,environment,lesson,hooks);
+    check(view,"Cannot open the example lesson");
+    SetWindowLongPtrW(host.value,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(view));
+    RECT client{};GetClientRect(host.value,&client);MoveWindow(view,0,0,client.right,client.bottom,TRUE);
+    ShowWindow(host.value,SW_SHOWNORMAL);UpdateWindow(host.value);SetFocus(view);
+    MSG message{};BOOL result;
+    while((result=GetMessageW(&message,nullptr,0,0))>0){
+        if(dispatch_lesson_navigation(view,message)||dispatch_lesson_enter(message)||IsDialogMessageW(host.value,&message))continue;
+        TranslateMessage(&message);DispatchMessageW(&message);
+    }
+    if(IsWindow(host.value))DestroyWindow(host.value);
+    FreeLibrary(edits);OleUninitialize();return result<0?1:0;
+}
+void visual_loop_lesson(HWND host,const WindowsEnvironment& environment,const std::filesystem::path& example,
+                        const std::filesystem::path& captures) {
+    const auto lesson=windows::load_lesson(example,"es");
+    const auto metadata=windows::load_lesson_progress_metadata(example,"es");
+    Window page{create_lesson_view(host,environment,lesson)};
+    check(page.value,"Cannot open the published five-resource lesson");
+    MoveWindow(page.value,0,0,1040,860,TRUE);pump();
+    std::vector<std::string> table{"Valor de i","Condición","Escribe","Nuevo i"};
+    for(int i=0;i<=4;++i){
+        const auto value=std::to_string(i);
+        for(auto field:{value,value+" < 4",std::string(i<4?"true":"false"),
+            i<4?value+":":std::string("Nada"),i<4?std::to_string(i+1):std::string("Sin incremento")})
+            table.push_back(std::move(field));
+    }
+    const auto check_visual=[&](std::size_t block,const std::vector<std::string>& expected,const char* filename){
+        const auto& spec=*lesson.pages.at(0).blocks.at(block).simulation;
+        check(metadata.pages.at(0).blocks.at(block).simulation==spec,"The metadata and production loader disagree on a visual resource");
+        std::vector<std::string> spoken;HWND visual=nullptr;
+        for(const auto& region:lesson_reading_regions(page.value)){
+            if(region.block_index!=block||!region.target)continue;
+            const auto parent=GetParent(region.target);
+            if(GetDlgCtrlID(parent)!=135)continue;
+            visual=parent;
+            const bool grouped_code=region.passive_label&&block==0&&region.source_text==spec.execution->code;
+            auto visible_text=std::string{};
+            if(grouped_code){
+                std::wstring name(static_cast<std::size_t>(GetWindowTextLengthW(region.target))+1,L'\0');
+                name.resize(GetWindowTextW(region.target,name.data(),static_cast<int>(name.size())));
+                check(utf8(name)==spec.execution->code,"The segmented header lost its full accessible source line");
+                for(int id=4000;;++id){
+                    const auto piece=GetDlgItem(region.target,id);if(!piece)break;
+                    check(GetWindowLongPtrW(piece,GWL_STYLE)&WS_VISIBLE,"A token of the annotated header was hidden");
+                    visible_text+=edit_text(piece);
+                }
+            } else visible_text=edit_text(region.target);
+            check((GetWindowLongPtrW(region.target,GWL_STYLE)&WS_VISIBLE)&&
+                 visible_text==region.source_text&&!region.is_exercise&&!region.required_compiler,
+                 "The visual narrator included hidden content, a grade or text different from the visible resource");
+            RECT rc{},bounds{};GetWindowRect(region.target,&rc);GetWindowRect(visual,&bounds);
+            check(rc.right>rc.left&&rc.bottom>rc.top&&rc.left>=bounds.left&&rc.right<=bounds.right&&
+                  rc.top>=bounds.top&&rc.bottom<=bounds.bottom,"Resource text was outside its visual surface");
+            if(!grouped_code){
+                POINTL last{};const auto length=wide(region.source_text).size();
+                SendMessageW(region.target,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&last),static_cast<LPARAM>(length-1));
+                check(last.x>=0&&last.x<rc.right-rc.left&&last.y>=0&&last.y<rc.bottom-rc.top,
+                      "A wrapped visual cell clipped the last line of its actual text");
+            }
+            spoken.push_back(region.source_text);
+        }
+        check(visual&&spoken==expected,"Visual resource narration omitted or reordered its visible texts");
+        if(!captures.empty())lgaed::test::capture(GetParent(visual),captures/filename);
+    };
+    const std::vector<std::string> header{"for (int i{0}; i < 4; ++i)","Inicialización",
+        "Crea el contador con valor cero. Se ejecuta una sola vez.","Condición","Comprueba si debe ejecutarse el cuerpo.",
+        "Incremento","Aumenta el contador después de ejecutar el cuerpo."};
+    const std::vector<std::string> output{"0:","Vuelta 1","1:","Vuelta 2","2:","Vuelta 3","3:","Vuelta 4",
+        "Fin","Fuera","Consola","0:1:2:3:Fin"};
+    check_visual(0,header,"for-annotated-header.bmp");
+    check_visual(6,table,"for-iterations.bmp");
+    check_visual(8,output,"for-output-tiles.bmp");
+    MoveWindow(page.value,0,0,390,760,TRUE);pump();
+    check_visual(0,header,"for-annotated-header-narrow.bmp");
+    check_visual(6,table,"for-iterations-narrow.bmp");
+    check_visual(8,output,"for-output-tiles-narrow.bmp");
+}
+void execution_trace_lesson(HWND host,const WindowsEnvironment& environment,const std::filesystem::path& example,
+                           const std::filesystem::path& captures) {
+    const auto lesson=windows::load_lesson(example,"es");
+    const auto metadata=windows::load_lesson_progress_metadata(example,"es");
+    check(lesson.pages.size()==2&&metadata.pages.size()==2&&lesson.state_layout.version==2,
+          "Expected both published loop variants and their stable semantic owners");
+    std::size_t updates=0;
+    LessonViewHooks hooks;hooks.content_changed=[&](HWND){++updates;};
+    Window view{create_lesson_view(host,environment,lesson,hooks)};
+    check(view.value,"Couldn't open the worked example in the native reader");
+    MoveWindow(view.value,0,0,1000,800,TRUE);pump();
+
+    for(const int limit:{4,0}) {
+        const unsigned page=limit==4?0:1;
+        if(page)check(navigate_lesson_view(view.value,page),"The ungraded first simulation blocked normal navigation");
+        const auto& blocks=lesson.pages.at(page).blocks;
+        check(blocks.size()==3&&blocks[0].type==curriculum::BlockType::paragraph&&
+              blocks[1].simulation&&blocks[1].simulation==metadata.pages.at(page).blocks.at(1).simulation&&
+              blocks[2].type==curriculum::BlockType::paragraph,"The copyable worked example lost its surrounding prose or its parsed model");
+        const auto authored=JsonObject::Parse(winrt::to_hstring(blocks[1].raw_json)).GetNamedObject(L"simulation");
+        const auto steps=authored.GetNamedArray(L"steps");
+        auto simulation=descendant(view.value,1105);
+        check(simulation,"The worked example didn't mount the production simulator");
+        const auto previous=button_named(simulation,L"Anterior"),next=button_named(simulation,L"Siguiente"),
+            restart=button_named(simulation,L"Reiniciar"),output=descendant(simulation,110);
+        check(previous&&next&&restart&&output,"Missing native loop controls");
+        const auto saved=state::encode(read_lesson_state(view.value));
+        std::vector<std::string> outputs;
+        std::string stdout_so_far;
+        outputs.push_back(stdout_so_far); // declaration
+        for(int i=0;i<limit;++i) {
+            outputs.push_back(stdout_so_far); // condition
+            stdout_so_far+=std::to_string(i)+":";
+            outputs.push_back(stdout_so_far); // body
+            outputs.push_back(stdout_so_far); // increment
+        }
+        outputs.push_back(stdout_so_far); // false condition
+        outputs.push_back(stdout_so_far+"Fin");
+        check(steps.Size()==outputs.size(),"The exercise skipped or invented a condition, body, increment or exit");
+        const auto& execution=*blocks[1].simulation->execution;
+        const std::string marked_path="/simulation/steps/3/explanation";
+        if(limit==4){
+            const auto& marked=blocks[1].text_semantics.at(marked_path);
+            check(marked.spans.size()==1&&marked.spans[0].text=="i"&&marked.spans[0].role==curriculum::SemanticRole::cpp&&
+                  metadata.pages.at(page).blocks[1].text_semantics.at(marked_path)==marked,
+                  "Full and progress loading lost the first increment's declared C++ span");
+        }
+        const auto check_step=[&](std::size_t stage) {
+            check(edit_text(output)==outputs.at(stage),"The visible console is ahead of or behind the actual instruction");
+            const auto& step=execution.steps.at(stage);
+            const auto fragment=std::ranges::find(execution.fragments,step.fragment,&curriculum::SimulationFragment::id);
+            const auto active=edit_text(descendant(simulation,106)),values=edit_text(descendant(simulation,108)),
+                       condition=edit_text(descendant(simulation,134));
+            check(fragment!=execution.fragments.end()&&active.find(fragment->label)!=active.npos&&active.find(fragment->text)!=active.npos,
+                  "A visible step lost its active instruction or its role");
+            const auto& counter=step.variables.at(0);
+            check(values.find(counter.name)!=values.npos&&values.find("anterior: "+counter.before.value_or("fuera de alcance"))!=values.npos&&
+                  values.find("actual: "+counter.after.value_or("fuera de alcance"))!=values.npos,
+                  "The displayed counter belongs to a different point in the loop");
+            check(step.condition?(condition.find(step.condition->expression)!=condition.npos&&
+                  condition.find(step.condition->result?"true":"false")!=condition.npos):condition.empty(),
+                  "A loop condition has an incorrect expression, result or stale value");
+            if(fragment->text=="++i")check(edit_text(descendant(simulation,123)).find("i < "+std::to_string(limit))!=std::string::npos,
+                  "The increment did not point back to the next condition check");
+            const auto explanation=winrt::to_string(steps.GetObjectAt(static_cast<unsigned>(stage)).GetNamedString(L"explanation"));
+            const auto regions=lesson_reading_regions(view.value);
+            const auto before=std::ranges::find(regions,blocks.front().text,&LessonReadingRegion::source_text);
+            const auto current=std::ranges::find_if(regions,[&](const auto& region) {
+                return region.block_index==1&&region.source_text.find(explanation)!=std::string::npos;
+            });
+            const auto after=std::ranges::find(regions,blocks.back().text,&LessonReadingRegion::source_text);
+            check(before!=regions.end()&&current!=regions.end()&&after!=regions.end()&&before<current&&current<after,
+                  "The reader did not narrate the active instruction between its two paragraphs");
+            if(limit==4){
+                const auto& marked=blocks[1].text_semantics.at(marked_path);
+                const auto scoped=std::ranges::count_if(regions,[&](const auto& region){
+                    return region.text_semantics==marked;
+                });
+                check(scoped==(stage==3?1:0)&&(stage!=3||current->text_semantics==marked),
+                      "A future or previous step's semantics leaked into the visible narration");
+            }
+            check(std::ranges::none_of(regions,[](const auto& region) {
+                return region.block_index==1&&(region.is_exercise||region.required_compiler);
+            }),"The walkthrough became a required exercise in the narrator");
+            check(static_cast<bool>(IsWindowEnabled(previous))==(stage>0)&&
+                  static_cast<bool>(IsWindowEnabled(next))==(stage+1<outputs.size()),"Incorrect navigation at a loop boundary");
+            return current->key;
+        };
+        const auto initial_key=check_step(0);
+        for(std::size_t stage=1;stage<outputs.size();++stage) {
+            const auto prior_updates=updates;
+            if(stage==1) {
+                MSG enter{next,WM_KEYDOWN,VK_RETURN,1};
+                check(!dispatch_lesson_enter(enter),"Enter in a simulation left the page");
+                SendMessageW(next,WM_KEYDOWN,VK_RETURN,1);
+                SendMessageW(next,WM_KEYDOWN,VK_RETURN,LPARAM{1}<<30);
+                SendMessageW(next,WM_KEYUP,VK_RETURN,1);
+            } else SendMessageW(next,BM_CLICK,0,0);
+            pump();
+            const auto current_key=check_step(stage);
+            check(updates==prior_updates+1&&lesson_page_state(view.value).index==page,
+                  "A step failed to notify the reader once or navigated to another page");
+            if(limit==4&&(stage==2||stage==3)&&!captures.empty())
+                lgaed::test::capture(view.value,captures/(stage==2?"for-first-output.bmp":"for-first-increment.bmp"));
+            if(limit==4&&stage==2) {
+                SendMessageW(previous,BM_CLICK,0,0);pump();(void)check_step(1);
+                SendMessageW(next,BM_CLICK,0,0);pump();
+                check(check_step(2)==current_key,"Replaying the first body changed its narration identity");
+            }
+        }
+        SendMessageW(restart,BM_CLICK,0,0);pump();
+        check(check_step(0)==initial_key&&state::encode(read_lesson_state(view.value))==saved,
+              "Restart or exploration changed narration identity, the lesson response or progress");
+    }
+    DestroyWindow(view.value);view.value=nullptr;
+
+    // Insert the standalone table block into ordinary prose, exactly as an
+    // author would. Both rows must be available without advancing a walkthrough.
+    const auto table_bytes=state::read_bytes(example.parent_path()/"for_case_table.json");
+    auto table_page=JsonObject::Parse(winrt::to_hstring(lesson.raw_json));
+    table_page.Remove(L"stateLayout");table_page.Remove(L"textSemantics");
+    table_page.Insert(L"id",JsonValue::CreateStringValue(L"qa_standalone_comparison_table"));
+    auto table_pages=table_page.GetNamedArray(L"pages");
+    table_pages.RemoveAtEnd();
+    table_pages.GetObjectAt(0).GetNamedArray(L"blocks").SetAt(1,JsonObject::Parse(
+        winrt::to_hstring(std::string(table_bytes.begin(),table_bytes.end()))));
+    const auto table_lesson=windows::parse_lesson_json(winrt::to_string(table_page.Stringify()),"es");
+    view.value=create_lesson_view(host,environment,table_lesson);pump();
+    check(view.value,"The native lesson could not mount the standalone table");
+    const auto comparison=lesson_reading_regions(view.value);
+    std::string comparison_text;
+    for(const auto& region:comparison)if(region.block_index==1) {
+        check(!region.is_exercise,"A read-only comparison table was marked as an exercise");
+        comparison_text+=region.source_text+'\n';
+    }
+    const auto first=comparison_text.find("Límite de cuatro");
+    const auto second=comparison_text.find("Límite de cero");
+    check(first!=std::string::npos&&second!=std::string::npos&&first<second&&
+          comparison_text.find("0:1:2:3:Fin",first)<second&&comparison_text.find("Fin",second)!=std::string::npos,
+          "The standalone table failed to narrate both cases and their outputs in row order");
+    DestroyWindow(view.value);view.value=nullptr;
+
+    // Work can use the following page for a solution to a prediction. Check
+    // the real page selector, controls and narration before and after grading.
+    auto guarded=JsonObject::Parse(winrt::to_hstring(lesson.raw_json));
+    guarded.Remove(L"stateLayout");guarded.Remove(L"textSemantics");
+    guarded.Insert(L"id",JsonValue::CreateStringValue(L"qa_prediction_before_worked_loop"));
+    guarded.GetNamedArray(L"pages").InsertAt(0,JsonObject::Parse(
+        LR"({"blocks":[{"type":"output_prediction","question":"Predice la salida acumulada antes de explorar el recorrido.","answers":["0:1:2:3:Fin"]}]})"));
+    const auto prediction=windows::parse_lesson_json(winrt::to_string(guarded.Stringify()),"es");
+    Window exercise{create_lesson_view(host,environment,prediction)};
+    check(exercise.value,"Couldn't open the prediction in the native reader");
+    MoveWindow(exercise.value,0,0,1000,800,TRUE);pump();
+    const auto locked=[&] {
+        const auto regions=lesson_reading_regions(exercise.value);
+        check(!navigate_lesson_view(exercise.value,1)&&!descendant(exercise.value,1105)&&
+              !lesson_page_state(exercise.value).can_next&&
+              std::ranges::none_of(regions,[](const auto& region) {
+                  return region.key.find("/simulation/")!=std::string::npos||
+                         region.source_text.find("0:1:2:3:Fin")!=std::string::npos;
+              }),"The prediction disclosed the console or its walkthrough before a correct attempt");
+    };
+    locked();
+    const auto answer=descendant(exercise.value,1002),submit=descendant(exercise.value,1003);
+    check(answer&&submit,"The native output prediction has no answer or check button");
+    const auto attempt=[&](const wchar_t* text) {
+        SendMessageW(answer,EM_SETSEL,0,-1);
+        SendMessageW(answer,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(text));pump();
+        check(IsWindowEnabled(submit),"The completed prediction cannot be submitted");
+        SendMessageW(submit,BM_CLICK,0,0);pump();
+    };
+    attempt(L"0:");locked();
+    attempt(L"0:1:2:3:Fin");
+    check(lesson_page_state(exercise.value).can_next&&navigate_lesson_view(exercise.value,1)&&
+          descendant(exercise.value,1105),"The correctly answered prediction did not reveal the worked walkthrough");
+}
 void empty_text_contracts(std::string_view source) {
     struct Case {
         const wchar_t* json;
@@ -148,7 +428,8 @@ void invalid_contracts(std::string_view source) {
 }
 
 int main(int argc,char** argv)try {
-    check(argc==4,"Expected numeric and text simulation examples plus the stateLayout fixture");
+    if(argc==2&&std::string_view(argv[1])=="--preview-for")return preview_loop_lesson();
+    check(argc==5||argc==6,"Expected array, text and execution-trace examples, stateLayout and an optional captures directory");
     const auto bytes=state::read_bytes(std::filesystem::path(wide(argv[1])));
     const std::string example(bytes.begin(),bytes.end());
     // The documentation example is loaded verbatim. Only the surrounding QA
@@ -376,6 +657,10 @@ int main(int argc,char** argv)try {
     const auto environment=resolve_windows_environment({ProfileId::Codex,
         L"simulation-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false});
     initialize_profile_directories(environment.paths);
+    execution_trace_lesson(host.value,environment,std::filesystem::path(wide(argv[4])),
+                         argc==6?std::filesystem::path(wide(argv[5])):std::filesystem::path{});
+    visual_loop_lesson(host.value,environment,std::filesystem::path(wide(argv[4])).parent_path()/"for_visual_lesson.json",
+                       argc==6?std::filesystem::path(wide(argv[5])):std::filesystem::path{});
     state::Draft draft;draft.source="int conserva = 7;\r\n";draft.input="valor\t7\n";
     {
         state::StateStore store(environment.paths.root);auto data=store.load();
