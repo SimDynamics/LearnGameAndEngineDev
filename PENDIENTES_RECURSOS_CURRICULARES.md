@@ -10,4 +10,8 @@ Sin pendientes.
 
 ## CAPACIDADES POR IMPLEMENTAR E INTEGRAR
 
-Sin pendientes.
+### Admitir la ordenación directa de sucesos en el validador de Programación 1
+
+- **Encargo para Codex.** Ampliar la validación curricular de las respuestas de tipo `math_ordering_drag`. En U4L8, página 2, el lector de Windows ya permite ordenar cuatro tarjetas, rechaza al intercambiar las dos vueltas y conserva la respuesta correcta al reabrir la lección. La herramienta de autoría de Programación 1 rechaza esa misma actividad con el mensaje «tipo de respuesta matemática no comprobado».
+- **Reproducción.** La lección de prueba está en `C:/LGAED-QA/u4l8-revision/candidata_orden_directo.json`. En esa carpeta, `contraste48.py` pasa el bloque de la página 2 a `validate_math_puzzle_contract` y lo compara con el ejercicio local de posiciones numeradas. La entrada del taller es once etiquetas. El estudiante ordena la lectura inicial, la formación del paquete que deja siete etiquetas, la formación del paquete que deja tres y la escritura del informe.
+- **Criterio de aceptación.** Comprobar que la solución esperada ordena todas las tarjetas una sola vez. Validar los identificadores del orden inicial cuando se declare y respetar el orden de las tarjetas cuando se omita. Detectar soluciones con identificadores repetidos, ausentes o ajenos. Comprobar una respuesta equivocada, su corrección y su reapertura en el lector de Windows. La lección local ya enseña y evalúa la secuencia completa mediante cuatro posiciones numeradas.
