@@ -13,16 +13,45 @@
       "requires": [
         "block_0004_0003"
       ]
+    },
+    {
+      "activity": "u4l3_inventario_cajas",
+      "requires": [
+        "block_0005_0006"
+      ]
     }
   ],
   "referenceAfter": [
     {
       "activity": "block_0004_0003",
       "blocks": [
+        "u4l3_solucion_cuatro_pedidos",
+        "u4l3_codigo_cuatro_pedidos",
+        "u4l3_cuatro_pedidos_traza",
         "block_0005_0000",
         "block_0005_0001",
         "block_0005_0002",
         "block_0005_0003"
+      ]
+    },
+    {
+      "activity": "block_0005_0006",
+      "blocks": [
+        "u4l3_pruebas_del_limite",
+        "block_0005_0007",
+        "u4l3_referencia_limite_leido",
+        "u4l3_codigo_limite_leido",
+        "u4l3_traza_un_pedido"
+      ]
+    },
+    {
+      "activity": "u4l3_inventario_cajas",
+      "blocks": [
+        "u4l3_probar_inventario",
+        "u4l3_pruebas_inventario",
+        "u4l3_solucion_inventario",
+        "u4l3_codigo_inventario_cajas",
+        "u4l3_traza_inventario_cajas"
       ]
     }
   ],
@@ -32,15 +61,40 @@
       "blocks": [
         {
           "type": "heading",
-          "text": "Conservar un resumen del recorrido"
+          "text": "Contar pedidos y sumar sus piezas"
         },
         {
           "type": "paragraph",
-          "text": "Un pedido puede contener varias piezas. Si el primer pedido trae 3 piezas y el segundo trae 5, se han procesado 2 pedidos y se han reunido 8 piezas. Durante el recorrido, un contador (counter en inglés) guarda la cantidad de pedidos procesados. Un acumulador (accumulator en inglés) guarda el total de piezas reunidas hasta ese momento (Stroustrup, 2024)."
+          "text": "Un taller recibe dos pedidos. El primero trae tres piezas y el segundo, cinco. ¿Cuántos pedidos ha recibido? Dos. ¿Cuántas piezas ha reunido? Ocho.\n\nPara llevar la cuenta de los pedidos, un programa puede usar un contador (counter en inglés). El contador empieza en cero y aumenta en uno por cada pedido recibido. Para llevar la cuenta de las piezas, el programa puede usar un acumulador (accumulator en inglés). El acumulador de piezas también empieza en cero. Con el primer pedido suma tres y guarda tres. Con el segundo suma cinco a las tres que ya tenía y guarda ocho (Stroustrup, 2024)."
+        },
+        {
+          "type": "heading",
+          "text": "Actualizar el total cuando llega un tercer pedido"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "u4l3_datos_para_el_tercer_pedido",
+          "question": "El taller ya reunió las tres piezas del primer pedido y las cinco del segundo. Llega un tercer pedido con dos piezas. ¿Qué dos cantidades necesita sumar el taller para actualizar el total de piezas?",
+          "options": [
+            "Las cinco piezas del segundo pedido y las dos piezas del tercero.",
+            "Las ocho piezas reunidas hasta ahora y las dos piezas del tercer pedido.",
+            "Los dos pedidos procesados hasta ahora y las dos piezas del tercer pedido."
+          ],
+          "correctIndex": 1,
+          "reviewFeedback": [
+            "Al usar solo el segundo pedido como punto de partida, ¿dónde quedarían las tres piezas del primero?",
+            "Identifica la cantidad que ya incluye tanto el primer pedido como el segundo y qué aporta el tercero.",
+            "Fíjate en las unidades. ¿Qué cuenta el primer dos de esta opción? ¿Qué cuenta el segundo dos?"
+          ],
+          "explanation": "Antes del tercer pedido, el taller ya reunió ocho piezas, tres del primer pedido y cinco del segundo. El tercer pedido aporta dos piezas más. Al sumar ocho y dos, el acumulador pasa a diez piezas. El contador de pedidos pasa de dos a tres, porque acaba de llegar un solo pedido."
+        },
+        {
+          "type": "heading",
+          "text": "Acumular las piezas de cuatro pedidos en un bucle"
         },
         {
           "type": "paragraph",
-          "text": "En el programa, int total{}; inicializa el acumulador en cero porque todavía no se han sumado piezas. La variable aporte representa las piezas del pedido actual. En cada vuelta, el programa calcula total + aporte con el total que tenía antes y las piezas de ese pedido. Después, total = total + aporte; guarda el resultado en total (Stroustrup, 2024)."
+          "text": "Un nuevo reparto empieza con cero piezas. Los pedidos traen, en este orden, una, dos, tres y cuatro piezas. En el programa del reparto, aporte indica cuántas piezas tiene el pedido de la vuelta actual. Como cada pedido trae una pieza más que el anterior, el for puede generar esas cuatro cantidades con int aporte{1}, la condición aporte <= 4 y el incremento ++aporte."
         },
         {
           "type": "code",
@@ -49,18 +103,31 @@
         },
         {
           "type": "paragraph",
-          "text": "El programa empieza con total en 0. En la primera vuelta, aporte vale 1, así que el programa guarda 0 + 1 = 1 en total. En la segunda vuelta, usa ese 1 y suma el aporte de 2 para guardar 3. Las dos vueltas siguientes dejan los totales 6 y 10. Cuando el bucle termina, cout << total; muestra 10.\n\nEn el siguiente ejercicio, total += aporte; calcula la misma suma y guarda el resultado en la misma variable."
+          "text": "El programa prepara la variable total con int total{}; antes de entrar en el bucle. Al principio hay cero piezas. Como la declaración está fuera del cuerpo del for, el programa conserva el valor de total de una vuelta a la siguiente.\n\nEn la instrucción total = total + aporte;, la parte derecha usa las piezas que ya se habían reunido y las del pedido actual. La asignación guarda el resultado de la suma en la variable total que aparece a la izquierda de =. A partir de ese momento, total incluye el pedido que acaba de procesarse (Stroustrup, 2024)."
+        },
+        {
+          "type": "paragraph",
+          "text": "Primer pedido. El total empieza en cero. Al sumar una pieza, total pasa de cero a uno.\n\nSegundo pedido. El total empieza en uno. Al sumar dos piezas, total pasa de uno a tres.\n\nTercer pedido. El total empieza en tres. Al sumar tres piezas, total pasa de tres a seis.\n\nCuarto pedido. El total empieza en seis. Al sumar cuatro piezas, total pasa de seis a diez.\n\nDespués de la cuarta vuelta, ++aporte aumenta aporte a cinco. Como 5 <= 4 da false, termina el bucle. La instrucción cout << total;, situada después de la llave que cierra el for, escribe 10."
+        },
+        {
+          "type": "heading",
+          "text": "Predecir el total de un recorrido que empieza en dos"
+        },
+        {
+          "type": "paragraph",
+          "text": "El programa del puzle usa la forma abreviada += para actualizar el total. La instrucción total += aporte; suma el valor entero de aporte al valor que ya tiene total y guarda el resultado en total. La instrucción total = total + aporte; del reparto anterior realizaba esa misma actualización."
         },
         {
           "type": "output_prediction",
           "id": "suma_otro_recorrido",
-          "question": "El bucle reúne aportes de 2 a 5 piezas. ¿Qué número aparece en la consola cuando termina el recorrido?",
+          "question": "En este programa, aporte empieza en dos y aumenta de uno en uno hasta cinco, incluido el cinco. El acumulador empieza en cero. ¿Qué número escribe la instrucción cout << total; al terminar el recorrido?",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n\n    for (int aporte{2}; aporte <= 5; ++aporte) {\n        total += aporte;\n    }\n\n    cout << total;\n}\n",
           "answers": [
             "14"
           ],
-          "explanation": "El acumulador empieza en 0. Con cada aporte, guarda sucesivamente 2, 5, 9 y 14. La instrucción cout << total; está después del bucle y muestra 14."
+          "explanation": "Con el primer aporte, total pasa de cero a dos. El aporte de tres lleva el total de dos a cinco. El de cuatro lo lleva de cinco a nueve. El de cinco lo lleva de nueve a catorce. El siguiente valor de aporte es seis y 6 <= 5 da false. La única instrucción de salida está después del bucle, así que la consola muestra 14.",
+          "reviewFeedback": "Anota el total después del pedido de dos piezas. Usa ese resultado como punto de partida para el pedido de tres piezas y continúa hasta el último valor que admite la condición."
         }
       ]
     },
@@ -68,45 +135,78 @@
       "blocks": [
         {
           "type": "heading",
-          "text": "Observar el estado antes y después"
+          "text": "Seguir el total antes y después de cada suma"
         },
         {
           "type": "paragraph",
-          "text": "Una traza (trace en inglés) registra los valores del programa en orden. Para seguir una actualización de total, anota lo que vale antes de sumar, el aporte de la vuelta y lo que vale al terminar la suma.\n\nSi empiezas en 0 y la primera vuelta suma 4, la traza indica 0 antes de sumar y 4 después. Si la segunda vuelta suma 5, la traza indica 4 antes y 9 después. El lugar donde aparezca cout determina cuál de esos valores lee. Si está antes de la suma, el programa muestra 0 y 4. Si está después, muestra 4 y 9."
+          "text": "Una traza (trace en inglés) registra los valores que toma una variable en momentos concretos de la ejecución. El taller recibe dos pedidos, uno de cuatro piezas y otro de cinco. Para ver qué cambia en cada vuelta del bucle, el programa siguiente escribe en un renglón el aporte del pedido, el total justo antes de sumarlo y el total justo después."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n\n    for (int aporte{4}; aporte <= 5; ++aporte) {\n        cout << \"Aporte: \" << aporte;\n        cout << \" | Total antes de sumar: \" << total;\n        total += aporte;\n        cout << \" | Total tras sumar: \" << total << '\\n';\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En la primera vuelta, aporte vale cuatro y total todavía vale cero. La instrucción cout << \" | Total antes de sumar: \" << total; lee el cero. Después, total += aporte; guarda cuatro. La instrucción cout << \" | Total tras sumar: \" << total << '\\n'; lee el cuatro y termina el renglón. El primer renglón queda así.\n\nAporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\n\nEn la segunda vuelta, aporte vale cinco. El total inicial de esta vuelta es el cuatro que quedó guardado al terminar la primera. La suma guarda nueve. El segundo renglón queda así.\n\nAporte: 5 | Total antes de sumar: 4 | Total tras sumar: 9"
+        },
+        {
+          "type": "heading",
+          "text": "Predecir los totales que se escriben después de sumar"
         },
         {
           "type": "output_prediction",
           "id": "mostrar_despues_acumular",
-          "question": "En cada vuelta, el programa suma el aporte y muestra un total seguido de un punto y coma. Escribe la salida completa, incluido el texto del final.",
+          "question": "En este programa los pedidos aportan una, dos y tres piezas. Dentro del bucle, cout escribe el total después de cada suma, seguido de un punto y coma. ¿Qué renglón completo aparece en la consola, incluido el texto que se añade al terminar el bucle?",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n\n    for (int aporte{1}; aporte <= 3; ++aporte) {\n        total += aporte;\n        cout << total << \";\";\n    }\n\n    cout << \"Fin\";\n}\n",
           "answers": [
             "1;3;6;Fin"
           ],
-          "explanation": "El programa primero suma 1 y muestra 1;. En la segunda vuelta suma 2 y muestra 3;. En la tercera suma 3 y muestra 6;. Después del bucle añade Fin. La salida completa es 1;3;6;Fin."
+          "explanation": "El total empieza en cero. La primera vuelta escribe 1; porque acaba de sumar una pieza. La segunda vuelta escribe 3; porque añade dos piezas al total de una. La tercera vuelta escribe 6; porque añade tres piezas al total de tres. Después del bucle, cout << \"Fin\"; añade Fin en el mismo renglón. La salida completa es 1;3;6;Fin.",
+          "reviewFeedback": "En cada vuelta, actualiza el total antes de copiar el número que se escribe. Conserva el separador de cada vuelta y localiza la instrucción de salida que está después del bucle."
+        },
+        {
+          "type": "heading",
+          "text": "Predecir los totales que se escriben antes de sumar"
         },
         {
           "type": "output_prediction",
           "id": "mostrar_antes_acumular",
-          "question": "Ahora el programa muestra un total antes de sumar cada aporte. Escribe la salida completa, incluido el mensaje posterior al bucle.",
+          "question": "En este programa los pedidos aportan dos, tres y cuatro piezas. Dentro del bucle, cout escribe el total antes de cada suma. Fuera del bucle, otra instrucción escribe el total después de procesar los tres pedidos. ¿Qué renglón completo aparece en la consola?",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n\n    for (int aporte{2}; aporte <= 4; ++aporte) {\n        cout << total << \";\";\n        total += aporte;\n    }\n\n    cout << \"Final=\" << total;\n}\n",
           "answers": [
             "0;2;5;Final=9"
           ],
-          "explanation": "En la primera vuelta muestra 0; y suma 2. En la segunda muestra 2; y suma 3. En la tercera muestra 5; y suma 4. Al salir del bucle, total ya vale 9. La salida completa es 0;2;5;Final=9."
+          "explanation": "La primera vuelta escribe 0; antes de sumar las dos piezas del primer pedido. La segunda vuelta escribe 2; y luego añade las tres piezas del segundo pedido. La tercera vuelta escribe 5; y después añade las cuatro piezas del tercer pedido. La última suma guarda nueve. La instrucción cout << \"Final=\" << total; lee ese nueve al terminar el bucle y añade Final=9. La salida completa es 0;2;5;Final=9.",
+          "reviewFeedback": "Empieza con el valor que recibe el acumulador al declararlo. En cada vuelta copia el valor que hay al llegar a la primera instrucción del cuerpo y luego aplica la suma. Al salir del bucle, lee por separado la última instrucción de salida."
+        },
+        {
+          "type": "heading",
+          "text": "Interpretar el valor guardado al terminar el recorrido"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n\n    for (int aporte{4}; aporte <= 5; ++aporte) {\n        total = aporte;\n    }\n\n    cout << total;\n}\n"
         },
         {
           "type": "multiple_choice",
           "id": "reemplazar_no_sumar",
-          "question": "En un recorrido con varios aportes, el programa ejecuta total = aporte; en cada vuelta. ¿Qué representa total al terminar?",
+          "question": "El bucle del recuadro procesa dos pedidos. El primero trae cuatro piezas y el segundo, cinco. La instrucción total = aporte; se ejecuta una vez por pedido. ¿Qué cantidad representa el valor de total que aparece en la consola después del bucle?",
           "options": [
             "El número de vueltas, independientemente de los datos.",
             "Solo el último aporte incorporado.",
             "La suma de todos los aportes anteriores."
           ],
           "correctIndex": 1,
-          "explanation": "Cada asignación guarda el valor del aporte actual en total. En un recorrido con aportes de 4 y 5 piezas, primero guarda 4 y después guarda 5. Para sumar ambas cantidades se necesita total += aporte;."
+          "explanation": "Con aporte igual a cuatro, total = aporte; guarda cuatro. En la segunda vuelta, la misma asignación guarda cinco en el lugar que ocupaba el cuatro. La consola escribe 5, las piezas del último pedido. Si se cambiara la asignación por total += aporte;, la segunda vuelta sumaría cinco al cuatro guardado. Con esa modificación, la consola escribiría 9.",
+          "reviewFeedback": [
+            "Mira el lado derecho de la asignación. ¿Qué dato se lee en cada vuelta y qué unidad tiene ese dato?",
+            "Sigue las dos asignaciones en orden y observa qué valor queda guardado después de la segunda.",
+            "Localiza en el lado derecho de la asignación qué variable se lee. ¿Se lee el valor que tenía total al entrar en la vuelta?"
+          ]
         }
       ]
     },
@@ -114,45 +214,98 @@
       "blocks": [
         {
           "type": "heading",
-          "text": "Distinguir cuántos y cuánto"
+          "text": "Contar pedidos y sumar piezas"
         },
         {
           "type": "paragraph",
-          "text": "Por cada pedido procesado, el programa aumenta casos en uno con ++casos; y añade al acumulador la cantidad de piezas de ese pedido con suma += aporte;. Si dos pedidos traen 8 y 9 piezas, el primer pedido deja 1 en casos y 8 en suma. El segundo deja 2 en casos y 17 en suma."
+          "text": "El taller recibe un pedido de ocho piezas y después otro de nueve. Al terminar el turno quiere saber cuántos pedidos atendió y cuántas piezas recibió en total. Cada vuelta del bucle representa un pedido. En el programa, aporte indica cuántas piezas trae el pedido de esa vuelta."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int pedidos{};\n    int piezas{};\n\n    for (int aporte{8}; aporte <= 9; ++aporte) {\n        ++pedidos;\n        piezas += aporte;\n    }\n\n    cout << \"Pedidos=\" << pedidos << '\\n';\n    cout << \"Piezas=\" << piezas;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Antes del primer pedido, pedidos y piezas valen cero. El contador de pedidos aumenta en uno cada vez que se ejecuta ++pedidos;. El acumulador de piezas aumenta en la cantidad que trae ese pedido cada vez que se ejecuta piezas += aporte;.\n\nPrimer pedido. aporte vale ocho. ++pedidos; cambia el contador de cero a uno. piezas += aporte; suma ocho a cero y guarda ocho piezas.\n\nSegundo pedido. aporte vale nueve. El contador pasa de uno a dos. El acumulador parte de las ocho piezas anteriores, añade nueve y guarda diecisiete. El siguiente valor de aporte es diez. Como 10 <= 9 da false, el bucle termina.\n\nFuera del bucle, el primer cout escribe Pedidos=2 y un salto de línea. El segundo escribe Piezas=17 en el renglón siguiente."
+        },
+        {
+          "type": "heading",
+          "text": "Predecir el informe de tres pedidos"
         },
         {
           "type": "output_prediction",
           "id": "contar_y_sumar",
-          "question": "Lee los cambios de casos y suma en el programa. Escribe la salida en una línea con las dos cantidades separadas por dos puntos.",
+          "question": "En el programa del puzle, casos cuenta los pedidos y suma acumula sus piezas. El primer pedido trae tres piezas, el segundo cuatro y el tercero cinco. ¿Qué escribe cout << casos << \":\" << suma; después de las tres vueltas? Escribe un solo renglón con el separador que usa el programa.",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int casos{};\n    int suma{};\n\n    for (int aporte{3}; aporte <= 5; ++aporte) {\n        ++casos;\n        suma += aporte;\n    }\n\n    cout << casos << \":\" << suma;\n}\n",
           "answers": [
             "3:12"
           ],
-          "explanation": "El programa procesa los aportes de 3, 4 y 5 piezas. Por cada vuelta suma uno a casos, que termina en 3. En suma guarda el total de piezas, 3 + 4 + 5 = 12. La salida es 3:12."
+          "explanation": "Antes del bucle, casos y suma valen cero. Con tres piezas, ++casos; deja el contador en uno y suma += aporte; guarda tres piezas. Con cuatro piezas, el contador pasa a dos y la suma a siete. Con cinco piezas, el contador pasa a tres y la suma a doce. La instrucción de salida escribe primero el número de pedidos, luego los dos puntos y al final el total de piezas. La consola muestra 3:12.",
+          "reviewFeedback": "Anota dos cantidades al final de cada vuelta. Para casos, cuenta el pedido que se acaba de atender. Para suma, añade las piezas del pedido a las que ya estaban anotadas. Mira en qué orden aparecen las dos variables en cout."
+        },
+        {
+          "type": "heading",
+          "text": "Completar la suma de tres entregas"
         },
         {
           "type": "fill_code",
           "id": "sumar_en_lugar_de_reemplazar",
-          "question": "Completa el hueco con += o =. El programa debe guardar en total la suma de todos los aportes.",
+          "question": "El taller recibe una pieza, luego dos y luego tres. Quiere mostrar la cantidad de piezas recibidas entre las tres entregas. Escribe en el hueco uno de los operadores += o = para que total guarde esa cantidad.",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n\n    for (int aporte{1}; aporte <= 3; ++aporte) {\n        total ___ aporte;\n    }\n\n    cout << total;\n}\n",
           "answers": [
             "+="
           ],
-          "explanation": "Con +=, cada vuelta parte del valor que total guardó en la vuelta anterior. Así se obtiene 1 + 2 + 3 = 6. Con =, cada vuelta guarda solo su aporte y el resultado final sería 3."
+          "explanation": "Con total += aporte;, el programa suma la cantidad de cada entrega al valor guardado en total. Al añadir una pieza al cero inicial guarda uno. Al añadir dos a uno guarda tres. Al añadir tres a tres guarda seis. Después del bucle, cout << total; escribe 6.\n\nSi en el hueco se escribiera =, la instrucción sería total = aporte;. Guardaría uno en la primera vuelta, reemplazaría uno por dos en la segunda y reemplazaría dos por tres en la tercera. Esa versión escribiría 3, la cantidad de la última entrega.",
+          "reviewFeedback": "Sigue la segunda entrega. En ese momento ya hay una pieza registrada y llegan dos más. Comprueba qué operador usa el valor anterior de total y qué operador guarda únicamente el valor de aporte."
+        },
+        {
+          "type": "heading",
+          "text": "Interpretar la cantidad guardada al terminar"
+        },
+        {
+          "type": "paragraph",
+          "text": "En este programa hay una vuelta por pedido y cada pedido trae entre cinco y siete piezas. Observa qué dato se añade a suma en cada vuelta."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int suma{};\n\n    for (int aporte{5}; aporte <= 7; ++aporte) {\n        suma += aporte;\n    }\n\n    cout << suma;\n}\n"
         },
         {
           "type": "multiple_choice",
           "id": "unidad_del_resumen",
-          "question": "Cada pedido aporta una cantidad de piezas llamada aporte. Por cada pedido el programa ejecuta suma += aporte;. ¿Qué cantidad guarda suma al terminar si empezó en cero?",
+          "question": "Los pedidos del programa traen cinco, seis y siete piezas, en ese orden. ¿Qué representa el valor que escribe cout << suma; al terminar el bucle?",
           "options": [
             "Cantidad total de piezas aportadas.",
             "Cantidad de piezas del último pedido.",
             "Cantidad total de pedidos atendidos."
           ],
           "correctIndex": 0,
-          "explanation": "El dato que se añade en cada vuelta es la cantidad de piezas del pedido. Por eso suma expresa el total de piezas. Un contador de pedidos se incrementaría en uno por cada pedido."
+          "explanation": "Cada vuelta añade a suma las piezas de un pedido. El primer pedido deja cinco piezas en la suma. El segundo añade seis y deja once. El tercero añade siete y deja dieciocho. La consola escribe 18. El último pedido trajo siete piezas y el taller atendió tres pedidos. El valor dieciocho expresa el total de piezas recibidas entre los tres.",
+          "reviewFeedback": [
+            "Lee qué valor aporta cada pedido cuando se ejecuta suma += aporte;.",
+            "Fíjate en lo que ocurre con las piezas del primer pedido al sumar las del segundo. ¿Se conservan en la nueva suma?",
+            "Mira cuánto se añade al recibir el primer pedido de cinco piezas. Compara esa cantidad con lo que se añadiría para contar un pedido."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Seguir el total de lluvia de dos días"
+        },
+        {
+          "type": "output_prediction",
+          "language": "cpp",
+          "id": "u4l3_reinicio_en_cada_vuelta",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n\n    for (int lluvia{6}; lluvia <= 7; ++lluvia) {\n        total = 0;\n        total += lluvia;\n        cout << total << '\\n';\n    }\n}\n",
+          "answers": [
+            "6\n7"
+          ],
+          "question": "Un pluviómetro mide cuánta lluvia cae. El primer día registra seis milímetros y el segundo, siete. Se quiere conocer el total de lluvia desde el primer día. El bucle reproduce las dos lecturas en orden con la variable lluvia. Sigue lo que hace el programa con total. ¿Qué número muestra después de cada lectura? Escribe el resultado del primer día en el primer renglón y el del segundo día en el siguiente.",
+          "reviewFeedback": "Al empezar la segunda vuelta, total aún guarda el valor del primer día. Busca qué instrucción se ejecuta justo antes de total += lluvia;. ¿A qué valor se añaden los siete milímetros?",
+          "explanation": "El primer día, total = 0; guarda cero. La suma total += lluvia; añade los seis milímetros medidos y la consola escribe 6 en el primer renglón. El segundo día, al empezar la vuelta, total todavía vale seis. La asignación total = 0; vuelve a ponerlo en cero antes de añadir los siete milímetros. El segundo renglón muestra 7 y '\\n' termina el renglón. En los dos días cayeron trece milímetros. Para que el último valor muestre los trece, basta con inicializar total una vez antes del bucle y quitar total = 0; de su cuerpo."
         }
       ]
     },
@@ -160,48 +313,101 @@
       "blocks": [
         {
           "type": "heading",
-          "text": "El estado inicial importa también sin datos"
+          "text": "Elegir el valor inicial del acumulador"
         },
         {
           "type": "paragraph",
-          "text": "Si la primera comprobación de la condición da false, el programa salta el cuerpo del bucle. El acumulador conserva su valor inicial. Para sumar piezas desde cero, int total{}; hace que el programa muestre cero cuando no hay aportes (Stroustrup, 2024). Si el problema dice que ya hay piezas en el almacén, ese número forma parte del total y puede ser el valor inicial."
+          "text": "Una estantería ya contiene siete piezas cuando abre el almacén. Cada entrega del día añadiría tres piezas. Hoy no llega ninguna entrega. El encargado necesita ver cuántas piezas quedan en la estantería al final del día."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int piezas{7};\n    const int entregas{0};\n\n    for (int entrega{1}; entrega <= entregas; ++entrega) {\n        piezas += 3;\n    }\n\n    cout << \"Piezas al cierre=\" << piezas;\n}\n"
         },
         {
           "type": "paragraph",
-          "text": "Para reunir varios factores por multiplicación, el acumulador empieza en 1. Así, la primera multiplicación conserva exactamente el primer factor. Con un valor inicial de 0, el primer resultado sería 0 y las multiplicaciones siguientes también dejarían 0.\n\nSi escala vale 2, escala *= 3; lee ese 2, lo multiplica por 3 y guarda 6 en escala. En este ejemplo hace lo mismo que escala = escala * 3; (Stroustrup, 2024)."
+          "text": "La declaración int piezas{7}; registra las siete piezas que ya había. Antes de ejecutar el cuerpo por primera vez, el bucle comprueba entrega <= entregas. Con entrega igual a uno y entregas igual a cero, la comparación es 1 <= 0 y da false. El programa pasa al cout posterior al bucle. Como ninguna entrega añadió piezas, escribe Piezas al cierre=7.\n\nSi el encargo consiste en sumar únicamente las piezas recibidas durante el día, el valor inicial de esa suma es cero. En C++, int total{}; inicializa un entero con cero (Stroustrup, 2024)."
+        },
+        {
+          "type": "heading",
+          "text": "Predecir el renglón cuando el cuerpo se omite"
         },
         {
           "type": "output_prediction",
           "id": "suma_sin_vueltas",
-          "question": "Comprueba la condición del bucle antes de seguir su cuerpo. ¿Qué línea escribe el programa?",
+          "question": "El programa que aparece en el puzle inicializa total con int total{};. Sigue la primera comprobación de aporte <= 0 y la instrucción posterior al bucle. ¿Qué renglón aparece en la consola? Incluye el rótulo.",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n\n    for (int aporte{1}; aporte <= 0; ++aporte) {\n        total += aporte;\n    }\n\n    cout << \"Total=\" << total;\n}\n",
           "answers": [
             "Total=0"
           ],
-          "explanation": "La variable aporte empieza en 1. Como aporte <= 0 da false, el programa salta la suma. total conserva el cero inicial y la consola muestra Total=0."
+          "explanation": "La cabecera inicializa aporte con uno. La condición 1 <= 0 da false en la primera comprobación. El cuerpo se ejecuta cero veces y total += aporte; nunca llega a modificar total. El valor inicial sigue siendo cero. La instrucción cout << \"Total=\" << total; escribe Total=0.",
+          "reviewFeedback": "Anota el valor de total antes del bucle. Sustituye aporte por su valor inicial en la condición y decide si el programa llega a ejecutar alguna suma. Después lee el texto entre comillas del cout."
+        },
+        {
+          "type": "heading",
+          "text": "Acumular una multiplicación"
+        },
+        {
+          "type": "paragraph",
+          "text": "Al multiplicar, cada número que interviene en el cálculo se llama factor. El programa siguiente calcula el producto de tres y cuatro. Guarda en producto el resultado que lleva hasta el momento."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int producto{1};\n\n    for (int factor{3}; factor <= 4; ++factor) {\n        producto *= factor;\n    }\n\n    cout << producto;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La instrucción producto *= factor; multiplica el valor que ya está en producto por el valor actual de factor y guarda el resultado en producto. En este programa tiene el mismo efecto que producto = producto * factor; (Stroustrup, 2024).\n\nPara multiplicar solo los factores del recorrido, el valor inicial es uno. En la primera vuelta, multiplicar uno por tres deja tres. En la segunda, multiplicar tres por cuatro deja doce. El siguiente valor de factor es cinco. Como 5 <= 4 da false, el bucle termina y la consola escribe 12."
+        },
+        {
+          "type": "heading",
+          "text": "Predecir el producto de tres factores"
         },
         {
           "type": "output_prediction",
           "id": "producto_acumulado",
-          "question": "El programa multiplica los factores de 2 a 4. ¿Qué número muestra al terminar?",
+          "question": "El programa inicializa producto con uno y multiplica por los factores que recorre el bucle, desde dos hasta cuatro, ambos incluidos. ¿Qué número escribe cout << producto; al terminar?",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int producto{1};\n\n    for (int factor{2}; factor <= 4; ++factor) {\n        producto *= factor;\n    }\n\n    cout << producto;\n}\n",
           "answers": [
             "24"
           ],
-          "explanation": "El producto empieza en 1. El programa guarda 1 × 2 = 2, después 2 × 3 = 6 y por último 6 × 4 = 24. La salida es 24."
+          "explanation": "En la vuelta con factor igual a dos, producto *= factor; multiplica uno por dos y guarda dos. Con el factor tres, multiplica dos por tres y guarda seis. Con el factor cuatro, multiplica seis por cuatro y guarda veinticuatro. Al aumentar el factor a cinco, 5 <= 4 da false y la consola escribe 24.",
+          "reviewFeedback": "Empieza la traza con el uno inicial. En cada vuelta, toma el producto de la vuelta anterior y multiplícalo por el valor actual de factor. Comprueba si el factor cuatro cumple la condición."
+        },
+        {
+          "type": "heading",
+          "text": "Comprobar cómo influye el valor inicial en el producto"
+        },
+        {
+          "type": "output_prediction",
+          "language": "cpp",
+          "id": "u4l3_multiplicar_desde_cero",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int producto{};\n\n    for (int factor{3}; factor <= 4; ++factor) {\n        producto *= factor;\n    }\n\n    cout << producto;\n}\n",
+          "answers": [
+            "0"
+          ],
+          "question": "El ejemplo resuelto multiplicaba tres por cuatro partiendo de uno. El programa del puzle recorre los mismos factores y cambia la declaración a int producto{};. ¿Qué número escribe esta versión?",
+          "reviewFeedback": "Anota el valor que recibe producto en la declaración. Antes de pasar al factor cuatro, calcula cuánto queda guardado tras multiplicar el valor inicial por tres.",
+          "explanation": "La declaración int producto{}; inicializa el entero con cero. En la primera vuelta, cero por tres da cero. En la segunda, el programa toma el cero de la primera vuelta y lo multiplica por cuatro. El resultado sigue siendo cero y la consola escribe 0. En el ejemplo con int producto{1};, uno por tres daba tres y tres por cuatro daba doce. Los dos programas recorren los factores tres y cuatro. El valor inicial decide qué número se multiplica por el primer factor."
+        },
+        {
+          "type": "heading",
+          "text": "Sumar tres lotes al inventario inicial"
         },
         {
           "type": "output_prediction",
           "id": "saldo_con_cantidad_inicial",
-          "question": "El almacén empieza con seis piezas y recibe tres lotes de dos piezas cada uno. ¿Qué número muestra el programa?",
+          "question": "Antes de que llegue el primer lote, el almacén ya tiene seis piezas. Después recibe tres lotes de dos piezas cada uno. ¿Qué cantidad de piezas escribe este programa tras recibir el último lote?",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int piezas{6};\n\n    for (int lote{1}; lote <= 3; ++lote) {\n        piezas += 2;\n    }\n\n    cout << piezas;\n}\n",
           "answers": [
             "12"
           ],
-          "explanation": "El programa empieza con 6 piezas. Cada vuelta añade 2, así que piezas llega a 8, luego 10 y al final 12. La consola muestra 12."
+          "explanation": "La declaración int piezas{6}; cuenta las seis piezas que ya están en el almacén. El valor de lote indica qué lote se está recibiendo. Con el lote uno, piezas += 2; suma dos a seis y deja ocho. Con el lote dos suma dos a ocho y deja diez. Con el lote tres suma dos a diez y deja doce. Después del tercer lote, 4 <= 3 da false y cout << piezas; escribe 12.",
+          "reviewFeedback": "Distingue el número del lote de la cantidad que trae. Empieza con las piezas que ya estaban en el almacén y anota el inventario después de añadir las dos piezas de cada lote."
         }
       ]
     },
@@ -209,12 +415,12 @@
       "blocks": [
         {
           "type": "heading",
-          "text": "Construir un resumen con varios objetos"
+          "text": "Ordenar un programa que suma las piezas de tres pedidos"
         },
         {
           "type": "order_code",
           "id": "orden_acumulacion",
-          "question": "Ordena las líneas para sumar los aportes de una, dos y tres piezas. Pon using namespace std; en la primera línea del cuerpo de main. Muestra el total una vez, después del bucle.",
+          "question": "Un taller procesa tres pedidos que aportan una, dos y tres piezas, en ese orden. Ordena las tarjetas para que el programa acumule las tres cantidades y escriba un solo número al terminar. Coloca using namespace std; en la primera línea del cuerpo de main.",
           "fragments": [
             "    cout << total;",
             "    using namespace std;",
@@ -237,11 +443,21 @@
             0,
             2
           ],
-          "explanation": "Inicializa total antes del bucle. Suma un aporte por vuelta dentro del cuerpo y muestra total después de la llave de cierre del cuerpo. La consola muestra 6."
+          "explanation": "La declaración int total{}; prepara el valor cero antes del bucle. Dentro del for, total += aporte; suma primero una pieza, después dos y por último tres. Al terminar esas vueltas, total ha pasado de cero a uno, de uno a tres y de tres a seis. La llave del cuerpo del for está antes de cout << total;, así que la consola muestra 6 una sola vez.",
+          "reviewFeedback": "Localiza la declaración de total, la instrucción que suma un aporte y la que escribe el resultado. ¿Cuál se ejecuta una sola vez al principio, cuál se repite por cada pedido y cuál necesita el total de los tres?"
+        },
+        {
+          "type": "heading",
+          "text": "Completar el resumen de cuatro pedidos en el editor"
         },
         {
           "type": "paragraph",
-          "text": "El editor contiene un programa que suma las piezas de cuatro pedidos. Añade un contador llamado pedidos. Decláralo con valor cero antes del bucle y auméntalo en uno cada vez que el programa sume las piezas de un pedido. Completa la instrucción de salida posterior al bucle para que muestre ambas cantidades.\n\nSalida esperada\nPiezas=10;Pedidos=4\n\nPuedes terminar la salida con un salto de línea."
+          "text": "El programa del editor procesa cuatro pedidos. El primero aporta una pieza, el segundo dos, el tercero tres y el cuarto cuatro. La plantilla ya guarda la suma de las piezas en la variable total y, al terminar, escribe Piezas=10.\n\nAñade un contador llamado pedidos. Debe empezar en cero antes del recorrido y aumentar en uno cada vez que se procese un pedido. Completa la salida posterior al bucle para que en el mismo renglón aparezcan el total de piezas y el número de pedidos procesados. Conserva las mayúsculas y el punto y coma entre los dos datos.\n\nDeja vacío el campo «Entrada». Las cantidades de piezas se obtienen del recorrido que ya contiene la plantilla. Compila, ejecuta y compara el único renglón de la consola con el siguiente.\n\nSalida esperada\nPiezas=10;Pedidos=4",
+          "emphasis": [
+            {
+              "text": "Salida esperada"
+            }
+          ]
         },
         {
           "type": "cpp_compiler",
@@ -254,22 +470,55 @@
                 "outputs": [
                   "Piezas=10;Pedidos=4",
                   "Piezas=10;Pedidos=4\n"
+                ],
+                "explanation": "El total reúne las diez piezas de los cuatro pedidos. El contador registra un pedido por vuelta, de modo que el renglón es Piezas=10;Pedidos=4.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      "Piezas=10",
+                      "Piezas=10\n"
+                    ],
+                    "text": "La consola ya muestra el total de piezas. Revisa dónde se cuenta cada pedido y qué dato escribe la instrucción de salida después del total."
+                  },
+                  {
+                    "outputs": [
+                      "Piezas=10;Pedidos=10",
+                      "Piezas=10;Pedidos=10\n"
+                    ],
+                    "text": "Revisa qué añades al contador en cada vuelta. Incluso el cuarto pedido, que trae cuatro piezas, cuenta como un solo pedido."
+                  },
+                  {
+                    "outputs": [
+                      "Piezas=10;Pedidos=1",
+                      "Piezas=10;Pedidos=1\n"
+                    ],
+                    "text": "Comprueba dónde inicializas el contador y cuántas veces se ejecuta la instrucción que lo aumenta."
+                  }
                 ]
               }
             ]
           }
-        }
-      ]
-    },
-    {
-      "blocks": [
+        },
         {
           "type": "heading",
-          "text": "Contrastar la construcción del laboratorio"
+          "text": "Una solución para los cuatro pedidos del editor"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int total{};\n    int pedidos{};\n\n    for (int aporte{1}; aporte <= 4; ++aporte) {\n        total += aporte;\n        ++pedidos;\n    }\n\n    cout << \"Piezas=\" << total << \";Pedidos=\" << pedidos;\n}\n"
         },
         {
           "type": "paragraph",
-          "text": "En esta solución de referencia se procesan cinco pedidos. El programa declara pedidos junto a total antes del bucle. En cada vuelta, total += aporte; añade las piezas del pedido actual y ++pedidos; registra que se procesó un pedido más."
+          "text": "En el programa de referencia, las declaraciones int total{}; e int pedidos{}; inicializan ambas variables en cero antes de empezar. En la primera vuelta, aporte vale uno. Después de total += aporte; hay una pieza y después de ++pedidos; hay un pedido procesado. En la segunda vuelta llegan dos piezas. El total pasa de uno a tres y el número de pedidos pasa de uno a dos.\n\nEn la tercera vuelta se añaden tres piezas a las tres ya reunidas. Al terminar la vuelta hay seis piezas y tres pedidos procesados. En la cuarta vuelta se suman cuatro piezas más y se cuenta un pedido más. El total queda en diez y el contador queda en cuatro. Después del bucle, cout << \"Piezas=\" << total << \";Pedidos=\" << pedidos; escribe Piezas=10;Pedidos=4."
+        },
+        {
+          "type": "heading",
+          "text": "Qué añade un quinto pedido al resumen"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara el programa de los cuatro pedidos con la variante de cinco pedidos que aparece a continuación. La variante conserva el primer aporte de una pieza y el aumento de una pieza por pedido. Lo que cambia es el último valor admitido por la condición del for. En el programa anterior era aporte <= 4. En la variante es aporte <= 5."
         },
         {
           "type": "code",
@@ -278,15 +527,27 @@
         },
         {
           "type": "paragraph",
-          "text": "Con cinco pedidos, la suma de las piezas es 1 + 2 + 3 + 4 + 5 = 15. El programa ejecuta ++pedidos; cinco veces, de modo que la salida es Piezas=15;Pedidos=5. Si cambias el límite del bucle a uno, el programa procesa un solo pedido con una pieza y muestra Piezas=1;Pedidos=1."
-        },
+          "text": "Al terminar el cuarto pedido, los dos programas han reunido diez piezas y han procesado cuatro pedidos. Después, ++aporte deja cinco en aporte. En el programa de cuatro pedidos, 5 <= 4 da false y el programa escribe Piezas=10;Pedidos=4.\n\nEn la variante de cinco pedidos, 5 <= 5 da true. En esa quinta vuelta, total += aporte; añade cinco a las diez piezas y ++pedidos; cambia el contador de cuatro a cinco. La consola muestra Piezas=15;Pedidos=5."
+        }
+      ]
+    },
+    {
+      "blocks": [
         {
           "type": "heading",
-          "text": "El mismo resumen con distintos límites"
+          "text": "Probar un programa que lee cuántos pedidos procesar"
         },
         {
           "type": "paragraph",
-          "text": "En el editor, cin >> limite; lee cuántos pedidos se procesarán. Para la primera comprobación escribe 1 en Entrada y conserva el código. Puedes terminar la salida con un salto de línea.\n\nEntrada\n1\nSalida esperada\nPiezas=1;Pedidos=1"
+          "text": "El editor contiene un programa completo. El único número del campo «Entrada» indica cuántos pedidos debe procesar. Usa un entero entre cero y cinco, incluidos ambos extremos. Cada pedido aporta tantas piezas como indica su posición. El primer pedido aporta una pieza, el segundo aporta dos y los siguientes siguen el mismo patrón.\n\nConserva el programa y ejecuta la primera prueba con la entrada 1. El recorrido procesa un pedido de una pieza. Compara el total de piezas y el número de pedidos de la consola con el renglón esperado.\n\nEntrada\n1\n\nSalida esperada\nPiezas=1;Pedidos=1",
+          "emphasis": [
+            {
+              "text": "Entrada\n"
+            },
+            {
+              "text": "Salida esperada"
+            }
+          ]
         },
         {
           "type": "cpp_compiler",
@@ -299,6 +560,16 @@
                 "outputs": [
                   "Piezas=1;Pedidos=1",
                   "Piezas=1;Pedidos=1\n"
+                ],
+                "explanation": "Con la entrada 1, el programa procesa un pedido de una pieza y escribe Piezas=1;Pedidos=1.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      "Piezas=0;Pedidos=0",
+                      "Piezas=0;Pedidos=0\n"
+                    ],
+                    "text": "El primer pedido debe entrar cuando el límite sea uno. Comprueba la condición del bucle con el primer aporte igual al límite."
+                  }
                 ]
               },
               {
@@ -306,6 +577,16 @@
                 "outputs": [
                   "Piezas=15;Pedidos=5",
                   "Piezas=15;Pedidos=5\n"
+                ],
+                "explanation": "Con la entrada 5, se suman una, dos, tres, cuatro y cinco piezas. Hay quince piezas y cinco pedidos procesados.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      "Piezas=5;Pedidos=5",
+                      "Piezas=5;Pedidos=5\n"
+                    ],
+                    "text": "Cinco es el número de pedidos. Comprueba cuántas piezas aporta cada uno y qué cantidad se suma al total."
+                  }
                 ]
               },
               {
@@ -313,6 +594,16 @@
                 "outputs": [
                   "Piezas=0;Pedidos=0",
                   "Piezas=0;Pedidos=0\n"
+                ],
+                "explanation": "Con la entrada 0, el cuerpo se ejecuta cero veces y ambos valores conservan el cero inicial.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      "Piezas=1;Pedidos=1",
+                      "Piezas=1;Pedidos=1\n"
+                    ],
+                    "text": "Compara el primer aporte, que vale uno, con el límite leído, que vale cero. ¿Se cumple la condición para entrar al cuerpo?"
+                  }
                 ]
               }
             ]
@@ -320,8 +611,157 @@
           "initialStandardInput": "1"
         },
         {
+          "type": "heading",
+          "text": "Comparar el recorrido con cinco pedidos y el recorrido sin pedidos"
+        },
+        {
           "type": "paragraph",
-          "text": "Puedes comprobar cómo cambia el resumen al escribir otro número en Entrada. El código admite enteros de cero a cinco.\n\nEnsayo con cinco pedidos\nEntrada\n5\nSalida esperada\nPiezas=15;Pedidos=5\n\nEnsayo sin pedidos\nEntrada\n0\nSalida esperada\nPiezas=0;Pedidos=0"
+          "text": "Estas pruebas son opcionales. Conserva el programa y ejecuta cada entrada por separado.\n\nAmpliar el recorrido de uno a cinco pedidos\n\nCompara las entradas 1 y 5. El primer pedido aporta una pieza en las dos pruebas. Con el límite cinco se añaden otros cuatro pedidos, que aportan dos, tres, cuatro y cinco piezas. Esos cuatro pedidos añaden catorce piezas a la primera. El total pasa de una pieza a quince y el contador pasa de un pedido a cinco.\n\nEntrada\n5\n\nSalida esperada\nPiezas=15;Pedidos=5\n\nComprobar el resumen cuando no llega ningún pedido\n\nCompara las entradas 1 y 0. Solo cambia el número de pedidos que se deben procesar. Con el límite cero, la primera comparación es 1 <= 0 y da false. La suma y el incremento del contador se ejecutan cero veces. La salida permite comprobar los dos valores iniciales.\n\nEntrada\n0\n\nSalida esperada\nPiezas=0;Pedidos=0",
+          "emphasis": [
+            {
+              "text": "Ampliar el recorrido de uno a cinco pedidos"
+            },
+            {
+              "text": "Comprobar el resumen cuando no llega ningún pedido"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Cómo usa el programa la cantidad de pedidos leída"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int limite{};\n\n    cin >> limite;\n\n    int total{};\n    int pedidos{};\n\n    for (int aporte{1}; aporte <= limite; ++aporte) {\n        total += aporte;\n        ++pedidos;\n    }\n\n    cout << \"Piezas=\" << total << \";Pedidos=\" << pedidos;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con la entrada 1, cin >> limite; guarda uno en limite. El primer aporte también vale uno y 1 <= 1 da true. En el cuerpo, total += aporte; suma una pieza y ++pedidos; cuenta el primer pedido. Después, ++aporte cambia el aporte a dos. La siguiente comprobación, 2 <= 1, da false. Al salir del bucle se escribe Piezas=1;Pedidos=1."
+        },
+        {
+          "type": "heading",
+          "text": "Construir el inventario al recibir tres cajas"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un almacén ya tiene dos piezas. Llegan tres cajas. Cada caja puede estar vacía o contener entre una y nueve piezas. El campo «Entrada» contiene tres enteros en el orden de llegada, uno por caja. Una caja vacía aporta cero piezas al inventario y deja el número de cajas con piezas en el valor que tenía antes de abrirla.\n\nEscribe en el editor un programa que use un bucle para leer las tres cantidades. Calcula cuántas piezas hay en el almacén después de recibir las tres cajas y cuántas de las cajas recibidas traen al menos una pieza. Las dos piezas que ya había en el almacén forman parte del inventario inicial. El recuento de cajas empieza cuando llega la primera caja.\n\nMuestra los resultados en un solo renglón. Usa el rótulo Piezas almacenadas= delante del inventario final y ;Cajas con piezas= delante del número de cajas que traen piezas. Con la entrada 0 3 5, la primera caja está vacía y las dos siguientes añaden ocho piezas en total. Compila tu programa con esa entrada y compara el renglón completo.\n\nEntrada\n0 3 5\n\nSalida esperada\nPiezas almacenadas=10;Cajas con piezas=2",
+          "emphasis": [
+            {
+              "text": "Entrada\n"
+            },
+            {
+              "text": "Salida esperada"
+            }
+          ]
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    // Escribe aquí el programa de recepción de cajas.\n}\n",
+          "initialStandardInput": "0 3 5",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "0 3 5",
+                "outputs": [
+                  "Piezas almacenadas=10;Cajas con piezas=2",
+                  "Piezas almacenadas=10;Cajas con piezas=2\n"
+                ],
+                "explanation": "Las tres cajas añaden ocho piezas a las dos iniciales. Solo la segunda caja y la tercera contienen piezas.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      "Piezas almacenadas=8;Cajas con piezas=2",
+                      "Piezas almacenadas=8;Cajas con piezas=2\n"
+                    ],
+                    "text": "¿En qué variable están las dos piezas que ya había antes de abrir las cajas?"
+                  },
+                  {
+                    "outputs": [
+                      "Piezas almacenadas=10;Cajas con piezas=3",
+                      "Piezas almacenadas=10;Cajas con piezas=3\n"
+                    ],
+                    "text": "El rótulo del segundo dato cuenta las cajas que traen piezas. Comprueba qué ocurre con la primera caja cuando el programa lee cero."
+                  }
+                ]
+              },
+              {
+                "standardInput": "2 3 5",
+                "outputs": [
+                  "Piezas almacenadas=12;Cajas con piezas=3",
+                  "Piezas almacenadas=12;Cajas con piezas=3\n"
+                ],
+                "explanation": "Cambiar el contenido de la primera caja de cero a dos añade dos piezas y una caja con piezas al recuento anterior.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      "Piezas almacenadas=12;Cajas con piezas=2",
+                      "Piezas almacenadas=12;Cajas con piezas=2\n"
+                    ],
+                    "text": "Con esta entrada, la primera caja también contiene piezas. Revisa en qué vueltas aumenta el contador."
+                  }
+                ]
+              },
+              {
+                "standardInput": "0 0 0",
+                "outputs": [
+                  "Piezas almacenadas=2;Cajas con piezas=0",
+                  "Piezas almacenadas=2;Cajas con piezas=0\n"
+                ],
+                "explanation": "Las tres cajas están vacías. El inventario conserva las dos piezas iniciales y el contador de cajas con piezas conserva el cero.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      "Piezas almacenadas=0;Cajas con piezas=0",
+                      "Piezas almacenadas=0;Cajas con piezas=0\n"
+                    ],
+                    "text": "Las cajas están vacías, pero el inventario empieza con dos piezas. Comprueba el valor inicial del acumulador."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Probar qué ocurre al llenar una caja vacía y al recibir tres vacías"
+        },
+        {
+          "type": "paragraph",
+          "text": "Puedes ejecutar estas dos pruebas opcionales con el mismo programa.\n\nLlenar la primera caja\n\nCompara las entradas 0 3 5 y 2 3 5. Solo cambia la primera caja, que ahora trae dos piezas. Se conservan las dos piezas iniciales y el contenido de las otras cajas. El inventario final aumenta de diez a doce piezas. El número de cajas con piezas aumenta de dos a tres.\n\nEntrada\n2 3 5\n\nSalida esperada\nPiezas almacenadas=12;Cajas con piezas=3\n\nRecibir tres cajas vacías\n\nCon la entrada 0 0 0, el programa tiene que leer las tres cajas aunque ninguna añada piezas. Comprueba que en el inventario final sigan figurando las dos piezas que había antes de recibir las cajas y que el segundo dato cuente cero cajas con piezas.\n\nEntrada\n0 0 0\n\nSalida esperada\nPiezas almacenadas=2;Cajas con piezas=0",
+          "emphasis": [
+            {
+              "text": "Llenar la primera caja"
+            },
+            {
+              "text": "Recibir tres cajas vacías"
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Una solución para sumar piezas y contar las cajas que las traen"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int piezasEnAlmacen{2};\n    int cajasConPiezas{};\n\n    for (int caja{1}; caja <= 3; ++caja) {\n        int piezasEnCaja{};\n        cin >> piezasEnCaja;\n        piezasEnAlmacen += piezasEnCaja;\n\n        if (piezasEnCaja > 0) {\n            ++cajasConPiezas;\n        }\n    }\n\n    cout << \"Piezas almacenadas=\" << piezasEnAlmacen\n         << \";Cajas con piezas=\" << cajasConPiezas;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En el programa de referencia, int piezasEnAlmacen{2}; guarda las dos piezas que ya estaban en el almacén. int cajasConPiezas{}; guarda cero porque aún no se ha abierto ninguna caja. El for visita las cajas uno, dos y tres. En cada vuelta, cin >> piezasEnCaja; lee el entero siguiente de la entrada 0 3 5.\n\nPrimera caja. El programa lee cero. piezasEnAlmacen += piezasEnCaja; suma cero a dos. La condición piezasEnCaja > 0 da false, así que se conserva el contador en cero. Hay dos piezas en el almacén y se han recibido cero cajas con piezas.\n\nSegunda caja. El programa lee tres. El inventario pasa de dos piezas a cinco. La condición 3 > 0 da true y ++cajasConPiezas; cambia el contador de cero a uno.\n\nTercera caja. El programa lee cinco. El inventario pasa de cinco piezas a diez. La condición 5 > 0 da true y el contador pasa de uno a dos. Después del bucle, cout escribe Piezas almacenadas=10;Cajas con piezas=2.",
+          "emphasis": [
+            {
+              "text": "Primera caja."
+            },
+            {
+              "text": "Segunda caja."
+            },
+            {
+              "text": "Tercera caja."
+            }
+          ]
         }
       ]
     }
@@ -510,9 +950,15 @@
         "blocks": [
           "block_0000_0000",
           "block_0000_0001",
-          "block_0000_0002",
+          "u4l3_titulo_tercer_pedido",
+          "u4l3_datos_para_el_tercer_pedido",
+          "u4l3_titulo_recorrido_suma",
+          "u4l3_entradas_recorrido_suma",
           "block_0000_0003",
+          "block_0000_0002",
           "block_0000_0004",
+          "u4l3_titulo_sumar_con_mas_igual",
+          "u4l3_que_significa_mas_igual",
           "block_0000_0005"
         ]
       },
@@ -521,8 +967,14 @@
         "blocks": [
           "block_0001_0000",
           "block_0001_0001",
+          "u4l3_mostrar_cada_cambio",
+          "u4l3_leer_dos_instantes",
+          "u4l3_titulo_mostrar_despues",
           "block_0001_0002",
+          "u4l3_titulo_mostrar_antes",
           "block_0001_0003",
+          "u4l3_titulo_guardar_aporte",
+          "u4l3_guardar_el_aporte",
           "block_0001_0004"
         ]
       },
@@ -530,20 +982,39 @@
         "id": "page_0002",
         "blocks": [
           "block_0002_0000",
+          "u4l3_pedidos_del_turno",
+          "u4l3_pedidos_del_turno_codigo",
           "block_0002_0001",
+          "u4l3_traza_dos_cuentas",
           "block_0002_0002",
+          "u4l3_escoger_actualizacion",
           "block_0002_0003",
-          "block_0002_0004"
+          "u4l3_unidades_del_resultado",
+          "u4l3_unidades_del_resultado_datos",
+          "u4l3_unidades_del_resultado_codigo",
+          "block_0002_0004",
+          "u4l3_reinicio_en_cada_vuelta_titulo",
+          "u4l3_reinicio_en_cada_vuelta"
         ]
       },
       {
         "id": "page_0003",
         "blocks": [
           "block_0003_0000",
+          "u4l3_saldo_sin_entregas_datos",
+          "u4l3_saldo_sin_entregas_codigo",
           "block_0003_0001",
-          "block_0003_0002",
+          "u4l3_ningun_aporte",
           "block_0003_0003",
+          "u4l3_multiplicar_factores",
+          "u4l3_multiplicar_factores_datos",
+          "u4l3_multiplicar_factores_codigo",
+          "block_0003_0002",
+          "u4l3_predecir_producto",
           "block_0003_0004",
+          "u4l3_producto_desde_cero",
+          "u4l3_multiplicar_desde_cero",
+          "u4l3_stock_previo",
           "block_0003_0005"
         ]
       },
@@ -552,21 +1023,37 @@
         "blocks": [
           "block_0004_0000",
           "block_0004_0001",
+          "u4l3_contar_pedidos",
           "block_0004_0002",
-          "block_0004_0003"
+          "block_0004_0003",
+          "u4l3_solucion_cuatro_pedidos",
+          "u4l3_codigo_cuatro_pedidos",
+          "u4l3_cuatro_pedidos_traza",
+          "block_0005_0000",
+          "block_0005_0001",
+          "block_0005_0002",
+          "block_0005_0003"
         ]
       },
       {
         "id": "page_0005",
         "blocks": [
-          "block_0005_0000",
-          "block_0005_0001",
-          "block_0005_0002",
-          "block_0005_0003",
           "block_0005_0004",
           "block_0005_0005",
           "block_0005_0006",
-          "block_0005_0007"
+          "u4l3_pruebas_del_limite",
+          "block_0005_0007",
+          "u4l3_referencia_limite_leido",
+          "u4l3_codigo_limite_leido",
+          "u4l3_traza_un_pedido",
+          "u4l3_construir_inventario",
+          "u4l3_contrato_inventario",
+          "u4l3_inventario_cajas",
+          "u4l3_probar_inventario",
+          "u4l3_pruebas_inventario",
+          "u4l3_solucion_inventario",
+          "u4l3_codigo_inventario_cajas",
+          "u4l3_traza_inventario_cajas"
         ]
       }
     ],
@@ -743,8 +1230,593 @@
         ]
       }
     },
-    "additions": [],
-    "editorial": []
+    "additions": [
+      {
+        "id": "u4l3_contar_pedidos",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 7,
+          "block": 0
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u4l3_solucion_cuatro_pedidos",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 7,
+          "block": 1
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u4l3_codigo_cuatro_pedidos",
+        "sha256": "bbc2a3024f6b7208a3df8454f5094354fb6e93453efeba914675c4b717fabd85",
+        "storage": {
+          "page": 7,
+          "block": 2
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u4l3_cuatro_pedidos_traza",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 7,
+          "block": 3
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u4l3_referencia_limite_leido",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 7,
+          "block": 4
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_codigo_limite_leido",
+        "sha256": "66c07e932a137af5ef64dd533b325d678c4d9fbef65791e35e5a34ccc1806564",
+        "storage": {
+          "page": 7,
+          "block": 5
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_traza_un_pedido",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 7,
+          "block": 6
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_pruebas_del_limite",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 7,
+          "block": 7
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_construir_inventario",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 7,
+          "block": 8
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_contrato_inventario",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 7,
+          "block": 9
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_inventario_cajas",
+        "sha256": "52259bf7c589c62f69c8aac7da70cea594f7938b1dbf9429d0de8daeb000d657",
+        "storage": {
+          "page": 7,
+          "block": 10
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_solucion_inventario",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 7,
+          "block": 11
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_codigo_inventario_cajas",
+        "sha256": "0518f47dbb317eb843bf2a06a6ded5b4b79420e61c4519f16f1c1eeb22ddeb07",
+        "storage": {
+          "page": 7,
+          "block": 12
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_traza_inventario_cajas",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 7,
+          "block": 13
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_probar_inventario",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 7,
+          "block": 14
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_pruebas_inventario",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 7,
+          "block": 15
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u4l3_pedidos_del_turno",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 8,
+          "block": 0
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_pedidos_del_turno_codigo",
+        "sha256": "be6f2847554931cfe8052cdc6a180ecc126da9ff5a0cf958f89ddfa48144315e",
+        "storage": {
+          "page": 8,
+          "block": 1
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_traza_dos_cuentas",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 2
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_escoger_actualizacion",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 3
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_unidades_del_resultado",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 4
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_unidades_del_resultado_datos",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 8,
+          "block": 5
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_unidades_del_resultado_codigo",
+        "sha256": "607cf9240b66a98a308ace81c8a3b792ec5beabbaebe3cf939e08031348e9e22",
+        "storage": {
+          "page": 8,
+          "block": 6
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_reinicio_en_cada_vuelta_titulo",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 7
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_reinicio_en_cada_vuelta",
+        "sha256": "ef29611ac1c4febbb2ea3fb174fdff95a2b911cdaed0e176139dc79733e8f881",
+        "storage": {
+          "page": 8,
+          "block": 8
+        },
+        "progressPage": "page_0002"
+      },
+      {
+        "id": "u4l3_saldo_sin_entregas_datos",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 8,
+          "block": 9
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_saldo_sin_entregas_codigo",
+        "sha256": "a5ae0c2f1fc929be7e514399de0b42864b3a18580b2d11eecb67186b0df676b1",
+        "storage": {
+          "page": 8,
+          "block": 10
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_ningun_aporte",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 11
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_multiplicar_factores",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 12
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_multiplicar_factores_datos",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 8,
+          "block": 13
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_multiplicar_factores_codigo",
+        "sha256": "f19d36efac8633e4ac4a5399764c9bfdf45a55074193376375ba31e4610e1594",
+        "storage": {
+          "page": 8,
+          "block": 14
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_predecir_producto",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 15
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_producto_desde_cero",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 16
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_multiplicar_desde_cero",
+        "sha256": "ab3ec74394be40cc3832eb54cfae8fbb81bc39c37982331f00ecb4c234dbe595",
+        "storage": {
+          "page": 8,
+          "block": 17
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_stock_previo",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 8,
+          "block": 18
+        },
+        "progressPage": "page_0003"
+      },
+      {
+        "id": "u4l3_titulo_tercer_pedido",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 0
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l3_datos_para_el_tercer_pedido",
+        "sha256": "e801238221559dc7d499540b532ee6fdf00cf76a2d2339baa82ebb5c5f67ce70",
+        "storage": {
+          "page": 9,
+          "block": 1
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l3_titulo_recorrido_suma",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 2
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l3_entradas_recorrido_suma",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 9,
+          "block": 3
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l3_titulo_sumar_con_mas_igual",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 4
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l3_que_significa_mas_igual",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 9,
+          "block": 5
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l3_mostrar_cada_cambio",
+        "sha256": "45a6bf7b1ee573f95514fe0963159d5a8bea93d77b7db34f296482102878e3b9",
+        "storage": {
+          "page": 9,
+          "block": 6
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "u4l3_leer_dos_instantes",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 9,
+          "block": 7
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "u4l3_titulo_mostrar_despues",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 8
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "u4l3_titulo_mostrar_antes",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 9
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "u4l3_titulo_guardar_aporte",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 9,
+          "block": 10
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "u4l3_guardar_el_aporte",
+        "sha256": "64f4982fb19fd2a1ef206fc917608643fb11ba40bfea16295e57fbad8cc98082",
+        "storage": {
+          "page": 9,
+          "block": 11
+        },
+        "progressPage": "page_0001"
+      }
+    ],
+    "editorial": [
+      {
+        "id": "block_0004_0000",
+        "beforeSha256": "0dd1c6238195d6d5f9d7363145a8cdea336e92c5363b545fe864ab2fa2ef9dc8",
+        "afterSha256": "410ff7ecd19de0703a8bb3e796985adb8288a365c0351ae5956fc66d2843a19c"
+      },
+      {
+        "id": "block_0004_0001",
+        "beforeSha256": "d4bcae1c2a29f8a9a150dec7393638b7c8744216119a90c7788e86c32cc57ccd",
+        "afterSha256": "e0e1915a6f85412f254d800b25832a5319f26705ea75f75e64e58a27d05f48a6"
+      },
+      {
+        "id": "block_0004_0002",
+        "beforeSha256": "689fdd6c462b4f520cb36373ecfbaea3734539a95944fe9332a51e38527c4fe0",
+        "afterSha256": "90f9421b40260a2cc32be50758ff7f78d2b77b8c02495b5a7f7d123dabcf1a55"
+      },
+      {
+        "id": "block_0004_0003",
+        "beforeSha256": "d000ea4e74632b8f9818133165d0c22e9c67fc84427d0f36bb91385ad1f27a2d",
+        "afterSha256": "1e26abd6414e9ac79ab2ac455bf41f54f7ef96213e03c7759d326b34f7517111"
+      },
+      {
+        "id": "block_0005_0000",
+        "beforeSha256": "3a8e70b3921119343e2b8227a785af3fce08b5de088a1dfc09268be8e151a368",
+        "afterSha256": "c9ae837bbcd261ac330e0c1b0d308a194e3c5dd2d82dc435a38174c484090883"
+      },
+      {
+        "id": "block_0005_0001",
+        "beforeSha256": "d41df8bd334a4a24ddee2072fdf43499ae479e9245f0315342a089116f587211",
+        "afterSha256": "dcfe090a55214fd42a6c104450691bccfa2fe37caf6442a1d4a3c8a032476cd1"
+      },
+      {
+        "id": "block_0005_0003",
+        "beforeSha256": "589dad6c34ebc53949be9e449f235c03e0d2372dbdb90362d05866c6d038c1d0",
+        "afterSha256": "ad156226b4f70b3a959a415f5a81f5f163ffde2bc8548ace3c1a3d1cebdad8dd"
+      },
+      {
+        "id": "block_0005_0004",
+        "beforeSha256": "469cbdb556d5a86ac3f5fecb5b2c3e68bd06b260150f70dbfbc128f2045de9ef",
+        "afterSha256": "2a9bbd4010ba12f573f4cc6a2df5612527fcb86c76862e92ae53e4f5ab97b5d7"
+      },
+      {
+        "id": "block_0005_0005",
+        "beforeSha256": "1991bcf04a1154f5be586f26bf9b37d66af4078c7b53c2b480420e473f343b4e",
+        "afterSha256": "c78d62a7714205f4c7e6e37a41cfef91fbd875367ec05cf6c3f69e61c2c0277d"
+      },
+      {
+        "id": "block_0005_0006",
+        "beforeSha256": "a7b750839471ec98069bbbd84ffc33393e2bff493260d02e9e2e0ad7cb958e12",
+        "afterSha256": "e9ef1e14cc19405a7c73a2a59bd20597cc58f6915ad9ba457841b3c2d000a1f6"
+      },
+      {
+        "id": "block_0005_0007",
+        "beforeSha256": "3a9453f89e81b8c2eb5a017cba4b82436c3ae7679495bc12896d4c01de67650c",
+        "afterSha256": "d6d85d6d50da8148ad8ed190e58ac0f6ab81062f690dbde9ca4d0bb56e169973"
+      },
+      {
+        "id": "block_0002_0000",
+        "beforeSha256": "5fc2bb93544aeb1755b8c4f65fe7f0542b7b6b23839717118c26ebfde8d8bef9",
+        "afterSha256": "82f29b0788cf8b77deb6ffa9464c0ec61ae8e2c69fcb2e672c15299a8a978b60"
+      },
+      {
+        "id": "block_0002_0001",
+        "beforeSha256": "463c907fced95f29fd2dc0c9d14914a696f4b6b1b1f8c60f93d6b19fcca1c0e8",
+        "afterSha256": "5eb505dc07ee87d173a05f1b407ab64f57d9527e7a157329345158fce674d13f"
+      },
+      {
+        "id": "block_0002_0002",
+        "beforeSha256": "09882adf0779a5386594d8750f0e32e5403214f4d82c9ee2d90903d79ac923d9",
+        "afterSha256": "0a5527912a0772ebc204c7311f8aca170ebb88f8e6590e40cce30131f69ade49"
+      },
+      {
+        "id": "block_0002_0003",
+        "beforeSha256": "0be9f0d3b28dbaf26fad318969fbe8ded7e2b2c581ab27d1da57519bb164a0bf",
+        "afterSha256": "7dbd745d1b77d9b51e57f25ab0cb95b55b8384d0f83cbf991906d7c00aaf1eb2"
+      },
+      {
+        "id": "block_0002_0004",
+        "beforeSha256": "e7f625708480fba3727603127fc5d3ab4ae60bc878ae0be2a87ceac9b3729908",
+        "afterSha256": "8248a5710461a796d6062d93204f2a1f0be8ecfc3701057c22316115352b71d4"
+      },
+      {
+        "id": "block_0003_0000",
+        "beforeSha256": "351c1b914987c03cd0b7f7bfdd60b6c8e494673de82b7fc4e1b3df900445399f",
+        "afterSha256": "37a9a82c7cfd1cb96766659bddb7374282de4c226f1aa4866a3b6c0ab0dd8b46"
+      },
+      {
+        "id": "block_0003_0001",
+        "beforeSha256": "1218210fb407fbd55243c4bbddc614be8a19cb66c19f785cd65b9319a19789c6",
+        "afterSha256": "7ce6b2aa4ee8eb7b159c9d49de16594c1660a4804bf0f4924b04b2539daab8f0"
+      },
+      {
+        "id": "block_0003_0003",
+        "beforeSha256": "756fbda2aaf7cfa7c4e993a6ba4ac41c4ac67244513ebfa95371a617ae7a2195",
+        "afterSha256": "bebecabb3fbd8d734cafa942c0d20ab48ca99a69698e3e027dfeefe53a82e844"
+      },
+      {
+        "id": "block_0003_0002",
+        "beforeSha256": "9e826e2d333e9513b64e2d966380b70a8bc1bbdc62f9994d24e2d2f645590615",
+        "afterSha256": "2c0656c87c2dca28175514b8820b31018b44a3acb062ddd003eacafe2ad457af"
+      },
+      {
+        "id": "block_0003_0004",
+        "beforeSha256": "0beecde82609d3c366a744da054297a89b25710c04f90459bdb2cefd75b6d510",
+        "afterSha256": "b178a1383b59e8efe2963ad46682e6c09b3efb4375950728a4bc8b3c330b67d3"
+      },
+      {
+        "id": "block_0003_0005",
+        "beforeSha256": "6fc5867fdc8522a52d95a2c405cec1174f5f01ec4d40af176e392e1d0b015b0b",
+        "afterSha256": "f7101a22b71f9151048be07246d2a14833378f4e3c24af11ccc5975a3cc3c3de"
+      },
+      {
+        "id": "block_0000_0000",
+        "beforeSha256": "e4291457bdc9ae86b37703e0a6bd87ed8a8c8683c268392c47267118e8ba62d1",
+        "afterSha256": "7aa508d383cf5033e7ef1cc9ad55d8a1b86e85767eaaccf2c1023de215bcdeb5"
+      },
+      {
+        "id": "block_0000_0001",
+        "beforeSha256": "d7aba5da38e31332edab22ece6e1d580aa0fed9aab5d96e5294ec9fa2a3ab1c2",
+        "afterSha256": "814775fdf59e5e788284deac0d98b9eb3f8f1b9f40dd90b8db2f8703148c975d"
+      },
+      {
+        "id": "block_0000_0002",
+        "beforeSha256": "e9ca4cd47c71887bb0488bcb7ec554f8aec5464b7a2f0397a03d0e4e84a9e4ec",
+        "afterSha256": "34153a118db4d94744420d865b55d4af06b45bfd10d509c98e278c9a7e8d2a2c"
+      },
+      {
+        "id": "block_0000_0004",
+        "beforeSha256": "1cc5edaf6288ddc6f484eb45bff6049c58cbdbaf043cbc50c9b57f6e1f981f60",
+        "afterSha256": "6c1fdca5f96ed6be5584e79fd480f454bb0ed060fb6a03dd5b7d507ea16adb0b"
+      },
+      {
+        "id": "block_0000_0005",
+        "beforeSha256": "8417de11ecbb96b16b1602bdb4ed44e0262ff5233ee0aca15386d87e112cba5b",
+        "afterSha256": "91af49cd2df9b661c8481e5ca1d8be7425a45061e621ef564b9acc569e226394"
+      },
+      {
+        "id": "block_0001_0000",
+        "beforeSha256": "e5af9bfab7071c9e64d53ec3b886225439ae3086a58a8eeb134d92755da6fa6d",
+        "afterSha256": "2ba03fc540e631a167a10c3475380eed7619f66f0db536b38cf1fa9ade0e6c1d"
+      },
+      {
+        "id": "block_0001_0001",
+        "beforeSha256": "bfe8096d4ff715630c81b127d9b18cc00f8eeb463a57fb094755bfd8d6b2a698",
+        "afterSha256": "f95ee3f4522a4db26a08819d331c926dc73cf1bc9d3061a8235c60233688fae4"
+      },
+      {
+        "id": "block_0001_0002",
+        "beforeSha256": "472bc8f170b2ce0c8aaaa7c6d317f5af6eecca2c5ca446ef289a7f23dc7ea141",
+        "afterSha256": "18ac75e62ffed93cf8ecc88ac30fe9ad2aa69db7bc6e29a623f4cadfd0f62578"
+      },
+      {
+        "id": "block_0001_0003",
+        "beforeSha256": "31a3f321e39dd2b5392ec7432d41eab8f1692ebad6687580175748a3cfd716c8",
+        "afterSha256": "b92e7aaffedbb1aeef2988d8cea17c2aa4ebffe0f4b2131ddbe5b51fa7825ae5"
+      },
+      {
+        "id": "block_0001_0004",
+        "beforeSha256": "ab1d73aa3295e2cef0639136177be17eaa9bbb11d75350703c85ed949396f6c5",
+        "afterSha256": "2d284652571496546ba03194b46484f05238a0b02aee324f1531aae71df3a448"
+      }
+    ]
   },
   "textSemantics": {
     "version": 1,
@@ -752,1209 +1824,2700 @@
       {
         "block": "block_0000_0001",
         "path": "/text",
-        "sourceSha256": "d7b8c6f7885996ec86caa919d83c8dc8e8a7677495978d1b5c72e24a86959d2b",
+        "sourceSha256": "e652519e0ec650f76cf19b43c0919bfec286d0098b7be16446cb4040d9b6d20d",
         "spans": [
           {
-            "start": 65,
-            "end": 66,
-            "text": "3",
-            "role": "data"
-          },
-          {
-            "start": 92,
-            "end": 93,
-            "text": "5",
-            "role": "data"
-          },
-          {
-            "start": 112,
-            "end": 113,
-            "text": "2",
-            "role": "data"
-          },
-          {
-            "start": 139,
-            "end": 140,
-            "text": "8",
-            "role": "data"
-          },
-          {
-            "start": 336,
-            "end": 354,
+            "start": 572,
+            "end": 590,
             "text": "(Stroustrup, 2024)",
-            "role": "citation"
+            "role": "citation",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0000_0002",
         "path": "/text",
-        "sourceSha256": "8019d997cc8b39ad429cef614c06c847ebf6b47b0cb7318cb34cc9019a46a45a",
+        "sourceSha256": "63f2cd8869b18eb222e68bfdf85fa79951c87e168ff1489012dff72e37e8aeeb",
         "spans": [
           {
-            "start": 16,
-            "end": 28,
-            "text": "int total{};",
-            "role": "cpp"
+            "start": 32,
+            "end": 37,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 114,
-            "end": 120,
-            "text": "aporte",
-            "role": "cpp"
+            "start": 42,
+            "end": 54,
+            "text": "int total{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 160,
+            "end": 163,
+            "text": "for",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
             "start": 198,
-            "end": 212,
-            "text": "total + aporte",
-            "role": "cpp"
-          },
-          {
-            "start": 279,
-            "end": 302,
-            "text": "total = total + aporte;",
-            "role": "cpp"
-          },
-          {
-            "start": 326,
-            "end": 331,
+            "end": 203,
             "text": "total",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 332,
-            "end": 350,
+            "start": 253,
+            "end": 276,
+            "text": "total = total + aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 420,
+            "end": 425,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 456,
+            "end": 457,
+            "text": "=",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 484,
+            "end": 489,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 532,
+            "end": 550,
             "text": "(Stroustrup, 2024)",
-            "role": "citation"
+            "role": "citation",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0000_0004",
         "path": "/text",
-        "sourceSha256": "890351f991b71f163ebcb73c22034d5d84744bc0bd4cd117770f0c04ba50e225",
+        "sourceSha256": "a8e18c7defa77fd0a37c6935238979361a2326cf1f58b912a3c393666ab23c52",
         "spans": [
           {
-            "start": 24,
-            "end": 29,
+            "start": 61,
+            "end": 66,
             "text": "total",
-            "role": "cpp"
-          },
-          {
-            "start": 33,
-            "end": 34,
-            "text": "0",
-            "role": "data"
-          },
-          {
-            "start": 58,
-            "end": 64,
-            "text": "aporte",
-            "role": "cpp"
-          },
-          {
-            "start": 70,
-            "end": 71,
-            "text": "1",
-            "role": "data"
-          },
-          {
-            "start": 100,
-            "end": 109,
-            "text": "0 + 1 = 1",
-            "role": "math"
-          },
-          {
-            "start": 113,
-            "end": 118,
-            "text": "total",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
             "start": 150,
-            "end": 151,
-            "text": "1",
-            "role": "data"
+            "end": 155,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 172,
-            "end": 173,
-            "text": "2",
-            "role": "data"
+            "start": 240,
+            "end": 245,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 187,
-            "end": 188,
-            "text": "3",
-            "role": "data"
+            "start": 333,
+            "end": 338,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 235,
-            "end": 236,
-            "text": "6",
-            "role": "data"
+            "start": 390,
+            "end": 398,
+            "text": "++aporte",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 239,
-            "end": 241,
-            "text": "10",
-            "role": "data"
+            "start": 407,
+            "end": 413,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 268,
-            "end": 282,
+            "start": 428,
+            "end": 434,
+            "text": "5 <= 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 438,
+            "end": 443,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 478,
+            "end": 492,
             "text": "cout << total;",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 291,
-            "end": 293,
+            "start": 536,
+            "end": 539,
+            "text": "for",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 549,
+            "end": 551,
             "text": "10",
-            "role": "output"
-          },
-          {
-            "start": 323,
-            "end": 339,
-            "text": "total += aporte;",
-            "role": "cpp"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0000_0005",
         "path": "/question",
-        "sourceSha256": "aa5eb1f89f3f052fa2802b8b76c649e27aafcbb3d8bb30e6065bdcf2985b1dcb",
+        "sourceSha256": "c8a758db6e405033c8df4a2b0295d2ad4aa0359ebcbd385dc170aad8c735de4c",
         "spans": [
           {
-            "start": 26,
-            "end": 27,
-            "text": "2",
-            "role": "data"
+            "start": 18,
+            "end": 24,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 30,
-            "end": 31,
-            "text": "5",
-            "role": "data"
+            "start": 162,
+            "end": 176,
+            "text": "cout << total;",
+            "role": "cpp",
+            "reading": "technical"
           }
         ]
       },
       {
         "block": "block_0000_0005",
         "path": "/explanation",
-        "sourceSha256": "ae08001f65a0fbc69988740d4a42bd4fe2bbfa34faf050b67079197b8738329f",
+        "sourceSha256": "c0524a53b90e18ec7abe76b2c35b96fa4c73edd00245b31999d2e9273ec3b4c7",
         "spans": [
           {
-            "start": 25,
-            "end": 26,
-            "text": "0",
-            "role": "data"
+            "start": 22,
+            "end": 27,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 66,
-            "end": 67,
-            "text": "2",
-            "role": "data"
+            "start": 200,
+            "end": 206,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 69,
-            "end": 70,
-            "text": "5",
-            "role": "data"
+            "start": 217,
+            "end": 223,
+            "text": "6 <= 5",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 72,
-            "end": 73,
-            "text": "9",
-            "role": "data"
+            "start": 227,
+            "end": 232,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 76,
-            "end": 78,
+            "start": 316,
+            "end": 318,
             "text": "14",
-            "role": "data"
-          },
-          {
-            "start": 95,
-            "end": 109,
-            "text": "cout << total;",
-            "role": "cpp"
-          },
-          {
-            "start": 143,
-            "end": 145,
-            "text": "14",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0001_0001",
         "path": "/text",
-        "sourceSha256": "18ae043f7d93e8a1d2939cb4c98f3a6fce82ca227bafdeb419b195b763a847b4",
-        "spans": [
-          {
-            "start": 105,
-            "end": 110,
-            "text": "total",
-            "role": "cpp"
-          },
-          {
-            "start": 220,
-            "end": 221,
-            "text": "0",
-            "role": "data"
-          },
-          {
-            "start": 247,
-            "end": 248,
-            "text": "4",
-            "role": "data"
-          },
-          {
-            "start": 266,
-            "end": 267,
-            "text": "0",
-            "role": "data"
-          },
-          {
-            "start": 285,
-            "end": 286,
-            "text": "4",
-            "role": "data"
-          },
-          {
-            "start": 322,
-            "end": 323,
-            "text": "5",
-            "role": "data"
-          },
-          {
-            "start": 341,
-            "end": 342,
-            "text": "4",
-            "role": "data"
-          },
-          {
-            "start": 351,
-            "end": 352,
-            "text": "9",
-            "role": "data"
-          },
-          {
-            "start": 386,
-            "end": 390,
-            "text": "cout",
-            "role": "cpp"
-          },
-          {
-            "start": 473,
-            "end": 474,
-            "text": "0",
-            "role": "output"
-          },
-          {
-            "start": 477,
-            "end": 478,
-            "text": "4",
-            "role": "output"
-          },
-          {
-            "start": 505,
-            "end": 506,
-            "text": "4",
-            "role": "output"
-          },
-          {
-            "start": 509,
-            "end": 510,
-            "text": "9",
-            "role": "output"
-          }
-        ]
+        "sourceSha256": "7561406ad4a192c9c4abd62050de8e5044ceebb80ccc27029c81895b91fa525e",
+        "spans": []
       },
       {
         "block": "block_0001_0002",
         "path": "/explanation",
-        "sourceSha256": "4dffdfdc26de9130337d0f3167c9d744c5818390ffaca46edb4857c04b877e46",
+        "sourceSha256": "0cdbaf7e16d3a82e04e09cf474479a5f2183967a9367b14dcc3626639be5e254",
         "spans": [
           {
-            "start": 25,
-            "end": 26,
-            "text": "1",
-            "role": "data"
-          },
-          {
-            "start": 37,
-            "end": 39,
+            "start": 52,
+            "end": 54,
             "text": "1;",
-            "role": "output"
-          },
-          {
-            "start": 67,
-            "end": 68,
-            "text": "2",
-            "role": "data"
-          },
-          {
-            "start": 79,
-            "end": 81,
-            "text": "3;",
-            "role": "output"
-          },
-          {
-            "start": 102,
-            "end": 103,
-            "text": "3",
-            "role": "data"
+            "role": "output",
+            "reading": "natural"
           },
           {
             "start": 114,
             "end": 116,
+            "text": "3;",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 184,
+            "end": 186,
             "text": "6;",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           },
           {
-            "start": 142,
-            "end": 145,
+            "start": 249,
+            "end": 263,
+            "text": "cout << \"Fin\";",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 270,
+            "end": 273,
             "text": "Fin",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           },
           {
-            "start": 169,
-            "end": 178,
+            "start": 317,
+            "end": 326,
             "text": "1;3;6;Fin",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0001_0003",
         "path": "/explanation",
-        "sourceSha256": "ba2d7d480a9e5598de9831bcaa71596bf993a2d578f524c73af42af05556dfe1",
+        "sourceSha256": "9c50a154cfe7368ddeb50f1265ab64a6c65da9bb678d62cd41c8670d08587657",
         "spans": [
           {
-            "start": 29,
-            "end": 31,
+            "start": 26,
+            "end": 28,
             "text": "0;",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           },
           {
-            "start": 39,
-            "end": 40,
-            "text": "2",
-            "role": "data"
-          },
-          {
-            "start": 64,
-            "end": 66,
+            "start": 104,
+            "end": 106,
             "text": "2;",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           },
           {
-            "start": 74,
-            "end": 75,
-            "text": "3",
-            "role": "data"
-          },
-          {
-            "start": 99,
-            "end": 101,
+            "start": 183,
+            "end": 185,
             "text": "5;",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           },
           {
-            "start": 109,
-            "end": 110,
-            "text": "4",
-            "role": "data"
+            "start": 283,
+            "end": 309,
+            "text": "cout << \"Final=\" << total;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 132,
-            "end": 137,
-            "text": "total",
-            "role": "cpp"
+            "start": 353,
+            "end": 360,
+            "text": "Final=9",
+            "role": "output",
+            "reading": "natural"
           },
           {
-            "start": 146,
-            "end": 147,
-            "text": "9",
-            "role": "data"
-          },
-          {
-            "start": 171,
-            "end": 184,
+            "start": 384,
+            "end": 397,
             "text": "0;2;5;Final=9",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0001_0004",
         "path": "/question",
-        "sourceSha256": "99c41855161f912b98830708a708cb2491a1f756784aeaa92f5dfa9c85d05a92",
+        "sourceSha256": "b7552e57b94326bebb07a3ab85e89c62ed5bf0d8cc9727fb0e6b254b6ac196d6",
         "spans": [
           {
-            "start": 56,
-            "end": 71,
+            "start": 109,
+            "end": 124,
             "text": "total = aporte;",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 104,
-            "end": 109,
+            "start": 193,
+            "end": 198,
             "text": "total",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           }
         ]
       },
       {
         "block": "block_0001_0004",
         "path": "/explanation",
-        "sourceSha256": "e7e570e4ce5a055148a83c13a7be1bf83f247db97cbbd493ee046f4a0d74fbae",
+        "sourceSha256": "12865d8022aaaa6d211468389c8728f4a220e83a541889251a8738e29dc27973",
         "spans": [
           {
-            "start": 53,
-            "end": 58,
-            "text": "total",
-            "role": "cpp"
+            "start": 4,
+            "end": 10,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 91,
-            "end": 92,
-            "text": "4",
-            "role": "data"
+            "start": 27,
+            "end": 42,
+            "text": "total = aporte;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 95,
-            "end": 96,
+            "start": 167,
+            "end": 168,
             "text": "5",
-            "role": "data"
+            "role": "output",
+            "reading": "natural"
           },
           {
-            "start": 120,
-            "end": 121,
-            "text": "4",
-            "role": "data"
-          },
-          {
-            "start": 139,
-            "end": 140,
-            "text": "5",
-            "role": "data"
-          },
-          {
-            "start": 182,
-            "end": 198,
+            "start": 233,
+            "end": 249,
             "text": "total += aporte;",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 347,
+            "end": 348,
+            "text": "9",
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0002_0001",
         "path": "/text",
-        "sourceSha256": "674177cc37d2c3a923e35f440ea2334b95e8e204d3372a696c7f1261067deb94",
+        "sourceSha256": "4fcbf06c99f61bfdee3a136787b6bc2e70a0a46b2f98bbef109896daa7179cad",
         "spans": [
           {
-            "start": 47,
-            "end": 52,
-            "text": "casos",
-            "role": "cpp"
+            "start": 25,
+            "end": 32,
+            "text": "pedidos",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 64,
-            "end": 72,
-            "text": "++casos;",
-            "role": "cpp"
+            "start": 35,
+            "end": 41,
+            "text": "piezas",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 135,
-            "end": 150,
-            "text": "suma += aporte;",
-            "role": "cpp"
+            "start": 116,
+            "end": 126,
+            "text": "++pedidos;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 173,
-            "end": 174,
-            "text": "8",
-            "role": "data"
-          },
-          {
-            "start": 177,
-            "end": 178,
-            "text": "9",
-            "role": "data"
-          },
-          {
-            "start": 209,
-            "end": 210,
-            "text": "1",
-            "role": "data"
-          },
-          {
-            "start": 214,
-            "end": 219,
-            "text": "casos",
-            "role": "cpp"
-          },
-          {
-            "start": 222,
-            "end": 223,
-            "text": "8",
-            "role": "data"
-          },
-          {
-            "start": 227,
-            "end": 231,
-            "text": "suma",
-            "role": "cpp"
-          },
-          {
-            "start": 249,
-            "end": 250,
-            "text": "2",
-            "role": "data"
+            "start": 219,
+            "end": 236,
+            "text": "piezas += aporte;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
             "start": 254,
-            "end": 259,
-            "text": "casos",
-            "role": "cpp"
-          },
-          {
-            "start": 262,
-            "end": 264,
-            "text": "17",
-            "role": "data"
-          },
-          {
-            "start": 268,
-            "end": 272,
-            "text": "suma",
-            "role": "cpp"
-          }
-        ]
-      },
-      {
-        "block": "block_0002_0002",
-        "path": "/question",
-        "sourceSha256": "10fb5fa3cab7ae5cf0ac66484d537bc42bc1003f28cf91f4174f6a369c7ca441",
-        "spans": [
-          {
-            "start": 19,
-            "end": 24,
-            "text": "casos",
-            "role": "cpp"
-          },
-          {
-            "start": 27,
-            "end": 31,
-            "text": "suma",
-            "role": "cpp"
-          }
-        ]
-      },
-      {
-        "block": "block_0002_0002",
-        "path": "/explanation",
-        "sourceSha256": "ca748839ae1c8ffaec571eec545b01073a08f8fecc6f0c23edf37d6a9b7cd395",
-        "spans": [
-          {
-            "start": 35,
-            "end": 36,
-            "text": "3",
-            "role": "data"
-          },
-          {
-            "start": 38,
-            "end": 39,
-            "text": "4",
-            "role": "data"
-          },
-          {
-            "start": 42,
-            "end": 43,
-            "text": "5",
-            "role": "data"
-          },
-          {
-            "start": 79,
-            "end": 84,
-            "text": "casos",
-            "role": "cpp"
-          },
-          {
-            "start": 101,
-            "end": 102,
-            "text": "3",
-            "role": "data"
-          },
-          {
-            "start": 107,
-            "end": 111,
-            "text": "suma",
-            "role": "cpp"
-          },
-          {
-            "start": 139,
-            "end": 153,
-            "text": "3 + 4 + 5 = 12",
-            "role": "math"
-          },
-          {
-            "start": 168,
-            "end": 172,
-            "text": "3:12",
-            "role": "output"
-          }
-        ]
-      },
-      {
-        "block": "block_0002_0003",
-        "path": "/question",
-        "sourceSha256": "b70311bdf3c84c21589a2e9b195c28383d4064c02d4b2a5a367c398e6b7c334e",
-        "spans": [
-          {
-            "start": 22,
-            "end": 24,
-            "text": "+=",
-            "role": "cpp"
-          },
-          {
-            "start": 27,
-            "end": 28,
-            "text": "=",
-            "role": "cpp"
-          },
-          {
-            "start": 58,
-            "end": 63,
-            "text": "total",
-            "role": "cpp"
-          }
-        ]
-      },
-      {
-        "block": "block_0002_0003",
-        "path": "/explanation",
-        "sourceSha256": "3dc3074f49fc051ce23ff586e01baab06d99785de0599bc199d01e3093255834",
-        "spans": [
-          {
-            "start": 4,
-            "end": 6,
-            "text": "+=",
-            "role": "cpp"
-          },
-          {
-            "start": 40,
-            "end": 45,
-            "text": "total",
-            "role": "cpp"
-          },
-          {
-            "start": 91,
-            "end": 104,
-            "text": "1 + 2 + 3 = 6",
-            "role": "math"
-          },
-          {
-            "start": 110,
-            "end": 111,
-            "text": "=",
-            "role": "cpp"
-          },
-          {
-            "start": 174,
-            "end": 175,
-            "text": "3",
-            "role": "output"
-          }
-        ]
-      },
-      {
-        "block": "block_0002_0004",
-        "path": "/question",
-        "sourceSha256": "2757da899762305a3502dd91c16de89bed9c4b3769ce8420c3bbbe382294fa12",
-        "spans": [
-          {
-            "start": 50,
-            "end": 56,
+            "end": 260,
             "text": "aporte",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 272,
+            "end": 282,
+            "text": "++pedidos;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 317,
+            "end": 334,
+            "text": "piezas += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 391,
+            "end": 397,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 547,
+            "end": 553,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 568,
+            "end": 575,
+            "text": "10 <= 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 579,
+            "end": 584,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 632,
+            "end": 636,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 645,
+            "end": 654,
+            "text": "Pedidos=2",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 695,
+            "end": 704,
+            "text": "Piezas=17",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0002",
+        "path": "/question",
+        "sourceSha256": "ebfd2e4f6df8601f1696f9c764c1556dd6068ef3476d000f471e08c534b15ae1",
+        "spans": [
+          {
+            "start": 26,
+            "end": 31,
+            "text": "casos",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 53,
+            "end": 57,
+            "text": "suma",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 164,
+            "end": 193,
+            "text": "cout << casos << \":\" << suma;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0002",
+        "path": "/explanation",
+        "sourceSha256": "45af74afdc351e977488bdbc27826db50736b1e0c3f1f04ddc54dcbc56849ed1",
+        "spans": [
+          {
+            "start": 17,
+            "end": 22,
+            "text": "casos",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "suma",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 59,
+            "end": 67,
+            "text": "++casos;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
             "start": 94,
             "end": 109,
             "text": "suma += aporte;",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 132,
-            "end": 136,
-            "text": "suma",
-            "role": "cpp"
+            "start": 385,
+            "end": 389,
+            "text": "3:12",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0003",
+        "path": "/question",
+        "sourceSha256": "24a8817d8c27fdcf2ca5345e677573adc140231fb6776eeca8421302a1bc6488",
+        "spans": [
+          {
+            "start": 166,
+            "end": 168,
+            "text": "+=",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 171,
+            "end": 172,
+            "text": "=",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 182,
+            "end": 187,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0003",
+        "path": "/explanation",
+        "sourceSha256": "861875b5dbd1c6358246c62d978877a2674d23567a917b5ccc4d2467288e660d",
+        "spans": [
+          {
+            "start": 4,
+            "end": 20,
+            "text": "total += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 88,
+            "end": 93,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 230,
+            "end": 244,
+            "text": "cout << total;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 253,
+            "end": 254,
+            "text": "6",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 286,
+            "end": 287,
+            "text": "=",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 310,
+            "end": 325,
+            "text": "total = aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 468,
+            "end": 469,
+            "text": "3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0004",
+        "path": "/question",
+        "sourceSha256": "ae41cc19331249fc5cfdae3599d0c4f31e2c3278ee0eec8b7f35da79b4ffee1a",
+        "spans": [
+          {
+            "start": 110,
+            "end": 123,
+            "text": "cout << suma;",
+            "role": "cpp",
+            "reading": "technical"
           }
         ]
       },
       {
         "block": "block_0002_0004",
         "path": "/explanation",
-        "sourceSha256": "f40a0f7ef81f5152d0c3fd89c4a71e5f88189340de7cdc0e15f1f45f9a291f41",
+        "sourceSha256": "f07724f07d708da3f93319934095b52bec6c551d0c9da4f5cce183043caa24c2",
         "spans": [
           {
-            "start": 81,
-            "end": 85,
+            "start": 20,
+            "end": 24,
             "text": "suma",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 192,
+            "end": 194,
+            "text": "18",
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0003_0001",
         "path": "/text",
-        "sourceSha256": "3d17c91bb2be519667e0aaa4bf3ce9e8bb2d41c1a77a09350b17f1362caa4887",
+        "sourceSha256": "3074f942fecab86090f88e88166c0787bc0c38b26496cd347a55d97d57d3ed00",
         "spans": [
           {
-            "start": 46,
-            "end": 51,
+            "start": 15,
+            "end": 29,
+            "text": "int piezas{7};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 134,
+            "end": 153,
+            "text": "entrega <= entregas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 159,
+            "end": 166,
+            "text": "entrega",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 181,
+            "end": 189,
+            "text": "entregas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 222,
+            "end": 228,
+            "text": "1 <= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 234,
+            "end": 239,
             "text": "false",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 163,
-            "end": 175,
+            "start": 261,
+            "end": 265,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 330,
+            "end": 348,
+            "text": "Piezas al cierre=7",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 477,
+            "end": 489,
             "text": "int total{};",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 232,
-            "end": 250,
+            "start": 520,
+            "end": 538,
             "text": "(Stroustrup, 2024)",
-            "role": "citation"
+            "role": "citation",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0003_0002",
         "path": "/text",
-        "sourceSha256": "8445822f624b83659c2b5c731afb9b460eafb0c567aad11b6c37c08be3380a19",
+        "sourceSha256": "8536f29367b3b3fed1b21b900ed7f0fd8d73d53f751ed8a4ef2a3854c62bddca",
         "spans": [
           {
-            "start": 73,
-            "end": 74,
-            "text": "1",
-            "role": "data"
+            "start": 15,
+            "end": 34,
+            "text": "producto *= factor;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 170,
-            "end": 171,
-            "text": "0",
-            "role": "data"
+            "start": 70,
+            "end": 78,
+            "text": "producto",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 199,
-            "end": 200,
-            "text": "0",
-            "role": "data"
+            "start": 102,
+            "end": 108,
+            "text": "factor",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 252,
-            "end": 253,
-            "text": "0",
-            "role": "data"
+            "start": 134,
+            "end": 142,
+            "text": "producto",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 259,
-            "end": 265,
-            "text": "escala",
-            "role": "cpp"
+            "start": 187,
+            "end": 216,
+            "text": "producto = producto * factor;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 271,
-            "end": 272,
-            "text": "2",
-            "role": "data"
-          },
-          {
-            "start": 274,
-            "end": 286,
-            "text": "escala *= 3;",
-            "role": "cpp"
-          },
-          {
-            "start": 295,
-            "end": 296,
-            "text": "2",
-            "role": "data"
-          },
-          {
-            "start": 316,
-            "end": 317,
-            "text": "3",
-            "role": "data"
-          },
-          {
-            "start": 327,
-            "end": 328,
-            "text": "6",
-            "role": "data"
-          },
-          {
-            "start": 332,
-            "end": 338,
-            "text": "escala",
-            "role": "cpp"
-          },
-          {
-            "start": 374,
-            "end": 394,
-            "text": "escala = escala * 3;",
-            "role": "cpp"
-          },
-          {
-            "start": 395,
-            "end": 413,
+            "start": 217,
+            "end": 235,
             "text": "(Stroustrup, 2024)",
-            "role": "citation"
+            "role": "citation",
+            "reading": "natural"
+          },
+          {
+            "start": 447,
+            "end": 453,
+            "text": "factor",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 469,
+            "end": 475,
+            "text": "5 <= 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 479,
+            "end": 484,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 524,
+            "end": 526,
+            "text": "12",
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0003_0003",
         "path": "/explanation",
-        "sourceSha256": "e8342994bbe7ccc5d2a7c005322428262efa1566967f5f9baa0139db91c7e4e0",
+        "sourceSha256": "fd9d83f7101d08752df6ebc3ba20f4a8a93a9de3ffa06d2a160a7af69564c5d4",
         "spans": [
           {
-            "start": 12,
-            "end": 18,
+            "start": 23,
+            "end": 29,
             "text": "aporte",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 30,
-            "end": 31,
-            "text": "1",
-            "role": "data"
-          },
-          {
-            "start": 38,
-            "end": 49,
-            "text": "aporte <= 0",
-            "role": "cpp"
-          },
-          {
-            "start": 53,
+            "start": 52,
             "end": 58,
+            "text": "1 <= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 62,
+            "end": 67,
             "text": "false",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 87,
-            "end": 92,
-            "text": "total",
-            "role": "cpp"
-          },
-          {
-            "start": 139,
+            "start": 130,
             "end": 146,
+            "text": "total += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 171,
+            "end": 176,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 229,
+            "end": 255,
+            "text": "cout << \"Total=\" << total;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 264,
+            "end": 271,
             "text": "Total=0",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0003_0004",
         "path": "/question",
-        "sourceSha256": "531483f4331d761b0d2d13b3e883c789378acaca0948cb09b11ef3d2a1a5c083",
+        "sourceSha256": "40de788f437dbe6ef00d520d828fb20ba08eeb2f97d4e93bcd35406c29839b65",
         "spans": [
           {
-            "start": 39,
-            "end": 40,
-            "text": "2",
-            "role": "data"
+            "start": 23,
+            "end": 31,
+            "text": "producto",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 43,
-            "end": 44,
-            "text": "4",
-            "role": "data"
+            "start": 153,
+            "end": 170,
+            "text": "cout << producto;",
+            "role": "cpp",
+            "reading": "technical"
           }
         ]
       },
       {
         "block": "block_0003_0004",
         "path": "/explanation",
-        "sourceSha256": "bb30381bd7cd308a34aa7f99713ca7c5c2daab97f213c5cdbe7ccc3b4ddbd357",
+        "sourceSha256": "15ddea4571cae2547d109d4c05f3078ecf27af159c97223ff0a8b383d9f82924",
         "spans": [
           {
-            "start": 23,
-            "end": 24,
-            "text": "1",
-            "role": "data"
+            "start": 17,
+            "end": 23,
+            "text": "factor",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 45,
-            "end": 54,
-            "text": "1 × 2 = 2",
-            "role": "math"
+            "start": 37,
+            "end": 56,
+            "text": "producto *= factor;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 64,
-            "end": 73,
-            "text": "2 × 3 = 6",
-            "role": "math"
+            "start": 256,
+            "end": 262,
+            "text": "5 <= 4",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 87,
-            "end": 97,
-            "text": "6 × 4 = 24",
-            "role": "math"
+            "start": 266,
+            "end": 271,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 112,
-            "end": 114,
+            "start": 293,
+            "end": 295,
             "text": "24",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0003_0005",
         "path": "/explanation",
-        "sourceSha256": "0485b7ec7a23518f1774f3dfa49c0063aa79ec7dc1d7ef5d8639a7457e6cf631",
+        "sourceSha256": "8a2579f6c479139103d873694fc1cb5e594705a14a19eae63458cf510193b42c",
         "spans": [
           {
-            "start": 24,
-            "end": 25,
-            "text": "6",
-            "role": "data"
+            "start": 15,
+            "end": 29,
+            "text": "int piezas{6};",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 52,
-            "end": 53,
-            "text": "2",
-            "role": "data"
+            "start": 93,
+            "end": 97,
+            "text": "lote",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 63,
-            "end": 69,
-            "text": "piezas",
-            "role": "cpp"
+            "start": 151,
+            "end": 163,
+            "text": "piezas += 2;",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 78,
-            "end": 79,
-            "text": "8",
-            "role": "data"
+            "start": 309,
+            "end": 315,
+            "text": "4 <= 3",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 87,
-            "end": 89,
-            "text": "10",
-            "role": "data"
+            "start": 319,
+            "end": 324,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 101,
-            "end": 103,
+            "start": 327,
+            "end": 342,
+            "text": "cout << piezas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 351,
+            "end": 353,
             "text": "12",
-            "role": "data"
-          },
-          {
-            "start": 124,
-            "end": 126,
-            "text": "12",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0004_0001",
         "path": "/question",
-        "sourceSha256": "486a46a3d7dfe7db46df939317caa4edb3a24714a826fc52703589403897cea2",
+        "sourceSha256": "14e81b6b691d62291e349a5129e43c05b05cb8c6f7cff5661ae6b41e30f3a250",
         "spans": [
           {
-            "start": 72,
-            "end": 92,
+            "start": 195,
+            "end": 215,
             "text": "using namespace std;",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 127,
-            "end": 131,
+            "start": 250,
+            "end": 254,
             "text": "main",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           }
         ]
       },
       {
         "block": "block_0004_0001",
         "path": "/explanation",
-        "sourceSha256": "9094676a73df681b9cc006de2b64db189eef5849df8b360a0767585b7c074149",
+        "sourceSha256": "f95c70683426d48beb7e149fb6777702488e824582cf25579f10db3cba73396e",
         "spans": [
           {
-            "start": 11,
-            "end": 16,
-            "text": "total",
-            "role": "cpp"
+            "start": 15,
+            "end": 27,
+            "text": "int total{};",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 88,
-            "end": 93,
-            "text": "total",
-            "role": "cpp"
+            "start": 78,
+            "end": 81,
+            "text": "for",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 155,
-            "end": 156,
+            "start": 83,
+            "end": 99,
+            "text": "total += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 181,
+            "end": 186,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 268,
+            "end": 271,
+            "text": "for",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 286,
+            "end": 300,
+            "text": "cout << total;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 329,
+            "end": 330,
             "text": "6",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0004_0002",
         "path": "/text",
-        "sourceSha256": "7ce9aae42768d6cb3e34344cc44fc325c6d8b35309ffadf05918123b9277e646",
+        "sourceSha256": "751a193384dc6d4db9b3735f7047206eb1f1f9c0f9174bc17291d2093411d0b3",
         "spans": [
           {
-            "start": 96,
-            "end": 103,
-            "text": "pedidos",
-            "role": "cpp"
+            "start": 188,
+            "end": 193,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 325,
-            "end": 344,
+            "start": 218,
+            "end": 227,
+            "text": "Piezas=10",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 256,
+            "end": 263,
+            "text": "pedidos",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 759,
+            "end": 778,
             "text": "Piezas=10;Pedidos=4",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0005_0001",
         "path": "/text",
-        "sourceSha256": "a53ce91e1c9565c46c21587b723045fab9ab149823869d97f838aafb0df4ac66",
+        "sourceSha256": "797af7da8c9bb9e9cffb33507ac747c0179255434bb83466ec4802229266aa8c",
         "spans": [
           {
-            "start": 78,
-            "end": 85,
-            "text": "pedidos",
-            "role": "cpp"
+            "start": 255,
+            "end": 258,
+            "text": "for",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 94,
-            "end": 99,
-            "text": "total",
-            "role": "cpp"
+            "start": 288,
+            "end": 299,
+            "text": "aporte <= 4",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 133,
-            "end": 149,
-            "text": "total += aporte;",
-            "role": "cpp"
-          },
-          {
-            "start": 187,
-            "end": 197,
-            "text": "++pedidos;",
-            "role": "cpp"
+            "start": 319,
+            "end": 330,
+            "text": "aporte <= 5",
+            "role": "cpp",
+            "reading": "technical"
           }
         ]
       },
       {
         "block": "block_0005_0003",
         "path": "/text",
-        "sourceSha256": "a8d03d18043c47bf403ea0df1be1f06f45b79bd8b98ccef7c3b959d526b17d50",
+        "sourceSha256": "218708008e12f03cea850c28bf8d0b169729fe49d7cf9a22442c787ffafe4c91",
         "spans": [
           {
-            "start": 44,
-            "end": 66,
-            "text": "1 + 2 + 3 + 4 + 5 = 15",
-            "role": "math"
+            "start": 113,
+            "end": 121,
+            "text": "++aporte",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 88,
-            "end": 98,
+            "start": 136,
+            "end": 142,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 178,
+            "end": 184,
+            "text": "5 <= 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 188,
+            "end": 193,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 216,
+            "end": 235,
+            "text": "Piezas=10;Pedidos=4",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 271,
+            "end": 277,
+            "text": "5 <= 5",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 281,
+            "end": 285,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 309,
+            "end": 325,
+            "text": "total += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 358,
+            "end": 368,
             "text": "++pedidos;",
-            "role": "cpp"
+            "role": "cpp",
+            "reading": "technical"
           },
           {
-            "start": 137,
-            "end": 156,
+            "start": 426,
+            "end": 445,
             "text": "Piezas=15;Pedidos=5",
-            "role": "output"
-          },
-          {
-            "start": 255,
-            "end": 273,
-            "text": "Piezas=1;Pedidos=1",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0005_0005",
         "path": "/text",
-        "sourceSha256": "8cd9ac2e7666c85663565444e29890a7abfa5bc294e20fb592567d91b9732f98",
+        "sourceSha256": "12a1b83d49a86243b04aa35252b395ebf01035f5b55ab7d9565665348a614bbd",
         "spans": [
           {
-            "start": 14,
-            "end": 28,
-            "text": "cin >> limite;",
-            "role": "cpp"
-          },
-          {
-            "start": 101,
-            "end": 102,
+            "start": 396,
+            "end": 397,
             "text": "1",
-            "role": "data"
+            "role": "data",
+            "reading": "natural"
           },
           {
-            "start": 194,
-            "end": 195,
+            "start": 542,
+            "end": 543,
             "text": "1",
-            "role": "data"
+            "role": "data",
+            "reading": "natural"
           },
           {
-            "start": 212,
-            "end": 230,
+            "start": 561,
+            "end": 579,
             "text": "Piezas=1;Pedidos=1",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0005_0007",
         "path": "/text",
-        "sourceSha256": "85c62277cf9677664c62841db99dd1d94e397bf26ae901f51aec4fcc4ba4bad3",
+        "sourceSha256": "92f7239c04224f59e8cfe22c3251c8b5fc3a3186e1909d6e127f33b27bd32bd6",
         "spans": [
           {
-            "start": 152,
-            "end": 153,
-            "text": "5",
-            "role": "data"
+            "start": 155,
+            "end": 156,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
           },
           {
-            "start": 170,
-            "end": 189,
+            "start": 159,
+            "end": 160,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 456,
+            "end": 457,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 475,
+            "end": 494,
             "text": "Piezas=15;Pedidos=5",
-            "role": "output"
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 569,
+            "end": 570,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 573,
+            "end": 574,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 678,
+            "end": 684,
+            "text": "1 <= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 690,
+            "end": 695,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 822,
+            "end": 823,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 841,
+            "end": 859,
+            "text": "Piezas=0;Pedidos=0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0004_0000",
+        "path": "/text",
+        "sourceSha256": "b9eeffba811134a900cc920f5604002bc04918a87450b482ed9ca3a1db29cf1b",
+        "spans": []
+      },
+      {
+        "block": "block_0004_0001",
+        "path": "/reviewFeedback",
+        "sourceSha256": "78bc5f47d404a58060317001c24ae1e1722e1590a5cd7225566c68fde63815ba",
+        "spans": [
+          {
+            "start": 27,
+            "end": 32,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0004_0003",
+        "path": "/outputCheck/cases/0/explanation",
+        "sourceSha256": "e7d1db4e8145b2d43d88d376419f0eeea1754fa142bef69197e995a25a93f6a6",
+        "spans": [
+          {
+            "start": 123,
+            "end": 142,
+            "text": "Piezas=10;Pedidos=4",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0004_0003",
+        "path": "/outputCheck/cases/0/reviewFeedback/0/text",
+        "sourceSha256": "93986de9d53a9d6d6e39041cf1d91ba9efb8928df55a111a5245aac998ed393d",
+        "spans": []
+      },
+      {
+        "block": "block_0004_0003",
+        "path": "/outputCheck/cases/0/reviewFeedback/1/text",
+        "sourceSha256": "264e35c215044909ef9d6e1216a0e3d53c3a255502aae33c66feeaed315e9ae4",
+        "spans": []
+      },
+      {
+        "block": "block_0004_0003",
+        "path": "/outputCheck/cases/0/reviewFeedback/2/text",
+        "sourceSha256": "8ccbbed4b9f8820227df7972daa62d8d4f525a105d3b2fc0e6ad33809ab35bd6",
+        "spans": []
+      },
+      {
+        "block": "block_0005_0000",
+        "path": "/text",
+        "sourceSha256": "fa5174dd9da0dd507d4fc5f57e9f0a1f101256a63a61a954af3a6d392b5ce50a",
+        "spans": []
+      },
+      {
+        "block": "block_0005_0004",
+        "path": "/text",
+        "sourceSha256": "c7ee0b5b87af51cb0e2c94658a78bc0aa72e4284f5ff731cdcfb663c42209ed7",
+        "spans": []
+      },
+      {
+        "block": "block_0005_0006",
+        "path": "/outputCheck/cases/0/explanation",
+        "sourceSha256": "7273e89f08694f3609b253dda25715a9d1dd74be9bac6565acd2431f7b28d43c",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 71,
+            "end": 89,
+            "text": "Piezas=1;Pedidos=1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0005_0006",
+        "path": "/outputCheck/cases/0/reviewFeedback/0/text",
+        "sourceSha256": "e55e78263a6436fe952ff8e3941f08eadea0cc7475904807890b966cb8c57cb1",
+        "spans": []
+      },
+      {
+        "block": "block_0005_0006",
+        "path": "/outputCheck/cases/1/explanation",
+        "sourceSha256": "ac9f0e7e3fa9c839c92ef3d660b461999dba7173c7275948268a8ac97ee498e6",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0005_0006",
+        "path": "/outputCheck/cases/1/reviewFeedback/0/text",
+        "sourceSha256": "97f38b2fb12680900d2a1c6b88a1bedc267659957c83517cd5eb48aaf3d5212a",
+        "spans": []
+      },
+      {
+        "block": "block_0005_0006",
+        "path": "/outputCheck/cases/2/explanation",
+        "sourceSha256": "74541d3615e99b705d25735b8dec473094ef1c9896d97b8c3ddd70a191450a3d",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0005_0006",
+        "path": "/outputCheck/cases/2/reviewFeedback/0/text",
+        "sourceSha256": "379b1c216c8b72a6a4133c2524a1058d400565424b4a70ed75a26f9dedb70877",
+        "spans": []
+      },
+      {
+        "block": "u4l3_contar_pedidos",
+        "path": "/text",
+        "sourceSha256": "ac6f460702154c903d63ec55df940aec8d917f593b00606bdb4d683ca4825798",
+        "spans": []
+      },
+      {
+        "block": "u4l3_solucion_cuatro_pedidos",
+        "path": "/text",
+        "sourceSha256": "aadc74ef7f6cf4d95933e8b6712db9fda85a7650b76916bd7d63500e11bfd04b",
+        "spans": []
+      },
+      {
+        "block": "u4l3_cuatro_pedidos_traza",
+        "path": "/text",
+        "sourceSha256": "8b3d337952d7cc4f35929f1aa3ae155e57241341a705321b6d6af2afa3a358a2",
+        "spans": [
+          {
+            "start": 48,
+            "end": 60,
+            "text": "int total{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 63,
+            "end": 77,
+            "text": "int pedidos{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 154,
+            "end": 160,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 182,
+            "end": 198,
+            "text": "total += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 226,
+            "end": 236,
+            "text": "++pedidos;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 652,
+            "end": 705,
+            "text": "cout << \"Piezas=\" << total << \";Pedidos=\" << pedidos;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 714,
+            "end": 733,
+            "text": "Piezas=10;Pedidos=4",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_referencia_limite_leido",
+        "path": "/text",
+        "sourceSha256": "9df58bab7dbf6d8cb01af6b0e9cd5662d0353bd5367e42a133e6a1b19a615912",
+        "spans": []
+      },
+      {
+        "block": "u4l3_traza_un_pedido",
+        "path": "/text",
+        "sourceSha256": "d31792c287231706109e015f87293bd9b95e9279a236d533e195e7e8d64dad08",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 18,
+            "end": 32,
+            "text": "cin >> limite;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 47,
+            "end": 53,
+            "text": "limite",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 91,
+            "end": 97,
+            "text": "1 <= 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 101,
+            "end": 105,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 121,
+            "end": 137,
+            "text": "total += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 155,
+            "end": 165,
+            "text": "++pedidos;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 200,
+            "end": 208,
+            "text": "++aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 260,
+            "end": 266,
+            "text": "2 <= 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 271,
+            "end": 276,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 308,
+            "end": 326,
+            "text": "Piezas=1;Pedidos=1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_pruebas_del_limite",
+        "path": "/text",
+        "sourceSha256": "20b7da734cc307294d03706ae7131c43c06d50462205f013d955d13d5208604c",
+        "spans": []
+      },
+      {
+        "block": "u4l3_construir_inventario",
+        "path": "/text",
+        "sourceSha256": "c2cabd16f05830ea6b4f0f30e1965231caae44cb9cd59c72b7b8a67d83b21855",
+        "spans": []
+      },
+      {
+        "block": "u4l3_contrato_inventario",
+        "path": "/text",
+        "sourceSha256": "845f1ccacf9ddb035b8a6efcb5b30554b2992ce2cdaa24b8e21c128ccc5f7fb4",
+        "spans": [
+          {
+            "start": 732,
+            "end": 751,
+            "text": "Piezas almacenadas=",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 783,
+            "end": 801,
+            "text": ";Cajas con piezas=",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 863,
+            "end": 868,
+            "text": "0 3 5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1023,
+            "end": 1028,
+            "text": "0 3 5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1046,
+            "end": 1086,
+            "text": "Piezas almacenadas=10;Cajas con piezas=2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_inventario_cajas",
+        "path": "/outputCheck/cases/0/explanation",
+        "sourceSha256": "6d353f5f1f71c21a5a05d1388dc6885467ebd4e2f7cec387c0e95733373102a6",
+        "spans": []
+      },
+      {
+        "block": "u4l3_inventario_cajas",
+        "path": "/outputCheck/cases/0/reviewFeedback/0/text",
+        "sourceSha256": "0d80c4f73b445471c25463309d3710f8e187708a7cf7b1d9cd4dec23619f83e0",
+        "spans": []
+      },
+      {
+        "block": "u4l3_inventario_cajas",
+        "path": "/outputCheck/cases/0/reviewFeedback/1/text",
+        "sourceSha256": "1438edf379bc7ddb9f0a75ac9be7217fea67275bed88885ba966ab9cb7051319",
+        "spans": []
+      },
+      {
+        "block": "u4l3_inventario_cajas",
+        "path": "/outputCheck/cases/1/explanation",
+        "sourceSha256": "e6619f4997759321e38df0ff091a58ea7f16af01f2088bd8d143ef4c22f1f81a",
+        "spans": []
+      },
+      {
+        "block": "u4l3_inventario_cajas",
+        "path": "/outputCheck/cases/1/reviewFeedback/0/text",
+        "sourceSha256": "f01d2c5791a6344f72a9876f02ab8db3e9b2f47125dc9237d0c91041d568390f",
+        "spans": []
+      },
+      {
+        "block": "u4l3_inventario_cajas",
+        "path": "/outputCheck/cases/2/explanation",
+        "sourceSha256": "3c7cde7fa3d4e72584428b7d10c4b72ab80c989752c303819b32b125ba3a8948",
+        "spans": []
+      },
+      {
+        "block": "u4l3_inventario_cajas",
+        "path": "/outputCheck/cases/2/reviewFeedback/0/text",
+        "sourceSha256": "a8a3c00cafb44ded8f0968f1446d3314e0778d2a964722a08e3409900ca04b18",
+        "spans": []
+      },
+      {
+        "block": "u4l3_solucion_inventario",
+        "path": "/text",
+        "sourceSha256": "af30386900271910c589b2f45626763c5a2044e087d4e4ebd2997e9435d9633b",
+        "spans": []
+      },
+      {
+        "block": "u4l3_traza_inventario_cajas",
+        "path": "/text",
+        "sourceSha256": "4e2ec3b2c76c777a5df753199828e0633d9495ea99e3ffb2acbfaea29c79af62",
+        "spans": [
+          {
+            "start": 30,
+            "end": 53,
+            "text": "int piezasEnAlmacen{2};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 106,
+            "end": 127,
+            "text": "int cajasConPiezas{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 185,
+            "end": 188,
+            "text": "for",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 239,
+            "end": 259,
+            "text": "cin >> piezasEnCaja;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 298,
+            "end": 303,
+            "text": "0 3 5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 342,
+            "end": 374,
+            "text": "piezasEnAlmacen += piezasEnCaja;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 405,
+            "end": 421,
+            "text": "piezasEnCaja > 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 425,
+            "end": 430,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 635,
+            "end": 640,
+            "text": "3 > 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 644,
+            "end": 648,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 651,
+            "end": 668,
+            "text": "++cajasConPiezas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 797,
+            "end": 802,
+            "text": "5 > 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 806,
+            "end": 810,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 863,
+            "end": 867,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 876,
+            "end": 916,
+            "text": "Piezas almacenadas=10;Cajas con piezas=2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_probar_inventario",
+        "path": "/text",
+        "sourceSha256": "142b68cefe1d149df3602b50a337976508698bcba5a18888aaca821447228ea4",
+        "spans": []
+      },
+      {
+        "block": "u4l3_pruebas_inventario",
+        "path": "/text",
+        "sourceSha256": "6ba5e30b28438ded3df2869df1ef0c83c5195a33a911c35d469556df3cce75c7",
+        "spans": [
+          {
+            "start": 114,
+            "end": 119,
+            "text": "0 3 5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 122,
+            "end": 127,
+            "text": "2 3 5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 371,
+            "end": 376,
+            "text": "2 3 5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 394,
+            "end": 434,
+            "text": "Piezas almacenadas=12;Cajas con piezas=3",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 478,
+            "end": 483,
+            "text": "0 0 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 722,
+            "end": 727,
+            "text": "0 0 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 745,
+            "end": 784,
+            "text": "Piezas almacenadas=2;Cajas con piezas=0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0000",
+        "path": "/text",
+        "sourceSha256": "0be0530a1b991a10dd6ea17045c6b4cba4822fad0ebc8c0bd40eff0bdadc5682",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0002",
+        "path": "/reviewFeedback",
+        "sourceSha256": "5e685d2ed59a0e0d1062da7754f681edbfe32b098f6942f0d0f6e4197963a53d",
+        "spans": [
+          {
+            "start": 51,
+            "end": 56,
+            "text": "casos",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 105,
+            "end": 109,
+            "text": "suma",
+            "role": "cpp",
+            "reading": "technical"
           },
           {
             "start": 218,
-            "end": 219,
-            "text": "0",
-            "role": "data"
-          },
-          {
-            "start": 236,
-            "end": 254,
-            "text": "Piezas=0;Pedidos=0",
-            "role": "output"
+            "end": 222,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
           }
         ]
+      },
+      {
+        "block": "block_0002_0003",
+        "path": "/reviewFeedback",
+        "sourceSha256": "52ca3ab1b6154ca645e63293314123303707aca2a2affb4736a956c22a3ed569",
+        "spans": [
+          {
+            "start": 135,
+            "end": 140,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 186,
+            "end": 192,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0004",
+        "path": "/reviewFeedback/0",
+        "sourceSha256": "3be9d5055676a9e9f4d11b3b5411bec0c64be42f8406bd5664aea025bbe3df32",
+        "spans": [
+          {
+            "start": 51,
+            "end": 66,
+            "text": "suma += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0004",
+        "path": "/reviewFeedback/1",
+        "sourceSha256": "8b04cfeb7f615faacd0417d1b088e96e2c333a2ad36b1d626f65341d790ea104",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0004",
+        "path": "/reviewFeedback/2",
+        "sourceSha256": "cf2bf51bc34566175c61b83c4e30395584af3b462ad0166dc8c26a29faf713cb",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0000",
+        "path": "/text",
+        "sourceSha256": "f7da4724ef70e1e05af86d3ce501e333b9bfa07209b8d1e04bb25e998625672d",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0003",
+        "path": "/question",
+        "sourceSha256": "873f2b52cc66459403ab6dfa7742ba4c88717c2c8a75f0da455cf3156c4c276f",
+        "spans": [
+          {
+            "start": 47,
+            "end": 52,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 57,
+            "end": 69,
+            "text": "int total{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 104,
+            "end": 115,
+            "text": "aporte <= 0",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0003",
+        "path": "/reviewFeedback",
+        "sourceSha256": "f59d6d31804437d5ae0646ab617dad02cc367485c052fa1e2e48a11e2040b726",
+        "spans": [
+          {
+            "start": 18,
+            "end": 23,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 51,
+            "end": 57,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 189,
+            "end": 193,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0004",
+        "path": "/reviewFeedback",
+        "sourceSha256": "ab468550e6a614f80e9e7716d91037bd5919887a60a98c676643a3c8943287b5",
+        "spans": [
+          {
+            "start": 130,
+            "end": 136,
+            "text": "factor",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/question",
+        "sourceSha256": "45fda29c1f23658e308dbfc4cf7e3e15416d6d12e372c092b0753e83ea1c0805",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/reviewFeedback",
+        "sourceSha256": "275daeeef2311ccd1ff7804020954c21112de4f3417e5f4a97860f322fde4b8d",
+        "spans": []
+      },
+      {
+        "block": "u4l3_pedidos_del_turno",
+        "path": "/text",
+        "sourceSha256": "2c7e5b9f38e26f494dce48d44e4650ebec09b340984305d08b6b7441ebfb1a7d",
+        "spans": [
+          {
+            "start": 220,
+            "end": 226,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_traza_dos_cuentas",
+        "path": "/text",
+        "sourceSha256": "e5a4dd4fe544b722ab73b57c5048b3cb9ce20e643d2b96c707bf47bb7cf38bce",
+        "spans": []
+      },
+      {
+        "block": "u4l3_escoger_actualizacion",
+        "path": "/text",
+        "sourceSha256": "1a50ccdfa48be3cf960bca9310216819369a12e696dec005563dfdb7f38b9acd",
+        "spans": []
+      },
+      {
+        "block": "u4l3_unidades_del_resultado",
+        "path": "/text",
+        "sourceSha256": "0e31d30f9d9fc79ae4fe3970dc8524dd8bf035f3084f69ec1bb6e033169cbc89",
+        "spans": []
+      },
+      {
+        "block": "u4l3_unidades_del_resultado_datos",
+        "path": "/text",
+        "sourceSha256": "9f2edb40636fe14668988460c93307cc4afdcc9844f1a0f34311c0255853a920",
+        "spans": [
+          {
+            "start": 118,
+            "end": 122,
+            "text": "suma",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_reinicio_en_cada_vuelta_titulo",
+        "path": "/text",
+        "sourceSha256": "ac847b279f13518cdd8226fa8031e8a8790355763c92a6b336dbca25690bddc2",
+        "spans": []
+      },
+      {
+        "block": "u4l3_saldo_sin_entregas_datos",
+        "path": "/text",
+        "sourceSha256": "e7f773e049906aeb75334c40de838068708c11821999b53eaa9587fee4efaf04",
+        "spans": []
+      },
+      {
+        "block": "u4l3_ningun_aporte",
+        "path": "/text",
+        "sourceSha256": "30b99c7a23bea791f45633f84d7551939338b3fd550d6210841fb2b266d2775b",
+        "spans": []
+      },
+      {
+        "block": "u4l3_multiplicar_factores",
+        "path": "/text",
+        "sourceSha256": "b278fee19ee1fec1ff530250f5d6b71216c9f97b8d7bdf90726d6411dcf549c8",
+        "spans": []
+      },
+      {
+        "block": "u4l3_multiplicar_factores_datos",
+        "path": "/text",
+        "sourceSha256": "0a5eb9d1bd023c61b38a5747d38542363f6398f1107c20bf72c6b1d408c33c3f",
+        "spans": [
+          {
+            "start": 144,
+            "end": 152,
+            "text": "producto",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_predecir_producto",
+        "path": "/text",
+        "sourceSha256": "14eb6806b24da80d10111cc12d3c587455cbd537f147fe0e9e89617041e9e80a",
+        "spans": []
+      },
+      {
+        "block": "u4l3_producto_desde_cero",
+        "path": "/text",
+        "sourceSha256": "7dbf11e23aff81e67f8e245c14092d93496c6f1af8f01bcd78b8f1428ca8dc39",
+        "spans": []
+      },
+      {
+        "block": "u4l3_stock_previo",
+        "path": "/text",
+        "sourceSha256": "5d4e2cac61f6cfb3478b60e6e9e5531d203f52897e1722a59f25f7f2aeaa116e",
+        "spans": []
+      },
+      {
+        "block": "u4l3_reinicio_en_cada_vuelta",
+        "path": "/question",
+        "sourceSha256": "3d408af9e9f7dbe994c95a1fd7ae5eb03603967bbe895a5457965dee1ce7f525",
+        "spans": [
+          {
+            "start": 218,
+            "end": 224,
+            "text": "lluvia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 260,
+            "end": 265,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_reinicio_en_cada_vuelta",
+        "path": "/reviewFeedback",
+        "sourceSha256": "e9b8a27a92cdc6b62cdec26ca9b2ddcaf75f0d62b17b42668e4f15b39ed75cad",
+        "spans": [
+          {
+            "start": 30,
+            "end": 35,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 120,
+            "end": 136,
+            "text": "total += lluvia;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_reinicio_en_cada_vuelta",
+        "path": "/explanation",
+        "sourceSha256": "df5dc0a355f6e2ba8875824a174bdc0fb3b869e353ca58756d952aa9edf9c178",
+        "spans": [
+          {
+            "start": 15,
+            "end": 25,
+            "text": "total = 0;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 47,
+            "end": 63,
+            "text": "total += lluvia;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 119,
+            "end": 120,
+            "text": "6",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 181,
+            "end": 186,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 220,
+            "end": 230,
+            "text": "total = 0;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 321,
+            "end": 322,
+            "text": "7",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 325,
+            "end": 329,
+            "text": "'\\n'",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 458,
+            "end": 463,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 497,
+            "end": 507,
+            "text": "total = 0;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_multiplicar_desde_cero",
+        "path": "/question",
+        "sourceSha256": "502b772fc693efb9d5837034766c9f0d99034a638c9ba91c056bae4640ad4241",
+        "spans": [
+          {
+            "start": 143,
+            "end": 158,
+            "text": "int producto{};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_multiplicar_desde_cero",
+        "path": "/reviewFeedback",
+        "sourceSha256": "a1c0f19254c179f75d3f3617e32f17de6e33ce1054df78217849e69065de6b58",
+        "spans": [
+          {
+            "start": 26,
+            "end": 34,
+            "text": "producto",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_multiplicar_desde_cero",
+        "path": "/explanation",
+        "sourceSha256": "fc53c9b63b0d0d2151e3d9e3ecbec93cba6cd98e74abe32105f8f938a91ba895",
+        "spans": [
+          {
+            "start": 15,
+            "end": 30,
+            "text": "int producto{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 248,
+            "end": 249,
+            "text": "0",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 269,
+            "end": 285,
+            "text": "int producto{1};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0000",
+        "path": "/text",
+        "sourceSha256": "3bffc371c55b704c2808b20d74c3c36cc96f78253838220c81c4a949507bdaf1",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0005",
+        "path": "/reviewFeedback",
+        "sourceSha256": "9d288dffc897f15a940eb012f519d20514c294f749f5aa65f44a6d70c6029773",
+        "spans": []
+      },
+      {
+        "block": "block_0001_0000",
+        "path": "/text",
+        "sourceSha256": "369c51407b49165c1590bd51d7ab4de8f095f648f09ba28e16c652c0f4833943",
+        "spans": []
+      },
+      {
+        "block": "block_0001_0002",
+        "path": "/question",
+        "sourceSha256": "a6611c95fb5dc2696e22f15c9a868913dcc9bae6d8260e0035d2f6b6da86485e",
+        "spans": [
+          {
+            "start": 79,
+            "end": 83,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0001_0002",
+        "path": "/reviewFeedback",
+        "sourceSha256": "5884ac3b1d1a61bf8436430d2d9e891b295f4f822c5420e80504ba4f5e77cebf",
+        "spans": []
+      },
+      {
+        "block": "block_0001_0003",
+        "path": "/question",
+        "sourceSha256": "74f26bb0b947e9d0285e542ebed2bbe9440d389b1f4c404893140dfa4718181d",
+        "spans": [
+          {
+            "start": 82,
+            "end": 86,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0001_0003",
+        "path": "/reviewFeedback",
+        "sourceSha256": "765feffb7f09b1ccfb5b20d0b5cfcafe25314aba5d2b42eaf2493912238a558b",
+        "spans": []
+      },
+      {
+        "block": "block_0001_0004",
+        "path": "/reviewFeedback/0",
+        "sourceSha256": "a565f7f2d73c690e14345594b51440a0776f09f7356b9f4463c2ca523004069b",
+        "spans": []
+      },
+      {
+        "block": "block_0001_0004",
+        "path": "/reviewFeedback/1",
+        "sourceSha256": "50d2cbbd6ba32283532a068e8187aafe547c0adfed2cecfe1d0fdc635cacbc22",
+        "spans": []
+      },
+      {
+        "block": "block_0001_0004",
+        "path": "/reviewFeedback/2",
+        "sourceSha256": "cf86ec4541093db1a84ed4e5d32c1da1e459eb48e9d1a2399f4eac16d3b27ece",
+        "spans": [
+          {
+            "start": 93,
+            "end": 98,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_titulo_tercer_pedido",
+        "path": "/text",
+        "sourceSha256": "e982e184c042ae8b5b69d9be6a4a7fbf72e9e66d0a619128054cbe2534982ce9",
+        "spans": []
+      },
+      {
+        "block": "u4l3_datos_para_el_tercer_pedido",
+        "path": "/question",
+        "sourceSha256": "fb0ff162d25af05ba28ce81f999f838025d2d9b5846c1bc9ade1fc5dacc29e0d",
+        "spans": []
+      },
+      {
+        "block": "u4l3_datos_para_el_tercer_pedido",
+        "path": "/options/0",
+        "sourceSha256": "2b5746ada5c682bad527720fd12f90136618150452dbd6b181113c436ac7a500",
+        "spans": []
+      },
+      {
+        "block": "u4l3_datos_para_el_tercer_pedido",
+        "path": "/options/1",
+        "sourceSha256": "c53f62d87aea4305cad6a809b3f089f0fefb005eb537c3a989cfeb1cdb98e6f5",
+        "spans": []
+      },
+      {
+        "block": "u4l3_datos_para_el_tercer_pedido",
+        "path": "/options/2",
+        "sourceSha256": "d5a47b7f54a4dbf1291d2e4b09f8dbeef9dc52fc2d666920de90dcd437e1d3db",
+        "spans": []
+      },
+      {
+        "block": "u4l3_datos_para_el_tercer_pedido",
+        "path": "/reviewFeedback/0",
+        "sourceSha256": "e794812f1dab4ef395ffc05a7b114cab3f974e3d79bd1a56edd0fcafdc201a9d",
+        "spans": []
+      },
+      {
+        "block": "u4l3_datos_para_el_tercer_pedido",
+        "path": "/reviewFeedback/1",
+        "sourceSha256": "f952b0d4683bf20dd4d3ebb4db232d805ea293297dff666594cee10e366ad092",
+        "spans": []
+      },
+      {
+        "block": "u4l3_datos_para_el_tercer_pedido",
+        "path": "/reviewFeedback/2",
+        "sourceSha256": "239c13413850a579af41df201887d39a50435ba72be0c73dc7ff3bec07b08864",
+        "spans": []
+      },
+      {
+        "block": "u4l3_datos_para_el_tercer_pedido",
+        "path": "/explanation",
+        "sourceSha256": "45e72cefb7efbbf7046e3e56e0869c9e7cf068a8d736b9f75e6080d5bb27a0af",
+        "spans": []
+      },
+      {
+        "block": "u4l3_titulo_recorrido_suma",
+        "path": "/text",
+        "sourceSha256": "f85f8e4b132de1e453fd8cc6d866ef32bdcc0b1df89f03efb2708e8c655c32cb",
+        "spans": []
+      },
+      {
+        "block": "u4l3_entradas_recorrido_suma",
+        "path": "/text",
+        "sourceSha256": "c057f55fd805f8e873a3599cdddda42f8d019b251d6e8e80b9a26f5585cb134e",
+        "spans": [
+          {
+            "start": 136,
+            "end": 142,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 258,
+            "end": 261,
+            "text": "for",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 303,
+            "end": 316,
+            "text": "int aporte{1}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 331,
+            "end": 342,
+            "text": "aporte <= 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 359,
+            "end": 367,
+            "text": "++aporte",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_titulo_sumar_con_mas_igual",
+        "path": "/text",
+        "sourceSha256": "fb0a4060fed125e71b2900314deb44d70dc8c0812a6e73b635e947d99d335a83",
+        "spans": []
+      },
+      {
+        "block": "u4l3_que_significa_mas_igual",
+        "path": "/text",
+        "sourceSha256": "20f4a334ec951f6965266cad69efc69afe6873e532d4a93c1f2d461a2a753764",
+        "spans": [
+          {
+            "start": 45,
+            "end": 47,
+            "text": "+=",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 89,
+            "end": 105,
+            "text": "total += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 130,
+            "end": 136,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 159,
+            "end": 164,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 190,
+            "end": 195,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 212,
+            "end": 235,
+            "text": "total = total + aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_leer_dos_instantes",
+        "path": "/text",
+        "sourceSha256": "e543d9e148f8d790b106b03fde9427e082085d23928a5074666136ff9e242187",
+        "spans": [
+          {
+            "start": 22,
+            "end": 28,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 43,
+            "end": 48,
+            "text": "total",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 83,
+            "end": 128,
+            "text": "cout << \" | Total antes de sumar: \" << total;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 151,
+            "end": 167,
+            "text": "total += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 198,
+            "end": 247,
+            "text": "cout << \" | Total tras sumar: \" << total << '\\n';",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 314,
+            "end": 371,
+            "text": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 395,
+            "end": 401,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 555,
+            "end": 612,
+            "text": "Aporte: 5 | Total antes de sumar: 4 | Total tras sumar: 9",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "u4l3_titulo_mostrar_despues",
+        "path": "/text",
+        "sourceSha256": "39ebc04b1f02b145b63d93a6c641b213ecc39e44521e531d0f0fe54cea7f48b1",
+        "spans": []
+      },
+      {
+        "block": "u4l3_titulo_mostrar_antes",
+        "path": "/text",
+        "sourceSha256": "2ac50328a71ac6d585b164aefd6b1006b481b63ab804cfdafd8e3e4001c00d88",
+        "spans": []
+      },
+      {
+        "block": "u4l3_titulo_guardar_aporte",
+        "path": "/text",
+        "sourceSha256": "6b9b231dffa8292b4f0f5c046e209167e8e7c954fbaf2d99c568049be4371742",
+        "spans": []
       }
     ]
-  }
+  },
+  "compilerInputChecks": [
+    {
+      "activity": "u4l3_inventario_cajas",
+      "probes": [
+        {
+          "standardInput": "0 0 8",
+          "outputs": [
+            "Piezas almacenadas=10;Cajas con piezas=1",
+            "Piezas almacenadas=10;Cajas con piezas=1\n"
+          ]
+        },
+        {
+          "standardInput": "0 3 6",
+          "outputs": [
+            "Piezas almacenadas=11;Cajas con piezas=2",
+            "Piezas almacenadas=11;Cajas con piezas=2\n"
+          ]
+        },
+        {
+          "standardInput": "1 2 3",
+          "outputs": [
+            "Piezas almacenadas=8;Cajas con piezas=3",
+            "Piezas almacenadas=8;Cajas con piezas=3\n"
+          ]
+        }
+      ]
+    }
+  ]
 }

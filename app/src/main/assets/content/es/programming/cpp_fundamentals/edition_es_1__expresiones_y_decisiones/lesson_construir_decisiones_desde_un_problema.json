@@ -10,12 +10,16 @@
         },
         {
           "type": "paragraph",
-          "text": "Un taller guarda fichas en grupos del mismo tamaño. Necesita saber cuántos grupos puede llenar y qué hacer con las fichas que queden sueltas. Cada pedido se describe con tres números enteros, en el orden siguiente.\n\nEl primer número, fichas, indica cuántas fichas hay para repartir. El taller admite de 0 a 30 fichas, incluidos los dos extremos.\nEl segundo, capacidad, indica cuántas fichas caben en un grupo. El taller admite capacidades de 1 a 6, incluidos los dos extremos.\nEl tercero, codigo_sobrantes, indica si el taller acepta guardar fichas sueltas. El código 1 significa que las acepta y el código 0 significa que las rechaza. En esta lección todos los pedidos usan uno de esos dos códigos.\n\nEl primer programa muestra cómo interpretar el tercer número. La expresión codigo_sobrantes != 0 pregunta si el código es distinto de cero. En el ejemplo el código vale uno, así que la comparación da true. La variable acepta_sobrantes, de tipo bool, guarda ese resultado. En este programa std::cout escribe 1 para true y 0 para false. Como acepta_sobrantes guarda true, la consola muestra 1."
+          "text": "Un taller guarda fichas en grupos del mismo tamaño. Necesita saber cuántos grupos puede llenar y qué hacer con las fichas que queden sueltas. Cada pedido se describe con tres números enteros, en el orden siguiente.\n\nEl primer número, fichas, indica cuántas fichas hay para repartir. El taller admite de 0 a 30 fichas, incluidos los dos extremos.\nEl segundo, capacidad, indica cuántas fichas caben en un grupo. El taller admite capacidades de 1 a 6, incluidos los dos extremos.\nEl tercero, codigo_sobrantes, indica si el taller acepta guardar fichas sueltas. El código 1 significa que las acepta y el código 0 significa que las rechaza. En esta lección todos los pedidos usan uno de esos dos códigos.\n\nEl siguiente programa muestra cómo interpretar el código de sobrantes de un pedido."
         },
         {
           "type": "code",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    const int codigo_sobrantes = 1;\n    const bool acepta_sobrantes = codigo_sobrantes != 0;\n\n    std::cout << acepta_sobrantes;\n\n    return 0;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La expresión codigo_sobrantes != 0 pregunta si el código es distinto de cero. En el ejemplo el código vale uno, así que la comparación da true. La variable acepta_sobrantes, de tipo bool, guarda ese resultado. En este programa std::cout escribe 1 para true y 0 para false. Como acepta_sobrantes guarda true, la consola muestra 1."
         },
         {
           "type": "heading",
@@ -70,13 +74,13 @@
           "text": "Contar los grupos completos y las fichas sueltas"
         },
         {
-          "type": "paragraph",
-          "text": "Una vez comprobados los datos, la división entera cuenta cuántos grupos se llenan y el resto cuenta cuántas fichas quedan fuera de esos grupos. El siguiente programa muestra solo esos dos cálculos. Las once fichas ya están dentro del intervalo del taller. La condición capacidad > 0 permite entrar al bloque que contiene las dos operaciones cuando la capacidad es positiva.\n\nEn el ejemplo la capacidad es cuatro. Para llenar dos grupos se usan ocho fichas. Llenar un tercer grupo requeriría doce, pero solo hay once. Por eso fichas / capacidad da dos. Después de guardar ocho fichas quedan tres sueltas. Ese es el resultado de fichas % capacidad.\n\nLa instrucción std::cout del ejemplo escribe primero el número de grupos, después un espacio y por último el número de fichas sueltas. La salida es 2 3."
-        },
-        {
           "type": "code",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    const int capacidad = 4;\n    const int fichas = 11;\n\n    if (capacidad > 0) {\n        const int grupos = fichas / capacidad;\n        const int sueltas = fichas % capacidad;\n\n        std::cout << grupos << \" \" << sueltas;\n    }\n\n    return 0;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Una vez comprobados los datos, la división entera cuenta cuántos grupos se llenan y el resto cuenta cuántas fichas quedan fuera de esos grupos. El programa de las once fichas muestra esos dos cálculos. Las once fichas ya están dentro del intervalo del taller. La condición capacidad > 0 permite entrar al bloque que contiene las dos operaciones cuando la capacidad es positiva.\n\nEn el ejemplo la capacidad es cuatro. Para llenar dos grupos se usan ocho fichas. Llenar un tercer grupo requeriría doce, pero solo hay once. Por eso fichas / capacidad da dos. Después de guardar ocho fichas quedan tres sueltas. Ese es el resultado de fichas % capacidad.\n\nLa instrucción std::cout del ejemplo escribe primero el número de grupos, después un espacio y por último el número de fichas sueltas. La salida es 2 3."
         },
         {
           "type": "paragraph",
@@ -163,7 +167,7 @@
         },
         {
           "type": "paragraph",
-          "text": "En otro pedido hay 1 ficha, cada grupo tiene capacidad para 4 y el taller acepta fichas sueltas. Una ficha es una cantidad válida y hay trabajo por hacer. Para llenar el primer grupo harían falta cuatro fichas. Como hay una sola, la división entera da cero grupos completos. Esa única ficha queda suelta.\n\nEl taller acepta registrar el reparto, incluso con cero grupos completos. El primer renglón cuenta los grupos y el segundo cuenta las fichas sueltas.\n\nGrupos: 0\nSobrantes: 1"
+          "text": "En otro pedido hay 1 ficha, cada grupo tiene capacidad para 4 y el taller acepta fichas sueltas. Un grupo completo contiene cuatro fichas. Ya hay una, así que faltan tres para llenar el primer grupo. Con la ficha disponible se forman cero grupos completos y esa ficha queda suelta.\n\nEl taller acepta registrar el reparto, incluso con cero grupos completos. El primer renglón cuenta los grupos y el segundo cuenta las fichas sueltas.\n\nGrupos: 0\nSobrantes: 1"
         },
         {
           "type": "heading",
@@ -194,13 +198,13 @@
           "text": "Cuándo queda pendiente un reparto"
         },
         {
-          "type": "paragraph",
-          "text": "El taller puede repartir las fichas si todas caben en grupos completos. Cuando quedan fichas sueltas, el taller solo autoriza el reparto si acepta los sobrantes. El siguiente programa parte de una cantidad de fichas y una capacidad por grupo que ya son válidas. La pregunta que debe contestar es si el reparto queda pendiente.\n\nEl taller tiene once fichas, forma grupos de cinco y rechaza los sobrantes. Dos grupos de cinco usan diez fichas. La operación 11 % 5 da 1, así que la variable sobrantes guarda una ficha suelta.\n\nEl programa comprueba (sobrantes != 0) && !acepta_sobrantes. La comparación sobrantes != 0 da true porque queda una ficha. Como el taller rechaza las fichas sueltas, acepta_sobrantes vale false y !acepta_sobrantes da true. Con ambos operandos verdaderos, && da true. El programa entra en el bloque del if y escribe Reparto pendiente."
-        },
-        {
           "type": "code",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    const int fichas = 11;\n    const int capacidad = 5;\n    const bool acepta_sobrantes = false;\n\n    const int sobrantes = fichas % capacidad;\n\n    if ((sobrantes != 0) && !acepta_sobrantes) {\n        std::cout << \"Reparto pendiente\";\n    } else {\n        std::cout << \"Se puede repartir\";\n    }\n\n    return 0;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "El taller puede repartir las fichas si todas caben en grupos completos. Cuando quedan fichas sueltas, el taller solo autoriza el reparto si acepta los sobrantes. El programa del ejemplo parte de una cantidad de fichas y una capacidad por grupo que ya son válidas. La pregunta que debe contestar es si el reparto queda pendiente.\n\nEl taller tiene once fichas, forma grupos de cinco y rechaza los sobrantes. Dos grupos de cinco usan diez fichas. La operación 11 % 5 da 1, así que la variable sobrantes guarda una ficha suelta.\n\nEl programa comprueba (sobrantes != 0) && !acepta_sobrantes. La comparación sobrantes != 0 da true porque queda una ficha. Como el taller rechaza las fichas sueltas, acepta_sobrantes vale false y !acepta_sobrantes da true. Con ambos operandos verdaderos, && da true. El programa entra en el bloque del if y escribe Reparto pendiente."
         },
         {
           "type": "heading",
@@ -282,18 +286,18 @@
           "text": "Una solución que escribe el renglón de grupos una sola vez"
         },
         {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    int fichas = 14;\n    int capacidad = 4;\n    int codigo_sobrantes = 1;\n\n    const bool acepta_sobrantes = codigo_sobrantes != 0;\n\n    if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n        std::cout << \"Datos invalidos\";\n    } else if (fichas == 0) {\n        std::cout << \"Sin trabajo\";\n    } else {\n        const int grupos = fichas / capacidad;\n        const int sobrantes = fichas % capacidad;\n\n        if (sobrantes != 0 && !acepta_sobrantes) {\n            std::cout << \"Reparto pendiente\";\n        } else {\n            std::cout << \"Grupos: \" << grupos;\n\n            if (sobrantes != 0) {\n                std::cout << \"\\nSobrantes: \" << sobrantes;\n            }\n        }\n    }\n\n    return 0;\n}\n"
+        },
+        {
           "type": "paragraph",
-          "text": "La solución de referencia usa codigo_sobrantes != 0 para averiguar si el taller acepta las fichas sueltas. Como codigo_sobrantes vale 1, la comparación da true. La variable acepta_sobrantes guarda ese resultado.\n\nEl primer if comprueba si hay menos de cero fichas, más de treinta, menos de una ficha por grupo o más de seis por grupo. Las catorce fichas y la capacidad de cuatro están dentro de sus intervalos. El else if comprueba fichas == 0. Como hay catorce fichas, el programa entra en el else que contiene los cálculos.\n\nLa división entera 14 / 4 da tres grupos completos. El resto 14 % 4 da dos fichas sueltas. El if interior comprueba sobrantes != 0 && !acepta_sobrantes. Hay dos sobrantes y el taller los acepta, así que la primera parte da true y la segunda da false. La condición completa da false.\n\nEl programa entra en el else interior y escribe Grupos: 3. Luego comprueba sobrantes != 0. Como quedan dos fichas sueltas, se ejecuta el último std::cout. La secuencia \\n al comienzo de la cadena produce un salto de línea, de modo que Sobrantes: 2 aparece en el segundo renglón.\n\nQué cambia al repartir doce fichas en vez de catorce\n\nCompara dos ejecuciones de la solución. En las dos, capacidad vale 4 y codigo_sobrantes vale 1. Solo cambia el total de fichas. Con catorce, el programa escribe Grupos: 3 y, en el segundo renglón, Sobrantes: 2. Con doce, los tres grupos de cuatro usan todas las fichas. El programa escribe únicamente Grupos: 3.\n\nLa comparación muestra por qué la instrucción que escribe el número de grupos aparece una sola vez en el código. Los dos repartos llegan al mismo std::cout de grupos. El if (sobrantes != 0) que viene después decide si hace falta el segundo renglón.",
+          "text": "En la solución del curso, la declaración const bool acepta_sobrantes = codigo_sobrantes != 0; guarda la regla del taller para las fichas sueltas. Como codigo_sobrantes vale 1, la comparación da true. La variable acepta_sobrantes guarda ese resultado.\n\nEl primer if comprueba si hay menos de cero fichas, más de treinta, menos de una ficha por grupo o más de seis por grupo. Las catorce fichas y la capacidad de cuatro están dentro de sus intervalos. El else if comprueba fichas == 0. Como hay catorce fichas, el programa entra en el else que contiene los cálculos.\n\nLa división entera 14 / 4 da tres grupos completos. El resto 14 % 4 da dos fichas sueltas. El if interior comprueba sobrantes != 0 && !acepta_sobrantes. Hay dos sobrantes y el taller los acepta, así que la primera parte da true y la segunda da false. La condición completa da false.\n\nEn el else interior, la instrucción std::cout << \"Grupos: \" << grupos; escribe Grupos: 3. A continuación, if (sobrantes != 0) comprueba si queda alguna ficha suelta. Como quedan dos, se ejecuta std::cout << \"\\nSobrantes: \" << sobrantes;. La secuencia \\n al comienzo de la cadena produce un salto de línea, de modo que Sobrantes: 2 aparece en el segundo renglón.\n\nQué cambia al repartir doce fichas en vez de catorce\n\nCompara dos ejecuciones de la solución. En las dos, capacidad vale 4 y codigo_sobrantes vale 1. La primera ejecución usa int fichas = 14;. En la segunda, esa declaración pasa a ser int fichas = 12;. Con catorce, el programa escribe Grupos: 3 y, en el segundo renglón, Sobrantes: 2. Con doce, los tres grupos de cuatro usan todas las fichas. El programa escribe únicamente Grupos: 3.\n\nLa comparación muestra por qué la instrucción que escribe el número de grupos aparece una sola vez en el código. Los dos repartos llegan al mismo std::cout de grupos. El if (sobrantes != 0) que viene después decide si hace falta el segundo renglón.",
           "emphasis": [
             {
               "text": "Qué cambia al repartir doce fichas en vez de catorce"
             }
           ]
-        },
-        {
-          "type": "code",
-          "language": "cpp",
-          "code": "#include <iostream>\n\nint main() {\n    int fichas = 14;\n    int capacidad = 4;\n    int codigo_sobrantes = 1;\n\n    const bool acepta_sobrantes = codigo_sobrantes != 0;\n\n    if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n        std::cout << \"Datos invalidos\";\n    } else if (fichas == 0) {\n        std::cout << \"Sin trabajo\";\n    } else {\n        const int grupos = fichas / capacidad;\n        const int sobrantes = fichas % capacidad;\n\n        if (sobrantes != 0 && !acepta_sobrantes) {\n            std::cout << \"Reparto pendiente\";\n        } else {\n            std::cout << \"Grupos: \" << grupos;\n\n            if (sobrantes != 0) {\n                std::cout << \"\\nSobrantes: \" << sobrantes;\n            }\n        }\n    }\n\n    return 0;\n}\n"
         }
       ]
     },
@@ -304,18 +308,18 @@
           "text": "Seguir el reparto de dieciocho fichas en grupos de cinco"
         },
         {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    const int fichas = 18;\n    int capacidad = 5;\n    const bool acepta_sobrantes = true;\n\n    if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n        std::cout << \"Datos invalidos\";\n    } else if (fichas == 0) {\n        std::cout << \"Sin trabajo\";\n    } else {\n        const int grupos = fichas / capacidad;\n        const int sobrantes = fichas % capacidad;\n\n        if (sobrantes == 0) {\n            std::cout << \"Grupos: \" << grupos;\n        } else if (acepta_sobrantes) {\n            std::cout << \"Grupos: \" << grupos << \"\\n\";\n            std::cout << \"Sobrantes: \" << sobrantes;\n        } else {\n            std::cout << \"Reparto pendiente\";\n        }\n    }\n\n    return 0;\n}\n"
+        },
+        {
           "type": "paragraph",
-          "text": "El programa que sigue declara dieciocho fichas y una capacidad de cinco fichas por grupo. El taller acepta las fichas sueltas. El código guarda esa decisión directamente en acepta_sobrantes, que vale true.\n\nEl taller admite de cero a treinta fichas y capacidades de una a seis. Con dieciocho fichas, tanto fichas < 0 como fichas > 30 dan false. Con capacidad cinco, capacidad < 1 y capacidad > 6 también dan false. Como todos los datos son válidos, el primer if da paso al else if. La comparación fichas == 0 da false y el programa entra en el else que calcula el reparto.\n\nEn C++, cuando se dividen dos enteros positivos, el operador / da el cociente entero y el operador % da el resto (Stroustrup, 2024). En el programa, 18 / 5 da tres grupos completos. Los tres grupos de cinco contienen quince fichas. Quedan tres fichas sueltas, que es el resultado de 18 % 5.\n\nEl if interior comprueba si todas las fichas caben en grupos completos. Como sobran tres fichas, sobrantes == 0 da false. El else if interior comprueba si el taller acepta las fichas sueltas. Como acepta_sobrantes vale true, se ejecutan las dos instrucciones de salida de ese bloque. En el primer renglón, el tres cuenta grupos completos. En el segundo, el tres cuenta fichas individuales que quedaron fuera de esos grupos.\n\nGrupos: 3\nSobrantes: 3\n\n¿Qué cambia si el taller rechaza las tres fichas sueltas?\n\nCompara dos ejecuciones del programa. En ambas, fichas vale 18 y capacidad vale 5. Solo cambia acepta_sobrantes. Cuando vale true, el taller acepta las tres fichas sueltas y el programa muestra los dos renglones de la primera ejecución, Grupos: 3 y Sobrantes: 3.\n\nEn la segunda ejecución, la declaración de acepta_sobrantes asigna false porque el taller rechaza los sobrantes. Las dieciocho fichas siguen llenando tres grupos de cinco y siguen sobrando tres fichas. Como el resto es tres, sobrantes == 0 da false. El programa comprueba acepta_sobrantes, que ahora también vale false, y pasa al else interior. La consola muestra un único renglón.\n\nReparto pendiente\n\nLas dos ejecuciones permiten comprobar cómo influye la regla del taller en el mensaje que recibe quien pidió el reparto. Con las mismas dieciocho fichas y la misma capacidad, el taller que acepta sobrantes comunica cuántos grupos se forman y cuántas fichas quedan sueltas. El taller que rechaza los sobrantes avisa de que el reparto queda pendiente.",
+          "text": "El programa del ejemplo declara dieciocho fichas y una capacidad de cinco fichas por grupo. El taller acepta las fichas sueltas. El código guarda esa decisión directamente en acepta_sobrantes, que vale true.\n\nEl taller admite de cero a treinta fichas y capacidades de una a seis. Con dieciocho fichas, tanto fichas < 0 como fichas > 30 dan false. Con capacidad cinco, capacidad < 1 y capacidad > 6 también dan false. Como todos los datos son válidos, el primer if da paso al else if. La comparación fichas == 0 da false y el programa entra en el else que calcula el reparto.\n\nEn C++, cuando se dividen dos enteros positivos, el operador / da el cociente entero y el operador % da el resto (Stroustrup, 2024). En el programa, 18 / 5 da tres grupos completos. Los tres grupos de cinco contienen quince fichas. Quedan tres fichas sueltas, que es el resultado de 18 % 5.\n\nEl if interior comprueba si todas las fichas caben en grupos completos. Como sobran tres fichas, sobrantes == 0 da false. El else if interior comprueba si el taller acepta las fichas sueltas. Como acepta_sobrantes vale true, se ejecutan las dos instrucciones de salida de ese bloque. En el primer renglón, el tres cuenta grupos completos. En el segundo, el tres cuenta fichas individuales que quedaron fuera de esos grupos.\n\nGrupos: 3\nSobrantes: 3\n\n¿Qué cambia si el taller rechaza las tres fichas sueltas?\n\nCompara dos ejecuciones del programa. En ambas, fichas vale 18 y capacidad vale 5. Solo cambia acepta_sobrantes. Cuando vale true, el taller acepta las tres fichas sueltas y el programa muestra los dos renglones de la primera ejecución, Grupos: 3 y Sobrantes: 3.\n\nLa segunda ejecución usa const bool acepta_sobrantes = false; porque el taller rechaza los sobrantes. Las dieciocho fichas siguen llenando tres grupos de cinco y siguen sobrando tres fichas. Como el resto es tres, sobrantes == 0 da false. El programa comprueba acepta_sobrantes, que ahora también vale false, y pasa al else interior. La consola muestra un único renglón.\n\nReparto pendiente\n\nLas dos ejecuciones permiten comprobar cómo influye la regla del taller en el mensaje que recibe quien pidió el reparto. Con las mismas dieciocho fichas y la misma capacidad, el taller que acepta sobrantes comunica cuántos grupos se forman y cuántas fichas quedan sueltas. El taller que rechaza los sobrantes avisa de que el reparto queda pendiente.",
           "emphasis": [
             {
               "text": "¿Qué cambia si el taller rechaza las tres fichas sueltas?"
             }
           ]
-        },
-        {
-          "type": "code",
-          "language": "cpp",
-          "code": "#include <iostream>\n\nint main() {\n    const int fichas = 18;\n    int capacidad = 5;\n    const bool acepta_sobrantes = true;\n\n    if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n        std::cout << \"Datos invalidos\";\n    } else if (fichas == 0) {\n        std::cout << \"Sin trabajo\";\n    } else {\n        const int grupos = fichas / capacidad;\n        const int sobrantes = fichas % capacidad;\n\n        if (sobrantes == 0) {\n            std::cout << \"Grupos: \" << grupos;\n        } else if (acepta_sobrantes) {\n            std::cout << \"Grupos: \" << grupos << \"\\n\";\n            std::cout << \"Sobrantes: \" << sobrantes;\n        } else {\n            std::cout << \"Reparto pendiente\";\n        }\n    }\n\n    return 0;\n}\n"
         },
         {
           "type": "heading",
@@ -369,6 +373,15 @@
           "text": "Por qué aparece Sin trabajo con la entrada 0 0 1"
         },
         {
+          "type": "paragraph",
+          "text": "El siguiente fragmento de main se ejecuta después de leer los tres datos del pedido. Fíjate en qué condición se comprueba primero. En cuanto una rama escribe su aviso, return 0; termina el programa. Un pedido válido que contiene fichas continúa hasta el reparto."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "if (fichas == 0) {\n    std::cout << \"Sin trabajo\";\n    return 0;\n} else if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n    std::cout << \"Datos invalidos\";\n    return 0;\n}\n"
+        },
+        {
           "type": "multiple_choice",
           "question": "La regla anterior admite de 0 a 30 fichas y capacidades de 1 a 6 fichas por grupo. El taller pide que se descarte cualquier dato inválido antes de atender un pedido vacío.\n\nEl programa que se está probando comprueba primero fichas == 0. Si la condición se cumple, escribe Sin trabajo y termina. Solo revisa los límites de la cantidad y la capacidad cuando fichas == 0 da false.\n\nEl pedido trae 0 fichas, la capacidad es 0 y el taller acepta sobrantes. La consola muestra Sin trabajo. ¿Qué comprobación debe adelantar el programa para mostrar el aviso que corresponde a ese pedido?",
           "options": [
@@ -387,6 +400,15 @@
         {
           "type": "heading",
           "text": "Qué revelan las entradas 0 4 1 y 0 0 1 sobre el orden de las comprobaciones"
+        },
+        {
+          "type": "paragraph",
+          "text": "En esta versión, el taller conserva los mismos límites. El primer if comprueba la cantidad de fichas y la capacidad. Lee la condición que permite llegar al aviso de pedido vacío."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n    std::cout << \"Datos invalidos\";\n    return 0;\n} else if (fichas == 0) {\n    std::cout << \"Sin trabajo\";\n    return 0;\n}\n"
         },
         {
           "type": "paragraph",
@@ -428,7 +450,29 @@
         },
         {
           "type": "paragraph",
-          "text": "Una sala de ensayo permitía reservar de una a cinco horas. Tras comprobar que la duración estaba dentro del intervalo, el programa atendía las reservas de una hora en una rama y las de dos a cinco horas en otra.\n\nLa sala sube el mínimo a dos horas y conserva el máximo de cinco. La nueva condición de rechazo es (horas < 2) || (horas > 5). Para comprobar qué reservas cambian, sigue las duraciones de una y dos horas en cada versión del programa.\n\nPara una hora, la versión que admite de una a cinco horas acepta la reserva y entra en la rama para una hora. En la versión que exige dos horas, horas < 2 da true. La reserva se rechaza antes de llegar a la rama para una hora.\n\nPara dos horas, la duración es válida en las dos versiones. En la versión que exige dos horas, tanto horas < 2 como horas > 5 dan false. El programa sigue tramitando la reserva de dos horas.\n\nCon el nuevo mínimo, toda reserva que llega al bloque de duraciones válidas tiene de dos a cinco horas. Dentro de ese bloque horas == 1 siempre da false. Se puede retirar la rama que atendía las reservas de una hora."
+          "text": "Una sala de ensayo admite reservas de una a cinco horas. La variable entera horas guarda la duración que pide el cliente. En esta primera versión, la sala confirma una reserva de una hora con un mensaje propio. Las reservas de dos a cinco horas reciben otro mensaje."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "if ((horas < 1) || (horas > 5)) {\n    std::cout << \"Duracion invalida\";\n} else if (horas == 1) {\n    std::cout << \"Reserva de una hora\";\n} else {\n    std::cout << \"Reserva de varias horas\";\n}\n"
+        },
+        {
+          "type": "heading",
+          "text": "La sala sube el mínimo a dos horas"
+        },
+        {
+          "type": "paragraph",
+          "text": "La sala sigue aceptando un máximo de cinco horas. Para aplicar el nuevo mínimo, el programador ha cambiado la primera comparación y ha conservado las tres ramas. Observa qué duraciones pueden llegar al else if."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "if ((horas < 2) || (horas > 5)) {\n    std::cout << \"Duracion invalida\";\n} else if (horas == 1) {\n    std::cout << \"Reserva de una hora\";\n} else {\n    std::cout << \"Reserva de varias horas\";\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Para comprobar cómo afecta el nuevo mínimo, sigue primero una reserva de una hora en los dos fragmentos y después una de dos horas. El único cambio entre las versiones es la comparación del límite inferior.\n\nCon horas igual a 1, la primera versión admite la duración. La condición horas == 1 da true y la consola muestra Reserva de una hora. En la segunda versión, horas < 2 da true. El programa entra en el primer if y escribe Duracion invalida.\n\nCon horas igual a 2, la duración está dentro del intervalo en los dos fragmentos. En ambos, horas == 1 da false. Cada versión llega al else final y escribe Reserva de varias horas.\n\nEn la segunda versión, toda reserva que supera la primera comprobación dura de dos a cinco horas. Para cualquiera de esas duraciones, horas == 1 da false. Por eso se puede retirar el bloque que escribe Reserva de una hora."
         },
         {
           "type": "heading",
@@ -606,13 +650,13 @@
           "text": "Solución del editor con los tres datos de entrada"
         },
         {
-          "type": "paragraph",
-          "text": "En la solución, std::cin >> fichas >> capacidad >> codigo_sobrantes; guarda los tres datos del pedido. La comparación codigo_sobrantes != 0 da true con el código uno y false con el código cero. El primer if rechaza los datos fuera de los intervalos. Los cálculos de grupos y sobrantes están en su else. Toda cantidad que llega a ese bloque es al menos una ficha.\n\nCon la entrada 1 4 1, la cantidad alcanza el mínimo, la capacidad es válida y el taller acepta fichas sueltas. Una ficha no llena un grupo de cuatro. El cociente es cero y el resto es uno, así que se ejecuta la rama que informa de las dos cantidades.\n\nGrupos: 0\nSobrantes: 1\n\nCon la entrada 30 6 1, la cantidad y la capacidad alcanzan sus máximos. Treinta fichas llenan exactamente cinco grupos de seis. La comparación sobrantes == 0 da true y el programa escribe un renglón.\n\nGrupos: 5"
-        },
-        {
           "type": "code",
           "language": "cpp",
           "code": "#include <iostream>\n\nint main() {\n    int fichas{0};\n    int capacidad{0};\n    int codigo_sobrantes{0};\n\n    std::cin >> fichas >> capacidad >> codigo_sobrantes;\n\n    const bool acepta_sobrantes = codigo_sobrantes != 0;\n\n    if ((fichas < 1) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n        std::cout << \"Datos invalidos\";\n    } else {\n        const int grupos = fichas / capacidad;\n        const int sobrantes = fichas % capacidad;\n\n        if (sobrantes == 0) {\n            std::cout << \"Grupos: \" << grupos;\n        } else if (acepta_sobrantes) {\n            std::cout << \"Grupos: \" << grupos << \"\\n\";\n            std::cout << \"Sobrantes: \" << sobrantes;\n        } else {\n            std::cout << \"Reparto pendiente\";\n        }\n    }\n\n    return 0;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En la solución del curso, std::cin >> fichas >> capacidad >> codigo_sobrantes; guarda los tres datos del pedido. La comparación codigo_sobrantes != 0 da true con el código uno y false con el código cero. El primer if rechaza los datos fuera de los intervalos. Los cálculos de grupos y sobrantes están en su else. Toda cantidad que llega a ese bloque es al menos una ficha.\n\nCon la entrada 1 4 1, la cantidad alcanza el mínimo, la capacidad es válida y el taller acepta fichas sueltas. Una ficha no llena un grupo de cuatro. El cociente es cero y el resto es uno, así que se ejecuta la rama que informa de las dos cantidades.\n\nGrupos: 0\nSobrantes: 1\n\nCon la entrada 30 6 1, la cantidad y la capacidad alcanzan sus máximos. Treinta fichas llenan exactamente cinco grupos de seis. La comparación sobrantes == 0 da true y el programa escribe un renglón.\n\nGrupos: 5"
         }
       ]
     }
@@ -670,7 +714,7 @@
       {
         "block": "block_0000_0001",
         "path": "/text",
-        "sourceSha256": "de341c0fe0b01593fd19d59b29cd40c7dc2be982433df40f29b3d0afc9862fa7",
+        "sourceSha256": "4337a1a0243e923749a39b2f61aa585cf94d8bd3b11f120cfebb2a1cb9c3ee61",
         "spans": [
           {
             "start": 234,
@@ -733,90 +777,6 @@
             "end": 608,
             "text": "0",
             "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 776,
-            "end": 797,
-            "text": "codigo_sobrantes != 0",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 901,
-            "end": 905,
-            "text": "true",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 919,
-            "end": 935,
-            "text": "acepta_sobrantes",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 945,
-            "end": 949,
-            "text": "bool",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 990,
-            "end": 999,
-            "text": "std::cout",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1008,
-            "end": 1009,
-            "text": "1",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 1015,
-            "end": 1019,
-            "text": "true",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1022,
-            "end": 1023,
-            "text": "0",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 1029,
-            "end": 1034,
-            "text": "false",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1041,
-            "end": 1057,
-            "text": "acepta_sobrantes",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1065,
-            "end": 1069,
-            "text": "true",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1090,
-            "end": 1091,
-            "text": "1",
-            "role": "output",
             "reading": "natural"
           }
         ]
@@ -901,39 +861,39 @@
       {
         "block": "block_0000_0003",
         "path": "/text",
-        "sourceSha256": "983b52d169a1c71c6a9786ddf24fc6b322eead2758eec5577d930713c77607bd",
+        "sourceSha256": "38b4ff8979b1cefe56996e03e2f7b138922d2b37851793a6746cbd7a73785de6",
         "spans": [
           {
-            "start": 269,
-            "end": 282,
+            "start": 273,
+            "end": 286,
             "text": "capacidad > 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 525,
-            "end": 543,
+            "start": 529,
+            "end": 547,
             "text": "fichas / capacidad",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 627,
-            "end": 645,
+            "start": 631,
+            "end": 649,
             "text": "fichas % capacidad",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 663,
-            "end": 672,
+            "start": 667,
+            "end": 676,
             "text": "std::cout",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 796,
-            "end": 799,
+            "start": 800,
+            "end": 803,
             "text": "2 3",
             "role": "output",
             "reading": "natural"
@@ -1180,7 +1140,7 @@
       {
         "block": "block_0001_0004",
         "path": "/text",
-        "sourceSha256": "5738418488eb37542907b7f15d5e4f0b9d54f6adcfae1d0dfcfdf4551695e4bc",
+        "sourceSha256": "924bdfd50351144503b0116795f7090c5fb48e101a5aed57c3ed476f00092aa7",
         "spans": [
           {
             "start": 19,
@@ -1197,15 +1157,15 @@
             "reading": "natural"
           },
           {
-            "start": 457,
-            "end": 466,
+            "start": 434,
+            "end": 443,
             "text": "Grupos: 0",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 467,
-            "end": 479,
+            "start": 444,
+            "end": 456,
             "text": "Sobrantes: 1",
             "role": "output",
             "reading": "natural"
@@ -1444,298 +1404,291 @@
       {
         "block": "block_0003_0001",
         "path": "/text",
-        "sourceSha256": "614c2a9b6363f042497d289305c23fa51b377d6099efbf491989a44d21c93490",
+        "sourceSha256": "33e41e658b4b07e1b37575500424b2529149395fe660f692492e7594d3186381",
         "spans": [
           {
-            "start": 173,
-            "end": 189,
+            "start": 175,
+            "end": 191,
             "text": "acepta_sobrantes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 200,
-            "end": 204,
+            "start": 202,
+            "end": 206,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 306,
-            "end": 316,
+            "start": 308,
+            "end": 318,
             "text": "fichas < 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 322,
-            "end": 333,
+            "start": 324,
+            "end": 335,
             "text": "fichas > 30",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 338,
-            "end": 343,
+            "start": 340,
+            "end": 345,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 366,
-            "end": 379,
+            "start": 368,
+            "end": 381,
             "text": "capacidad < 1",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 382,
-            "end": 395,
+            "start": 384,
+            "end": 397,
             "text": "capacidad > 6",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 408,
-            "end": 413,
+            "start": 410,
+            "end": 415,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 459,
-            "end": 461,
+            "start": 461,
+            "end": 463,
             "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 473,
-            "end": 480,
+            "start": 475,
+            "end": 482,
             "text": "else if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 497,
-            "end": 508,
+            "start": 499,
+            "end": 510,
             "text": "fichas == 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 512,
-            "end": 517,
+            "start": 514,
+            "end": 519,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 544,
-            "end": 548,
+            "start": 546,
+            "end": 550,
             "text": "else",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 635,
-            "end": 636,
+            "start": 637,
+            "end": 638,
             "text": "/",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 673,
-            "end": 674,
+            "start": 675,
+            "end": 676,
             "text": "%",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 687,
-            "end": 705,
+            "start": 689,
+            "end": 707,
             "text": "(Stroustrup, 2024)",
             "role": "citation",
             "reading": "natural"
           },
           {
-            "start": 723,
-            "end": 729,
+            "start": 725,
+            "end": 731,
             "text": "18 / 5",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 857,
-            "end": 863,
+            "start": 859,
+            "end": 865,
             "text": "18 % 5",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 869,
-            "end": 871,
+            "start": 871,
+            "end": 873,
             "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 963,
-            "end": 977,
+            "start": 965,
+            "end": 979,
             "text": "sobrantes == 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 981,
-            "end": 986,
+            "start": 983,
+            "end": 988,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 991,
-            "end": 998,
+            "start": 993,
+            "end": 1000,
             "text": "else if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1063,
-            "end": 1079,
+            "start": 1065,
+            "end": 1081,
             "text": "acepta_sobrantes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1085,
-            "end": 1089,
+            "start": 1087,
+            "end": 1091,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1291,
-            "end": 1300,
+            "start": 1293,
+            "end": 1302,
             "text": "Grupos: 3",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 1301,
-            "end": 1313,
+            "start": 1303,
+            "end": 1315,
             "text": "Sobrantes: 3",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 1422,
-            "end": 1428,
+            "start": 1424,
+            "end": 1430,
             "text": "fichas",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1434,
-            "end": 1436,
+            "start": 1436,
+            "end": 1438,
             "text": "18",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 1439,
-            "end": 1448,
+            "start": 1441,
+            "end": 1450,
             "text": "capacidad",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1454,
-            "end": 1455,
+            "start": 1456,
+            "end": 1457,
             "text": "5",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 1469,
-            "end": 1485,
+            "start": 1471,
+            "end": 1487,
             "text": "acepta_sobrantes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1499,
-            "end": 1503,
+            "start": 1501,
+            "end": 1505,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1611,
-            "end": 1620,
+            "start": 1613,
+            "end": 1622,
             "text": "Grupos: 3",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 1623,
-            "end": 1635,
+            "start": 1625,
+            "end": 1637,
             "text": "Sobrantes: 3",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 1681,
-            "end": 1697,
-            "text": "acepta_sobrantes",
+            "start": 1665,
+            "end": 1701,
+            "text": "const bool acepta_sobrantes = false;",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1705,
-            "end": 1710,
-            "text": "false",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1863,
-            "end": 1877,
+            "start": 1854,
+            "end": 1868,
             "text": "sobrantes == 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1881,
-            "end": 1886,
+            "start": 1872,
+            "end": 1877,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1910,
-            "end": 1926,
+            "start": 1901,
+            "end": 1917,
             "text": "acepta_sobrantes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1951,
-            "end": 1956,
+            "start": 1942,
+            "end": 1947,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1968,
-            "end": 1972,
+            "start": 1959,
+            "end": 1963,
             "text": "else",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 2021,
-            "end": 2038,
+            "start": 2012,
+            "end": 2029,
             "text": "Reparto pendiente",
             "role": "output",
             "reading": "natural"
@@ -1877,221 +1830,242 @@
       {
         "block": "block_0002_0005",
         "path": "/text",
-        "sourceSha256": "752c6e2f951aeae22327fe269f40062c753c8a3619fe285cd82ba68e7dda5d4d",
+        "sourceSha256": "d7d265ba73ade19483f01d8132df2bf5e1077f164e24ddcc9597501a5c30ddf4",
         "spans": [
           {
-            "start": 30,
-            "end": 51,
-            "text": "codigo_sobrantes != 0",
+            "start": 41,
+            "end": 93,
+            "text": "const bool acepta_sobrantes = codigo_sobrantes != 0;",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 112,
-            "end": 128,
+            "start": 151,
+            "end": 167,
             "text": "codigo_sobrantes",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 134,
-            "end": 135,
-            "text": "1",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 155,
-            "end": 159,
-            "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
             "start": 173,
-            "end": 189,
-            "text": "acepta_sobrantes",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 223,
-            "end": 225,
-            "text": "if",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 414,
-            "end": 421,
-            "text": "else if",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 432,
-            "end": 443,
-            "text": "fichas == 0",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 494,
-            "end": 498,
-            "text": "else",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 546,
-            "end": 552,
-            "text": "14 / 4",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 588,
-            "end": 594,
-            "text": "14 % 4",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 621,
-            "end": 623,
-            "text": "if",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 643,
-            "end": 678,
-            "text": "sobrantes != 0 && !acepta_sobrantes",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 750,
-            "end": 754,
-            "text": "true",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 771,
-            "end": 776,
-            "text": "false",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 803,
-            "end": 808,
-            "text": "false",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 835,
-            "end": 839,
-            "text": "else",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 859,
-            "end": 868,
-            "text": "Grupos: 3",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 886,
-            "end": 900,
-            "text": "sobrantes != 0",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 955,
-            "end": 964,
-            "text": "std::cout",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 979,
-            "end": 981,
-            "text": "\\n",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1046,
-            "end": 1058,
-            "text": "Sobrantes: 2",
-            "role": "output",
-            "reading": "natural"
-          },
-          {
-            "start": 1197,
-            "end": 1206,
-            "text": "capacidad",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1212,
-            "end": 1213,
-            "text": "4",
-            "role": "data",
-            "reading": "natural"
-          },
-          {
-            "start": 1216,
-            "end": 1232,
-            "text": "codigo_sobrantes",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 1238,
-            "end": 1239,
+            "end": 174,
             "text": "1",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 1306,
-            "end": 1315,
+            "start": 194,
+            "end": 198,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 212,
+            "end": 228,
+            "text": "acepta_sobrantes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 262,
+            "end": 264,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 453,
+            "end": 460,
+            "text": "else if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 471,
+            "end": 482,
+            "text": "fichas == 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 533,
+            "end": 537,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 585,
+            "end": 591,
+            "text": "14 / 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 627,
+            "end": 633,
+            "text": "14 % 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 660,
+            "end": 662,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 682,
+            "end": 717,
+            "text": "sobrantes != 0 && !acepta_sobrantes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 789,
+            "end": 793,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 810,
+            "end": 815,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 842,
+            "end": 847,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 856,
+            "end": 860,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 886,
+            "end": 920,
+            "text": "std::cout << \"Grupos: \" << grupos;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 929,
+            "end": 938,
             "text": "Grupos: 3",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 1342,
-            "end": 1354,
+            "start": 956,
+            "end": 975,
+            "text": "if (sobrantes != 0)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 1044,
+            "end": 1086,
+            "text": "std::cout << \"\\nSobrantes: \" << sobrantes;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 1101,
+            "end": 1103,
+            "text": "\\n",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 1168,
+            "end": 1180,
             "text": "Sobrantes: 2",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 1446,
-            "end": 1455,
+            "start": 1319,
+            "end": 1328,
+            "text": "capacidad",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 1334,
+            "end": 1335,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1338,
+            "end": 1354,
+            "text": "codigo_sobrantes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 1360,
+            "end": 1361,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 1388,
+            "end": 1404,
+            "text": "int fichas = 14;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 1448,
+            "end": 1464,
+            "text": "int fichas = 12;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 1499,
+            "end": 1508,
             "text": "Grupos: 3",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 1604,
-            "end": 1613,
+            "start": 1535,
+            "end": 1547,
+            "text": "Sobrantes: 2",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 1639,
+            "end": 1648,
+            "text": "Grupos: 3",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 1797,
+            "end": 1806,
             "text": "std::cout",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1628,
-            "end": 1647,
+            "start": 1821,
+            "end": 1840,
             "text": "if (sobrantes != 0)",
             "role": "cpp",
             "reading": "technical"
@@ -2916,95 +2890,95 @@
       {
         "block": "block_0005_0009",
         "path": "/text",
-        "sourceSha256": "846bc5a5c2fa9da6c66f74ff92b5f3ee50a31a007f9ca5d5e3b652ded4085875",
+        "sourceSha256": "82a7f9157cdcfbfbd507056dff1c141fc469d0430a8654c0263d626d8ed3bd31",
         "spans": [
           {
-            "start": 16,
-            "end": 68,
+            "start": 26,
+            "end": 78,
             "text": "std::cin >> fichas >> capacidad >> codigo_sobrantes;",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 118,
-            "end": 139,
+            "start": 128,
+            "end": 149,
             "text": "codigo_sobrantes != 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 143,
-            "end": 147,
+            "start": 153,
+            "end": 157,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 168,
-            "end": 173,
+            "start": 178,
+            "end": 183,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 204,
-            "end": 206,
+            "start": 214,
+            "end": 216,
             "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 297,
-            "end": 301,
+            "start": 307,
+            "end": 311,
             "text": "else",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 379,
-            "end": 384,
+            "start": 389,
+            "end": 394,
             "text": "1 4 1",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 616,
-            "end": 625,
+            "start": 626,
+            "end": 635,
             "text": "Grupos: 0",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 626,
-            "end": 638,
+            "start": 636,
+            "end": 648,
             "text": "Sobrantes: 1",
             "role": "output",
             "reading": "natural"
           },
           {
-            "start": 655,
-            "end": 661,
+            "start": 665,
+            "end": 671,
             "text": "30 6 1",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 783,
-            "end": 797,
+            "start": 793,
+            "end": 807,
             "text": "sobrantes == 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 801,
-            "end": 805,
+            "start": 811,
+            "end": 815,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 841,
-            "end": 850,
+            "start": 851,
+            "end": 860,
             "text": "Grupos: 5",
             "role": "output",
             "reading": "natural"
@@ -4151,102 +4125,102 @@
       {
         "block": "u3l8_ej_regla_pendiente",
         "path": "/text",
-        "sourceSha256": "588d6db9c1c1cfdea86c15ac373c7c5681ee571ccc8de58f56dfba40c86cfbaf",
+        "sourceSha256": "da711c2b28cdf0b96bc26b1bb3a26791cdcd45b56c6546bce5fb796abd282101",
         "spans": [
           {
-            "start": 455,
-            "end": 461,
+            "start": 457,
+            "end": 463,
             "text": "11 % 5",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 465,
-            "end": 466,
+            "start": 467,
+            "end": 468,
             "text": "1",
             "role": "data",
             "reading": "natural"
           },
           {
-            "start": 488,
-            "end": 497,
+            "start": 490,
+            "end": 499,
             "text": "sobrantes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 546,
-            "end": 583,
+            "start": 548,
+            "end": 585,
             "text": "(sobrantes != 0) && !acepta_sobrantes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 600,
-            "end": 614,
+            "start": 602,
+            "end": 616,
             "text": "sobrantes != 0",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 618,
-            "end": 622,
+            "start": 620,
+            "end": 624,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 690,
-            "end": 706,
+            "start": 692,
+            "end": 708,
             "text": "acepta_sobrantes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 712,
-            "end": 717,
+            "start": 714,
+            "end": 719,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 720,
-            "end": 737,
+            "start": 722,
+            "end": 739,
             "text": "!acepta_sobrantes",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 741,
-            "end": 745,
+            "start": 743,
+            "end": 747,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 779,
-            "end": 781,
+            "start": 781,
+            "end": 783,
             "text": "&&",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 785,
-            "end": 789,
+            "start": 787,
+            "end": 791,
             "text": "true",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 826,
-            "end": 828,
+            "start": 828,
+            "end": 830,
             "text": "if",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 839,
-            "end": 856,
+            "start": 841,
+            "end": 858,
             "text": "Reparto pendiente",
             "role": "output",
             "reading": "natural"
@@ -4915,63 +4889,133 @@
       {
         "block": "u3l8_ejemplo_sin_rama_anterior",
         "path": "/text",
-        "sourceSha256": "2bf2b84219e3cf1a51cbaaf6adc41baacdb5c89076c0e81b62170a560cddb763",
+        "sourceSha256": "e038d650bb19a5b0ed48b5061f8b2afa7906c2836044f18485018232bbfae29e",
         "spans": [
           {
-            "start": 312,
-            "end": 338,
-            "text": "(horas < 2) || (horas > 5)",
+            "start": 212,
+            "end": 217,
+            "text": "horas",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 593,
-            "end": 602,
-            "text": "horas < 2",
-            "role": "cpp",
-            "reading": "technical"
+            "start": 226,
+            "end": 227,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
           },
           {
-            "start": 606,
-            "end": 610,
-            "text": "true",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 777,
-            "end": 786,
-            "text": "horas < 2",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 792,
-            "end": 801,
-            "text": "horas > 5",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 806,
-            "end": 811,
-            "text": "false",
-            "role": "cpp",
-            "reading": "technical"
-          },
-          {
-            "start": 993,
-            "end": 1003,
+            "start": 281,
+            "end": 291,
             "text": "horas == 1",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 1015,
-            "end": 1020,
+            "start": 295,
+            "end": 299,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 321,
+            "end": 340,
+            "text": "Reserva de una hora",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 365,
+            "end": 374,
+            "text": "horas < 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 378,
+            "end": 382,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 415,
+            "end": 417,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 428,
+            "end": 445,
+            "text": "Duracion invalida",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 452,
+            "end": 457,
+            "text": "horas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 466,
+            "end": 467,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 540,
+            "end": 550,
+            "text": "horas == 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 554,
+            "end": 559,
             "text": "false",
             "role": "cpp",
             "reading": "technical"
+          },
+          {
+            "start": 583,
+            "end": 587,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 604,
+            "end": 627,
+            "text": "Reserva de varias horas",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 764,
+            "end": 774,
+            "text": "horas == 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 778,
+            "end": 783,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 832,
+            "end": 851,
+            "text": "Reserva de una hora",
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
@@ -5010,6 +5054,166 @@
         "path": "/reviewFeedback/2",
         "sourceSha256": "e3d323d1bf1068d7ea6fd3ada04d05f7c8540e3aa38b6971473f408549b7242c",
         "spans": []
+      },
+      {
+        "block": "u3l8_lectura_codigo_de_sobrantes",
+        "path": "/text",
+        "sourceSha256": "3d77f24fb5f8c70f50b0fc530eafe7d8f3e405dff61319060276773f30b5bce6",
+        "spans": [
+          {
+            "start": 13,
+            "end": 34,
+            "text": "codigo_sobrantes != 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 138,
+            "end": 142,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 156,
+            "end": 172,
+            "text": "acepta_sobrantes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 182,
+            "end": 186,
+            "text": "bool",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 227,
+            "end": 236,
+            "text": "std::cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 245,
+            "end": 246,
+            "text": "1",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 252,
+            "end": 256,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 259,
+            "end": 260,
+            "text": "0",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 266,
+            "end": 271,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 278,
+            "end": 294,
+            "text": "acepta_sobrantes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 302,
+            "end": 306,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 327,
+            "end": 328,
+            "text": "1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "u3l8_contexto_vacio_primero",
+        "path": "/text",
+        "sourceSha256": "f447ba86f216ffbbc3c8d5c03991ae08d69e6b2405199305340b1262210bf2d9",
+        "spans": [
+          {
+            "start": 26,
+            "end": 30,
+            "text": "main",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 168,
+            "end": 177,
+            "text": "return 0;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u3l8_contexto_intervalos_primero",
+        "path": "/text",
+        "sourceSha256": "17293e727d1aed5e67563c9c971d5ad2be1b9d4314035bf91c52df6df3ec20f0",
+        "spans": [
+          {
+            "start": 66,
+            "end": 68,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u3l8_contexto_reserva_una_hora",
+        "path": "/text",
+        "sourceSha256": "cfe3c29f0616aa483ee92968bcc6b8cc68ba8a6e061f912d6872435441379dd1",
+        "spans": [
+          {
+            "start": 76,
+            "end": 81,
+            "text": "horas",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "u3l8_titulo_reserva_desde_dos",
+        "path": "/text",
+        "sourceSha256": "e253e5b489228b2096630c78ec4795a5ac7beba6406db793ae9a054048be3905",
+        "spans": []
+      },
+      {
+        "block": "u3l8_contexto_reserva_desde_dos",
+        "path": "/text",
+        "sourceSha256": "f4b65b29ada64845002412bdaf5a14f467e652c1243d2b2f71217f5e13b7995e",
+        "spans": [
+          {
+            "start": 202,
+            "end": 209,
+            "text": "else if",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
       }
     ],
     "rootFields": [
@@ -5302,6 +5506,7 @@
           "block_0000_0000",
           "block_0000_0001",
           "u3l8_leer_la_politica",
+          "u3l8_lectura_codigo_de_sobrantes",
           "u3l8_titulo_codigo_cero",
           "u3l8_convertir_codigo_cero",
           "u3l8_titulo_reglas_taller",
@@ -5310,8 +5515,8 @@
           "u3l8_titulo_pedido_cero",
           "u3l8_pedido_sin_fichas",
           "u3l8_titulo_division",
-          "block_0000_0003",
           "u3l8_dividir_en_una_rama",
+          "block_0000_0003",
           "u3l8_ubicacion_calculos",
           "u3l8_titulo_dos_cantidades",
           "u3l8_dos_cantidades"
@@ -5338,8 +5543,8 @@
         "id": "page_0002",
         "blocks": [
           "block_0002_0000",
-          "u3l8_ej_regla_pendiente",
           "u3l8_codigo_regla_pendiente",
+          "u3l8_ej_regla_pendiente",
           "u3l8_titulo_exacto_sin_sobrantes",
           "u3l8_prueba_exacto_sin_sobrantes",
           "u3l8_titulo_construccion_reparto",
@@ -5347,16 +5552,16 @@
           "block_0002_0002",
           "block_0002_0003",
           "block_0002_0004",
-          "block_0002_0005",
-          "block_0002_0006"
+          "block_0002_0006",
+          "block_0002_0005"
         ]
       },
       {
         "id": "page_0003",
         "blocks": [
           "block_0003_0000",
-          "block_0003_0001",
           "block_0003_0002",
+          "block_0003_0001",
           "u3l8_titulo_camino_rechazo",
           "block_0003_0003"
         ]
@@ -5369,8 +5574,12 @@
           "u3l8_titulo_comparar_dos_minimos",
           "block_0004_0002",
           "u3l8_titulo_diagnosticar_cero",
+          "u3l8_contexto_vacio_primero",
+          "u3l8_codigo_vacio_primero",
           "block_0004_0003",
           "u3l8_titulo_ambos_extremos",
+          "u3l8_contexto_intervalos_primero",
+          "u3l8_codigo_intervalos_primero",
           "u3l8_ejemplo_ambos_extremos",
           "u3l8_titulo_extremos_biblioteca",
           "u3l8_extremos_libros"
@@ -5380,6 +5589,11 @@
         "id": "page_0005",
         "blocks": [
           "u3l8_titulo_sin_rama_anterior",
+          "u3l8_contexto_reserva_una_hora",
+          "u3l8_codigo_reserva_desde_una",
+          "u3l8_titulo_reserva_desde_dos",
+          "u3l8_contexto_reserva_desde_dos",
+          "u3l8_codigo_reserva_desde_dos",
           "u3l8_ejemplo_sin_rama_anterior",
           "block_0005_0000",
           "block_0005_0001",
@@ -5390,8 +5604,8 @@
           "block_0005_0006",
           "block_0005_0007",
           "block_0005_0008",
-          "block_0005_0009",
-          "block_0005_0010"
+          "block_0005_0010",
+          "block_0005_0009"
         ]
       }
     ],
@@ -5875,6 +6089,96 @@
         "storage": {
           "page": 9,
           "block": 7
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u3l8_lectura_codigo_de_sobrantes",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 10,
+          "block": 0
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u3l8_contexto_vacio_primero",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 11,
+          "block": 0
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u3l8_codigo_vacio_primero",
+        "sha256": "84bef92b3ef8773c7d589c5d80208c2171f2527a7dd1b6f0a8f068b924cb0d41",
+        "storage": {
+          "page": 11,
+          "block": 1
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u3l8_contexto_intervalos_primero",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 11,
+          "block": 2
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u3l8_codigo_intervalos_primero",
+        "sha256": "4b5710abfd80b99f7ce2ae8588138286c13c36b6aaecdfea74dcf15fed07977d",
+        "storage": {
+          "page": 11,
+          "block": 3
+        },
+        "progressPage": "page_0004"
+      },
+      {
+        "id": "u3l8_contexto_reserva_una_hora",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 11,
+          "block": 4
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u3l8_codigo_reserva_desde_una",
+        "sha256": "9c96f7324f64b5561e4a54bb97b9ed123bc404f32cf51a05f0b7964e5ddd92c5",
+        "storage": {
+          "page": 11,
+          "block": 5
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u3l8_titulo_reserva_desde_dos",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 11,
+          "block": 6
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u3l8_contexto_reserva_desde_dos",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 11,
+          "block": 7
+        },
+        "progressPage": "page_0005"
+      },
+      {
+        "id": "u3l8_codigo_reserva_desde_dos",
+        "sha256": "bebd22d23118ee8dab6e79803a1885b522dbe2058abc00deb888d5db740b5477",
+        "storage": {
+          "page": 11,
+          "block": 8
         },
         "progressPage": "page_0005"
       }
@@ -6503,6 +6807,46 @@
         "id": "block_0005_0007",
         "beforeSha256": "7817a821e8ba9b57136fa425d8b1b06ac0e0c13b25ff98aaef4f65f1287481ea",
         "afterSha256": "d21e82a530fde7173ad58be34cfc68ef2056971747494ae341447441d0e5fcb3"
+      },
+      {
+        "id": "block_0000_0001",
+        "beforeSha256": "865949f465857a6a2ede056fa03a52c90df9b756d28043c85d92a0425db297a9",
+        "afterSha256": "d045681431413403e998162ed40a2a8cfca4106578ee878cf4deb666b58cbe01"
+      },
+      {
+        "id": "block_0000_0003",
+        "beforeSha256": "8d3096969e9df17925d9e22671520fd8b4cffde4bd22691117f3f8eaf81a7227",
+        "afterSha256": "29216a13e7bd75e79f681021dac9537ac083316b7bef09b5ebf0be996d3fdd59"
+      },
+      {
+        "id": "block_0001_0004",
+        "beforeSha256": "32b46348109abf0fb0e8aa92a9f724a160c44ab1e4f8b9f6d74c278496d9bbd1",
+        "afterSha256": "5c1fe19bed637f88c0fc920d9bdcff8015aec1e8321276da31d2d8be622964a8"
+      },
+      {
+        "id": "u3l8_ej_regla_pendiente",
+        "beforeSha256": "d4f636c6dad551b356eaf1f74346465e5cb15203246fcd8b483626452460b719",
+        "afterSha256": "dcf59e66faf76b0637e369848ca9f0d40a32909a594f346bbc489ce0ec09b3d3"
+      },
+      {
+        "id": "block_0002_0005",
+        "beforeSha256": "040486e632c57ec986fc68cc0b06ad0e1a20918ae56adee3a7ea532d6489b85b",
+        "afterSha256": "7de3e706e3818a047b070eba2d06da0457880b6d0656b8eca828fe23e75c2c7e"
+      },
+      {
+        "id": "block_0003_0001",
+        "beforeSha256": "6b7c450a956b1f88ca521cf11c387fe8617880cc490fa4073d6fc31016cc3233",
+        "afterSha256": "fe3585e36131f878beba92989903a70302d95971e9c866fb5037d5c23c6089a4"
+      },
+      {
+        "id": "block_0005_0009",
+        "beforeSha256": "db85a3e4fa3782fa127246bb8269bc5e9a62c425bc08c6d02ec71bed172f3a17",
+        "afterSha256": "fba5fce9bc6f9722b6ea7eb5abfe8d0a2d2dc196e689092913ceb90b8301a9c1"
+      },
+      {
+        "id": "u3l8_ejemplo_sin_rama_anterior",
+        "beforeSha256": "1b2e0e90869cc1c911a124376f50ee2a9c2860fb1ce0c3e657a0f8330d7e6980",
+        "afterSha256": "55831341449fb591e00ff57aac5c30761a5c4c72cc855eb816effd15634cdeaa"
       }
     ],
     "retired": [
