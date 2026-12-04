@@ -1,0 +1,4558 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__colecciones_y_recorridos__un_vector_para_una_coleccion",
+  "title": "Una colección ordenada en un vector",
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Una cantidad de asistentes por sesión"
+        },
+        {
+          "type": "paragraph",
+          "text": "Una sala ofrece tres sesiones el sábado. En la primera entran ocho personas, en la segunda entran tres y en la tercera entran ocho. Al cerrar la sala queremos conservar cuántas personas entraron en cada sesión y en qué orden se celebraron. Una suma nos diría que hubo diecinueve asistencias en total. Para consultar después la asistencia de una sesión concreta necesitamos guardar las tres cantidades por separado."
+        },
+        {
+          "type": "paragraph",
+          "text": "En C++ podemos reunir esas cantidades en una variable de tipo vector<int>. Un vector guarda una secuencia de valores. Cada valor guardado se llama elemento (element en inglés). En vector<int>, la palabra int entre los signos < y > indica que cada elemento es un entero. El programa incluye la cabecera <vector> para que el compilador conozca ese tipo. Dentro de main, using namespace std; permite escribir vector (Stroustrup, 2024)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> asistentesPorSesion{8, 3, 8};\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "El nombre asistentesPorSesion identifica la colección completa. Las llaves contienen la lista de sus valores iniciales. La primera cantidad escrita entre las llaves corresponde a la primera sesión, la segunda cantidad a la segunda sesión y la tercera a la tercera. Las comas separan los elementos. El programa guarda los dos ochos, cada uno en el lugar de su sesión. La declaración lleva const porque las cantidades de este sábado ya se conocen y se van a conservar."
+        },
+        {
+          "type": "heading",
+          "text": "Guardar las sesiones en el orden en que ocurrieron"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "vector_asistencia_en_orden",
+          "question": "El domingo entran cinco personas en la primera sesión, dos en la segunda y dos en la tercera. ¿Qué declaración conserva la asistencia de las tres sesiones en ese orden?",
+          "options": [
+            "const vector<int> asistentesPorSesion{2, 2, 5};",
+            "const vector<int> asistentesPorSesion{5, 2, 2};",
+            "const vector<int> asistentesPorSesion{5, 2};"
+          ],
+          "correctIndex": 1,
+          "reviewFeedback": [
+            "Busca qué valor quedaría guardado para la primera sesión al poner dos al principio de la lista.",
+            "Lee los enteros de las llaves de izquierda a derecha y asigna uno a cada sesión del domingo.",
+            "Cuenta las sesiones del domingo a las que les correspondería un elemento en esta lista."
+          ],
+          "explanation": "El primer elemento debe valer cinco, porque cinco personas asistieron a la primera sesión. Los otros dos elementos deben valer dos, uno por cada sesión posterior. La lista {5, 2, 2} conserva las tres asistencias en orden. Si se guardara {2, 2, 5}, las cantidades quedarían de menor a mayor y se atribuirían cinco personas a la última sesión. Con {5, 2} faltaría un registro."
+        },
+        {
+          "type": "heading",
+          "text": "Elegir el tipo de cada elemento"
+        },
+        {
+          "type": "fill_code",
+          "id": "vector_tipo_por_registro",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<___> diasPorPrestamo{7, 2, 5, 3};\n}\n",
+          "question": "Una biblioteca guarda cuántos días duró cada uno de cuatro préstamos. La biblioteca usa el tipo entero con signo de los literales del programa. Completa su nombre entre los signos de ángulo.",
+          "answers": [
+            "int",
+            "signed",
+            "signed int",
+            "int signed"
+          ],
+          "reviewFeedback": "Localiza el hueco entre los signos de ángulo. Ahí va el nombre del tipo que comparten los cuatro valores de las llaves.",
+          "explanation": "Los literales 7, 2, 5 y 3 tienen tipo int. En const vector<int> diasPorPrestamo{7, 2, 5, 3};, cada elemento guarda los días de un préstamo. La lista entre las llaves determina cuántos préstamos se han registrado."
+        },
+        {
+          "type": "heading",
+          "text": "Contar las sesiones registradas"
+        },
+        {
+          "type": "paragraph",
+          "text": "Al preparar un informe de la sala, queremos contar cuántas sesiones tienen un registro. La operación size() devuelve la cantidad de elementos del vector al que se aplica (Stroustrup, 2024)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> asistentesPorSesion{8, 3, 8};\n\n    cout << \"Sesiones registradas: \" << asistentesPorSesion.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En asistentesPorSesion.size(), el nombre antes del punto indica qué vector se consulta. Después del punto va el nombre de la operación, size, que significa «tamaño» en inglés. Los paréntesis vacíos indican que se llama a la operación sin pasarle datos. La llamada cuenta un elemento por cada sesión, incluidas las dos sesiones a las que asistieron ocho personas. La consola muestra este renglón.\n\nSesiones registradas: 3"
+        },
+        {
+          "type": "heading",
+          "text": "Contar mediciones que comparten un valor"
+        },
+        {
+          "type": "output_prediction",
+          "id": "vector_contar_mediciones",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> gradosPorLectura{12, 9, 12, 12};\n\n    cout << \"Mediciones: \" << gradosPorLectura.size();\n}\n",
+          "question": "Un termómetro guarda una temperatura por lectura. Escribe el renglón que muestra el programa para la lista de temperaturas que aparece en el código.",
+          "answers": [
+            "Mediciones: 4"
+          ],
+          "reviewFeedback": "Observa qué objeto aparece antes de .size(). Cuenta por separado las mediciones de ese objeto, incluso cuando el termómetro registró la misma temperatura.",
+          "explanation": "Los valores doce, nueve, doce y doce proceden de cuatro lecturas. Los tres doces ocupan tres lugares distintos. La llamada gradosPorLectura.size() devuelve cuatro, de modo que la consola escribe Mediciones: 4."
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Una sesión sin asistentes también deja un registro"
+        },
+        {
+          "type": "paragraph",
+          "text": "Antes de abrir la sala el lunes todavía no se ha celebrado ninguna sesión. El martes sí se celebra una sesión, pero nadie asiste. Estos dos días tienen registros distintos. Podemos crear un vector vacío dejando las llaves sin valores. Cuando se guarda un cero entre las llaves, el cero ocupa un lugar en el vector. La palabra inglesa empty significa «vacío». La operación empty() pregunta si el vector está vacío y devuelve un bool. Devuelve true si hay cero elementos y false si hay al menos uno (Köppe et al., 2023)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> sesionesLunes{};\n    const vector<int> sesionesMartes{0};\n\n    cout << \"Lunes sin registros: \" << sesionesLunes.empty()\n         << \"\\nMartes sin registros: \" << sesionesMartes.empty();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "El lunes, sesionesLunes.empty() da true porque todavía no se ha guardado ninguna asistencia. El martes, sesionesMartes.empty() da false porque sí hay un registro. El valor de ese registro señala que entraron cero personas. Con el formato inicial de cout, true se escribe como 1 y false como 0. La secuencia \\n coloca el informe del martes en el segundo renglón.\n\nLunes sin registros: 1\nMartes sin registros: 0"
+        },
+        {
+          "type": "heading",
+          "text": "Decidir si ya se registró alguna sesión"
+        },
+        {
+          "type": "output_prediction",
+          "id": "vector_decidir_si_hay_sesiones",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> asistentesPorSesion{0, 0};\n\n    if (asistentesPorSesion.empty()) {\n        cout << \"Sin sesiones\";\n    } else {\n        cout << \"Sesiones registradas: \" << asistentesPorSesion.size();\n    }\n}\n",
+          "question": "El programa decide qué informe escribir al cerrar la sala. ¿Qué renglón se verá con las asistencias que contiene este vector?",
+          "answers": [
+            "Sesiones registradas: 2"
+          ],
+          "reviewFeedback": "Comprueba cuántos elementos hay entre las llaves. Usa ese número para decidir qué valor devuelve empty() y sigue la rama correspondiente del if.",
+          "explanation": "La primera sesión tuvo cero asistentes y la segunda también. Hay dos registros, así que asistentesPorSesion.empty() da false. El programa entra en el else y asistentesPorSesion.size() devuelve dos. La consola escribe Sesiones registradas: 2."
+        },
+        {
+          "type": "heading",
+          "text": "Preparar varios contadores en cero"
+        },
+        {
+          "type": "paragraph",
+          "text": "En otra sala hay dos puertas. Al abrirlas queremos llevar una cuenta de personas por puerta y que las dos cuentas empiecen en cero. Al declarar un vector<int> con un solo entero entre paréntesis, ese entero indica cuántos elementos debe crear. Con esta declaración de enteros, cada elemento empieza en cero. El mismo entero entre llaves es una lista de un solo valor (Stroustrup, 2024)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> personasPorPuerta(2);\n    const vector<int> asistentesPorSesion{2};\n\n    cout << \"Contadores de puerta: \" << personasPorPuerta.size()\n         << \"\\nSesiones registradas: \" << asistentesPorSesion.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En personasPorPuerta(2), el dos pide dos contadores. Al empezar, la cuenta de la primera puerta vale cero y la de la segunda también. En asistentesPorSesion{2}, las llaves guardan el valor dos. Hay una sesión registrada y a esa sesión asistieron dos personas. El informe cuenta los elementos de cada vector.\n\nContadores de puerta: 2\nSesiones registradas: 1"
+        },
+        {
+          "type": "heading",
+          "text": "Preparar las cuentas de cinco puertas"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "vector_preparar_cinco_contadores",
+          "question": "Un museo abre cinco puertas. Quiere usar un contador entero por puerta, todos con valor inicial cero. ¿Cuál de estas declaraciones prepara los cinco contadores?",
+          "options": [
+            "vector<int> personasPorPuerta{5};",
+            "vector<int> personasPorPuerta{};",
+            "vector<int> personasPorPuerta(5);"
+          ],
+          "correctIndex": 2,
+          "reviewFeedback": [
+            "Lee el cinco de las llaves como un valor de la lista. ¿Cuántos contadores contiene esa lista?",
+            "Comprueba cuántos elementos se crean al dejar las llaves sin valores.",
+            "Interpreta el entero que aparece entre los paréntesis y comprueba el valor inicial que recibe cada contador."
+          ],
+          "explanation": "La declaración vector<int> personasPorPuerta(5); crea cinco elementos de tipo int con valor inicial cero. La lista {5} prepararía un solo contador que ya valdría cinco. Las llaves vacías {} dejarían al museo sin ningún contador."
+        },
+        {
+          "type": "heading",
+          "text": "Interpretar un cero entre paréntesis y entre llaves"
+        },
+        {
+          "type": "output_prediction",
+          "id": "vector_dos_formas_del_cero",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> cuentasPorPuerta(0);\n    const vector<int> asistentesPorSesion{0};\n\n    cout << \"Contadores de puerta: \" << cuentasPorPuerta.size()\n         << \"\\nSesiones registradas: \" << asistentesPorSesion.size();\n}\n",
+          "question": "Las dos declaraciones contienen el entero cero. Escribe los dos renglones del informe. En el primero va la cantidad de contadores de puerta. En el segundo va la cantidad de sesiones registradas.",
+          "answers": [
+            "Contadores de puerta: 0\nSesiones registradas: 1"
+          ],
+          "reviewFeedback": "En la primera declaración interpreta el cero como la cantidad que se pide crear. En la segunda cuenta cuántos valores hay dentro de las llaves.",
+          "explanation": "En cuentasPorPuerta(0), el cero indica que se deben crear cero contadores y cuentasPorPuerta.size() devuelve cero. En asistentesPorSesion{0}, el cero representa la asistencia de una sesión. El vector tiene un elemento y asistentesPorSesion.size() devuelve uno. La consola escribe los dos renglones siguientes.\n\nContadores de puerta: 0\nSesiones registradas: 1"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Añadir un registro al final"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un centro cultural tiene anotada la asistencia a su primera sesión. Fueron ocho personas. En la segunda sesión hubo tres personas. Para conservar las dos cantidades en el orden de las sesiones, el programa puede añadir el tres después del ocho. La operación del vector que añade un elemento al final se llama push_back. Se escribe el nombre del vector, un punto y el nombre de la operación. Entre los paréntesis va el valor que se quiere añadir (Stroustrup, 2024)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> porSesion{8};\n    int asistencia{3};\n\n    porSesion.push_back(asistencia);\n    asistencia = 5;\n\n    cout << porSesion.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La declaración vector<int> porSesion{8}; guarda la asistencia de la primera sesión. En la llamada porSesion.push_back(asistencia);, asistencia vale tres. El programa conserva el ocho en el primer lugar y guarda una copia del tres en el segundo lugar. La instrucción asistencia = 5; cambia el valor de la variable que sirvió para hacer la copia. El primer registro del vector sigue siendo ocho y el segundo sigue siendo tres. cout << porSesion.size(); escribe 2 porque hay dos registros."
+        },
+        {
+          "type": "heading",
+          "text": "Seguir los registros de tres turnos"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un almacén cuenta cuántas entregas hizo en cada turno. El primer turno ya está registrado. El programa añade los datos de los dos turnos siguientes."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> porTurno{6};\n    int entregas{2};\n\n    porTurno.push_back(entregas);\n    entregas = 6;\n    porTurno.push_back(entregas);\n\n    cout << porTurno.size();\n}\n"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "seguir_orden_dos_adiciones",
+          "question": "En el programa anterior, ¿qué cantidades guarda porTurno, desde el primer elemento hasta el último, cuando el programa llega a cout?",
+          "options": [
+            "Seis, seis y seis.",
+            "Seis, dos y seis.",
+            "Dos, seis y seis.",
+            "Dos y seis."
+          ],
+          "correctIndex": 1,
+          "reviewFeedback": [
+            "Localiza la línea que crea el segundo elemento. ¿Qué valor tenía entregas en el momento de esa llamada?",
+            "Empieza con el valor escrito entre las llaves de porTurno y sigue cada llamada en orden.",
+            "Localiza el elemento que ya estaba en el vector cuando se hizo la primera llamada a push_back. Piensa en qué lado de ese elemento se añade el siguiente.",
+            "Cuenta el elemento que ya había entre las llaves y después cuenta las veces que el programa añade otro elemento."
+          ],
+          "explanation": "Las llaves de porTurno{6} dan el primer registro, seis. La primera llamada a porTurno.push_back(entregas); copia el dos y lo añade detrás del seis. La asignación entregas = 6; prepara un nuevo valor en la variable. La segunda llamada copia ese seis al final. En el vector quedan seis, dos y seis, en ese orden. La consola escribe 3, el número de elementos."
+        },
+        {
+          "type": "heading",
+          "text": "Conservar el texto impreso en una etiqueta"
+        },
+        {
+          "type": "paragraph",
+          "text": "Una caja lleva la etiqueta 007. Los dos ceros forman parte del nombre impreso en la caja. Si se guardara la etiqueta como un número entero, solo quedaría el valor siete. Para conservar los tres caracteres se usa una cadena de texto. Un vector<string> guarda una cadena por elemento. El programa incluye <string> para utilizar string y <vector> para utilizar vector (Stroustrup, 2024)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <string>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<string> cajas{\"P1\"};\n    string etiqueta{\"007\"};\n\n    cajas.push_back(etiqueta);\n\n    cout << \"Etiqueta recibida: \" << etiqueta\n         << \"\\nCajas registradas: \" << cajas.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La etiqueta de la primera caja es P1. El literal \"007\" da a la variable etiqueta los caracteres cero, cero y siete. Con cajas.push_back(etiqueta); el texto completo pasa a ser el segundo elemento del vector. El primer renglón de la consola muestra el texto de la variable etiqueta. El segundo cuenta las cajas a partir del tamaño del vector."
+        },
+        {
+          "type": "paragraph",
+          "text": "Etiqueta recibida: 007\nCajas registradas: 2"
+        },
+        {
+          "type": "heading",
+          "text": "Elegir cómo registrar dos etiquetas que se distinguen por un cero"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "mantener_las_dos_etiquetas",
+          "question": "Se quiere guardar primero la etiqueta 08 y después la etiqueta 8. Al terminar debe haber un elemento por caja, con los caracteres impresos en esa caja. ¿Qué declaración cumple la petición?",
+          "options": [
+            "vector<string> etiquetas{\"088\"};",
+            "vector<int> etiquetas{8, 8};",
+            "vector<string> etiquetas{\"08\", \"8\"};"
+          ],
+          "correctIndex": 2,
+          "reviewFeedback": [
+            "Cuenta los valores separados por comas dentro de las llaves. Cada uno dará lugar a una etiqueta independiente.",
+            "Mira el tipo escrito entre los signos angulares. Decide si un entero de valor ocho permite saber si la caja llevaba uno o dos caracteres.",
+            "Sigue cada cadena delimitada por comillas y compárala con la etiqueta de la caja correspondiente."
+          ],
+          "explanation": "En vector<string> etiquetas{\"08\", \"8\"};, la primera cadena contiene un cero seguido de un ocho. La segunda cadena contiene solo el ocho. Quedan dos elementos y cada uno conserva el texto de su caja."
+        },
+        {
+          "type": "heading",
+          "text": "Añadir una caja que lleva una etiqueta repetida"
+        },
+        {
+          "type": "fill_code",
+          "id": "agregar_etiqueta_leida",
+          "language": "cpp",
+          "question": "El programa ya guarda dos etiquetas. Completa el nombre de la operación que añade al final la etiqueta contenida en etiquetaRecibida. La caja nueva debe quedar registrada aunque lleve la misma etiqueta que otra.",
+          "code": "#include <iostream>\n#include <string>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<string> etiquetas{\"013\", \"13\"};\n    string etiquetaRecibida{\"013\"};\n\n    etiquetas.___(etiquetaRecibida);\n\n    cout << etiquetas.size();\n}\n",
+          "answers": [
+            "push_back",
+            "emplace_back"
+          ],
+          "reviewFeedback": "El objeto a la izquierda del punto es el vector que recibirá la cadena. Entre los paréntesis ya aparece el texto que hay que añadir.",
+          "explanation": "Una forma de completar la instrucción es etiquetas.push_back(etiquetaRecibida);. El vector empieza con las etiquetas 013 y 13. La llamada añade otra caja identificada con 013 al final. La primera y la tercera caja llevan la misma etiqueta y ocupan dos lugares distintos. etiquetas.size() cuenta las tres cajas y la consola escribe 3."
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Decidir qué lecturas se guardan en un vector"
+        },
+        {
+          "type": "paragraph",
+          "text": "Una báscula cuenta las piezas que hay en cada lote. Una lectura de cero significa que el lote está vacío y se registra como cualquier otra cantidad. Un número negativo indica que la báscula falló al contar. Cuando recibe un número negativo, el programa descarta esa lectura y conserva los registros que ya tenía."
+        },
+        {
+          "type": "paragraph",
+          "text": "En este primer ejemplo ya hay un lote registrado con ocho piezas. La declaración int lectura{5}; fija en cinco las piezas que comunica la báscula para el siguiente lote."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> porLote{8};\n    int lectura{5};\n\n    if (lectura >= 0) {\n        porLote.push_back(lectura);\n    }\n\n    cout << porLote.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La condición lectura >= 0 comprueba si la cantidad llega al mínimo de cero piezas. Como lectura vale cinco, 5 >= 0 da true. El programa ejecuta porLote.push_back(lectura); y guarda el cinco después del ocho. La instrucción cout << porLote.size(); muestra 2 porque ya hay dos lotes registrados."
+        },
+        {
+          "type": "heading",
+          "text": "Predecir el tamaño después de una lectura fallida"
+        },
+        {
+          "type": "output_prediction",
+          "id": "descartar_una_lectura",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> porLote{3, 1};\n    int lectura{-2};\n\n    if (lectura >= 0) {\n        porLote.push_back(lectura);\n    }\n\n    cout << porLote.size();\n}\n",
+          "question": "En este programa el registro empieza con dos lotes y la siguiente lectura es menos dos. ¿Qué número aparece en la consola cuando termina el programa?",
+          "answers": [
+            "2"
+          ],
+          "reviewFeedback": "Sustituye lectura por menos dos en la condición. Decide si se ejecuta la instrucción que añade un elemento antes de consultar el tamaño.",
+          "explanation": "-2 >= 0 da false. El programa omite porLote.push_back(lectura); y llega a cout con las mismas dos cantidades, tres y uno. La consola escribe 2."
+        },
+        {
+          "type": "heading",
+          "text": "Programar el informe de dos lecturas"
+        },
+        {
+          "type": "paragraph",
+          "text": "Escribe un programa que empiece con un vector de enteros vacío. En el campo «Entrada» hay dos números enteros separados por un espacio. Al ejecutar, el programa recibe esos dos números en el orden en que están escritos. El primero corresponde al primer lote y el segundo, al segundo lote."
+        },
+        {
+          "type": "paragraph",
+          "text": "Para cada lectura, guarda la cantidad al final del vector si es cero o positiva. Si es negativa, descártala. Después de decidir qué hacer con la primera lectura, muestra cuántos lotes hay en el vector. Después de decidir qué hacer con la segunda lectura, vuelve a consultar el tamaño del mismo vector. Cada renglón debe llevar el rótulo correspondiente al momento de la consulta."
+        },
+        {
+          "type": "paragraph",
+          "text": "En la primera prueba, la báscula comunica un fallo para el primer lote y cuenta cero piezas en el segundo. Pulsa «Compilar, ejecutar y comprobar» para comprobar tu programa.\n\nEntrada\n-1 0\n\nSalida esperada\nRegistros tras la primera lectura: 0\nRegistros tras la segunda lectura: 1"
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    // Escribe aquí el programa del registro de lotes.\n\n}\n",
+          "initialStandardInput": "-1 0",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "-1 0",
+                "outputs": [
+                  "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 1",
+                  "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 1\n"
+                ]
+              },
+              {
+                "standardInput": "4 0",
+                "outputs": [
+                  "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2",
+                  "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2\n"
+                ]
+              },
+              {
+                "standardInput": "4 -1",
+                "outputs": [
+                  "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 1",
+                  "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 1\n"
+                ]
+              },
+              {
+                "standardInput": "-1 -1",
+                "outputs": [
+                  "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 0",
+                  "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 0\n"
+                ]
+              },
+              {
+                "standardInput": "4 4",
+                "outputs": [
+                  "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2",
+                  "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2\n"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Ensayos opcionales del registro de lotes"
+        },
+        {
+          "type": "paragraph",
+          "text": "El primer caso correcto basta para avanzar. Para probar otra pareja, conserva el programa y cambia los dos números del campo «Entrada». Cada ejecución empieza con un vector vacío."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con 4 0 se conserva el cero del segundo lote. Respecto de la primera prueba, la lectura del primer lote cambia de menos uno a cuatro. Puedes comprobar que ese primer lote ya cuenta en los dos renglones.\n\nEntrada\n4 0\n\nSalida esperada\nRegistros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con 4 -1 se conservan las cuatro piezas del primer lote. Respecto de 4 0, la lectura del segundo cambia de cero a menos uno. Puedes comprobar qué tamaño conserva el registro cuando falla la segunda lectura.\n\nEntrada\n4 -1\n\nSalida esperada\nRegistros tras la primera lectura: 1\nRegistros tras la segunda lectura: 1"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con -1 -1 fallan ambas lecturas. Puedes comprobar qué muestra cada renglón cuando el vector permanece vacío.\n\nEntrada\n-1 -1\n\nSalida esperada\nRegistros tras la primera lectura: 0\nRegistros tras la segunda lectura: 0"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con 4 4 ambos lotes tienen cuatro piezas. Puedes comprobar que dos lecturas iguales registran dos lotes.\n\nEntrada\n4 4\n\nSalida esperada\nRegistros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2"
+        },
+        {
+          "type": "heading",
+          "text": "Una solución que consulta el tamaño después de cada lectura"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> porLote;\n    int primeraLectura{};\n    int segundaLectura{};\n\n    cin >> primeraLectura >> segundaLectura;\n\n    if (primeraLectura >= 0) {\n        porLote.push_back(primeraLectura);\n    }\n\n    cout << \"Registros tras la primera lectura: \" << porLote.size() << \"\\n\";\n\n    if (segundaLectura >= 0) {\n        porLote.push_back(segundaLectura);\n    }\n\n    cout << \"Registros tras la segunda lectura: \" << porLote.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En esta solución, vector<int> porLote; crea el registro vacío. Con la entrada -1 0, cin >> primeraLectura >> segundaLectura; guarda menos uno en primeraLectura y cero en segundaLectura. Leer los dos enteros todavía deja vacío el vector. Cada llamada a push_back se ejecuta únicamente si se acepta la lectura correspondiente."
+        },
+        {
+          "type": "paragraph",
+          "text": "El primer if comprueba primeraLectura >= 0. Con menos uno la comparación da false. El vector sigue vacío cuando el primer cout consulta porLote.size(). El primer renglón es Registros tras la primera lectura: 0."
+        },
+        {
+          "type": "paragraph",
+          "text": "El segundo if comprueba segundaLectura >= 0. Con cero la comparación da true. La instrucción porLote.push_back(segundaLectura); guarda cero como cantidad de piezas del segundo lote. El tamaño del vector pasa de cero a uno. El segundo renglón es Registros tras la segunda lectura: 1."
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Comparar dos registros de visitas"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un museo cuenta cuántas personas visitan cada sala en dos turnos. El personal recorre las salas en el mismo orden en los dos turnos. Por la mañana cuenta dos personas en la primera sala y cinco en la segunda. Por la tarde cuenta cinco en la primera y dos en la segunda. El personal visitó dos salas en cada turno. ¿Coinciden también las cantidades de personas sala por sala?"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> manana{2, 5};\n    const vector<int> tarde{5, 2};\n    const bool mismoRegistro{manana == tarde};\n\n    cout << \"Coinciden: \" << mismoRegistro;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La comparación manana == tarde da true cuando los dos vectores tienen el mismo tamaño y los elementos que ocupan el mismo lugar son iguales (Köppe et al., 2023). Aquí ambos registros tienen dos elementos. En el primer lugar, la mañana tiene dos y la tarde tiene cinco. Esa diferencia basta para que mismoRegistro guarde false. La consola escribe Coinciden: 0. Si la declaración de la tarde fuera const vector<int> tarde{2, 5};, ambos turnos tendrían dos visitantes en la primera sala y cinco en la segunda. La comparación daría true y la consola escribiría Coinciden: 1."
+        },
+        {
+          "type": "heading",
+          "text": "Elegir el registro que coincide sala por sala"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "vector_identificar_registro_completo",
+          "question": "El registro previsto de tres salas es {0, 6, 0}. ¿Qué registro daría true al compararlo con el previsto mediante ==?",
+          "options": [
+            "{0, 6}",
+            "{0, 0, 6}",
+            "{0, 6, 0}",
+            "{0, 6, 0, 0}"
+          ],
+          "correctIndex": 2,
+          "reviewFeedback": [
+            "Cuenta las salas del registro previsto y las salas para las que se recibió un dato.",
+            "Compara el dato de la segunda sala con el que se esperaba en esa sala.",
+            "Comprueba el tamaño y el dato que ocupa cada uno de los tres lugares.",
+            "Cuenta también las salas que tuvieron cero visitas."
+          ],
+          "explanation": "En {0, 6, 0} hay tres registros y coinciden las tres cantidades en orden. En {0, 6} falta el dato de la tercera sala. En {0, 0, 6} se intercambian los datos de las dos últimas salas. En {0, 6, 0, 0} aparece el dato de una cuarta sala. Solo la tercera opción reproduce el registro previsto."
+        },
+        {
+          "type": "heading",
+          "text": "Leer un dato por sala"
+        },
+        {
+          "type": "paragraph",
+          "text": "El museo puede abrir un número distinto de salas cada día. En el campo Entrada, el primer entero indica cuántas salas abrió. A continuación viene una cantidad de visitantes por cada sala, en el orden en que las recorrió el personal. Con 2 7 0 abrió dos salas. En la primera se contaron siete personas y en la segunda, cero."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    int numeroDeSalas{};\n    cin >> numeroDeSalas;\n\n    vector<int> visitas;\n    for (int sala{1}; sala <= numeroDeSalas; ++sala) {\n        int personas{};\n        cin >> personas;\n        visitas.push_back(personas);\n    }\n\n    cout << \"Salas registradas: \" << visitas.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con la entrada 2 7 0, la primera extracción guarda dos en numeroDeSalas. El vector visitas empieza vacío. El contador sala empieza en uno y la condición 1 <= 2 permite la primera vuelta. La extracción dentro del bucle lee siete. La llamada visitas.push_back(personas); guarda ese siete como primer elemento.\n\nLa actualización ++sala lleva el contador a dos. La condición 2 <= 2 permite la segunda vuelta. Ahora la extracción lee cero y el programa lo añade al final. El vector contiene {7, 0}. El cero registra una sala que estuvo abierta y recibió cero visitas.\n\nEl contador aumenta a tres. La condición 3 <= 2 da false y acaba el bucle. El programa escribe Salas registradas: 2. Con la entrada 0, el museo abrió cero salas. La primera comparación es 1 <= 0, el cuerpo se ejecuta cero veces y la consola escribe Salas registradas: 0."
+        },
+        {
+          "type": "heading",
+          "text": "Seguir el registro de tres salas"
+        },
+        {
+          "type": "math_puzzle",
+          "schemaVersion": 1,
+          "id": "vector_seguir_tres_lecturas",
+          "prompt": "Sigue el bucle del programa anterior que ejecuta visitas.push_back(personas); con la entrada 3 5 0 5. El primer entero indica que hay tres salas. Completa una fila por sala. Escribe cuántas personas había en esa sala, el tamaño del vector justo antes de añadir ese dato y el tamaño justo después.",
+          "representations": [],
+          "tools": [],
+          "responses": [
+            {
+              "id": "lecturas",
+              "type": "math_multi_input",
+              "label": "Cambios en el registro por sala",
+              "layout": "table",
+              "headers": [
+                "Sala",
+                "Visitantes de la sala",
+                "Registros antes de añadir",
+                "Registros después de añadir"
+              ],
+              "rows": [
+                [
+                  "1",
+                  {
+                    "field": "personas_1"
+                  },
+                  {
+                    "field": "antes_1"
+                  },
+                  {
+                    "field": "despues_1"
+                  }
+                ],
+                [
+                  "2",
+                  {
+                    "field": "personas_2"
+                  },
+                  {
+                    "field": "antes_2"
+                  },
+                  {
+                    "field": "despues_2"
+                  }
+                ],
+                [
+                  "3",
+                  {
+                    "field": "personas_3"
+                  },
+                  {
+                    "field": "antes_3"
+                  },
+                  {
+                    "field": "despues_3"
+                  }
+                ]
+              ],
+              "fields": [
+                {
+                  "id": "personas_1",
+                  "type": "numeric",
+                  "label": "Sala 1. Visitantes de la sala",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "antes_1",
+                  "type": "numeric",
+                  "label": "Sala 1. Registros antes de añadir",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "despues_1",
+                  "type": "numeric",
+                  "label": "Sala 1. Registros después de añadir",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "personas_2",
+                  "type": "numeric",
+                  "label": "Sala 2. Visitantes de la sala",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "antes_2",
+                  "type": "numeric",
+                  "label": "Sala 2. Registros antes de añadir",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "despues_2",
+                  "type": "numeric",
+                  "label": "Sala 2. Registros después de añadir",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "personas_3",
+                  "type": "numeric",
+                  "label": "Sala 3. Visitantes de la sala",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "antes_3",
+                  "type": "numeric",
+                  "label": "Sala 3. Registros antes de añadir",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "despues_3",
+                  "type": "numeric",
+                  "label": "Sala 3. Registros después de añadir",
+                  "keyboard": "NUMERIC"
+                }
+              ],
+              "validator": {
+                "type": "fields",
+                "fields": {
+                  "personas_1": {
+                    "type": "numeric",
+                    "expected": "5"
+                  },
+                  "antes_1": {
+                    "type": "numeric",
+                    "expected": "0"
+                  },
+                  "despues_1": {
+                    "type": "numeric",
+                    "expected": "1"
+                  },
+                  "personas_2": {
+                    "type": "numeric",
+                    "expected": "0"
+                  },
+                  "antes_2": {
+                    "type": "numeric",
+                    "expected": "1"
+                  },
+                  "despues_2": {
+                    "type": "numeric",
+                    "expected": "2"
+                  },
+                  "personas_3": {
+                    "type": "numeric",
+                    "expected": "5"
+                  },
+                  "antes_3": {
+                    "type": "numeric",
+                    "expected": "2"
+                  },
+                  "despues_3": {
+                    "type": "numeric",
+                    "expected": "3"
+                  }
+                }
+              }
+            }
+          ],
+          "feedback": {
+            "incorrect": "Empieza con un vector vacío. Lee los números que siguen al tres, uno por fila. Localiza en el bucle la instrucción que se ejecuta después de leer cada número. Para empezar la fila siguiente, toma el tamaño con el que terminó la anterior.",
+            "correct": "La primera sala tiene cinco personas. Al añadir el cinco, el tamaño pasa de cero a uno. La segunda sala tiene cero personas. Ese cero ocupa el segundo lugar y el tamaño pasa de uno a dos. La tercera sala tiene cinco personas. El último cinco ocupa el tercer lugar y el tamaño pasa de dos a tres. El vector conserva {5, 0, 5}."
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Programar el informe de visitas"
+        },
+        {
+          "type": "paragraph",
+          "text": "El museo quiere saber si las visitas de hoy coinciden con su previsión de cuatro personas en la primera sala, cero en la segunda y cuatro en la tercera. Escribe un programa que lea el número de salas abiertas y luego una cantidad de visitantes por sala. Las entradas de esta actividad están completas. El número de salas está entre cero y veinte y cada cantidad de visitantes, entre cero y nueve, incluidos los extremos.\n\nCrea un vector de enteros vacío. Añade al final la cantidad leída para cada sala, incluidos los ceros y los valores repetidos. Al terminar todas las lecturas, compara el vector obtenido con un vector que contenga {4, 0, 4}."
+        },
+        {
+          "type": "paragraph",
+          "text": "Escribe tres renglones en este orden.\n\n1. Después de Registros:  muestra cuántas salas están representadas en el vector mediante size().\n\n2. Después de Sin registros:  muestra el resultado de empty(). Escribe uno cuando el vector está vacío y cero cuando contiene al menos un dato.\n\n3. Después de Coincide:  muestra uno si el registro reproduce las tres cantidades previstas en el mismo orden, o cero si difiere en el tamaño o en algún valor."
+        },
+        {
+          "type": "paragraph",
+          "text": "En la primera prueba abrieron tres salas y las visitas de las tres coinciden con la previsión. Escribe el programa y pulsa «Compilar, ejecutar y comprobar».\n\nEntrada\n3 4 0 4\n\nSalida esperada\nRegistros: 3\nSin registros: 0\nCoincide: 1"
+        },
+        {
+          "type": "cpp_compiler",
+          "initialStandardInput": "3 4 0 4",
+          "initialCode": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    // Lee las visitas y escribe el informe.\n\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "3 4 0 4",
+                "outputs": [
+                  "Registros: 3\nSin registros: 0\nCoincide: 1",
+                  "Registros: 3\nSin registros: 0\nCoincide: 1\n"
+                ]
+              },
+              {
+                "standardInput": "3 4 4 0",
+                "outputs": [
+                  "Registros: 3\nSin registros: 0\nCoincide: 0",
+                  "Registros: 3\nSin registros: 0\nCoincide: 0\n"
+                ]
+              },
+              {
+                "standardInput": "4 4 0 4 0",
+                "outputs": [
+                  "Registros: 4\nSin registros: 0\nCoincide: 0",
+                  "Registros: 4\nSin registros: 0\nCoincide: 0\n"
+                ]
+              },
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "Registros: 0\nSin registros: 1\nCoincide: 0",
+                  "Registros: 0\nSin registros: 1\nCoincide: 0\n"
+                ]
+              },
+              {
+                "standardInput": "1 0",
+                "outputs": [
+                  "Registros: 1\nSin registros: 0\nCoincide: 0",
+                  "Registros: 1\nSin registros: 0\nCoincide: 0\n"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Pruebas opcionales del informe"
+        },
+        {
+          "type": "paragraph",
+          "text": "El primer caso correcto permite continuar. Cada una de estas entradas sirve para una prueba opcional del mismo programa. Cada prueba empieza con un registro vacío."
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara 3 4 0 4 con 3 4 4 0. En ambos casos hay tres salas y ocho visitas en total. La primera sala conserva cuatro visitas. La segunda pasa de cero a cuatro y la tercera, de cuatro a cero. Comprueba que solo cambia el renglón que indica si las visitas coinciden con la previsión.\n\nEntrada\n3 4 4 0\n\nSalida esperada\nRegistros: 3\nSin registros: 0\nCoincide: 0"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara 3 4 0 4 con 4 4 0 4 0. Las primeras tres salas tienen las mismas visitas en ambas entradas. La segunda entrada agrega una cuarta sala con cero visitantes. Comprueba cómo cambian el tamaño del registro y el resultado de la comparación.\n\nEntrada\n4 4 0 4 0\n\nSalida esperada\nRegistros: 4\nSin registros: 0\nCoincide: 0"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con 0 el museo abrió cero salas. El programa recibe únicamente el número de salas. Comprueba qué escribe cuando el bucle se ejecuta cero veces.\n\nEntrada\n0\n\nSalida esperada\nRegistros: 0\nSin registros: 1\nCoincide: 0"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara 0 con 1 0. En la segunda entrada abrió una sala y recibió cero visitantes. Comprueba cómo cambia la respuesta de empty() cuando el programa guarda ese cero.\n\nEntrada\n1 0\n\nSalida esperada\nRegistros: 1\nSin registros: 0\nCoincide: 0"
+        },
+        {
+          "type": "heading",
+          "text": "Una solución que conserva una cantidad por sala"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    int numeroDeSalas{};\n    cin >> numeroDeSalas;\n\n    vector<int> visitas;\n    for (int sala{1}; sala <= numeroDeSalas; ++sala) {\n        int personas{};\n        cin >> personas;\n        visitas.push_back(personas);\n    }\n\n    const vector<int> visitasPrevistas{4, 0, 4};\n    const bool coincide{visitas == visitasPrevistas};\n\n    cout << \"Registros: \" << visitas.size()\n         << \"\\nSin registros: \" << visitas.empty()\n         << \"\\nCoincide: \" << coincide;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En esta solución, con 3 4 0 4, cin >> numeroDeSalas; guarda tres. Durante las tres vueltas, visitas.push_back(personas); deja sucesivamente {4}, {4, 0} y {4, 0, 4}. Después de la tercera vuelta, sala llega a cuatro y 4 <= 3 da false. El programa pasa al informe."
+        },
+        {
+          "type": "paragraph",
+          "text": "La llamada visitas.size() devuelve tres y visitas.empty() da false. La comparación visitas == visitasPrevistas da true porque el tamaño y las tres cantidades coinciden en orden. El programa escribe Registros: 3, Sin registros: 0 y Coincide: 1, cada mensaje en su propio renglón."
+        }
+      ]
+    }
+  ],
+  "compilerPuzzlesRequired": true,
+  "referenceAfter": [
+    {
+      "activity": "block_0003_0011",
+      "blocks": [
+        "block_0003_0012",
+        "block_0003_0013",
+        "block_0003_0014",
+        "block_0003_0015",
+        "block_0003_0016",
+        "block_0003_0017",
+        "block_0003_0018",
+        "block_0003_0019",
+        "block_0003_0020",
+        "block_0003_0021",
+        "block_0003_0022"
+      ]
+    },
+    {
+      "activity": "block_0004_0016",
+      "blocks": [
+        "block_0004_0017",
+        "block_0004_0018",
+        "block_0004_0019",
+        "block_0004_0020",
+        "block_0004_0021",
+        "block_0004_0022",
+        "block_0004_0023",
+        "block_0004_0024",
+        "block_0004_0025",
+        "block_0004_0026"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0003_0011",
+      "probes": [
+        {
+          "standardInput": "0 -3",
+          "outputs": [
+            "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 1",
+            "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 1\n"
+          ]
+        },
+        {
+          "standardInput": "-5 -2",
+          "outputs": [
+            "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 0",
+            "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 0\n"
+          ]
+        },
+        {
+          "standardInput": "12 13",
+          "outputs": [
+            "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2",
+            "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2\n"
+          ]
+        },
+        {
+          "standardInput": "-5 12",
+          "outputs": [
+            "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 1",
+            "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 1\n"
+          ]
+        },
+        {
+          "standardInput": "0 0",
+          "outputs": [
+            "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2",
+            "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2\n"
+          ]
+        }
+      ],
+      "allowSameOutput": true
+    },
+    {
+      "activity": "block_0004_0016",
+      "probes": [
+        {
+          "standardInput": "1 8",
+          "outputs": [
+            "Registros: 1\nSin registros: 0\nCoincide: 0",
+            "Registros: 1\nSin registros: 0\nCoincide: 0\n"
+          ]
+        },
+        {
+          "standardInput": "2 4 0",
+          "outputs": [
+            "Registros: 2\nSin registros: 0\nCoincide: 0",
+            "Registros: 2\nSin registros: 0\nCoincide: 0\n"
+          ]
+        },
+        {
+          "standardInput": "3 4 0 3",
+          "outputs": [
+            "Registros: 3\nSin registros: 0\nCoincide: 0",
+            "Registros: 3\nSin registros: 0\nCoincide: 0\n"
+          ]
+        },
+        {
+          "standardInput": "3 0 4 4",
+          "outputs": [
+            "Registros: 3\nSin registros: 0\nCoincide: 0",
+            "Registros: 3\nSin registros: 0\nCoincide: 0\n"
+          ]
+        },
+        {
+          "standardInput": "4 4 0 4 4",
+          "outputs": [
+            "Registros: 4\nSin registros: 0\nCoincide: 0",
+            "Registros: 4\nSin registros: 0\nCoincide: 0\n"
+          ]
+        },
+        {
+          "standardInput": "20 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0",
+          "outputs": [
+            "Registros: 20\nSin registros: 0\nCoincide: 0",
+            "Registros: 20\nSin registros: 0\nCoincide: 0\n"
+          ]
+        }
+      ]
+    }
+  ],
+  "textSemantics": {
+    "version": 1,
+    "fields": [
+      {
+        "block": "block_0000_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "9085e024c21c02e34cbf4b237cfedfb3b834b983c19a25960a5257b51a2c772c"
+      },
+      {
+        "block": "block_0000_0001",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "25a1bd4b8f9fcc92156b8d3dc0448b5beff713a0a0cd165a4ab176534c362d2a"
+      },
+      {
+        "block": "block_0000_0002",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 62,
+            "end": 73,
+            "text": "vector<int>",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 180,
+            "end": 191,
+            "text": "vector<int>",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 204,
+            "end": 207,
+            "text": "int",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 225,
+            "end": 226,
+            "text": "<",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 229,
+            "end": 230,
+            "text": ">",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 302,
+            "end": 310,
+            "text": "<vector>",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 362,
+            "end": 366,
+            "text": "main",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 368,
+            "end": 388,
+            "text": "using namespace std;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 406,
+            "end": 412,
+            "text": "vector",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 413,
+            "end": 431,
+            "text": "(Stroustrup, 2024)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "b223fba4ba949501dcac98118d0ebacfdf0344fc8267bdd708f9606250c0c4f9"
+      },
+      {
+        "block": "block_0000_0004",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 10,
+            "end": 29,
+            "text": "asistentesPorSesion",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 388,
+            "end": 393,
+            "text": "const",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "8c5d6f5b8a55d9d84fa79b321fe4adbad7aa83057f1e52d1fa6f5d4071cc7cfd"
+      },
+      {
+        "block": "block_0000_0005",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "a680161afb8ad41f850199ae3617a4b10d7d9022eba6e21ed93d379df8da0e14"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "58233fc7e620782130fdf99ee4fb7050b0344f5146cf436707aaa2e54160e3e3"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 172,
+            "end": 181,
+            "text": "{5, 2, 2}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 237,
+            "end": 246,
+            "text": "{2, 2, 5}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 346,
+            "end": 352,
+            "text": "{5, 2}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "37f051403efddcc4702ad79b4314721af316139fff67fcc2b5a7a55deef49019"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/options/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 47,
+            "text": "const vector<int> asistentesPorSesion{2, 2, 5};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "ae77bb102d443251604de906bc9579184fe33b2a6dd89b8f53a27b3a7be3e763"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/options/1",
+        "spans": [
+          {
+            "start": 0,
+            "end": 47,
+            "text": "const vector<int> asistentesPorSesion{5, 2, 2};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "c306cafd3936c027697ffe3b5a38c53adb6cf2f4d0f46357e94287f6f9cb2023"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/options/2",
+        "spans": [
+          {
+            "start": 0,
+            "end": 44,
+            "text": "const vector<int> asistentesPorSesion{5, 2};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "7335f0ade43dea916a2e68d2217ec4c73763ef84da4c21ec5a6a0bc62cb8f09d"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "7359cfa5a136b252e1523e0001657cd048724fc140ac4f080ad569e1271dc834"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/reviewFeedback/1",
+        "spans": [],
+        "sourceSha256": "6752a8da4f4918ea9357693dbafb8e38f1754d4d93b2ebbcc363f678e0fe07cb"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/reviewFeedback/2",
+        "spans": [],
+        "sourceSha256": "4ab208bc80ded9f3e39e4913268b5763888bcc67474da634368de9daf463aa52"
+      },
+      {
+        "block": "block_0000_0007",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "bc88afc0643c98ae49b62d2af167cdaf1e8cd9e7d0e7a09f1512ec8570842cd3"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "19ebd23423f118948fa1e7758e2402982fcea1c64c464bbf66a58951902bc4fa"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 14,
+            "end": 15,
+            "text": "7",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 17,
+            "end": 18,
+            "text": "2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 20,
+            "end": 21,
+            "text": "5",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 25,
+            "text": "3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 38,
+            "end": 41,
+            "text": "int",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 46,
+            "end": 92,
+            "text": "const vector<int> diasPorPrestamo{7, 2, 5, 3};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "84a2de6e155265b8615438c4595a561a8e34976a547b93e3a435d8e2ac210df5"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/reviewFeedback",
+        "spans": [],
+        "sourceSha256": "79079cce9a86c6060f5fd9835ded68c89070469d0c3b7ae82869d9392c867179"
+      },
+      {
+        "block": "block_0000_0009",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "ddcb2cfd428b7421f3c180958c8f8ea9e62ba0001538b1ede5b472b12c18ce4d"
+      },
+      {
+        "block": "block_0000_0010",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 101,
+            "end": 107,
+            "text": "size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 170,
+            "end": 188,
+            "text": "(Stroustrup, 2024)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "212889e652f63376a61fc338b1a3790cc069319f948d64fd1bd9adfd8b2dffca"
+      },
+      {
+        "block": "block_0000_0012",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 3,
+            "end": 29,
+            "text": "asistentesPorSesion.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 136,
+            "end": 140,
+            "text": "size",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 397,
+            "end": 420,
+            "text": "Sesiones registradas: 3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "0703e7e1d9ea67819f58dbcaf1dfacfdee0160b7e88120eb88776a1d5aebebc4"
+      },
+      {
+        "block": "block_0000_0013",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "58529d04ff709d22fe59b157ffacf5dba89137c149689bb341a98fcccfff8ebc"
+      },
+      {
+        "block": "block_0000_0014",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "46454d287946543044dd444efa25c220796c535f9d90269d337d92e964df5c5f"
+      },
+      {
+        "block": "block_0000_0014",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 123,
+            "end": 146,
+            "text": "gradosPorLectura.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 195,
+            "end": 208,
+            "text": "Mediciones: 4",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "5e4132e7ac770ac4d65490388acf0957ef98cef192c288af32988177e7c8c300"
+      },
+      {
+        "block": "block_0000_0014",
+        "path": "/reviewFeedback",
+        "spans": [
+          {
+            "start": 36,
+            "end": 43,
+            "text": ".size()",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "0c317d1689d4e2e369dbb4f4ce1d0177f365d10faf698012eb2daf37ba7000e6"
+      },
+      {
+        "block": "block_0001_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "cdf000faf66932327378d3c972b24177d0e3d47f14a038d87963523472a58a5e"
+      },
+      {
+        "block": "block_0001_0001",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 334,
+            "end": 339,
+            "text": "empty",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 372,
+            "end": 379,
+            "text": "empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 427,
+            "end": 431,
+            "text": "bool",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 442,
+            "end": 446,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 471,
+            "end": 476,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 497,
+            "end": 517,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d2a69c075ad5f904b6520a386453f927aab2055ee2ffd73aefbe7d2363d5ee36"
+      },
+      {
+        "block": "block_0001_0003",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 10,
+            "end": 31,
+            "text": "sesionesLunes.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 35,
+            "end": 39,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 104,
+            "end": 126,
+            "text": "sesionesMartes.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 130,
+            "end": 135,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 249,
+            "end": 253,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 255,
+            "end": 259,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 276,
+            "end": 277,
+            "text": "1",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 280,
+            "end": 285,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 291,
+            "end": 292,
+            "text": "0",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 307,
+            "end": 309,
+            "text": "\\n",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 363,
+            "end": 409,
+            "text": "Lunes sin registros: 1\nMartes sin registros: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "2446d0af91df6db62e7dbdb764879456079e85e274d854ab1a174b798e1f16f1"
+      },
+      {
+        "block": "block_0001_0004",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "0509f894914c7020d69a5c44e7660138274549d1fad31b9e446639849d4c9e2f"
+      },
+      {
+        "block": "block_0001_0005",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "e944ce113ebee7d3fedab05365f5094c43832eee63a13794d45533e781fd8141"
+      },
+      {
+        "block": "block_0001_0005",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 88,
+            "end": 115,
+            "text": "asistentesPorSesion.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 119,
+            "end": 124,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 150,
+            "end": 154,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 157,
+            "end": 183,
+            "text": "asistentesPorSesion.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 217,
+            "end": 240,
+            "text": "Sesiones registradas: 2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "3c5c02e16053db8348812c59ef88a01cf64c898c42d81af6f1c6034b4692cfef"
+      },
+      {
+        "block": "block_0001_0005",
+        "path": "/reviewFeedback",
+        "spans": [
+          {
+            "start": 97,
+            "end": 104,
+            "text": "empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 141,
+            "end": 143,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "6b3ef387ec29f222135373f2def3c7f9981ff85fcde75213af8ad51e9f6e9c61"
+      },
+      {
+        "block": "block_0001_0006",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "5ffee97dc139f6e046379be4a3a08242c364ec3688e7611445e2422d6c93f323"
+      },
+      {
+        "block": "block_0001_0007",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 147,
+            "end": 158,
+            "text": "vector<int>",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 367,
+            "end": 385,
+            "text": "(Stroustrup, 2024)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "de5f099094daa8c0f5766a8dc431be0b4c7ccfa3207ca8b82e46c735f89b62e8"
+      },
+      {
+        "block": "block_0001_0009",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 3,
+            "end": 23,
+            "text": "personasPorPuerta(2)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 137,
+            "end": 159,
+            "text": "asistentesPorSesion{2}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 309,
+            "end": 356,
+            "text": "Contadores de puerta: 2\nSesiones registradas: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d24456d1916f21e5cc0dad44ccc018f36f5dca4ce476338fa618db27b1ebd9d7"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "fdf3756c94fb11a58f3d14f0e1d9e0f8a55b3cecd32fcb47222c2fd0273397ff"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "fa81511a706bbe720d2b4cd244424f9f06e82679e66a24553275cba741e3a451"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 48,
+            "text": "vector<int> personasPorPuerta(5);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 78,
+            "end": 81,
+            "text": "int",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 115,
+            "end": 118,
+            "text": "{5}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 187,
+            "end": 189,
+            "text": "{}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "a958ea12deddd96ace3395efc82ef9fc74a4038aebb916d9123d39a1bea948a9"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/options/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 33,
+            "text": "vector<int> personasPorPuerta{5};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "f78ba61f49e60c90fd5f47a24e26b1e80c9ed26f3baeece7030ad787ad250948"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/options/1",
+        "spans": [
+          {
+            "start": 0,
+            "end": 32,
+            "text": "vector<int> personasPorPuerta{};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "aafde51081e899611edac4b3bc679b62dd47b0ff464b4240c12cca821b99d26b"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/options/2",
+        "spans": [
+          {
+            "start": 0,
+            "end": 33,
+            "text": "vector<int> personasPorPuerta(5);",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "847f781b5b64b997643df8d60cdfb5f5fa1272dc9aba5c151cbafe8172b0cd86"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "efbf51e2b9ea3575f0a43d7f773f86203c00072738045d2dfc43e03da9e47663"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/reviewFeedback/1",
+        "spans": [],
+        "sourceSha256": "e014ded6798739248a4df2a9f7b929b2f652e6a84bd1ce293b94f8c4198a85a8"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/reviewFeedback/2",
+        "spans": [],
+        "sourceSha256": "cbd8dad9dc17ab37a6c00aa5c4d3b67b7e3a5afddfca533b683aae72962c34e7"
+      },
+      {
+        "block": "block_0001_0012",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "27fa715b1ae66168cfc1eb20ec7efc2a846f01390df647172d0dda54e567ab2e"
+      },
+      {
+        "block": "block_0001_0013",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "76d8616dd9463697995bfbc54c63660fecd573a5bd21545785567c879cd9fc45"
+      },
+      {
+        "block": "block_0001_0013",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 3,
+            "end": 22,
+            "text": "cuentasPorPuerta(0)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 76,
+            "end": 99,
+            "text": "cuentasPorPuerta.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 118,
+            "end": 140,
+            "text": "asistentesPorSesion{0}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 220,
+            "end": 246,
+            "text": "asistentesPorSesion.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 311,
+            "end": 358,
+            "text": "Contadores de puerta: 0\nSesiones registradas: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "167531381ab395a82ca4b777e9a71517d78f0a353a572ea7dbcaddd838040608"
+      },
+      {
+        "block": "block_0001_0013",
+        "path": "/reviewFeedback",
+        "spans": [],
+        "sourceSha256": "ebb6b0e5c98af4d2b66c9fb49543d3822f7aa16aaa0f7edc49cacf6d24294af9"
+      },
+      {
+        "block": "block_0002_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "87008f03daf9e995275a97751b2772309cd9e6c96965d286e3c8a96b2e753b28"
+      },
+      {
+        "block": "block_0002_0001",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 309,
+            "end": 318,
+            "text": "push_back",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 445,
+            "end": 463,
+            "text": "(Stroustrup, 2024)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "df444f5c61750c2ea9e2ede4141c38739fb3c73e95bbc941ee5c0f4163020fa5"
+      },
+      {
+        "block": "block_0002_0003",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 40,
+            "text": "vector<int> porSesion{8};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 98,
+            "end": 130,
+            "text": "porSesion.push_back(asistencia);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 132,
+            "end": 142,
+            "text": "asistencia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 266,
+            "end": 281,
+            "text": "asistencia = 5;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 425,
+            "end": 450,
+            "text": "cout << porSesion.size();",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 459,
+            "end": 460,
+            "text": "2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "b8724173c4d937c01822a957d0c4dc3aeab6f1ec529b3ce9305e3f32aea4bd67"
+      },
+      {
+        "block": "block_0002_0004",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "df0692952ed645868c626cff57f4afb2ca94993ab9e046fea3ebd94cc12330d4"
+      },
+      {
+        "block": "block_0002_0005",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "92f80ddf0aa5ca8e96d0b102dae33564c091a35099388b7efb5af8d8ad9a56f6"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 48,
+            "end": 56,
+            "text": "porTurno",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 127,
+            "end": 131,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "4150105c11c55f00c36b09c2dab02422270e02f8413fa2318588a6e22b3797b9"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 14,
+            "end": 25,
+            "text": "porTurno{6}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 77,
+            "end": 106,
+            "text": "porTurno.push_back(entregas);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 162,
+            "end": 175,
+            "text": "entregas = 6;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 330,
+            "end": 331,
+            "text": "3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "63179f25b65de366e12935333030898cc47ae32cb2f60f21eaceae8569522bfd"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/options/0",
+        "spans": [],
+        "sourceSha256": "c0f07e8236b737cd4e35098885f3d3a99782dd7b4a3265f8d8a2a935b7350561"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/options/1",
+        "spans": [],
+        "sourceSha256": "a0f12d0011a7365b0d3982047c2f793637abbd8955612442c8618391081f9a72"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/options/2",
+        "spans": [],
+        "sourceSha256": "22f158be5bea9a92b8bfe91fe018e93b574f1d1998f23c8ffa0804302918c828"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/options/3",
+        "spans": [],
+        "sourceSha256": "5fe4310f495c4077c94bac47097bd5f05d912c033904d561b58747010519ef04"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/reviewFeedback/0",
+        "spans": [
+          {
+            "start": 65,
+            "end": 73,
+            "text": "entregas",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "bd849af65c1d3aef4a530b8796bd90825ff3b83b2eeb1280943323834e132be4"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/reviewFeedback/1",
+        "spans": [
+          {
+            "start": 49,
+            "end": 57,
+            "text": "porTurno",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "568acad2803b88e983cc929c70378ed02471990d1b75f48d587b2019d81eb9f1"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/reviewFeedback/2",
+        "spans": [
+          {
+            "start": 84,
+            "end": 93,
+            "text": "push_back",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "100f01cbd4abfa1e7dba34fddd161d64720d1fe1d1e669b7d91c2c6c9f6b1968"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/reviewFeedback/3",
+        "spans": [],
+        "sourceSha256": "0035bb587abf8b97d1a9672e4f09a9c463e5fb08802c0367883603d99e1cff3a"
+      },
+      {
+        "block": "block_0002_0008",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "04c7c23c2fd9f1dfe9794b19aacf64d7aa459cf087a828d983b3cf23e562c1d1"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 27,
+            "end": 30,
+            "text": "007",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 236,
+            "end": 250,
+            "text": "vector<string>",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 303,
+            "end": 311,
+            "text": "<string>",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 326,
+            "end": 332,
+            "text": "string",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 335,
+            "end": 343,
+            "text": "<vector>",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 358,
+            "end": 364,
+            "text": "vector",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 365,
+            "end": 383,
+            "text": "(Stroustrup, 2024)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "42ce8859b20b421ca69a198b8009ad15f363cf007c91eb434c8e89e6f2c793f0"
+      },
+      {
+        "block": "block_0002_0011",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 34,
+            "end": 36,
+            "text": "P1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 49,
+            "end": 54,
+            "text": "\"007\"",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 80,
+            "text": "etiqueta",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 120,
+            "end": 146,
+            "text": "cajas.push_back(etiqueta);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 272,
+            "end": 280,
+            "text": "etiqueta",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "8123645ed654fdb4789dfb361eb59e2935f5e31cd5126fcc71d37f2cb8a3646e"
+      },
+      {
+        "block": "block_0002_0012",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 0,
+            "end": 43,
+            "text": "Etiqueta recibida: 007\nCajas registradas: 2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "bada11f4cccc7faeebe5b8ef68ae50238ebb857a4721004c53a25020a9214aa3"
+      },
+      {
+        "block": "block_0002_0013",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "bc594302a5845d4cf761fc81198500e796aa84963bfc1728f98911159bd6d977"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 38,
+            "end": 40,
+            "text": "08",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 63,
+            "end": 64,
+            "text": "8",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "18596acbf7649acd5405cb5298de2e53004e09d86815c861b3d8fa792b9aa339"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 3,
+            "end": 39,
+            "text": "vector<string> etiquetas{\"08\", \"8\"};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "bb8630d8aa709e637c7b6e8b5b62b74d04871a2c3c4ef1f1c006fb10da915920"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/options/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 32,
+            "text": "vector<string> etiquetas{\"088\"};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "8f107c0c817dc68b1e36f5aa464d0cb2649768e785a4fcea9d8ccf09d33dc983"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/options/1",
+        "spans": [
+          {
+            "start": 0,
+            "end": 28,
+            "text": "vector<int> etiquetas{8, 8};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "999b462bf2616eacc8a8f00f9b38101cb190dc3ca751863be5a2ed9581870f60"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/options/2",
+        "spans": [
+          {
+            "start": 0,
+            "end": 36,
+            "text": "vector<string> etiquetas{\"08\", \"8\"};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "82c9f07d696ed3083a48c509e673fac243772aa1e5f5d8c85bd5c8da317630e0"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "3ff115080346cd9c63c143fc01e37e5f8928158826e8203de2d0f6efd2f54b5c"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/reviewFeedback/1",
+        "spans": [],
+        "sourceSha256": "c30ec1955044cf2a588a2bb5e22386f036a2d5d3430b3c19a454ad12bf25c514"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/reviewFeedback/2",
+        "spans": [],
+        "sourceSha256": "bf733d1d4686f5e6648b3160112e04a4d6bcb5265b37cb5d5a111d059ad93bb2"
+      },
+      {
+        "block": "block_0002_0015",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "ea4743f3914a1677b6dc1267d7a516ddd1f5b89baebfc081b1840d6447fbdc53"
+      },
+      {
+        "block": "block_0002_0016",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 116,
+            "end": 132,
+            "text": "etiquetaRecibida",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "569dc4420cbad2bed3eaeaec0b2f6fd2335b539e040977b09ca00f19feb76666"
+      },
+      {
+        "block": "block_0002_0016",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 41,
+            "end": 79,
+            "text": "etiquetas.push_back(etiquetaRecibida);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 117,
+            "end": 120,
+            "text": "013",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 123,
+            "end": 125,
+            "text": "13",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 171,
+            "end": 174,
+            "text": "013",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 271,
+            "end": 287,
+            "text": "etiquetas.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 331,
+            "end": 332,
+            "text": "3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "3eb494fdf8599b23fc4a1d2d0cffc0cdc1d0ea820ebb8576a24bce4c571a23f5"
+      },
+      {
+        "block": "block_0002_0016",
+        "path": "/reviewFeedback",
+        "spans": [],
+        "sourceSha256": "1cc8c731e43aee5303962900f735217f634bbded08acbe9e78243b60cb699e5b"
+      },
+      {
+        "block": "block_0003_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "2058a2087a2a422aeb73d449294b901fa79183984b8ce48e61fd87d69580e2b8"
+      },
+      {
+        "block": "block_0003_0001",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "a7fd948e8a846d16ba3dfc3291e4282179f66cee4d790b2b5638595126b65237"
+      },
+      {
+        "block": "block_0003_0002",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 81,
+            "end": 96,
+            "text": "int lectura{5};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "8043e6395349443474178b941fa05b4d86a256e3a1803b3fbeb9e099f8fff726"
+      },
+      {
+        "block": "block_0003_0004",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 13,
+            "end": 25,
+            "text": "lectura >= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 88,
+            "end": 95,
+            "text": "lectura",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 108,
+            "end": 114,
+            "text": "5 >= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 118,
+            "end": 122,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 144,
+            "end": 171,
+            "text": "porLote.push_back(lectura);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 223,
+            "end": 246,
+            "text": "cout << porLote.size();",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 255,
+            "end": 256,
+            "text": "2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "a748fbd6a9b451146cac99133ba37fb62bdd3f3b4753e47d46126c1ad82a5847"
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "b1b4387c60db0ab78d6bada9b49c3efa8b9447cbcc1193d28f67a5f614da1a02"
+      },
+      {
+        "block": "block_0003_0006",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "4486760cb70f07e26b576a2a58dfb7063fe4f95902cdceec4de92da07b64d440"
+      },
+      {
+        "block": "block_0003_0006",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 0,
+            "end": 7,
+            "text": "-2 >= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 11,
+            "end": 16,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 36,
+            "end": 63,
+            "text": "porLote.push_back(lectura);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 74,
+            "end": 78,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 141,
+            "end": 142,
+            "text": "2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c368567e578f5bdb95870a30ef0092565984ac88836ec660bb5b95dcb900b5fe"
+      },
+      {
+        "block": "block_0003_0006",
+        "path": "/reviewFeedback",
+        "spans": [
+          {
+            "start": 10,
+            "end": 17,
+            "text": "lectura",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "7359c154a20efd12c21a472a7d9f06f78467b9eac26595e204e2f23838711e6f"
+      },
+      {
+        "block": "block_0003_0007",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "2f3dc3d3c423fec5c3cd5384cbd6f031d2081dd15df7a1bd02c3eca2ae59ecd1"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "ce9a4b820dd2373270f30a30841930fc0a486c8714757ff06012bd55499229bc"
+      },
+      {
+        "block": "block_0003_0009",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "8f5f09e94c64bc26c4481d3db53d0575263d7d2b15ff645d830003c4f26653ab"
+      },
+      {
+        "block": "block_0003_0010",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 183,
+            "end": 187,
+            "text": "-1 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 205,
+            "end": 278,
+            "text": "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "001aafb3710ae2029454924e0721dd89935538576f382d89b29e2fe967c4e6c0"
+      },
+      {
+        "block": "block_0003_0012",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "a9e35ba9c2d082fcb200e1ebc2824d9c099744e9507e80eed8fe162a8d7e3160"
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "d745a6bf85e32eb985b645df2ad1009be96ebce832048cd4e5ec67da2dc8b8ca"
+      },
+      {
+        "block": "block_0003_0014",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 7,
+            "text": "4 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 212,
+            "end": 215,
+            "text": "4 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 233,
+            "end": 306,
+            "text": "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "3ecb53bb078b4e2daba26d2165cb6f6c27ca57e2a374ae2100b503e815408121"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 8,
+            "text": "4 -1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 69,
+            "end": 72,
+            "text": "4 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 216,
+            "end": 220,
+            "text": "4 -1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 238,
+            "end": 311,
+            "text": "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "52bee7592f859f133421bb8af7755906c97e899f30190a016b2db528ed0c96ad"
+      },
+      {
+        "block": "block_0003_0016",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 9,
+            "text": "-1 -1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 118,
+            "end": 123,
+            "text": "-1 -1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 141,
+            "end": 214,
+            "text": "Registros tras la primera lectura: 0\nRegistros tras la segunda lectura: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "82198b56d177bb1cbc718683ad205c1df16ebf08bb278f22811b57e034f48dc2"
+      },
+      {
+        "block": "block_0003_0017",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 7,
+            "text": "4 4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 114,
+            "end": 117,
+            "text": "4 4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 135,
+            "end": 208,
+            "text": "Registros tras la primera lectura: 1\nRegistros tras la segunda lectura: 2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "866d3d68ef37d17d214ebd67ad3d9e809c2040718c71be98806e637b6ef21a34"
+      },
+      {
+        "block": "block_0003_0018",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "9ec9775d70313fcd7b9bfb1f367b6d94bc8d3cdecd05928eaedf2e6e05dc45a1"
+      },
+      {
+        "block": "block_0003_0020",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 18,
+            "end": 38,
+            "text": "vector<int> porLote;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 78,
+            "end": 82,
+            "text": "-1 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 84,
+            "end": 124,
+            "text": "cin >> primeraLectura >> segundaLectura;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 145,
+            "end": 159,
+            "text": "primeraLectura",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 170,
+            "end": 184,
+            "text": "segundaLectura",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 252,
+            "end": 261,
+            "text": "push_back",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "94065313904beb4211257a7d0d22f7dffad97b53b56293ab815f385518386c13"
+      },
+      {
+        "block": "block_0003_0021",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 10,
+            "end": 12,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 23,
+            "end": 42,
+            "text": "primeraLectura >= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 76,
+            "end": 81,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 122,
+            "end": 126,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 136,
+            "end": 150,
+            "text": "porLote.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 173,
+            "end": 209,
+            "text": "Registros tras la primera lectura: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "38853f3b9aa07ff7b3c172ae764e8e46317841966b72022f74adffb9e2b8e849"
+      },
+      {
+        "block": "block_0003_0022",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 11,
+            "end": 13,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 43,
+            "text": "segundaLectura >= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 76,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 93,
+            "end": 127,
+            "text": "porLote.push_back(segundaLectura);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 245,
+            "end": 281,
+            "text": "Registros tras la segunda lectura: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "517d5861fe1c8e03d918317e5e0c942bd086c70491dd87e01de16b9854911d99"
+      },
+      {
+        "block": "block_0004_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "82efd1a2b67a70e9a1b60c53080ce2cc65638b3d17331eb31b6b2431f67a6ffb"
+      },
+      {
+        "block": "block_0004_0001",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "94d616dda8deb731aa22d86feb65264b82f666e509159c73c84352e01c60e564"
+      },
+      {
+        "block": "block_0004_0003",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 30,
+            "text": "manana == tarde",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 34,
+            "end": 38,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 140,
+            "end": 160,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          },
+          {
+            "start": 299,
+            "end": 312,
+            "text": "mismoRegistro",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 320,
+            "end": 325,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 346,
+            "end": 358,
+            "text": "Coinciden: 0",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 396,
+            "end": 426,
+            "text": "const vector<int> tarde{2, 5};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 528,
+            "end": 532,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 557,
+            "end": 569,
+            "text": "Coinciden: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "7b41d74d039800a26bacfbd75b7bdff82dfcd08b93c6f9b6b901c1441f9f36bd"
+      },
+      {
+        "block": "block_0004_0004",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "764bc475285f1d8bc644b1f6551826e217c2ff8efe8803154d68f54f4bd1c2b3"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 38,
+            "end": 47,
+            "text": "{0, 6, 0}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 69,
+            "end": 73,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 113,
+            "end": 115,
+            "text": "==",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "229cfbf62ee4cbe8fc1c291238364b059d029fede8871df461a8e5151feda9d1"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 3,
+            "end": 12,
+            "text": "{0, 6, 0}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 77,
+            "end": 83,
+            "text": "{0, 6}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 121,
+            "end": 130,
+            "text": "{0, 0, 6}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 186,
+            "end": 198,
+            "text": "{0, 6, 0, 0}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "4987329825ededa697b9e3e1e01cb2eea041f79525d5ac799bb4efd6c4151486"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/options/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 6,
+            "text": "{0, 6}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "55fb066cd447e98bf9fc3ddc20d604ec34eac6e2ebbf33a9a56f89cd94f48817"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/options/1",
+        "spans": [
+          {
+            "start": 0,
+            "end": 9,
+            "text": "{0, 0, 6}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "55956bd0be7c7960d40d8ea9a29c4093c5a18f21d1784d375c312906b4522b56"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/options/2",
+        "spans": [
+          {
+            "start": 0,
+            "end": 9,
+            "text": "{0, 6, 0}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "684205206b11f33a60a10c77fb9f8bdb6568334c6f7aa8c8c968421f868bebd4"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/options/3",
+        "spans": [
+          {
+            "start": 0,
+            "end": 12,
+            "text": "{0, 6, 0, 0}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "127c04865cd1947670d7eaf5207a68dc8811c9ee150dfd1caaccef7515c4ec93"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "5142521f7ed674b14f8a8796fc8101d08d4b610982f87f06e9a2dd8eda34d50d"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/reviewFeedback/1",
+        "spans": [],
+        "sourceSha256": "1e3f02f7712b2cf98968632a41055d89edadde45b671747634c338c379507d80"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/reviewFeedback/2",
+        "spans": [],
+        "sourceSha256": "60a7935495edfc46c1774b7520f71233b0522ac0b55b5aff41ce8a41c2629710"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/reviewFeedback/3",
+        "spans": [],
+        "sourceSha256": "9f1821c2472eff7e0f5aa84d0bef22794d37da370c98403fc3a4351ea9cc0dbf"
+      },
+      {
+        "block": "block_0004_0006",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "cc458b010fa079e20b34c4e29f4f16a7006c4799bb7c45d8b16eb08be12373f1"
+      },
+      {
+        "block": "block_0004_0007",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 237,
+            "end": 242,
+            "text": "2 7 0",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "8d410d94c8f59060ce291cf669c88b5a4104f5e381a4f7300e61c413ccc1b38e"
+      },
+      {
+        "block": "block_0004_0009",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 20,
+            "text": "2 7 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 58,
+            "end": 71,
+            "text": "numeroDeSalas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 83,
+            "end": 90,
+            "text": "visitas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 118,
+            "end": 122,
+            "text": "sala",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 153,
+            "end": 159,
+            "text": "1 <= 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 240,
+            "end": 268,
+            "text": "visitas.push_back(personas);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 326,
+            "end": 332,
+            "text": "++sala",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 371,
+            "end": 377,
+            "text": "2 <= 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 486,
+            "end": 492,
+            "text": "{7, 0}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 605,
+            "end": 611,
+            "text": "3 <= 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 615,
+            "end": 620,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 659,
+            "end": 679,
+            "text": "Salas registradas: 2",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 696,
+            "end": 697,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 752,
+            "end": 758,
+            "text": "1 <= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 813,
+            "end": 833,
+            "text": "Salas registradas: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "611247e423ead267cce2e7928424ca78bf48ab4de830528dd07691f8d6533a1d"
+      },
+      {
+        "block": "block_0004_0010",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "f4cc3ae18a473203ccdb4d22ba2e0615ae971e298bea0ed2e0e932c3af73d404"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/prompt",
+        "spans": [
+          {
+            "start": 49,
+            "end": 77,
+            "text": "visitas.push_back(personas);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 93,
+            "end": 100,
+            "text": "3 5 0 5",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "4ec4365055a945ff8493e4805553b0f8985817a19b3d32f10adc639cba994257"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/feedback/correct",
+        "spans": [
+          {
+            "start": 315,
+            "end": 324,
+            "text": "{5, 0, 5}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "1548e8be92550b5b0cd0c433ba5dd0c2878a35a2b3714ffe5631f91594baee6d"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/feedback/incorrect",
+        "spans": [],
+        "sourceSha256": "4f2222c9f520d8d2f2ee762f93b81fd6028b63e73d9eec224ad8815507c7fd41"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/label",
+        "spans": [],
+        "sourceSha256": "241c2f9f79106a9f0da49c3ed79977c4bcd04e7ef514cf25b0212d3fb988a1ef"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/0/label",
+        "spans": [],
+        "sourceSha256": "8daabfaea0f170f776f82635aaa3b5fd85c24001b72e21a0d782aa4ddba922a8"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/1/label",
+        "spans": [],
+        "sourceSha256": "34f07cc9a84ec0da4fa861b6d49c4fc87578d0117b9ffc2d7a55f8bfef2a80cc"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/2/label",
+        "spans": [],
+        "sourceSha256": "c705a92ecbde54b21a3ed4f888327811068fceed5249a99b4152ac33ebfd9d69"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/3/label",
+        "spans": [],
+        "sourceSha256": "3db5f5e86626ea04cfde5325794f18e984e32cccd631463f4a2b8650450d9d7b"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/4/label",
+        "spans": [],
+        "sourceSha256": "6c5747880a68bb70e68bb884a23cea419f8d61b48edc4b45355273f201648101"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/5/label",
+        "spans": [],
+        "sourceSha256": "e55e40c7e534eb22449260a71a48b1b2c81ed8503e6168be695d50fd42cc440e"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/6/label",
+        "spans": [],
+        "sourceSha256": "d0e7ac4af76eb53400c7a00a840d8742fa4e670356551b2d0f7f7ed35f3db069"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/7/label",
+        "spans": [],
+        "sourceSha256": "d0f99e273d2a65942a8f609b7031fc0905ed305150d1646c393ab596b1f09439"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/fields/8/label",
+        "spans": [],
+        "sourceSha256": "c5d8574e8a5f7a0137b8d0130000814141709ada54a27fe25c567a3b876bc87c"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/headers/0",
+        "spans": [],
+        "sourceSha256": "46a6407e52ebeb28397b2c2e3ec61fe973be55e5802bf28e39e9f61b73824757"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/headers/1",
+        "spans": [],
+        "sourceSha256": "107ac2ef9ca4eabc10ec0ff8ffd894b207ccc23efb3e6338f28eaa8b8c16b39c"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/headers/2",
+        "spans": [],
+        "sourceSha256": "c3069f51a68dcd6ddff30acbdb59f49a7d9e1ee5e4b87851532457d1f35bd78a"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/headers/3",
+        "spans": [],
+        "sourceSha256": "8f2b44e630ec0db8967edad1623090c52d2b41abc9d9b9694e85d65857250a7f"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/rows/0/0",
+        "spans": [],
+        "sourceSha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/rows/1/0",
+        "spans": [],
+        "sourceSha256": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/responses/0/rows/2/0",
+        "spans": [],
+        "sourceSha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
+      },
+      {
+        "block": "block_0004_0012",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "9d425bef04e2f9db4f279db6a54acf73a3693aa6f249be54c9bb8109440f12c0"
+      },
+      {
+        "block": "block_0004_0013",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 635,
+            "end": 644,
+            "text": "{4, 0, 4}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b3a34c84ab210460e23f5199e8e90e7b6899d49ba14d2682a0edb526ff77b72c"
+      },
+      {
+        "block": "block_0004_0014",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 53,
+            "end": 64,
+            "text": "Registros: ",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 129,
+            "end": 135,
+            "text": "size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 152,
+            "end": 167,
+            "text": "Sin registros: ",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 192,
+            "end": 199,
+            "text": "empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 297,
+            "end": 307,
+            "text": "Coincide: ",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c931206aedd46377c7fed6e5931e4d79e46b984b6686165fe8b0a57af6f797eb"
+      },
+      {
+        "block": "block_0004_0015",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 166,
+            "end": 173,
+            "text": "3 4 0 4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 191,
+            "end": 232,
+            "text": "Registros: 3\nSin registros: 0\nCoincide: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "f2f7b0467cbdf6548b8452d2ebbdc0ca3be6aaa6b2622fcd45fdd0eea8dda31e"
+      },
+      {
+        "block": "block_0004_0017",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "23a6dbb7f998da4955929a6f37a497c44e0a979d2993a9a82f56ffb5ce07d616"
+      },
+      {
+        "block": "block_0004_0018",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "dcefa3d38e1207a6d974455ef79f29cf1ede38db3f4e86511ed37b0e3805260f"
+      },
+      {
+        "block": "block_0004_0019",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 8,
+            "end": 15,
+            "text": "3 4 0 4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 20,
+            "end": 27,
+            "text": "3 4 4 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 290,
+            "end": 297,
+            "text": "3 4 4 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 315,
+            "end": 356,
+            "text": "Registros: 3\nSin registros: 0\nCoincide: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "baa36dfc3a6cd0984da03a619bc59b34dbbab117261bf8f037f7076a75647fd2"
+      },
+      {
+        "block": "block_0004_0020",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 8,
+            "end": 15,
+            "text": "3 4 0 4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 20,
+            "end": 29,
+            "text": "4 4 0 4 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 252,
+            "end": 261,
+            "text": "4 4 0 4 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 279,
+            "end": 320,
+            "text": "Registros: 4\nSin registros: 0\nCoincide: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d8e4d466e5f9fed6b4941d00eaf4d06ec03082bf326e13d9ffe5d7fa1035647b"
+      },
+      {
+        "block": "block_0004_0021",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 5,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 153,
+            "end": 154,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 172,
+            "end": 213,
+            "text": "Registros: 0\nSin registros: 1\nCoincide: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "e9d7d47fe75b2d8f0671f421e6272ad2115355f5b36ea10c1283fac44c914f7c"
+      },
+      {
+        "block": "block_0004_0022",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 8,
+            "end": 9,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 14,
+            "end": 17,
+            "text": "1 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 121,
+            "end": 128,
+            "text": "empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 174,
+            "end": 177,
+            "text": "1 0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 195,
+            "end": 236,
+            "text": "Registros: 1\nSin registros: 0\nCoincide: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "9503f87b35e9ad7c08e448b5b597221c8c9000b809fb02d770db4fd839ec2f38"
+      },
+      {
+        "block": "block_0004_0023",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "10692796c1f8494bee8839f2751d62212f2957b8b160dadc2187950ee6fdf765"
+      },
+      {
+        "block": "block_0004_0025",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 22,
+            "end": 29,
+            "text": "3 4 0 4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 31,
+            "end": 52,
+            "text": "cin >> numeroDeSalas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 92,
+            "end": 120,
+            "text": "visitas.push_back(personas);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 140,
+            "end": 143,
+            "text": "{4}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 145,
+            "end": 151,
+            "text": "{4, 0}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 154,
+            "end": 163,
+            "text": "{4, 0, 4}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 195,
+            "end": 199,
+            "text": "sala",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 217,
+            "end": 223,
+            "text": "4 <= 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 227,
+            "end": 232,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b875f47f46e22eefa82052cdbde3b263a5f2023e424ddde476bd89151d159b70"
+      },
+      {
+        "block": "block_0004_0026",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 11,
+            "end": 25,
+            "text": "visitas.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 42,
+            "end": 57,
+            "text": "visitas.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 61,
+            "end": 66,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 83,
+            "end": 110,
+            "text": "visitas == visitasPrevistas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 114,
+            "end": 118,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 198,
+            "end": 210,
+            "text": "Registros: 3",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 212,
+            "end": 228,
+            "text": "Sin registros: 0",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 231,
+            "end": 242,
+            "text": "Coincide: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "9a2050613fe4eaa20bb1e2c2ce312c44068fb738773f3834a67a7cd73f316041"
+      }
+    ],
+    "rootFields": [
+      {
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "202d8f831dbc477772a153b7f66557f035d24ba120ec24ba3f4d39dbc28a88f4"
+      }
+    ]
+  },
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0002",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0003",
+            "sha256": "50159cf0e44a19d306f97189032bfd0d7b5b39cf661545f5d8e122990f623224"
+          },
+          {
+            "id": "block_0000_0004",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0005",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0006",
+            "sha256": "fd7bb7cab163f0419c8c04eaab11abafbc5efbb34097c85a3aa6eed793725b61"
+          },
+          {
+            "id": "block_0000_0007",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0008",
+            "sha256": "c501896c5c20926fb77a719be3b779c220a6b761c11c5c55243df101b21d2a08"
+          },
+          {
+            "id": "block_0000_0009",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0010",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0011",
+            "sha256": "f8524d9ff4fa3ff16dc5d4db25084ca4c9f7949ccd7234b6a59223c0bc340f46"
+          },
+          {
+            "id": "block_0000_0012",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0013",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0014",
+            "sha256": "430368902c605293ce7c1c0ce855eafe0c862d1c17b14642a0ffdc2f0d3fa79e"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0002",
+            "sha256": "879e8eccc7c89cd454e24c50d6815944f6e3a8a3980936e9d544beb1d8cec726"
+          },
+          {
+            "id": "block_0001_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0004",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0005",
+            "sha256": "95b70ad90f622a8f9213d2d083aba4fff9296ad2c3799cac9bdfda0b2473da86"
+          },
+          {
+            "id": "block_0001_0006",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0007",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0008",
+            "sha256": "0de0850ce8fe00e8f3ec55e1a1884a3b85606f95109f02e83a709f59f5e127ef"
+          },
+          {
+            "id": "block_0001_0009",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0010",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0011",
+            "sha256": "ec0032c800f21b7cc6771da22b0b518c1189df2002a7da6720720a9d7c7162b4"
+          },
+          {
+            "id": "block_0001_0012",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0013",
+            "sha256": "6d9881525f08b136de547441c190a2095673d9c7c03817a37bf9fd9bd5471ae1"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0002",
+            "sha256": "f5ff327dbfa4fabc8ec5c907f0c25a6282b083e4a8bfc35cdd71a55413665625"
+          },
+          {
+            "id": "block_0002_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0004",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0005",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0006",
+            "sha256": "62a3ad1780ba92363df97cc5941b5776338b095b9bdb9c0babaddc055ebab218"
+          },
+          {
+            "id": "block_0002_0007",
+            "sha256": "c4937b172557f703c479dc2d0f6781fb653e9c8ec93753c2e73c9b4e7e0fb4db"
+          },
+          {
+            "id": "block_0002_0008",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0009",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0010",
+            "sha256": "b624d18903bb21947157106502a2cb28367b7224158f32035db0396df1c829c6"
+          },
+          {
+            "id": "block_0002_0011",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0012",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0013",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0014",
+            "sha256": "0d29c47c3c277835499b21f62ef317bbe5076d5d7762401a63eabc406e6b7207"
+          },
+          {
+            "id": "block_0002_0015",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0016",
+            "sha256": "44ffbb4afe483ffde702554be5dae71271bf8358db7366f84e83b662ad4bced7"
+          }
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {
+            "id": "block_0003_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0002",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0003",
+            "sha256": "d19e2173e13dc967cb48027e55afcaad336bf56b086fce246e0709c817a3a6dd"
+          },
+          {
+            "id": "block_0003_0004",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0005",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0006",
+            "sha256": "12eb53f255e4b5ba0ef4b15fc89f3583b86f485827433c0c227f509db3308393"
+          },
+          {
+            "id": "block_0003_0007",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0008",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0009",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0010",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0011",
+            "sha256": "6ce2f291c893fd5b47ea5594164fa6f5e6aec1b8b920e148398ad7441cdcc37b"
+          },
+          {
+            "id": "block_0003_0012",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0013",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0014",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0015",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0016",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0017",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0018",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0019",
+            "sha256": "b1a88bbfdac631256a0bd2f8d10e8c6f84ff6b8e14d1f55dc07e0086ee342edb"
+          },
+          {
+            "id": "block_0003_0020",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0021",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0022",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          {
+            "id": "block_0004_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0002",
+            "sha256": "43b0aa03ba2f7fb4796254ee673d6e5963c057442e517b955f5bd87b2b4d7bff"
+          },
+          {
+            "id": "block_0004_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0004",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0005",
+            "sha256": "a0e92fc59d9f23fa996f72599c5674be3bc9662917103520e765c6496d18b655"
+          },
+          {
+            "id": "block_0004_0006",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0007",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0008",
+            "sha256": "daef33880773437b8ad2c534f99faeaa99a1445a7e69a75fe8d5372b44d9795d"
+          },
+          {
+            "id": "block_0004_0009",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0010",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0011",
+            "sha256": "4a5a5f12b498291d1dc85ce593c529673a297f31cdbc0406ea7853181f7a42fa"
+          },
+          {
+            "id": "block_0004_0012",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0013",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0014",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0015",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0016",
+            "sha256": "3177ea786458b4fda867f5a499513fc6c1efd776ecb38293417e2c671c2a805f"
+          },
+          {
+            "id": "block_0004_0017",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0018",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0019",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0020",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0021",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0022",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0023",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0024",
+            "sha256": "3b6620cbfe84fb642023a14446a5c886849b8bdc7641004b5321ac2a1c637c5a"
+          },
+          {
+            "id": "block_0004_0025",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0026",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001",
+          "block_0000_0002",
+          "block_0000_0003",
+          "block_0000_0004",
+          "block_0000_0005",
+          "block_0000_0006",
+          "block_0000_0007",
+          "block_0000_0008",
+          "block_0000_0009",
+          "block_0000_0010",
+          "block_0000_0011",
+          "block_0000_0012",
+          "block_0000_0013",
+          "block_0000_0014"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001",
+          "block_0001_0002",
+          "block_0001_0003",
+          "block_0001_0004",
+          "block_0001_0005",
+          "block_0001_0006",
+          "block_0001_0007",
+          "block_0001_0008",
+          "block_0001_0009",
+          "block_0001_0010",
+          "block_0001_0011",
+          "block_0001_0012",
+          "block_0001_0013"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000",
+          "block_0002_0001",
+          "block_0002_0002",
+          "block_0002_0003",
+          "block_0002_0004",
+          "block_0002_0005",
+          "block_0002_0006",
+          "block_0002_0007",
+          "block_0002_0008",
+          "block_0002_0009",
+          "block_0002_0010",
+          "block_0002_0011",
+          "block_0002_0012",
+          "block_0002_0013",
+          "block_0002_0014",
+          "block_0002_0015",
+          "block_0002_0016"
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          "block_0003_0000",
+          "block_0003_0001",
+          "block_0003_0002",
+          "block_0003_0003",
+          "block_0003_0004",
+          "block_0003_0005",
+          "block_0003_0006",
+          "block_0003_0007",
+          "block_0003_0008",
+          "block_0003_0009",
+          "block_0003_0010",
+          "block_0003_0011",
+          "block_0003_0012",
+          "block_0003_0013",
+          "block_0003_0014",
+          "block_0003_0015",
+          "block_0003_0016",
+          "block_0003_0017",
+          "block_0003_0018",
+          "block_0003_0019",
+          "block_0003_0020",
+          "block_0003_0021",
+          "block_0003_0022"
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          "block_0004_0000",
+          "block_0004_0001",
+          "block_0004_0002",
+          "block_0004_0003",
+          "block_0004_0004",
+          "block_0004_0005",
+          "block_0004_0006",
+          "block_0004_0007",
+          "block_0004_0008",
+          "block_0004_0009",
+          "block_0004_0010",
+          "block_0004_0011",
+          "block_0004_0012",
+          "block_0004_0013",
+          "block_0004_0014",
+          "block_0004_0015",
+          "block_0004_0016",
+          "block_0004_0017",
+          "block_0004_0018",
+          "block_0004_0019",
+          "block_0004_0020",
+          "block_0004_0021",
+          "block_0004_0022",
+          "block_0004_0023",
+          "block_0004_0024",
+          "block_0004_0025",
+          "block_0004_0026"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "e196281dd479d373b509ba84eb239c7839fd8582cada9567ace10d71aa1aadb7",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0002",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0003",
+                "sha256": "50159cf0e44a19d306f97189032bfd0d7b5b39cf661545f5d8e122990f623224"
+              },
+              {
+                "id": "block_0000_0004",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0005",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0006",
+                "sha256": "fd7bb7cab163f0419c8c04eaab11abafbc5efbb34097c85a3aa6eed793725b61"
+              },
+              {
+                "id": "block_0000_0007",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0008",
+                "sha256": "c501896c5c20926fb77a719be3b779c220a6b761c11c5c55243df101b21d2a08"
+              },
+              {
+                "id": "block_0000_0009",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0010",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0011",
+                "sha256": "f8524d9ff4fa3ff16dc5d4db25084ca4c9f7949ccd7234b6a59223c0bc340f46"
+              },
+              {
+                "id": "block_0000_0012",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0013",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0014",
+                "sha256": "430368902c605293ce7c1c0ce855eafe0c862d1c17b14642a0ffdc2f0d3fa79e"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0002",
+                "sha256": "879e8eccc7c89cd454e24c50d6815944f6e3a8a3980936e9d544beb1d8cec726"
+              },
+              {
+                "id": "block_0001_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0004",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0005",
+                "sha256": "95b70ad90f622a8f9213d2d083aba4fff9296ad2c3799cac9bdfda0b2473da86"
+              },
+              {
+                "id": "block_0001_0006",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0007",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0008",
+                "sha256": "0de0850ce8fe00e8f3ec55e1a1884a3b85606f95109f02e83a709f59f5e127ef"
+              },
+              {
+                "id": "block_0001_0009",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0010",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0011",
+                "sha256": "ec0032c800f21b7cc6771da22b0b518c1189df2002a7da6720720a9d7c7162b4"
+              },
+              {
+                "id": "block_0001_0012",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0013",
+                "sha256": "6d9881525f08b136de547441c190a2095673d9c7c03817a37bf9fd9bd5471ae1"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0002",
+                "sha256": "f5ff327dbfa4fabc8ec5c907f0c25a6282b083e4a8bfc35cdd71a55413665625"
+              },
+              {
+                "id": "block_0002_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0004",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0005",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0006",
+                "sha256": "62a3ad1780ba92363df97cc5941b5776338b095b9bdb9c0babaddc055ebab218"
+              },
+              {
+                "id": "block_0002_0007",
+                "sha256": "c4937b172557f703c479dc2d0f6781fb653e9c8ec93753c2e73c9b4e7e0fb4db"
+              },
+              {
+                "id": "block_0002_0008",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0009",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0010",
+                "sha256": "b624d18903bb21947157106502a2cb28367b7224158f32035db0396df1c829c6"
+              },
+              {
+                "id": "block_0002_0011",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0012",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0013",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0014",
+                "sha256": "0d29c47c3c277835499b21f62ef317bbe5076d5d7762401a63eabc406e6b7207"
+              },
+              {
+                "id": "block_0002_0015",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0016",
+                "sha256": "44ffbb4afe483ffde702554be5dae71271bf8358db7366f84e83b662ad4bced7"
+              }
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {
+                "id": "block_0003_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0002",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0003",
+                "sha256": "d19e2173e13dc967cb48027e55afcaad336bf56b086fce246e0709c817a3a6dd"
+              },
+              {
+                "id": "block_0003_0004",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0005",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0006",
+                "sha256": "12eb53f255e4b5ba0ef4b15fc89f3583b86f485827433c0c227f509db3308393"
+              },
+              {
+                "id": "block_0003_0007",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0008",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0009",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0010",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0011",
+                "sha256": "6ce2f291c893fd5b47ea5594164fa6f5e6aec1b8b920e148398ad7441cdcc37b"
+              },
+              {
+                "id": "block_0003_0012",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0013",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0014",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0015",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0016",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0017",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0018",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0019",
+                "sha256": "b1a88bbfdac631256a0bd2f8d10e8c6f84ff6b8e14d1f55dc07e0086ee342edb"
+              },
+              {
+                "id": "block_0003_0020",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0021",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0022",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          },
+          {
+            "id": "page_0004",
+            "blocks": [
+              {
+                "id": "block_0004_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0002",
+                "sha256": "43b0aa03ba2f7fb4796254ee673d6e5963c057442e517b955f5bd87b2b4d7bff"
+              },
+              {
+                "id": "block_0004_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0004",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0005",
+                "sha256": "a0e92fc59d9f23fa996f72599c5674be3bc9662917103520e765c6496d18b655"
+              },
+              {
+                "id": "block_0004_0006",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0007",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0008",
+                "sha256": "daef33880773437b8ad2c534f99faeaa99a1445a7e69a75fe8d5372b44d9795d"
+              },
+              {
+                "id": "block_0004_0009",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0010",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0011",
+                "sha256": "4a5a5f12b498291d1dc85ce593c529673a297f31cdbc0406ea7853181f7a42fa"
+              },
+              {
+                "id": "block_0004_0012",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0013",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0014",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0015",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0016",
+                "sha256": "3177ea786458b4fda867f5a499513fc6c1efd776ecb38293417e2c671c2a805f"
+              },
+              {
+                "id": "block_0004_0017",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0018",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0019",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0020",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0021",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0022",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0023",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0024",
+                "sha256": "3b6620cbfe84fb642023a14446a5c886849b8bdc7641004b5321ac2a1c637c5a"
+              },
+              {
+                "id": "block_0004_0025",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0026",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

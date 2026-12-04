@@ -379,7 +379,7 @@
         {
           "type": "code",
           "language": "cpp",
-          "code": "if (fichas == 0) {\n    std::cout << \"Sin trabajo\";\n    return 0;\n} else if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n    std::cout << \"Datos invalidos\";\n    return 0;\n}\n"
+          "code": "if (fichas == 0) {\n    std::cout << \"Sin trabajo\";\n} else if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n    std::cout << \"Datos invalidos\";\n}\n"
         },
         {
           "type": "multiple_choice",
@@ -408,7 +408,7 @@
         {
           "type": "code",
           "language": "cpp",
-          "code": "if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n    std::cout << \"Datos invalidos\";\n    return 0;\n} else if (fichas == 0) {\n    std::cout << \"Sin trabajo\";\n    return 0;\n}\n"
+          "code": "if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n    std::cout << \"Datos invalidos\";\n} else if (fichas == 0) {\n    std::cout << \"Sin trabajo\";\n}\n"
         },
         {
           "type": "paragraph",
@@ -6112,7 +6112,7 @@
       },
       {
         "id": "u3l8_codigo_vacio_primero",
-        "sha256": "84bef92b3ef8773c7d589c5d80208c2171f2527a7dd1b6f0a8f068b924cb0d41",
+        "sha256": "d9573bef0a5ea866903ddc6ef05d8efa1d8c08c56c55436cb0fda3b6a6748c20",
         "storage": {
           "page": 11,
           "block": 1
@@ -6130,7 +6130,7 @@
       },
       {
         "id": "u3l8_codigo_intervalos_primero",
-        "sha256": "4b5710abfd80b99f7ce2ae8588138286c13c36b6aaecdfea74dcf15fed07977d",
+        "sha256": "9e3c2ee3f0667959f84068ce61881275bfb80d9aad409946eee40d6c9139a4c1",
         "storage": {
           "page": 11,
           "block": 3
@@ -13293,6 +13293,24 @@
         "semanticRootBefore": true,
         "editorialIndex": 39,
         "historySha256": "68f160ea5865496dfa58a9e6057bb3b491a1931203e9119bc433c4414e2eb621"
+      }
+    ],
+    "readingCodeRecoveries": [
+      {
+        "id": "u3l8_codigo_vacio_primero",
+        "publishedBlock": {
+          "type": "code",
+          "language": "cpp",
+          "code": "if (fichas == 0) {\n    std::cout << \"Sin trabajo\";\n    return 0;\n} else if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n    std::cout << \"Datos invalidos\";\n    return 0;\n}\n"
+        }
+      },
+      {
+        "id": "u3l8_codigo_intervalos_primero",
+        "publishedBlock": {
+          "type": "code",
+          "language": "cpp",
+          "code": "if ((fichas < 0) || (fichas > 30) || (capacidad < 1) || (capacidad > 6)) {\n    std::cout << \"Datos invalidos\";\n    return 0;\n} else if (fichas == 0) {\n    std::cout << \"Sin trabajo\";\n    return 0;\n}\n"
+        }
       }
     ]
   },
