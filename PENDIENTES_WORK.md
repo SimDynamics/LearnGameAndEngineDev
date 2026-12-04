@@ -26,6 +26,8 @@ La correspondencia global del catálogo legado con las 136 entradas del Excel y 
 
 Work incorpora cada mejora al llegar a la lección indicada en la revisión de la edición española. Los fallos del motor que impiden usar una capacidad se atienden en [PENDIENTES_RECURSOS_CURRICULARES.md](PENDIENTES_RECURSOS_CURRICULARES.md).
 
+La ordenación directa de tarjetas `math_ordering_drag` está disponible en la autoría de Programación 1 desde la integración 804149a7. La candidata de U4L8 está en `C:/LGAED-QA/u4l8-revision/candidata_orden_directo.json`. Se comprobaron sus identidades y órdenes iniciales, el rechazo de las vueltas intercambiadas, la corrección y la reapertura nativa. U4L8, página 2, ya evalúa esa secuencia mediante la actividad publicada de posiciones numeradas. La variante de orden directo queda disponible para futuras actividades.
+
 ### SIMULACION_ARRAY_RUNS_ETIQUETAS_VACIAS
 
 - **PENDIENTE EXCLUSIVAMENTE PARA WORK.** Al incorporar U5L13 a la edición española activa de Programación 1, insertar la simulación de frecuencias después de la explicación de los candidatos y antes de la primera construcción con etiquetas. La ruta histórica `colecciones_y_recorridos/lesson_contar_frecuencias_y_conservar_empates.json` sirve de referencia.
