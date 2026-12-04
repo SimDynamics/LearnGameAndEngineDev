@@ -260,6 +260,170 @@ class EditorialAndSharedMathContractTest(unittest.TestCase):
             self.assertTrue(contract.ERRORS)
 
 
+class MathOrderingContractTest(unittest.TestCase):
+    """Ordering publishes complete ID permutations without changing existing modes."""
+
+    def fixture(self, ids=("prepare", "check", "execute", "advance")):
+        return {
+            "type": "math_puzzle", "schemaVersion": 1, "id": "ordering_contract_fixture",
+            "prompt": "Ordena las tarjetas con los sucesos del recorrido.",
+            "representations": [], "tools": [],
+            "responses": [{
+                "id": "events", "type": "math_ordering_drag",
+                "items": [{"id": identity, "label": "Suceso " + identity,
+                           "content": [{"type": "text", "text": "Suceso " + identity}]}
+                          for identity in ids],
+                "initialOrder": list(reversed(ids)),
+                "validator": {"type": "order", "expected": list(ids)},
+            }],
+            "feedback": {"correct": "El orden corresponde al recorrido.",
+                         "incorrect": "Revisa el orden de los sucesos."},
+        }
+
+    def errors(self, value):
+        contract.ERRORS.clear()
+        contract.validate_math_puzzle_contract(value, "ordering fixture")
+        return list(contract.ERRORS)
+
+    def test_accepts_authored_card_and_answer_orders_without_mutation(self):
+        value = self.fixture()
+        response = value["responses"][0]
+        response["items"] = response["items"][2:] + response["items"][:2]
+        response["validator"]["expected"] = ["check", "prepare", "advance", "execute"]
+        before = copy.deepcopy(value)
+        self.assertEqual([], self.errors(value))
+        self.assertEqual(before, value)
+
+        # The published U4L8 cards use numbered matching positions. This
+        # separate QA ordering variant preserves their IDs and exact prose;
+        # it does not replace or migrate the saved matching activity.
+        value = self.fixture(("entrada", "primero", "segundo", "salida"))
+        authored = (
+            ("segundo", "La condición permite formar el paquete que deja tres etiquetas sueltas."),
+            ("salida", "La condición es falsa. El programa escribe el informe final."),
+            ("primero", "La condición permite formar el paquete que deja siete etiquetas sueltas."),
+            ("entrada", "La lectura deja once etiquetas sueltas. El contador de paquetes empieza en cero."),
+        )
+        response = value["responses"][0]
+        response["items"] = [{"id": identity, "label": text,
+                              "content": [{"type": "text", "text": text, "mathMode": "text"}]}
+                             for identity, text in authored]
+        response["initialOrder"] = [identity for identity, _ in authored]
+        before = copy.deepcopy(value)
+        with self.subTest(publication="U4L8: once, siete, tres e informe"):
+            self.assertEqual([], self.errors(value))
+            self.assertEqual(before, value)
+
+    def test_absent_and_empty_initial_order_preserve_native_item_order_default(self):
+        for absent in (False, True):
+            value = self.fixture()
+            response = value["responses"][0]
+            if absent:
+                del response["initialOrder"]
+            else:
+                response["initialOrder"] = []
+            before = copy.deepcopy(value)
+            with self.subTest(absent=absent):
+                self.assertEqual([], self.errors(value))
+                self.assertEqual(before, value)
+
+    def test_accepts_one_or_many_cards_without_a_four_card_limit(self):
+        for count in (1, 2, 7):
+            value = self.fixture(tuple("event_" + str(index) for index in range(count)))
+            with self.subTest(count=count):
+                self.assertEqual([], self.errors(value))
+
+    def test_equal_visible_labels_do_not_replace_distinct_card_ids(self):
+        value = self.fixture()
+        for item in value["responses"][0]["items"]:
+            item["label"] = "Comprobar"
+            item["content"] = [{"type": "text", "text": "Comprobar"}]
+        self.assertEqual([], self.errors(value))
+
+    def test_items_require_nonempty_unique_textual_ids_without_crashing(self):
+        malformed = (None, [], {}, "prepare", [None], ["prepare"], [{}],
+                     [{"id": None}], [{"id": True}], [{"id": 1}], [{"id": []}], [{"id": {}}],
+                     [{"id": ""}], [{"id": " \n"}], [{"id": "a"}, {"id": "a"}])
+        for items in malformed:
+            value = self.fixture()
+            value["responses"][0]["items"] = items
+            with self.subTest(items=items):
+                self.assertTrue(self.errors(value))
+        value = self.fixture()
+        del value["responses"][0]["items"]
+        self.assertTrue(self.errors(value))
+
+    def test_expected_requires_a_complete_unique_permutation_without_crashing(self):
+        malformed = (None, [], "prepare", {}, [None], [True], [1], [[]], [{}], [""], [" "],
+                     ["prepare"], ["prepare", "check", "execute"],
+                     ["prepare", "check", "execute", "missing"],
+                     ["prepare", "check", "execute", "execute"],
+                     ["prepare", "check", "execute", "advance", "prepare"])
+        for expected in malformed:
+            value = self.fixture()
+            value["responses"][0]["validator"]["expected"] = expected
+            with self.subTest(expected=expected):
+                self.assertTrue(self.errors(value))
+        value = self.fixture()
+        del value["responses"][0]["validator"]["expected"]
+        self.assertTrue(self.errors(value))
+
+    def test_initial_order_rejects_partial_unknown_duplicate_or_nonlist_values(self):
+        malformed = (None, "", "prepare", {}, True, 1, [None], [True], [1], [[]], [{}], [""], [" "],
+                     ["prepare"], ["prepare", "check", "execute"],
+                     ["prepare", "check", "execute", "missing"],
+                     ["prepare", "check", "execute", "execute"],
+                     ["prepare", "check", "execute", "advance", "prepare"])
+        for initial in malformed:
+            value = self.fixture()
+            value["responses"][0]["initialOrder"] = initial
+            with self.subTest(initial=initial):
+                self.assertTrue(self.errors(value))
+
+    def test_ordering_requires_its_own_validator_family(self):
+        for validator in (None, [], "order", {}, {"expected": ["prepare", "check", "execute", "advance"]},
+                          {"type": "choice", "expected": ["prepare", "check", "execute", "advance"]},
+                          {"type": "matching", "expected": {"prepare": "advance"}}):
+            value = self.fixture()
+            value["responses"][0]["validator"] = validator
+            with self.subTest(validator=validator):
+                self.assertTrue(self.errors(value))
+
+    def test_response_identity_family_and_shared_schema_guards_stay_active(self):
+        for key, new in (("id", ""), ("id", []), ("type", "unknown")):
+            value = self.fixture()
+            value["responses"][0][key] = new
+            with self.subTest(key=key, value=new):
+                self.assertTrue(self.errors(value))
+        value = self.fixture()
+        value["responses"].append(copy.deepcopy(value["responses"][0]))
+        self.assertTrue(self.errors(value))
+        for version in (True, 2, "1"):
+            value = self.fixture()
+            value["schemaVersion"] = version
+            with self.subTest(version=version):
+                self.assertTrue(self.errors(value))
+
+    def test_matching_numbered_positions_remain_valid_independently(self):
+        value = self.fixture()
+        order = value["responses"][0]
+        matching = {
+            "id": "positions", "type": "math_matching_drag",
+            "sources": copy.deepcopy(order["items"]),
+            "targets": [{"id": "position_" + str(index), "label": str(index + 1)}
+                        for index in range(len(order["items"]))],
+            "validator": {"type": "matching", "expected": {
+                identity: "position_" + str(index)
+                for index, identity in enumerate(order["validator"]["expected"])}}
+        }
+        value["responses"].append(matching)
+        before = copy.deepcopy(value)
+        self.assertEqual([], self.errors(value))
+        self.assertEqual(before, value)
+        matching["validator"]["expected"]["check"] = "position_0"
+        self.assertTrue(self.errors(value))
+
+
 class ReviewedV2EditorialContractTest(unittest.TestCase):
     """The two reviewed v2 edits keep their original exercise and provenance."""
 

@@ -174,11 +174,27 @@ Cada referencia `field` debe corresponder a un campo declarado. Validar todas la
 
 ### Ordenación y relaciones
 
-P08 declara `initialOrder` con todos los IDs de sus fichas y usa:
+P08 (`math_ordering_drag`) permite reordenar directamente las fichas de
+`items`, también cuando sus etiquetas son sucesos o explicaciones en prosa.
+Cada ficha declara un `id` de texto no vacío y único. El validador `order`
+contiene exactamente esos IDs, una vez cada uno y en la secuencia correcta:
 
 ```json
 "validator": { "type": "order", "expected": ["small", "middle", "large"] }
 ```
+
+`initialOrder` indica la presentación inicial. Si se omite o es `[]`, el
+lector Windows utiliza el orden declarado en `items`. Cuando contiene IDs,
+el contrato de publicación de Programación exige una permutación completa:
+no admite fichas duplicadas, desconocidas u omitidas. Ni la presentación
+inicial ni las etiquetas visibles sustituyen la respuesta de `expected`.
+La cantidad de fichas depende del ejercicio; no está limitada a cuatro.
+
+El contrato curricular admite esta respuesta dentro de `math_puzzle`,
+incluidas composiciones con otros mecanismos ya comprobados. Una respuesta
+de orden se guarda con `type: "order"` e `ids`; las relaciones de P11 se guardan
+con `pairs`. Admitir P08 no convierte automáticamente una relación ya
+publicada en una ordenación ni cambia el historial o los logros de esa actividad.
 
 P11 usa el mapa de ID de origen a ID de destino:
 

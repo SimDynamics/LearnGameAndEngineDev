@@ -29,6 +29,12 @@ option(LGAED_MATH_EDITORIAL_QA_ONLY
 if(LGAED_MATH_EDITORIAL_QA_ONLY AND NOT LGAED_READER_BUILD_QA_ONLY)
     message(FATAL_ERROR "LGAED_MATH_EDITORIAL_QA_ONLY requires the ReaderBuild toolchain profile.")
 endif()
+option(LGAED_MATH_ORDERING_QA_ONLY
+    "Within ReaderBuild, run only shared ordering authoring and real Win32/worker ordering controls" OFF)
+if(LGAED_MATH_ORDERING_QA_ONLY AND
+        (NOT LGAED_READER_BUILD_QA_ONLY OR LGAED_MATH_EDITORIAL_QA_ONLY))
+    message(FATAL_ERROR "LGAED_MATH_ORDERING_QA_ONLY requires ReaderBuild without MathEditorial.")
+endif()
 option(LGAED_NARRATION_WORKER_QA_ONLY
     "Build and test real Spanish Kokoro synthesis and playback failure diagnostics without a reader or audio endpoint" OFF)
 option(LGAED_CODE_SCOPE_QA_ONLY
@@ -1126,6 +1132,27 @@ if(LGAED_READER_BUILD_QA_ONLY)
     include(CTest)
     if(NOT BUILD_TESTING)
         message(FATAL_ERROR "LGAED_READER_BUILD_QA_ONLY requires BUILD_TESTING=ON.")
+    endif()
+    if(LGAED_MATH_ORDERING_QA_ONLY)
+        if(NOT IS_DIRECTORY "${LGAED_NARRATION_RESOURCES}" OR NOT IS_DIRECTORY "${LGAED_ENGLISH_RESOURCES}")
+            message(FATAL_ERROR "Math ordering QA requires the existing authenticated worker resource directories.")
+        endif()
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        include(cmake/NarrationRuntime.cmake)
+        lgaed_add_narration_runtime(NarrationHost)
+        add_executable(lgaed_math_puzzle_view_tests native/presentation/windows/math_puzzle_view_tests.cpp)
+        target_link_libraries(lgaed_math_puzzle_view_tests PRIVATE lgaed_curricular_windows)
+        add_dependencies(lgaed_math_puzzle_view_tests lgaed_narration_runtime)
+        add_test(NAME native.math_ordering_authoring
+            COMMAND "${Python3_EXECUTABLE}" -B -m unittest -v
+                test_editorial_and_shared_math_contract.MathOrderingContractTest)
+        set_tests_properties(native.math_ordering_authoring PROPERTIES TIMEOUT 60
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/scripts/curriculum")
+        add_test(NAME native.math_ordering
+            COMMAND lgaed_math_puzzle_view_tests --ordering)
+        set_tests_properties(native.math_ordering PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
+        message(STATUS "Focused math ordering QA: real Windows controls, original worker evaluator and exact retained order; no audio playback.")
+        return()
     endif()
     if(LGAED_MATH_EDITORIAL_QA_ONLY)
         if(NOT IS_DIRECTORY "${LGAED_NARRATION_RESOURCES}" OR NOT IS_DIRECTORY "${LGAED_ENGLISH_RESOURCES}")

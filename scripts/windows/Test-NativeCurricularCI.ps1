@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('StateImport', 'CatalogU1', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope', 'NarrationPlayer', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'WindowPlacement', 'ActivityFullscreen', 'MathEditorial', 'NarrationWorker', 'U12Reader',
+    [ValidateSet('StateImport', 'CatalogU1', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope', 'NarrationPlayer', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'WindowPlacement', 'ActivityFullscreen', 'MathEditorial', 'MathOrdering', 'NarrationWorker', 'U12Reader',
         'U11EditorialReader', 'CompilerHistoricalReader', 'U6DiagnosticReader', 'CurrentReaders')]
     [string] $Suite = 'StateImport',
     [ValidateSet('All', 'DeclarationsAssignments', 'Characters')]
@@ -33,8 +33,8 @@ if ($EditorialGroup -ne 'All' -and $Suite -ne 'U11EditorialReader') {
 if ($CurrentReaderGroup -ne 'All' -and $Suite -ne 'CurrentReaders') {
     throw 'A current-reader selection requires the CurrentReaders suite.'
 }
-if ($MsvcPreflightOnly -and $Suite -notin @('StateImport', 'CatalogU1', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'WindowPlacement', 'ActivityFullscreen', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope')) {
-    throw 'The early MSVC preflight is available only for hosted StateImport, CatalogU1, ReaderBuild, CotizacionesContinuity, FirstHintRevision, PageReachRevision, WindowPlacement, ActivityFullscreen, ReaderRevision, ReaderRevisionRegressions and CodeScope suites.'
+if ($MsvcPreflightOnly -and $Suite -notin @('StateImport', 'CatalogU1', 'ReaderBuild', 'CotizacionesContinuity', 'FirstHintRevision', 'PageReachRevision', 'WindowPlacement', 'ActivityFullscreen', 'MathOrdering', 'ReaderRevision', 'ReaderRevisionRegressions', 'CodeScope')) {
+    throw 'The early MSVC preflight is available only for hosted StateImport, CatalogU1, ReaderBuild, CotizacionesContinuity, FirstHintRevision, PageReachRevision, WindowPlacement, ActivityFullscreen, MathOrdering, ReaderRevision, ReaderRevisionRegressions and CodeScope suites.'
 }
 
 $qaRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
@@ -263,6 +263,15 @@ $qaSuiteConfig = switch ($Suite) {
             Targets = @('lgaed_general_choice_editorial_tests', 'lgaed_general_choice_editorial_view_tests')
             Results = 'first-hint-revision'
             Tests = @('native.general_choice_editorial', 'native.general_choice_editorial_reader')
+        }
+    }
+    'MathOrdering' {
+        @{
+            Directory = 'math-ordering-ci'
+            CMakeOption = 'LGAED_READER_BUILD_QA_ONLY'
+            Targets = @('lgaed_math_puzzle_view_tests')
+            Results = 'math-ordering'
+            Tests = @('native.math_ordering_authoring', 'native.math_ordering')
         }
     }
     'MathEditorial' {
@@ -525,7 +534,7 @@ $qaPython = (Get-Command python.exe -CommandType Application -ErrorAction Stop |
 $qaGit = (Get-Command git.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
 $qaRuntimeOptions = ''
 $qaRuntimePaths = @()
-if ($Suite -in @('MathEditorial', 'NarrationWorker', 'U12Reader', 'U11EditorialReader',
+if ($Suite -in @('MathEditorial', 'MathOrdering', 'NarrationWorker', 'U12Reader', 'U11EditorialReader',
     'CompilerHistoricalReader', 'U6DiagnosticReader', 'CurrentReaders', 'CodeScope')) {
     # This job uses a new checkout with no restored runtime or audio caches.
     # Existing QA/user data is never removed to manufacture a first generation.
@@ -559,6 +568,9 @@ if ($Suite -in @('MathEditorial', 'NarrationWorker', 'U12Reader', 'U11EditorialR
 }
 if ($Suite -eq 'MathEditorial') {
     $qaRuntimeOptions += ' -DLGAED_MATH_EDITORIAL_QA_ONLY=ON'
+}
+if ($Suite -eq 'MathOrdering') {
+    $qaRuntimeOptions += ' -DLGAED_MATH_ORDERING_QA_ONLY=ON'
 }
 if ($Suite -eq 'ReaderRevisionRegressions') {
     $qaRuntimeOptions += ' -DLGAED_READER_REVISION_REGRESSIONS_ONLY=ON'
