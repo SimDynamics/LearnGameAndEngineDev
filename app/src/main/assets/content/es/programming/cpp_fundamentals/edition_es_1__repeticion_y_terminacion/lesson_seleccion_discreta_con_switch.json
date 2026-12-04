@@ -340,6 +340,283 @@
           ]
         },
         {
+          "type": "simulation",
+          "id": "lineas_del_switch_por_puesto",
+          "title": "Qué escritura completa cada renglón de la visita",
+          "description": "Cada vuelta escribe primero el lugar y después el número de puesto. El mensaje de cierre se añade fuera del bucle.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "outputTiles",
+            "code": "for (int puesto{4}; puesto <= 5; ++puesto) {\n    switch (puesto) {\n        case 4:\n            cout << \"Patio\";\n            break;\n        default:\n            cout << \"Sala\";\n            break;\n    }\n    cout << \", puesto \" << puesto << '\\n';\n}\n\ncout << \"Fin de la visita\";",
+            "fragments": [
+              {
+                "id": "ini",
+                "text": "int puesto{4}",
+                "line": 1,
+                "role": "init",
+                "label": "Primer puesto"
+              },
+              {
+                "id": "cond",
+                "text": "puesto <= 5",
+                "line": 1,
+                "role": "condition",
+                "label": "Comprobar el último puesto"
+              },
+              {
+                "id": "inc",
+                "text": "++puesto",
+                "line": 1,
+                "role": "update",
+                "label": "Avanzar de puesto"
+              },
+              {
+                "id": "sel",
+                "text": "switch (puesto)",
+                "line": 2,
+                "role": "body",
+                "label": "Seleccionar el lugar"
+              },
+              {
+                "id": "patio",
+                "text": "cout << \"Patio\";",
+                "line": 4,
+                "role": "body",
+                "label": "Escribir el lugar del puesto cuatro"
+              },
+              {
+                "id": "saltar_patio",
+                "text": "break;",
+                "line": 5,
+                "role": "body",
+                "label": "Salir del caso del patio"
+              },
+              {
+                "id": "sala",
+                "text": "cout << \"Sala\";",
+                "line": 7,
+                "role": "body",
+                "label": "Escribir el lugar de los demás puestos"
+              },
+              {
+                "id": "saltar_sala",
+                "text": "break;",
+                "line": 8,
+                "role": "body",
+                "label": "Salir del caso predeterminado"
+              },
+              {
+                "id": "num",
+                "text": "cout << \", puesto \" << puesto << '\\n';",
+                "line": 10,
+                "role": "body",
+                "label": "Completar el renglón con el puesto"
+              },
+              {
+                "id": "fin",
+                "text": "cout << \"Fin de la visita\";",
+                "line": 13,
+                "role": "exit",
+                "label": "Escribir el cierre de la visita"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "ini",
+                "explanation": "La visita empieza en el puesto cuatro.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "after": "4"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El puesto 4 se incluye en el recorrido.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "4 <= 5",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "sel",
+                "explanation": "El selector vale 4. Se entra por case 4.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "patio",
+                "explanation": "Se añade Patio al comienzo del renglón.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "Patio"
+              },
+              {
+                "fragment": "saltar_patio",
+                "explanation": "El break sale del switch. La ejecución sigue dentro de la misma vuelta del for.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "Patio"
+              },
+              {
+                "fragment": "num",
+                "explanation": "Se completa el renglón con el puesto 4 y se escribe un salto de línea.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "Patio, puesto 4\n"
+              },
+              {
+                "fragment": "inc",
+                "explanation": "El número de puesto aumenta de 4 a 5.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "5"
+                  }
+                ],
+                "output": "Patio, puesto 4\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El puesto 5 se incluye en el recorrido.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Patio, puesto 4\n",
+                "condition": {
+                  "expression": "5 <= 5",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "sel",
+                "explanation": "El selector vale 5. Se entra por default porque cinco difiere de cuatro.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Patio, puesto 4\n"
+              },
+              {
+                "fragment": "sala",
+                "explanation": "Se añade Sala al comienzo del renglón.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Patio, puesto 4\nSala"
+              },
+              {
+                "fragment": "saltar_sala",
+                "explanation": "El break sale del switch. La ejecución sigue dentro de la misma vuelta del for.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Patio, puesto 4\nSala"
+              },
+              {
+                "fragment": "num",
+                "explanation": "Se completa el renglón con el puesto 5 y se escribe un salto de línea.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Patio, puesto 4\nSala, puesto 5\n"
+              },
+              {
+                "fragment": "inc",
+                "explanation": "El número de puesto aumenta de 5 a 6.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "6"
+                  }
+                ],
+                "output": "Patio, puesto 4\nSala, puesto 5\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El puesto seis supera el límite de cinco.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "6",
+                    "after": "6"
+                  }
+                ],
+                "output": "Patio, puesto 4\nSala, puesto 5\n",
+                "condition": {
+                  "expression": "6 <= 5",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "fin",
+                "explanation": "Al terminar el recorrido, se imprime el cierre una sola vez.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "6"
+                  }
+                ],
+                "output": "Patio, puesto 4\nSala, puesto 5\nFin de la visita"
+              }
+            ],
+            "counter": "puesto"
+          }
+        },
+        {
           "type": "heading",
           "text": "Seguir la marca y el número de cada vuelta"
         },
@@ -6666,6 +6943,18 @@
             "reading": "technical"
           }
         ]
+      },
+      {
+        "block": "lineas_del_switch_por_puesto",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "96efc06a943710de7982978daffe73d8e293076b42e2892ea5f20e21a4879e2c"
+      },
+      {
+        "block": "lineas_del_switch_por_puesto",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "49b3d5a33b9bbee78c2435497b0ebd0d1072cce149767334ed25a0e584eedb7a"
       }
     ],
     "rootFields": [
@@ -7525,6 +7814,7 @@
           "block_0004_0002",
           "block_0004_0003",
           "block_0004_0004",
+          "lineas_del_switch_por_puesto",
           "block_0004_0005",
           "block_0004_0006",
           "block_0004_0007",
@@ -8144,7 +8434,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "lineas_del_switch_por_puesto",
+        "sha256": "05159c493b55072161106f7c9a2511b1bcda5ef5354eda3abf7107e3bd91647d",
+        "storage": {
+          "page": 10,
+          "block": 0
+        },
+        "progressPage": "page_0004"
+      }
+    ],
     "editorial": []
   }
 }

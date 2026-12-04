@@ -10,7 +10,7 @@ La revisión curricular de Programación 1 llegó a U5L4, «Modificar elementos 
 
 La edición española local contiene 37 lecciones ya preparadas hasta U5L4. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 
-La guía de autoría de la simulación de etiquetas vacías de U5L13 está en [docs/SIMULATIONS.md](docs/SIMULATIONS.md).
+En la edición española, U4L2 presenta el encabezado del `for`, el diagrama de flujo, la tarjeta de pasos, la tabla de vueltas y las fichas de salida junto al ejemplo que escribe `0:1:2:3:Fin`. De U4L2 a U5L4 se incorporaron 19 recursos a ejemplos resueltos. Al preparar U5L5 y las lecciones siguientes, elegir el recurso según lo que el estudiante necesita seguir. Por ejemplo, una tabla permite comparar varias vueltas y una tarjeta permite retroceder al instante en que cambió una variable. La [guía de autoría](docs/SIMULATIONS.md) explica cómo declarar los pasos y comprobar su salida con C++ y sus controles en el lector. También incluye la simulación de etiquetas vacías de U5L13.
 
 La prioridad anterior de dos pasadas queda sustituida por la revisión integral de Programación 1. No continuar cursos posteriores mientras se rehace este curso. Conservar la planificación de Ruta Amazon, los libros, proyectos y contenidos posteriores; su existencia no acredita el dominio del estudiante.
 

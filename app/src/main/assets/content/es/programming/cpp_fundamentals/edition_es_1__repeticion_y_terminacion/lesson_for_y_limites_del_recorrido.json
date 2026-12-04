@@ -24,6 +24,44 @@
           "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    for (int i{0}; i < 4; ++i) {\n        cout << i << \":\";\n    }\n\n    cout << \"Fin\";\n}\n"
         },
         {
+          "type": "simulation",
+          "id": "u4l2_cabecera_del_tablero",
+          "title": "Las tres partes del encabezado del tablero",
+          "description": "Localiza dónde se crea el contador, dónde se comprueba su valor y dónde se indica cuánto aumenta.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "annotatedHeader",
+            "code": "for (int i{0}; i < 4; ++i)",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 1,
+                "text": "int i{0}",
+                "label": "Inicialización",
+                "role": "init",
+                "description": "Crea el contador con valor cero antes de la primera comprobación."
+              },
+              {
+                "id": "prueba",
+                "line": 1,
+                "text": "i < 4",
+                "label": "Condición",
+                "role": "condition",
+                "description": "Comprueba si el contador es menor que cuatro antes de cada posible vuelta."
+              },
+              {
+                "id": "incremento",
+                "line": 1,
+                "text": "++i",
+                "label": "Incremento",
+                "role": "update",
+                "description": "Suma uno al contador después de que el cuerpo escribe el número y los dos puntos."
+              }
+            ]
+          }
+        },
+        {
           "type": "paragraph",
           "text": "La línea for (int i{0}; i < 4; ++i) es el encabezado del bucle. Entre sus paréntesis hay tres partes, separadas por dos signos de punto y coma. El programa usa esas partes en momentos distintos.\n\nLa primera parte, int i{0}, crea un contador llamado i y le da el valor cero. Se ejecuta una sola vez, antes de la primera comprobación.\n\nLa segunda parte, i < 4, es la condición. Antes de cada posible vuelta, el programa pregunta si el valor actual de i es menor que cuatro. Si la condición da true, ejecuta el cuerpo, es decir, las instrucciones entre las llaves del for. En el cuerpo, cout << i << \":\"; escribe el número actual seguido de dos puntos.\n\nLa tercera parte, ++i, aumenta el contador en uno. Aunque se escribe en el encabezado, se ejecuta después del cuerpo. El programa vuelve a comprobar la condición con el contador actualizado. Cuando la comparación da false, continúa después de la llave que cierra el bucle. En este ejemplo, la instrucción que sigue es cout << \"Fin\"; (Stroustrup, 2024).",
           "emphasis": [
@@ -36,8 +74,843 @@
           ]
         },
         {
+          "type": "concept_diagram",
+          "schemaVersion": 3,
+          "id": "u4l2_flujo_del_tablero",
+          "title": "Qué instrucción sigue después de cada comprobación",
+          "nodes": [
+            {
+              "id": "inicio",
+              "kind": "initialization",
+              "label": "Inicialización",
+              "value": "int i{0}",
+              "row": 0,
+              "column": 0
+            },
+            {
+              "id": "prueba",
+              "kind": "condition",
+              "label": "Condición",
+              "value": "i < 4",
+              "row": 1,
+              "column": 0
+            },
+            {
+              "id": "cuerpo",
+              "kind": "body",
+              "label": "Ejecutar el cuerpo",
+              "value": "cout << i << \":\";",
+              "row": 2,
+              "column": 0
+            },
+            {
+              "id": "incremento",
+              "kind": "increment",
+              "label": "Incremento",
+              "value": "++i",
+              "row": 3,
+              "column": 0
+            },
+            {
+              "id": "salida",
+              "kind": "exit",
+              "label": "Escritura después del bucle",
+              "value": "cout << \"Fin\";",
+              "row": 2,
+              "column": 1
+            },
+            {
+              "id": "fin",
+              "kind": "end",
+              "label": "Termina",
+              "row": 3,
+              "column": 1
+            }
+          ],
+          "links": [
+            {
+              "from": "inicio",
+              "to": "prueba"
+            },
+            {
+              "from": "prueba",
+              "to": "cuerpo",
+              "label": "true",
+              "when": true
+            },
+            {
+              "from": "prueba",
+              "to": "salida",
+              "label": "false",
+              "when": false
+            },
+            {
+              "from": "cuerpo",
+              "to": "incremento"
+            },
+            {
+              "from": "incremento",
+              "to": "prueba"
+            },
+            {
+              "from": "salida",
+              "to": "fin"
+            }
+          ]
+        },
+        {
+          "type": "simulation",
+          "id": "u4l2_pasos_del_tablero",
+          "title": "Del contador a la consola, paso a paso",
+          "description": "Pulsa Siguiente para ejecutar un paso y observar el contador y la consola. Anterior recupera el paso previo. Reiniciar vuelve a la creación del contador.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    for (int i{0}; i < 4; ++i) {\n        cout << i << \":\";\n    }\n\n    cout << \"Fin\";\n}\n",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 6,
+                "text": "int i{0}",
+                "label": "Inicialización",
+                "role": "init"
+              },
+              {
+                "id": "prueba",
+                "line": 6,
+                "text": "i < 4",
+                "label": "Condición",
+                "role": "condition"
+              },
+              {
+                "id": "cuerpo",
+                "line": 7,
+                "text": "cout << i << \":\";",
+                "label": "Salida del cuerpo",
+                "role": "body"
+              },
+              {
+                "id": "incremento",
+                "line": 6,
+                "text": "++i",
+                "label": "Incremento",
+                "role": "update"
+              },
+              {
+                "id": "fin",
+                "line": 10,
+                "text": "cout << \"Fin\";",
+                "label": "Salida después del bucle",
+                "role": "exit"
+              }
+            ],
+            "counter": "i",
+            "steps": [
+              {
+                "fragment": "inicio",
+                "variables": [
+                  {
+                    "name": "i",
+                    "after": "0"
+                  }
+                ],
+                "output": "",
+                "explanation": "Se crea i con el valor cero. La consola está vacía."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "condition": {
+                  "expression": "0 < 4",
+                  "result": true
+                },
+                "output": "",
+                "explanation": "La comparación 0 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "output": "0:",
+                "explanation": "El cuerpo añade 0: a la consola. El contador i todavía vale 0."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "1"
+                  }
+                ],
+                "output": "0:",
+                "explanation": "El incremento cambia el valor de i de 0 a 1. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "condition": {
+                  "expression": "1 < 4",
+                  "result": true
+                },
+                "output": "0:",
+                "explanation": "La comparación 1 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "0:1:",
+                "explanation": "El cuerpo añade 1: a la consola. El contador i todavía vale 1."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": "0:1:",
+                "explanation": "El incremento cambia el valor de i de 1 a 2. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "condition": {
+                  "expression": "2 < 4",
+                  "result": true
+                },
+                "output": "0:1:",
+                "explanation": "La comparación 2 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "0:1:2:",
+                "explanation": "El cuerpo añade 2: a la consola. El contador i todavía vale 2."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "3"
+                  }
+                ],
+                "output": "0:1:2:",
+                "explanation": "El incremento cambia el valor de i de 2 a 3. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "condition": {
+                  "expression": "3 < 4",
+                  "result": true
+                },
+                "output": "0:1:2:",
+                "explanation": "La comparación 3 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "0:1:2:3:",
+                "explanation": "El cuerpo añade 3: a la consola. El contador i todavía vale 3."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "4"
+                  }
+                ],
+                "output": "0:1:2:3:",
+                "explanation": "El incremento cambia el valor de i de 3 a 4. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "condition": {
+                  "expression": "4 < 4",
+                  "result": false
+                },
+                "output": "0:1:2:3:",
+                "explanation": "La comparación 4 < 4 da false. El programa sale del bucle y pasa a la instrucción que escribe Fin."
+              },
+              {
+                "fragment": "fin",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "4"
+                  }
+                ],
+                "output": "0:1:2:3:Fin",
+                "explanation": "Al salir del bucle termina el alcance de i. La instrucción que sigue al bucle añade Fin al mismo renglón."
+              }
+            ]
+          }
+        },
+        {
           "type": "paragraph",
           "text": "El contador empieza en cero. En la primera comprobación, 0 < 4 da true. El cuerpo escribe 0: y después ++i guarda uno en i.\n\nCon uno, 1 < 4 da true. El cuerpo escribe 1: y el incremento guarda dos.\nCon dos, 2 < 4 da true. El cuerpo escribe 2: y el incremento guarda tres.\nCon tres, 3 < 4 da true. El cuerpo escribe 3: y el incremento guarda cuatro.\n\nLa siguiente comparación es 4 < 4. Como cuatro es igual al límite, la comparación da false. En esa comprobación se omiten tanto el cuerpo como el incremento. La instrucción de salida que está después del bucle añade Fin. Todo queda en el mismo renglón, 0:1:2:3:Fin."
+        },
+        {
+          "type": "simulation",
+          "id": "u4l2_tabla_del_tablero",
+          "title": "Las cinco comprobaciones del tablero",
+          "description": "Lee cada fila desde la comparación hasta el incremento. En la quinta comprobación el contador vale cuatro y el bucle termina.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "iterationTable",
+            "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    for (int i{0}; i < 4; ++i) {\n        cout << i << \":\";\n    }\n\n    cout << \"Fin\";\n}\n",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 6,
+                "text": "int i{0}",
+                "label": "Inicialización",
+                "role": "init"
+              },
+              {
+                "id": "prueba",
+                "line": 6,
+                "text": "i < 4",
+                "label": "Condición",
+                "role": "condition"
+              },
+              {
+                "id": "cuerpo",
+                "line": 7,
+                "text": "cout << i << \":\";",
+                "label": "Salida del cuerpo",
+                "role": "body"
+              },
+              {
+                "id": "incremento",
+                "line": 6,
+                "text": "++i",
+                "label": "Incremento",
+                "role": "update"
+              },
+              {
+                "id": "fin",
+                "line": 10,
+                "text": "cout << \"Fin\";",
+                "label": "Salida después del bucle",
+                "role": "exit"
+              }
+            ],
+            "counter": "i",
+            "steps": [
+              {
+                "fragment": "inicio",
+                "variables": [
+                  {
+                    "name": "i",
+                    "after": "0"
+                  }
+                ],
+                "output": "",
+                "explanation": "Se crea i con el valor cero. La consola está vacía."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "condition": {
+                  "expression": "0 < 4",
+                  "result": true
+                },
+                "output": "",
+                "explanation": "La comparación 0 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "output": "0:",
+                "explanation": "El cuerpo añade 0: a la consola. El contador i todavía vale 0."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "1"
+                  }
+                ],
+                "output": "0:",
+                "explanation": "El incremento cambia el valor de i de 0 a 1. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "condition": {
+                  "expression": "1 < 4",
+                  "result": true
+                },
+                "output": "0:",
+                "explanation": "La comparación 1 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "0:1:",
+                "explanation": "El cuerpo añade 1: a la consola. El contador i todavía vale 1."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": "0:1:",
+                "explanation": "El incremento cambia el valor de i de 1 a 2. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "condition": {
+                  "expression": "2 < 4",
+                  "result": true
+                },
+                "output": "0:1:",
+                "explanation": "La comparación 2 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "0:1:2:",
+                "explanation": "El cuerpo añade 2: a la consola. El contador i todavía vale 2."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "3"
+                  }
+                ],
+                "output": "0:1:2:",
+                "explanation": "El incremento cambia el valor de i de 2 a 3. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "condition": {
+                  "expression": "3 < 4",
+                  "result": true
+                },
+                "output": "0:1:2:",
+                "explanation": "La comparación 3 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "0:1:2:3:",
+                "explanation": "El cuerpo añade 3: a la consola. El contador i todavía vale 3."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "4"
+                  }
+                ],
+                "output": "0:1:2:3:",
+                "explanation": "El incremento cambia el valor de i de 3 a 4. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "condition": {
+                  "expression": "4 < 4",
+                  "result": false
+                },
+                "output": "0:1:2:3:",
+                "explanation": "La comparación 4 < 4 da false. El programa sale del bucle y pasa a la instrucción que escribe Fin."
+              },
+              {
+                "fragment": "fin",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "4"
+                  }
+                ],
+                "output": "0:1:2:3:Fin",
+                "explanation": "Al salir del bucle termina el alcance de i. La instrucción que sigue al bucle añade Fin al mismo renglón."
+              }
+            ]
+          }
+        },
+        {
+          "type": "simulation",
+          "id": "u4l2_salida_del_tablero",
+          "title": "Cómo se forma el renglón del tablero",
+          "description": "Las cuatro vueltas escriben un número y dos puntos cada una. La instrucción que sigue al bucle añade la palabra Fin al renglón.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "outputTiles",
+            "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    for (int i{0}; i < 4; ++i) {\n        cout << i << \":\";\n    }\n\n    cout << \"Fin\";\n}\n",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 6,
+                "text": "int i{0}",
+                "label": "Inicialización",
+                "role": "init"
+              },
+              {
+                "id": "prueba",
+                "line": 6,
+                "text": "i < 4",
+                "label": "Condición",
+                "role": "condition"
+              },
+              {
+                "id": "cuerpo",
+                "line": 7,
+                "text": "cout << i << \":\";",
+                "label": "Salida del cuerpo",
+                "role": "body"
+              },
+              {
+                "id": "incremento",
+                "line": 6,
+                "text": "++i",
+                "label": "Incremento",
+                "role": "update"
+              },
+              {
+                "id": "fin",
+                "line": 10,
+                "text": "cout << \"Fin\";",
+                "label": "Salida después del bucle",
+                "role": "exit"
+              }
+            ],
+            "counter": "i",
+            "steps": [
+              {
+                "fragment": "inicio",
+                "variables": [
+                  {
+                    "name": "i",
+                    "after": "0"
+                  }
+                ],
+                "output": "",
+                "explanation": "Se crea i con el valor cero. La consola está vacía."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "condition": {
+                  "expression": "0 < 4",
+                  "result": true
+                },
+                "output": "",
+                "explanation": "La comparación 0 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "output": "0:",
+                "explanation": "El cuerpo añade 0: a la consola. El contador i todavía vale 0."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "0",
+                    "after": "1"
+                  }
+                ],
+                "output": "0:",
+                "explanation": "El incremento cambia el valor de i de 0 a 1. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "condition": {
+                  "expression": "1 < 4",
+                  "result": true
+                },
+                "output": "0:",
+                "explanation": "La comparación 1 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "0:1:",
+                "explanation": "El cuerpo añade 1: a la consola. El contador i todavía vale 1."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": "0:1:",
+                "explanation": "El incremento cambia el valor de i de 1 a 2. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "condition": {
+                  "expression": "2 < 4",
+                  "result": true
+                },
+                "output": "0:1:",
+                "explanation": "La comparación 2 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "0:1:2:",
+                "explanation": "El cuerpo añade 2: a la consola. El contador i todavía vale 2."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "2",
+                    "after": "3"
+                  }
+                ],
+                "output": "0:1:2:",
+                "explanation": "El incremento cambia el valor de i de 2 a 3. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "condition": {
+                  "expression": "3 < 4",
+                  "result": true
+                },
+                "output": "0:1:2:",
+                "explanation": "La comparación 3 < 4 da true. El siguiente paso es escribir el valor de i seguido de dos puntos."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "0:1:2:3:",
+                "explanation": "El cuerpo añade 3: a la consola. El contador i todavía vale 3."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "3",
+                    "after": "4"
+                  }
+                ],
+                "output": "0:1:2:3:",
+                "explanation": "El incremento cambia el valor de i de 3 a 4. La siguiente comparación usa el nuevo valor."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "condition": {
+                  "expression": "4 < 4",
+                  "result": false
+                },
+                "output": "0:1:2:3:",
+                "explanation": "La comparación 4 < 4 da false. El programa sale del bucle y pasa a la instrucción que escribe Fin."
+              },
+              {
+                "fragment": "fin",
+                "variables": [
+                  {
+                    "name": "i",
+                    "before": "4"
+                  }
+                ],
+                "output": "0:1:2:3:Fin",
+                "explanation": "Al salir del bucle termina el alcance de i. La instrucción que sigue al bucle añade Fin al mismo renglón."
+              }
+            ]
+          }
         },
         {
           "type": "heading",
@@ -192,6 +1065,64 @@
         {
           "type": "paragraph",
           "text": "Con la entrada 2, la primera comparación es 3 <= 2 y da false. El cuerpo hace cero vueltas y la salida es Listo.\n\nCon la entrada 3, la primera comparación es 3 <= 3 y da true. El cuerpo escribe tres y un espacio. El incremento lleva el contador a cuatro. La siguiente comparación, 4 <= 3, da false. Después de una vuelta, la salida es 3 Listo.\n\nCon la entrada 5, el cuerpo escribe los paneles tres, cuatro y cinco, cada uno seguido de un espacio. Después del cinco, el contador pasa a seis. Como 6 <= 5 da false, el programa sale del bucle después de tres vueltas. La salida es 3 4 5 Listo."
+        },
+        {
+          "type": "simulation",
+          "id": "u4l2_tabla_de_paneles",
+          "title": "Cuántos paneles se anuncian al elegir el último",
+          "description": "En las tres ejecuciones el contador empieza en el panel tres. La entrada indica el último panel solicitado. Compara la primera condición, el número total de vueltas y el renglón completo de cada ejecución.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "table",
+            "steps": [
+              {
+                "explanation": "Último panel solicitado: 2",
+                "condition": {
+                  "expression": "3 <= 2",
+                  "result": false
+                },
+                "variables": [
+                  {
+                    "name": "Vueltas completadas",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "output": "Listo"
+              },
+              {
+                "explanation": "Último panel solicitado: 3",
+                "condition": {
+                  "expression": "3 <= 3",
+                  "result": true
+                },
+                "variables": [
+                  {
+                    "name": "Vueltas completadas",
+                    "before": "0",
+                    "after": "1"
+                  }
+                ],
+                "output": "3 Listo"
+              },
+              {
+                "explanation": "Último panel solicitado: 5",
+                "condition": {
+                  "expression": "3 <= 5",
+                  "result": true
+                },
+                "variables": [
+                  {
+                    "name": "Vueltas completadas",
+                    "before": "0",
+                    "after": "3"
+                  }
+                ],
+                "output": "3 4 5 Listo"
+              }
+            ]
+          }
         },
         {
           "type": "heading",
@@ -6040,6 +6971,613 @@
             "reading": "technical"
           }
         ]
+      },
+      {
+        "block": "u4l2_cabecera_del_tablero",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "f477fdf89e3dd6f307d41985c521e30b9eb19105e69d27b8b26b2356e482babc"
+      },
+      {
+        "block": "u4l2_cabecera_del_tablero",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "189df3cd4974303a52a1b84fb61b7bc61b1104e101df7a50998c84d1ad90bdda"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "903f23f89b1b981954a51bf9c38ebda7fa354e7d2f84a7561a1fadfbbb8f06de"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/0/label",
+        "spans": [],
+        "sourceSha256": "110432a38b9d97b99f9930f9b4c34991d0a6c91d629a4a2c3030f324cc1b1937"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/0/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "int i{0}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "16ced210cafb1e6fd8a839379452f77b50b9d7342ac59114c0b22fa41d38a787"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/1/label",
+        "spans": [],
+        "sourceSha256": "3faab8af3a36f0c94b4869f66f30cee22212b2cec60882a823016ff4b45c7b6c"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/1/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 5,
+            "text": "i < 4",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "6440a3dad152d633f51ca1098bb482f8d5bbeac94b96618c2dca71ac1cbdf7dc"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/2/label",
+        "spans": [],
+        "sourceSha256": "cbd15b8bda7ac13443068c4d889eff384f89f6f324b27a435cf468dddef12341"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/2/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 17,
+            "text": "cout << i << \":\";",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b4e56e5c2c96f60e2e32d8e51ff1abb9fc575b6a704a99d0a8d7b6590ebea5a5"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/3/label",
+        "spans": [],
+        "sourceSha256": "f1b3565b182144a5dbe1be8633618cf578df4ab80325597772b93d370a55e4ee"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/3/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 3,
+            "text": "++i",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "91fb2ac118c320278b63746f74d46fe9714bf22f1431a1b93eb4110e8c141e3d"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/4/label",
+        "spans": [],
+        "sourceSha256": "86cdfa3d45ede58b71ce522d68d7f006cfe9013e3076280f4feebce29a71e09c"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/4/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 14,
+            "text": "cout << \"Fin\";",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b93fe27cdaa290470a98d6f9df7d3445e04788bffbd2062736290cd68b77c09b"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/nodes/5/label",
+        "spans": [],
+        "sourceSha256": "f5c0a84d0b930a14ffbe7c018321d6451ed20104459cdf21a5cb7b0935e82bb0"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/links/1/label",
+        "spans": [
+          {
+            "start": 0,
+            "end": 4,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      {
+        "block": "u4l2_flujo_del_tablero",
+        "path": "/links/2/label",
+        "spans": [
+          {
+            "start": 0,
+            "end": 5,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "3a05bc83b1ecf0d9e39344024cebe9c5edca5ae3e9e329525e0127be39672bb5"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "05de849733e11d7607e0ba701d161489181f8d16e570ecc1c961cc45b90a75c8"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/0/explanation",
+        "spans": [
+          {
+            "start": 8,
+            "end": 9,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "cc5bc3d83a1be86f9e6fc7234d0f19e9d69875cf7620af002cd1df263667d9d7"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/1/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 20,
+            "text": "0 < 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 28,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 73,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "2fb0ab5688d5fdad056cca02db04c0c9f9a7a92658c6cf6c51ed1721adf84e9f"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/2/explanation",
+        "spans": [
+          {
+            "start": 16,
+            "end": 18,
+            "text": "0:",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 60,
+            "end": 61,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "a96dba56f9e3444344066269627262be02ed4de35c66279b8bf51bd0ed947af1"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/3/explanation",
+        "spans": [
+          {
+            "start": 33,
+            "end": 34,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 38,
+            "end": 39,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "90e576dea1567e5010bc15d29eb392712675e5c56a78e41c32e68d1dbfc254b7"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/4/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 20,
+            "text": "1 < 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 28,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 73,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "bbaa44ea44668e3c73769ad95499d66e96afd523e2c6da471166f291fe762bc3"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/5/explanation",
+        "spans": [
+          {
+            "start": 16,
+            "end": 18,
+            "text": "1:",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 60,
+            "end": 61,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "fc69a5083951b39f919f93f8c70a7f08a8d868bcce61b275b6929648dbca211b"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/6/explanation",
+        "spans": [
+          {
+            "start": 33,
+            "end": 34,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 38,
+            "end": 39,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c28a3647a0f61e28002060e64d4407c4de42984a4e65c22162810ebcce860c35"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/7/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 20,
+            "text": "2 < 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 28,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 73,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "c70f4493845bf2e9741686eeb1cccf8cba7a844661a8e45fe1e13259d3477abc"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/8/explanation",
+        "spans": [
+          {
+            "start": 16,
+            "end": 18,
+            "text": "2:",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 60,
+            "end": 61,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "32ba647f3e952e8b36749e1bf8b0a3b34f4e1532e6ee32ce4d58a399980af82e"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/9/explanation",
+        "spans": [
+          {
+            "start": 33,
+            "end": 34,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 38,
+            "end": 39,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ae97986c33eb3256b51fb27f93fbc5239e51aaaa7411070069fc1150591e7a12"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/10/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 20,
+            "text": "3 < 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 28,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 73,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "f8a1bf614dbdfa3f6f9b407de4deceb2841209766065ad984829d36f570333f7"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/11/explanation",
+        "spans": [
+          {
+            "start": 16,
+            "end": 18,
+            "text": "3:",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 60,
+            "end": 61,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "da209e81c1ba6818a3e60ab36787dcf972d5878cac855876219195bfced65891"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/12/explanation",
+        "spans": [
+          {
+            "start": 33,
+            "end": 34,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 38,
+            "end": 39,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "6af60d60c6ece6c708815722ed629ba060948d2cb685713395156a0f54d67bfe"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/13/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 20,
+            "text": "4 < 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 29,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 94,
+            "end": 97,
+            "text": "Fin",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c7c4e41e7c0dd450a4908612b41de662d02a555de8875fec98727bb0290eaff4"
+      },
+      {
+        "block": "u4l2_pasos_del_tablero",
+        "path": "/simulation/steps/14/explanation",
+        "spans": [
+          {
+            "start": 41,
+            "end": 42,
+            "text": "i",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 84,
+            "end": 87,
+            "text": "Fin",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "816e4c9b17c4e8768bbc6971fef3f60cd3ed34e7e7c6b6c4ea7fdbd65a94a1bf"
+      },
+      {
+        "block": "u4l2_tabla_del_tablero",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "437ffe20ecbbac6bcc6b4842169d3e6851864d9c7b3cf27a130aa59c162f3de8"
+      },
+      {
+        "block": "u4l2_tabla_del_tablero",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "0dfe7673651300ae8ae82c301416c062ae1f40e4a6b9a11b23d6e743873dacc6"
+      },
+      {
+        "block": "u4l2_salida_del_tablero",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "3ab45e9a86a14366b5ab92318a89170553a43a8fdd22fd7ea72608e8e19e856e"
+      },
+      {
+        "block": "u4l2_salida_del_tablero",
+        "path": "/description",
+        "spans": [
+          {
+            "start": 112,
+            "end": 115,
+            "text": "Fin",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "db9b270655c259173870708484e88c5c349571a98ba2656c97d5761892d95ef9"
+      },
+      {
+        "block": "u4l2_tabla_de_paneles",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "89359fb51f4b3b7a44223ad6d340a129f5c8b278fcfd52eaa0c22c4cf6ef17d5"
+      },
+      {
+        "block": "u4l2_tabla_de_paneles",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "4b3c838a835b730ed3e7b5998a1eb1c7d2b9402c84d1919dca86036af0a1c546"
       }
     ],
     "rootFields": [
@@ -6344,8 +7882,13 @@
           "block_0000_0000",
           "u4l2_cuatro_numeros",
           "block_0000_0002",
+          "u4l2_cabecera_del_tablero",
           "block_0000_0001",
+          "u4l2_flujo_del_tablero",
+          "u4l2_pasos_del_tablero",
           "block_0000_0003",
+          "u4l2_tabla_del_tablero",
+          "u4l2_salida_del_tablero",
           "u4l2_titulo_siguiente_aviso",
           "u4l2_avisos_seguidos",
           "u4l2_orden_entre_avisos",
@@ -6379,6 +7922,7 @@
           "u4l2_numero_de_paneles",
           "block_0002_0001",
           "u4l2_tres_finales",
+          "u4l2_tabla_de_paneles",
           "u4l2_titulo_marca_inicio_cinco",
           "block_0002_0002",
           "u4l2_titulo_marca_inicio_cuatro",
@@ -7309,6 +8853,60 @@
           "block": 14
         },
         "progressPage": "page_0007"
+      },
+      {
+        "id": "u4l2_cabecera_del_tablero",
+        "sha256": "feac7ba77e78b276c6914ee328b3e4eacc1b0dd877ee128b3ac6a6d8ec5433d6",
+        "storage": {
+          "page": 12,
+          "block": 0
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l2_flujo_del_tablero",
+        "sha256": "b27666316ca0238f5674a4aa23e744ad7c399a9a8ef3009a988388d5fc992fc8",
+        "storage": {
+          "page": 12,
+          "block": 1
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l2_pasos_del_tablero",
+        "sha256": "3826dc2d9240337642b160bb46caef6312d41bfd2d48da52f4374ade87662948",
+        "storage": {
+          "page": 12,
+          "block": 2
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l2_tabla_del_tablero",
+        "sha256": "b013a2c37a9156346b526f71c0f816883cc0514e4d732b5e39e248cb811c6d9a",
+        "storage": {
+          "page": 12,
+          "block": 3
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l2_salida_del_tablero",
+        "sha256": "07c3f48d538b92ce2a5c7d79df9242bf4a54ce14cbc13cbe7b25804947781604",
+        "storage": {
+          "page": 12,
+          "block": 4
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "u4l2_tabla_de_paneles",
+        "sha256": "8532b0c126f25247c5a3b02eb9ddf1e83308dcd54c91b72864a72ff3193a2f0a",
+        "storage": {
+          "page": 12,
+          "block": 5
+        },
+        "progressPage": "page_0002"
       }
     ],
     "editorial": [

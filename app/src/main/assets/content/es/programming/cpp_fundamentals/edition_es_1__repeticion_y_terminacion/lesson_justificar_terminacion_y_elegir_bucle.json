@@ -60,6 +60,349 @@
           "text": "¿Por qué termina también con cualquier otro entero positivo que quepa en int? En cada vuelta, el cociente entero al dividir entre dos es menor que el valor anterior y sigue siendo mayor o igual que cero. Así, la cantidad disminuye como mínimo en una unidad por vuelta y tiene un límite inferior, cero. Desde un valor inicial finito solo hay una cantidad finita de enteros menores hasta llegar a cero. En cero, la condición del while impide otra división."
         },
         {
+          "type": "simulation",
+          "id": "reducciones_hasta_cero",
+          "title": "Cómo se llega a cero por división entera",
+          "description": "Empieza con diez. Sigue la cantidad que queda después de dividir y el contador que indica cuántas divisiones se han realizado.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "int cantidad{10};\nint pasos{};\n\nwhile (cantidad > 0) {\n    cantidad /= 2;\n    ++pasos;\n}\n\ncout << pasos << \":\" << cantidad;",
+            "fragments": [
+              {
+                "id": "ini",
+                "text": "int cantidad{10}",
+                "line": 1,
+                "role": "init",
+                "label": "Cantidad antes de dividir"
+              },
+              {
+                "id": "cont",
+                "text": "int pasos{}",
+                "line": 2,
+                "role": "init",
+                "label": "Iniciar el contador de divisiones"
+              },
+              {
+                "id": "cond",
+                "text": "cantidad > 0",
+                "line": 4,
+                "role": "condition",
+                "label": "Comprobar si la cantidad sigue siendo positiva"
+              },
+              {
+                "id": "mitad",
+                "text": "cantidad /= 2;",
+                "line": 5,
+                "role": "body",
+                "label": "Guardar el cociente entero"
+              },
+              {
+                "id": "sig",
+                "text": "++pasos;",
+                "line": 6,
+                "role": "update",
+                "label": "Contar la división realizada"
+              },
+              {
+                "id": "fin",
+                "text": "cout << pasos << \":\" << cantidad;",
+                "line": 9,
+                "role": "exit",
+                "label": "Escribir las divisiones y la cantidad final"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "ini",
+                "explanation": "La cantidad inicial es diez.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "after": "10"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cont",
+                "explanation": "Todavía se han realizado cero divisiones.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "10",
+                    "after": "10"
+                  },
+                  {
+                    "name": "pasos",
+                    "after": "0"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "La cantidad 10 es positiva. Se entra en el cuerpo para hacer otra división.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "10",
+                    "after": "10"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "10 > 0",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "mitad",
+                "explanation": "El cociente entero de dividir 10 entre 2 es 5. Se guarda 5 como nueva cantidad.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "10",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "sig",
+                "explanation": "Tras la división, el contador de pasos pasa de 0 a 1.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "5",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "0",
+                    "after": "1"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "La cantidad 5 es positiva. Se entra en el cuerpo para hacer otra división.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "5",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "5 > 0",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "mitad",
+                "explanation": "El cociente entero de dividir 5 entre 2 es 2. Se guarda 2 como nueva cantidad.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "5",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "sig",
+                "explanation": "Tras la división, el contador de pasos pasa de 1 a 2.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "La cantidad 2 es positiva. Se entra en el cuerpo para hacer otra división.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "2 > 0",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "mitad",
+                "explanation": "El cociente entero de dividir 2 entre 2 es 1. Se guarda 1 como nueva cantidad.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "2",
+                    "after": "1"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "sig",
+                "explanation": "Tras la división, el contador de pasos pasa de 2 a 3.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "2",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "La cantidad 1 es positiva. Se entra en el cuerpo para hacer otra división.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "1 > 0",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "mitad",
+                "explanation": "El cociente entero de dividir 1 entre 2 es 0. Se guarda 0 como nueva cantidad.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "1",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "sig",
+                "explanation": "Tras la división, el contador de pasos pasa de 3 a 4.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "3",
+                    "after": "4"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "Cero ya no es mayor que cero. Termina el recorrido después de cuatro divisiones.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "0 > 0",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "fin",
+                "explanation": "La consola muestra 4:0. El cuatro cuenta las divisiones realizadas y el cero es el último cociente guardado.",
+                "variables": [
+                  {
+                    "name": "cantidad",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pasos",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "4:0"
+              }
+            ]
+          }
+        },
+        {
           "type": "heading",
           "text": "Predecir el informe al empezar con siete"
         },
@@ -3975,6 +4318,330 @@
             "reading": "natural"
           }
         ]
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "207c726166a85937c0c4c0c6e872b5955a0e2fc9e296ba16a460bc600aed728c"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "97fdd95f6937940f880ad17e89489e65ef01ee54fdc2c40b690d3b744f0969c5"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/0/explanation",
+        "spans": [],
+        "sourceSha256": "fb9c6d60069fd17977698bb27eaaf3db2a5b3917fb5b31594fb21fbf832e1262"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/1/explanation",
+        "spans": [],
+        "sourceSha256": "9ff953d10d8c8bd09c369760540417acc38601691e23a95d9304664d6aa45795"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/2/explanation",
+        "spans": [
+          {
+            "start": 12,
+            "end": 14,
+            "text": "10",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c06899fdaa4bf38f6b793e296f4fff9bee92b34eb846ee26416e47fa001db00c"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/3/explanation",
+        "spans": [
+          {
+            "start": 30,
+            "end": 32,
+            "text": "10",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 39,
+            "end": 40,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 44,
+            "end": 45,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 57,
+            "end": 58,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "56f9039d56d488087b8a4727860ec10da4f277cafb72820b217e543d19d09033"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/4/explanation",
+        "spans": [
+          {
+            "start": 47,
+            "end": 48,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 51,
+            "end": 52,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "82c55303b4bfd0d429adc3e6bb8f1af1189ac647bdfb83678c6b523f890b5e39"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/5/explanation",
+        "spans": [
+          {
+            "start": 12,
+            "end": 13,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "aec2cc1155b5ba008f7082bd81125d903914f1e8ec36f2e32d14a414940bdfb3"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/6/explanation",
+        "spans": [
+          {
+            "start": 30,
+            "end": 31,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 38,
+            "end": 39,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 43,
+            "end": 44,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 56,
+            "end": 57,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "31a2b6e23920919507a960b47f048a70f37ed645d1ad4356464000c8c2e6e63b"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/7/explanation",
+        "spans": [
+          {
+            "start": 47,
+            "end": 48,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 51,
+            "end": 52,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "6039d045337f303e05ba40d1d732dc612d10f9f8da2ae7f5aaf7850c39ec20ed"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/8/explanation",
+        "spans": [
+          {
+            "start": 12,
+            "end": 13,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "238d11ec6f3f022ca95354e966c08eae0877291723719436df494edf2d5350c4"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/9/explanation",
+        "spans": [
+          {
+            "start": 30,
+            "end": 31,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 38,
+            "end": 39,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 43,
+            "end": 44,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 56,
+            "end": 57,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "a81eb4b812555b51cf0eaf7c1bad006976a78fd8daefe1a6e6bdadfed17a01a3"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/10/explanation",
+        "spans": [
+          {
+            "start": 47,
+            "end": 48,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 51,
+            "end": 52,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "714148ca0971201b3edcabf805ac93161292b9c52e15c89e69fc508d5b0b9a21"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/11/explanation",
+        "spans": [
+          {
+            "start": 12,
+            "end": 13,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "85339cf0fb0f4eabb8a0fb3aebd9455bb970ddbf2daa2be0ffef72214e31bbb5"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/12/explanation",
+        "spans": [
+          {
+            "start": 30,
+            "end": 31,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 38,
+            "end": 39,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 43,
+            "end": 44,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 56,
+            "end": 57,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "62c0c4e9b1a6fdfa5e28c4e5c137f0c13361258ed6f32bba08daa8344640dc9e"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/13/explanation",
+        "spans": [
+          {
+            "start": 47,
+            "end": 48,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 51,
+            "end": 52,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "5a7edf60a1e3859c23444953b1940eecfa06d5f3cdd8f946ce856553a9e67de2"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/14/explanation",
+        "spans": [],
+        "sourceSha256": "3341a609363e6b3adc9a8f5ba403f8acaa018fd281bc7c96247fbf376fda4c57"
+      },
+      {
+        "block": "reducciones_hasta_cero",
+        "path": "/simulation/steps/15/explanation",
+        "spans": [
+          {
+            "start": 19,
+            "end": 22,
+            "text": "4:0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "b4ed9c355caff68ed92139b67fc5eb63a80e4a7157aa73cd64263616d95dee27"
       }
     ],
     "rootFields": [
@@ -4580,6 +5247,7 @@
           "block_0000_0010",
           "block_0000_0011",
           "block_0000_0012",
+          "reducciones_hasta_cero",
           "block_0000_0013",
           "block_0000_0014"
         ]
@@ -5147,7 +5815,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "reducciones_hasta_cero",
+        "sha256": "aeee18bbb7bb9ea925fb44fc9541dd7a6b2cc72cf4428c6f1a7f5e0a773dad89",
+        "storage": {
+          "page": 6,
+          "block": 0
+        },
+        "progressPage": "page_0000"
+      }
+    ],
     "editorial": []
   }
 }

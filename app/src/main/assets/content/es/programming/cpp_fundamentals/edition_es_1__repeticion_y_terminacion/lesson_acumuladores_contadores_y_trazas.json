@@ -151,6 +151,339 @@
           "text": "En la primera vuelta, aporte vale cuatro y total todavía vale cero. La instrucción cout << \" | Total antes de sumar: \" << total; lee el cero. Después, total += aporte; guarda cuatro. La instrucción cout << \" | Total tras sumar: \" << total << '\\n'; lee el cuatro y termina el renglón. El primer renglón queda así.\n\nAporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\n\nEn la segunda vuelta, aporte vale cinco. El total inicial de esta vuelta es el cuatro que quedó guardado al terminar la primera. La suma guarda nueve. El segundo renglón queda así.\n\nAporte: 5 | Total antes de sumar: 4 | Total tras sumar: 9"
         },
         {
+          "type": "simulation",
+          "id": "aporte_y_total_por_pedido",
+          "title": "El total antes y después de sumar cada aporte",
+          "description": "Sigue dos pedidos. En cada uno se imprime el total anterior, se suman las piezas del pedido y se imprime el total actualizado.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "int total{};\n\nfor (int aporte{4}; aporte <= 5; ++aporte) {\n    cout << \"Aporte: \" << aporte;\n    cout << \" | Total antes de sumar: \" << total;\n    total += aporte;\n    cout << \" | Total tras sumar: \" << total << '\\n';\n}",
+            "fragments": [
+              {
+                "id": "total",
+                "text": "int total{}",
+                "line": 1,
+                "role": "init",
+                "label": "Abrir el total de piezas"
+              },
+              {
+                "id": "ini",
+                "text": "int aporte{4}",
+                "line": 3,
+                "role": "init",
+                "label": "Primer aporte"
+              },
+              {
+                "id": "cond",
+                "text": "aporte <= 5",
+                "line": 3,
+                "role": "condition",
+                "label": "¿Queda un pedido por sumar?"
+              },
+              {
+                "id": "inc",
+                "text": "++aporte",
+                "line": 3,
+                "role": "update",
+                "label": "Pasar al aporte siguiente"
+              },
+              {
+                "id": "sal_ap",
+                "text": "cout << \"Aporte: \" << aporte;",
+                "line": 4,
+                "role": "body",
+                "label": "Escribir las piezas del pedido"
+              },
+              {
+                "id": "sal_ant",
+                "text": "cout << \" | Total antes de sumar: \" << total;",
+                "line": 5,
+                "role": "body",
+                "label": "Escribir el total anterior"
+              },
+              {
+                "id": "suma",
+                "text": "total += aporte;",
+                "line": 6,
+                "role": "body",
+                "label": "Sumar las piezas al total"
+              },
+              {
+                "id": "sal_tot",
+                "text": "cout << \" | Total tras sumar: \" << total << '\\n';",
+                "line": 7,
+                "role": "body",
+                "label": "Escribir el total actualizado"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "total",
+                "explanation": "El total empieza en cero piezas.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "after": "0"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "ini",
+                "explanation": "El primer pedido aporta cuatro piezas.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "aporte",
+                    "after": "4"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "La comparación 4 <= 5 da true. El programa entra en el cuerpo para mostrar el pedido y sumar sus piezas al total.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "4 <= 5",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "sal_ap",
+                "explanation": "La consola inicia el renglón del pedido con su aporte de 4 piezas.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "Aporte: 4"
+              },
+              {
+                "fragment": "sal_ant",
+                "explanation": "Antes de sumar este pedido, el total guardado es 0. Ese valor se añade al mismo renglón.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0"
+              },
+              {
+                "fragment": "suma",
+                "explanation": "Al total anterior de 0 piezas se añaden 4. El total guardado pasa a 4.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "0",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0"
+              },
+              {
+                "fragment": "sal_tot",
+                "explanation": "Se escribe el nuevo total de 4 piezas y se termina el renglón.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\n"
+              },
+              {
+                "fragment": "inc",
+                "explanation": "El aporte pasa de 4 a 5 antes de la próxima comprobación.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "4",
+                    "after": "5"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "La comparación 5 <= 5 da true. El programa entra en el cuerpo para mostrar el pedido y sumar sus piezas al total.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\n",
+                "condition": {
+                  "expression": "5 <= 5",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "sal_ap",
+                "explanation": "La consola inicia el renglón del pedido con su aporte de 5 piezas.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\nAporte: 5"
+              },
+              {
+                "fragment": "sal_ant",
+                "explanation": "Antes de sumar este pedido, el total guardado es 4. Ese valor se añade al mismo renglón.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\nAporte: 5 | Total antes de sumar: 4"
+              },
+              {
+                "fragment": "suma",
+                "explanation": "Al total anterior de 4 piezas se añaden 5. El total guardado pasa a 9.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "4",
+                    "after": "9"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\nAporte: 5 | Total antes de sumar: 4"
+              },
+              {
+                "fragment": "sal_tot",
+                "explanation": "Se escribe el nuevo total de 9 piezas y se termina el renglón.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "9",
+                    "after": "9"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\nAporte: 5 | Total antes de sumar: 4 | Total tras sumar: 9\n"
+              },
+              {
+                "fragment": "inc",
+                "explanation": "El aporte pasa de 5 a 6 antes de la próxima comprobación.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "9",
+                    "after": "9"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "5",
+                    "after": "6"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\nAporte: 5 | Total antes de sumar: 4 | Total tras sumar: 9\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "Seis supera el límite de cinco. Termina el recorrido con nueve piezas sumadas.",
+                "variables": [
+                  {
+                    "name": "total",
+                    "before": "9",
+                    "after": "9"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "6",
+                    "after": "6"
+                  }
+                ],
+                "output": "Aporte: 4 | Total antes de sumar: 0 | Total tras sumar: 4\nAporte: 5 | Total antes de sumar: 4 | Total tras sumar: 9\n",
+                "condition": {
+                  "expression": "6 <= 5",
+                  "result": false
+                }
+              }
+            ],
+            "counter": "aporte"
+          }
+        },
+        {
           "type": "heading",
           "text": "Predecir los totales que se escriben después de sumar"
         },
@@ -969,6 +1302,7 @@
           "block_0001_0001",
           "u4l3_mostrar_cada_cambio",
           "u4l3_leer_dos_instantes",
+          "aporte_y_total_por_pedido",
           "u4l3_titulo_mostrar_despues",
           "block_0001_0002",
           "u4l3_titulo_mostrar_antes",
@@ -1651,6 +1985,15 @@
         "storage": {
           "page": 9,
           "block": 11
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "aporte_y_total_por_pedido",
+        "sha256": "4309f80c3ba5dbe794ae161a88f4f4c4a19c19adba7b6d7858dac9ce9da035b1",
+        "storage": {
+          "page": 10,
+          "block": 0
         },
         "progressPage": "page_0001"
       }
@@ -4489,6 +4832,260 @@
         "path": "/text",
         "sourceSha256": "6b9b231dffa8292b4f0f5c046e209167e8e7c954fbaf2d99c568049be4371742",
         "spans": []
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "b2b69dea5f171efd944fa4c0593e384ab3ac66954a38a0fc560b61e80dfbc87a"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "252c51eaf5ed9553d17b75e55819c4e3ab7e9e204be13e427870c84827f7477b"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/0/explanation",
+        "spans": [],
+        "sourceSha256": "f701c8bd22e6e760afa8d9d346077288cf667b2fb4882ef58c8ea9ae088efe35"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/1/explanation",
+        "spans": [],
+        "sourceSha256": "180cc8e82bc61f53a18e83600e5c503e4f91ee5dfec93cc29916ebf54be75451"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/2/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 21,
+            "text": "4 <= 5",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "9fd0152cb817e4cb5a645ab0436d70ef58b1968467d442641a6dc9d7169ff1c9"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/3/explanation",
+        "spans": [
+          {
+            "start": 57,
+            "end": 58,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "dd005f0d5364283119b0688f2aa92fbbfcfeabda8758756f70a736ed5444eeef"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/4/explanation",
+        "spans": [
+          {
+            "start": 49,
+            "end": 50,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "93ea3f207b9d64f779e55e0962d5441a623ecf09555541b0eaf08d961b0d8d8f"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/5/explanation",
+        "spans": [
+          {
+            "start": 21,
+            "end": 22,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 40,
+            "end": 41,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 68,
+            "end": 69,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "63c19d4437fc964deb24c32ee56e7fd54c3437386dd3aaff0b493fb195334d2b"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/6/explanation",
+        "spans": [
+          {
+            "start": 29,
+            "end": 30,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "b4d34dc371b64812b8691e626a2ab9133239a1a4c5fc98744b596f3b2fd2c409"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/7/explanation",
+        "spans": [
+          {
+            "start": 18,
+            "end": 19,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 22,
+            "end": 23,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "7e3a5d78f61827fc916ad82773218a14855eb6ebb338329bb2873414ef1aaf6b"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/8/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 21,
+            "text": "5 <= 5",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "ac8c352208d1dcb232703dd3fbfad2ab88ab27524c886c0d615ba7fa8b5df5cf"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/9/explanation",
+        "spans": [
+          {
+            "start": 57,
+            "end": 58,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "b683aab6f748d038a1b740325346293d78b5410307fa94224f3c0ada98655cb6"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/10/explanation",
+        "spans": [
+          {
+            "start": 49,
+            "end": 50,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "8886448e1f6776f922cfa9efc4291f954bb0765d8ccd1cdd193962e2a718369a"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/11/explanation",
+        "spans": [
+          {
+            "start": 21,
+            "end": 22,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 40,
+            "end": 41,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 68,
+            "end": 69,
+            "text": "9",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "28a77628796a1e2daa896918e2833f2ffbfd867d3df4df0cf3a21c2ad9dbbc1a"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/12/explanation",
+        "spans": [
+          {
+            "start": 29,
+            "end": 30,
+            "text": "9",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c27345800c7a442c3eaee437aa49eeaa61924915c8456477d4a39de72a64ffda"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/13/explanation",
+        "spans": [
+          {
+            "start": 18,
+            "end": 19,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 22,
+            "end": 23,
+            "text": "6",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d0e8fa0f9827d8877c65315d24ba299b14b890dd497f157bdefb7acf447a2604"
+      },
+      {
+        "block": "aporte_y_total_por_pedido",
+        "path": "/simulation/steps/14/explanation",
+        "spans": [],
+        "sourceSha256": "a3bf53a8c2c6e7abf50e692702b40ec3ed5b9090ac75f6088edb691156cd255e"
       }
     ]
   },

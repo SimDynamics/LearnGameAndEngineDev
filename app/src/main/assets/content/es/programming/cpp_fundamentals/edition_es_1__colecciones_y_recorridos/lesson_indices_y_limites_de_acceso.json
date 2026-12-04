@@ -515,6 +515,94 @@
           "text": "Si el vector se declara como const vector<int> visitas{};, su tamaño es cero. La condición visitas.empty() da true y el programa escribe Sin sesiones. La resta y la lectura del elemento están en el else, de modo que ninguna se ejecuta con el vector vacío. Si se trasladara el cálculo visitas.size() - 1 antes del if, el programa intentaría restar uno al cero sin signo. En esta aritmética, al restar uno a cero se obtiene el mayor entero que puede representar ese tipo (Köppe et al., 2023). Ese número tampoco corresponde a una posición, porque el vector sigue vacío."
         },
         {
+          "type": "concept_diagram",
+          "schemaVersion": 3,
+          "title": "Dos ejecuciones de la consulta de la última sesión",
+          "nodes": [
+            {
+              "id": "vacio",
+              "kind": "initialization",
+              "row": 0,
+              "column": 0,
+              "label": "Ejecución sin sesiones",
+              "value": "const vector<int> visitas{};",
+              "caption": "Hay cero registros. La consola aún está vacía."
+            },
+            {
+              "id": "tres",
+              "kind": "initialization",
+              "row": 0,
+              "column": 1,
+              "label": "Ejecución con tres sesiones",
+              "value": "const vector<int> visitas{4, 7, 3};",
+              "caption": "Las tres sesiones recibieron cuatro, siete y tres visitas, en ese orden. La consola aún está vacía."
+            },
+            {
+              "id": "comprobar",
+              "kind": "condition",
+              "row": 1,
+              "column": 0,
+              "label": "¿Hay cero sesiones?",
+              "value": "visitas.empty()",
+              "caption": "Cada ejecución comprueba el vector con el que empezó."
+            },
+            {
+              "id": "avisar",
+              "kind": "exit",
+              "row": 2,
+              "column": 0,
+              "label": "Avisar de que el registro está vacío",
+              "value": "cout << \"Sin sesiones\";",
+              "caption": "La consola muestra «Sin sesiones». En esta rama no se calcula ningún índice."
+            },
+            {
+              "id": "indice",
+              "kind": "body",
+              "row": 2,
+              "column": 1,
+              "label": "Calcular la posición final",
+              "value": "const auto ultimoIndice{visitas.size() - 1};",
+              "caption": "Hay tres elementos. Al restar uno al tamaño se obtiene el índice dos. La consola sigue vacía."
+            },
+            {
+              "id": "contar",
+              "kind": "exit",
+              "row": 3,
+              "column": 1,
+              "label": "Consultar las visitas de la última sesión",
+              "value": "cout << \"Última sesión: \" << visitas.at(ultimoIndice);",
+              "caption": "El índice dos señala el tercer elemento, cuyo valor es tres. La consola muestra «Última sesión: 3»."
+            }
+          ],
+          "links": [
+            {
+              "from": "vacio",
+              "to": "comprobar"
+            },
+            {
+              "from": "tres",
+              "to": "comprobar"
+            },
+            {
+              "from": "comprobar",
+              "to": "avisar",
+              "label": "true",
+              "when": true
+            },
+            {
+              "from": "comprobar",
+              "to": "indice",
+              "label": "false",
+              "when": false
+            },
+            {
+              "from": "indice",
+              "to": "contar"
+            }
+          ],
+          "id": "u5l2_ultima_sesion_segun_registros"
+        },
+        {
           "type": "heading",
           "text": "Decidir cuándo calcular la última posición"
         },
@@ -4014,6 +4102,212 @@
           }
         ],
         "sourceSha256": "dadce18f2b0135781a674e2918e6ddbcce42e67369f2496c6c588568bc9468c5"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "3fb431b264d21d9a805b38ea4b7623eaf03e7d29a4069c13a130ea8e1f4bd603"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/0/label",
+        "spans": [],
+        "sourceSha256": "ee7e065775abcf072491da1e1865e4fc603c539c766797476b9d39c28a4d8c45"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/0/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 28,
+            "text": "const vector<int> visitas{};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "5d8e465f6dd25ee1e563d087d2c3131c09fddebb66e1e2a704396a8c35c3cba7"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/0/caption",
+        "spans": [],
+        "sourceSha256": "c78463ffb7cba43b822be3d8bd890cebc362be6efd20b28cfc10ed619dbc760f"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/1/label",
+        "spans": [],
+        "sourceSha256": "8098f9129887ec9b4615ef64718e670dc1fdd2a3808d70a0da8b319f59ba37c9"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/1/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 35,
+            "text": "const vector<int> visitas{4, 7, 3};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "ce5751254cab625c881e608d872516e9d254c20806acef4f6fc3d5fda014bb94"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/1/caption",
+        "spans": [],
+        "sourceSha256": "ec0abb390c494677671d149f99d5088015c45fcfe1bc31b15a113a734b7cc46d"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/2/label",
+        "spans": [],
+        "sourceSha256": "2f38999abfbf50d583a11e66f0ac82689e6480c55a9a8e36343244e00afd01eb"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/2/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 15,
+            "text": "visitas.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "1a94c3f499a4032f0eb390028ef572a6c75c42d5fd7f6cd20c2db70aa91d2199"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/2/caption",
+        "spans": [],
+        "sourceSha256": "e865ba9f18ad99ac995035feee9d75b780e2a43cd4a7703c412a525a2a89677b"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/3/label",
+        "spans": [],
+        "sourceSha256": "eb1c9367c7e73ef767710bcac3887e9fdf06cac714d9a100f62d34b8f61f732c"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/3/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 23,
+            "text": "cout << \"Sin sesiones\";",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "e4c2efc45597bc4260d45a96b823c481edd724d23cdbde5a08406d10a8565984"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/3/caption",
+        "spans": [
+          {
+            "start": 20,
+            "end": 32,
+            "text": "Sin sesiones",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "5b9742e934eaddef0d9c9aa78bab24db8807c10fe97f0c0a020dd5ea7dd78d88"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/4/label",
+        "spans": [],
+        "sourceSha256": "53747f2459380e648ccdff39045d488878654024c1473d221518636ee289b4c0"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/4/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 44,
+            "text": "const auto ultimoIndice{visitas.size() - 1};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b3d570d82b1df7a0e8ca2ddfbd84aeedab594a739743a8d414fc5795ed601392"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/4/caption",
+        "spans": [],
+        "sourceSha256": "a9a04c6530ed7b4fc53539097ed629bd374b302ee5933b81ec18c913c1b73616"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/5/label",
+        "spans": [],
+        "sourceSha256": "1d9dcc4e5f6dc9fd0c8571461920ab91adb6d2b16d8c9c255b139a3ac03007bd"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/5/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 54,
+            "text": "cout << \"Última sesión: \" << visitas.at(ultimoIndice);",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "eb19e649ba353e7b22ec89a16c5880dc7230d1fa9d7c09e867312d204dc48a4a"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/nodes/5/caption",
+        "spans": [
+          {
+            "start": 81,
+            "end": 97,
+            "text": "Última sesión: 3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c189dd0af2b46a4fbe4926e5397950a7d756393d906b546de6a74363beb5d4fd"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/links/2/label",
+        "spans": [
+          {
+            "start": 0,
+            "end": 4,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b5bea41b6c623f7c09f1bf24dcae58ebab3c0cdd90ad966bc43a45b44867e12b"
+      },
+      {
+        "block": "u5l2_ultima_sesion_segun_registros",
+        "path": "/links/3/label",
+        "spans": [
+          {
+            "start": 0,
+            "end": 5,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "fcbcf165908dd18a9e49f7ff27810176db8e9f63b4352213741664245224f8aa"
       }
     ],
     "rootFields": [
@@ -4607,6 +4901,7 @@
           "block_0003_0011",
           "block_0003_0012",
           "block_0003_0013",
+          "u5l2_ultima_sesion_segun_registros",
           "block_0003_0014",
           "block_0003_0015",
           "block_0003_0016",
@@ -5128,7 +5423,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "u5l2_ultima_sesion_segun_registros",
+        "sha256": "b7570aa90e73f3659d9e798c5d2fac7164f43e24ac746e5e0b7510cfb2021cae",
+        "storage": {
+          "page": 5,
+          "block": 0
+        },
+        "progressPage": "page_0003"
+      }
+    ],
     "editorial": []
   }
 }

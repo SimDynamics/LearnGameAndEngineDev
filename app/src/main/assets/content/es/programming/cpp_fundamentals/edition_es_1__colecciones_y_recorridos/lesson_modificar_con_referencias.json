@@ -98,6 +98,159 @@
           "text": "int& gradosPrimerHorno{gradosPorHorno[0]}; vincula la referencia a la primera consigna, que vale ciento cuarenta grados. gradosPrimerHorno = gradosPorHorno[1]; lee los ciento setenta grados de la segunda consigna y escribe ese valor en la primera. Ahora ambas consignas valen ciento setenta grados. La referencia sigue nombrando el primer elemento, así que gradosPrimerHorno -= 1; baja la primera consigna a ciento sesenta y nueve grados. La segunda conserva ciento setenta.\n\nConsigna del primer horno (°C): 169\nConsigna del segundo horno (°C): 170"
         },
         {
+          "type": "simulation",
+          "title": "Igualar dos consignas y bajar solo la del primer horno",
+          "description": "Sigue el elemento al que se refiere el nombre de la primera consigna cuando las temperaturas coinciden y cuando vuelven a diferir.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> gradosPorHorno{140, 170};\n    int& gradosPrimerHorno{gradosPorHorno[0]};\n\n    gradosPrimerHorno = gradosPorHorno[1];\n    gradosPrimerHorno -= 1;\n\n    cout << \"Consigna del primer horno (°C): \" << gradosPorHorno[0] << \"\\n\";\n    cout << \"Consigna del segundo horno (°C): \" << gradosPorHorno[1];\n}\n",
+            "fragments": [
+              {
+                "id": "temperaturas",
+                "line": 7,
+                "text": "vector<int> gradosPorHorno{140, 170};",
+                "label": "Crear las dos consignas",
+                "role": "init"
+              },
+              {
+                "id": "enlace",
+                "line": 8,
+                "text": "int& gradosPrimerHorno{gradosPorHorno[0]};",
+                "label": "Dar otro nombre a la primera consigna",
+                "role": "init"
+              },
+              {
+                "id": "igualar",
+                "line": 10,
+                "text": "gradosPrimerHorno = gradosPorHorno[1];",
+                "label": "Copiar la temperatura del segundo horno en el primero",
+                "role": "body"
+              },
+              {
+                "id": "bajar",
+                "line": 11,
+                "text": "gradosPrimerHorno -= 1;",
+                "label": "Bajar la primera consigna un grado",
+                "role": "update"
+              },
+              {
+                "id": "primero",
+                "line": 13,
+                "text": "cout << \"Consigna del primer horno (°C): \" << gradosPorHorno[0] << \"\\n\";",
+                "label": "Mostrar la consigna del primer horno",
+                "role": "exit"
+              },
+              {
+                "id": "segundo",
+                "line": 14,
+                "text": "cout << \"Consigna del segundo horno (°C): \" << gradosPorHorno[1];",
+                "label": "Mostrar la consigna del segundo horno",
+                "role": "exit"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "temperaturas",
+                "explanation": "La primera consigna vale 140 grados Celsius y la segunda vale 170.",
+                "variables": [
+                  {
+                    "name": "gradosPorHorno",
+                    "after": "{140, 170}"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "enlace",
+                "explanation": "La referencia queda vinculada al elemento del índice cero. El valor que se lee por ese nombre es la temperatura programada en el primer horno.",
+                "variables": [
+                  {
+                    "name": "gradosPorHorno",
+                    "before": "{140, 170}",
+                    "after": "{140, 170}"
+                  },
+                  {
+                    "name": "gradosPrimerHorno",
+                    "after": "140"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "igualar",
+                "explanation": "De la segunda consigna se lee 170. Ese valor se escribe en la primera mediante la referencia. Los dos hornos tienen ahora la misma consigna.",
+                "variables": [
+                  {
+                    "name": "gradosPorHorno",
+                    "before": "{140, 170}",
+                    "after": "{170, 170}"
+                  },
+                  {
+                    "name": "gradosPrimerHorno",
+                    "before": "140",
+                    "after": "170"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "bajar",
+                "explanation": "La referencia sigue vinculada al primer elemento. La resta deja su consigna en 169 grados. El segundo horno conserva los 170 grados.",
+                "variables": [
+                  {
+                    "name": "gradosPorHorno",
+                    "before": "{170, 170}",
+                    "after": "{169, 170}"
+                  },
+                  {
+                    "name": "gradosPrimerHorno",
+                    "before": "170",
+                    "after": "169"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "primero",
+                "explanation": "Se lee el elemento del índice cero y se imprime la consigna del primer horno, seguida de un salto de línea.",
+                "variables": [
+                  {
+                    "name": "gradosPorHorno",
+                    "before": "{169, 170}",
+                    "after": "{169, 170}"
+                  },
+                  {
+                    "name": "gradosPrimerHorno",
+                    "before": "169",
+                    "after": "169"
+                  }
+                ],
+                "output": "Consigna del primer horno (°C): 169\n"
+              },
+              {
+                "fragment": "segundo",
+                "explanation": "Se lee el elemento del índice uno y se agrega la consigna del segundo horno en el segundo renglón.",
+                "variables": [
+                  {
+                    "name": "gradosPorHorno",
+                    "before": "{169, 170}",
+                    "after": "{169, 170}"
+                  },
+                  {
+                    "name": "gradosPrimerHorno",
+                    "before": "169",
+                    "after": "169"
+                  }
+                ],
+                "output": "Consigna del primer horno (°C): 169\nConsigna del segundo horno (°C): 170"
+              }
+            ]
+          },
+          "id": "u5l4_referencia_primer_horno"
+        },
+        {
           "type": "heading",
           "text": "Seguir la carga guardada en cada batería"
         },
@@ -4083,6 +4236,92 @@
           }
         ],
         "sourceSha256": "055ce5b215d236b1f3a864eb9fe77a81efd440b6320e48b2cffc629cbb704bbf"
+      },
+      {
+        "block": "u5l4_referencia_primer_horno",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "f89531af73427c0656c5043101deda3de1e9311df62a770361dff60e6786fe52"
+      },
+      {
+        "block": "u5l4_referencia_primer_horno",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "f1b44024179bea911398a395c5827baed09155ceba3b219216ee2d718d104b15"
+      },
+      {
+        "block": "u5l4_referencia_primer_horno",
+        "path": "/simulation/steps/0/explanation",
+        "spans": [
+          {
+            "start": 25,
+            "end": 28,
+            "text": "140",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 62,
+            "end": 65,
+            "text": "170",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "74f53446aff64b234be24d47754430d14ef6ee77f5a73d367d72f644876634ae"
+      },
+      {
+        "block": "u5l4_referencia_primer_horno",
+        "path": "/simulation/steps/1/explanation",
+        "spans": [],
+        "sourceSha256": "f34c628b82ea32bb8cc2d968b94e0ac65e9a8562fff1b699dcfc8e0c512f01c4"
+      },
+      {
+        "block": "u5l4_referencia_primer_horno",
+        "path": "/simulation/steps/2/explanation",
+        "spans": [
+          {
+            "start": 30,
+            "end": 33,
+            "text": "170",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "1a4d30c99a304951d9024ef10297d483bf786650fa8b77f62390a70e3fcfce49"
+      },
+      {
+        "block": "u5l4_referencia_primer_horno",
+        "path": "/simulation/steps/3/explanation",
+        "spans": [
+          {
+            "start": 79,
+            "end": 82,
+            "text": "169",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 121,
+            "end": 124,
+            "text": "170",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "01e54057b9dfc2c346428238dac1ac5d7379fea9e1c5e76305cb7146d0e18426"
+      },
+      {
+        "block": "u5l4_referencia_primer_horno",
+        "path": "/simulation/steps/4/explanation",
+        "spans": [],
+        "sourceSha256": "44d770380119906a77df7b0ac0cab5c8405afd0975578df153c0e8fb92415031"
+      },
+      {
+        "block": "u5l4_referencia_primer_horno",
+        "path": "/simulation/steps/5/explanation",
+        "spans": [],
+        "sourceSha256": "6c4987b6653127841e781c9ad8d44a8d6b03236e9b445dc0af7a6c56db2c9e9e"
       }
     ],
     "rootFields": [
@@ -4642,6 +4881,7 @@
           "block_0000_0009",
           "block_0000_0010",
           "block_0000_0011",
+          "u5l4_referencia_primer_horno",
           "block_0000_0012",
           "block_0000_0013"
         ]
@@ -5305,7 +5545,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "u5l4_referencia_primer_horno",
+        "sha256": "822235ef0768fcd1ca8d8dc867904431b3bccf7036d920fcafdd7e4f3d1dd171",
+        "storage": {
+          "page": 5,
+          "block": 0
+        },
+        "progressPage": "page_0000"
+      }
+    ],
     "editorial": []
   }
 }

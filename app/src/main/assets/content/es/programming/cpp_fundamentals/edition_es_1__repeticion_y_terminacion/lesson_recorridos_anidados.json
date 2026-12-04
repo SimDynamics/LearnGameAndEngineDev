@@ -26,6 +26,615 @@
           "text": "Al comenzar la primera fila, fila vale uno y fila <= 2 da true. El programa entra en el cuerpo del bucle exterior. Al iniciar el bucle interior, la declaración int columna{1}; inicializa el contador de columna en uno. Como columna <= 3 da true, la primera escritura produce 1,1;. La coma separa los dos números y el punto y coma marca el final de la pareja.\n\nDespués de cada casilla se ejecuta ++columna y se vuelve a comprobar columna <= 3. Con la columna dos se escribe 1,2; y con la tres se escribe 1,3;. Al aumentar la columna de tres a cuatro, la condición del bucle interior da false. El programa sale de ese bucle y ejecuta cout << \"|\";. La barra marca el final de la fila uno.\n\nSolo entonces se alcanza ++fila. La fila pasa de uno a dos y fila <= 2 sigue dando true. El programa entra de nuevo en el for interior. La declaración int columna{1}; inicia el recorrido de la fila dos en la columna uno. Se escriben 2,1;, 2,2; y 2,3;, seguidos de la barra de cierre de la fila dos.\n\nDespués de la segunda barra, ++fila cambia la fila de dos a tres. Ahora fila <= 2 da false. El programa sale del bucle exterior y ejecuta cout << \"Fin\";. La consola muestra un solo renglón.\n\n1,1;1,2;1,3;|2,1;2,2;2,3;|Fin"
         },
         {
+          "type": "simulation",
+          "id": "coordenadas_de_dos_filas",
+          "title": "Cuándo vuelve la columna a uno en el tablero",
+          "description": "Sigue primero las tres columnas de la fila uno. Observa cuándo se cierra esa fila y qué valor recibe la columna al entrar en la fila dos.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "for (int fila{1}; fila <= 2; ++fila) {\n    for (int columna{1}; columna <= 3; ++columna) {\n        cout << fila << \",\" << columna << \";\";\n    }\n\n    cout << \"|\";\n}\n\ncout << \"Fin\";",
+            "fragments": [
+              {
+                "id": "ini",
+                "text": "int fila{1}",
+                "line": 1,
+                "role": "init",
+                "label": "Iniciar la primera fila"
+              },
+              {
+                "id": "fila",
+                "text": "fila <= 2",
+                "line": 1,
+                "role": "condition",
+                "label": "Comprobar si queda una fila"
+              },
+              {
+                "id": "sig_fila",
+                "text": "++fila",
+                "line": 1,
+                "role": "update",
+                "label": "Avanzar de fila"
+              },
+              {
+                "id": "col_ini",
+                "text": "int columna{1}",
+                "line": 2,
+                "role": "init",
+                "label": "Iniciar la primera columna de esta fila"
+              },
+              {
+                "id": "col",
+                "text": "columna <= 3",
+                "line": 2,
+                "role": "condition",
+                "label": "Comprobar si queda una columna en la fila"
+              },
+              {
+                "id": "sig_col",
+                "text": "++columna",
+                "line": 2,
+                "role": "update",
+                "label": "Avanzar de columna"
+              },
+              {
+                "id": "casilla",
+                "text": "cout << fila << \",\" << columna << \";\";",
+                "line": 3,
+                "role": "body",
+                "label": "Escribir la posición de la casilla"
+              },
+              {
+                "id": "barra",
+                "text": "cout << \"|\";",
+                "line": 6,
+                "role": "body",
+                "label": "Cerrar la fila actual"
+              },
+              {
+                "id": "fin",
+                "text": "cout << \"Fin\";",
+                "line": 9,
+                "role": "exit",
+                "label": "Cerrar la visita al tablero"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "ini",
+                "explanation": "El recorrido exterior empieza en la fila uno.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "after": "1"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "fila",
+                "explanation": "La fila 1 pertenece al tablero de dos filas. Comienza su recorrido interior.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "1 <= 2",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "col_ini",
+                "explanation": "Al entrar en el recorrido interior de la fila 1, se crea un contador de columna con valor uno.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "after": "1"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "col",
+                "explanation": "La comparación 1 <= 3 da true. El cuerpo del bucle interior escribirá la posición de la fila 1 y la columna 1.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "1 <= 3",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "casilla",
+                "explanation": "Se escribe la posición de la fila 1, columna 1, seguida de punto y coma.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "1,1;"
+              },
+              {
+                "fragment": "sig_col",
+                "explanation": "La fila sigue en 1. La columna aumenta de 1 a 2.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": "1,1;"
+              },
+              {
+                "fragment": "col",
+                "explanation": "La comparación 2 <= 3 da true. El cuerpo del bucle interior escribirá la posición de la fila 1 y la columna 2.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "1,1;",
+                "condition": {
+                  "expression": "2 <= 3",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "casilla",
+                "explanation": "Se escribe la posición de la fila 1, columna 2, seguida de punto y coma.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "1,1;1,2;"
+              },
+              {
+                "fragment": "sig_col",
+                "explanation": "La fila sigue en 1. La columna aumenta de 2 a 3.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "2",
+                    "after": "3"
+                  }
+                ],
+                "output": "1,1;1,2;"
+              },
+              {
+                "fragment": "col",
+                "explanation": "La comparación 3 <= 3 da true. El cuerpo del bucle interior escribirá la posición de la fila 1 y la columna 3.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "1,1;1,2;",
+                "condition": {
+                  "expression": "3 <= 3",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "casilla",
+                "explanation": "Se escribe la posición de la fila 1, columna 3, seguida de punto y coma.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;"
+              },
+              {
+                "fragment": "sig_col",
+                "explanation": "La fila sigue en 1. La columna aumenta de 3 a 4.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "3",
+                    "after": "4"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;"
+              },
+              {
+                "fragment": "col",
+                "explanation": "Cuatro supera el límite de tres columnas. Termina el recorrido interior de la fila 1.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;",
+                "condition": {
+                  "expression": "4 <= 3",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "barra",
+                "explanation": "La columna queda fuera de alcance. La barra señala que se han escrito las tres casillas de la fila 1.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "4"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|"
+              },
+              {
+                "fragment": "sig_fila",
+                "explanation": "Terminada la fila 1, el contador exterior pasa a 2.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|"
+              },
+              {
+                "fragment": "fila",
+                "explanation": "La fila 2 pertenece al tablero de dos filas. Comienza su recorrido interior.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|",
+                "condition": {
+                  "expression": "2 <= 2",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "col_ini",
+                "explanation": "Al entrar en el recorrido interior de la fila 2, se crea un contador de columna con valor uno.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "after": "1"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|"
+              },
+              {
+                "fragment": "col",
+                "explanation": "La comparación 1 <= 3 da true. El cuerpo del bucle interior escribirá la posición de la fila 2 y la columna 1.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|",
+                "condition": {
+                  "expression": "1 <= 3",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "casilla",
+                "explanation": "Se escribe la posición de la fila 2, columna 1, seguida de punto y coma.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;"
+              },
+              {
+                "fragment": "sig_col",
+                "explanation": "La fila sigue en 2. La columna aumenta de 1 a 2.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;"
+              },
+              {
+                "fragment": "col",
+                "explanation": "La comparación 2 <= 3 da true. El cuerpo del bucle interior escribirá la posición de la fila 2 y la columna 2.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;",
+                "condition": {
+                  "expression": "2 <= 3",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "casilla",
+                "explanation": "Se escribe la posición de la fila 2, columna 2, seguida de punto y coma.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;"
+              },
+              {
+                "fragment": "sig_col",
+                "explanation": "La fila sigue en 2. La columna aumenta de 2 a 3.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "2",
+                    "after": "3"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;"
+              },
+              {
+                "fragment": "col",
+                "explanation": "La comparación 3 <= 3 da true. El cuerpo del bucle interior escribirá la posición de la fila 2 y la columna 3.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;",
+                "condition": {
+                  "expression": "3 <= 3",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "casilla",
+                "explanation": "Se escribe la posición de la fila 2, columna 3, seguida de punto y coma.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;2,3;"
+              },
+              {
+                "fragment": "sig_col",
+                "explanation": "La fila sigue en 2. La columna aumenta de 3 a 4.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "3",
+                    "after": "4"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;2,3;"
+              },
+              {
+                "fragment": "col",
+                "explanation": "Cuatro supera el límite de tres columnas. Termina el recorrido interior de la fila 2.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;2,3;",
+                "condition": {
+                  "expression": "4 <= 3",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "barra",
+                "explanation": "La columna queda fuera de alcance. La barra señala que se han escrito las tres casillas de la fila 2.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "columna",
+                    "before": "4"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;2,3;|"
+              },
+              {
+                "fragment": "sig_fila",
+                "explanation": "Terminada la fila 2, el contador exterior pasa a 3.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "2",
+                    "after": "3"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;2,3;|"
+              },
+              {
+                "fragment": "fila",
+                "explanation": "Tres supera las dos filas del tablero. El programa sale del recorrido exterior.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;2,3;|",
+                "condition": {
+                  "expression": "3 <= 2",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "fin",
+                "explanation": "El contador de fila queda fuera de alcance y Fin cierra el renglón completo.",
+                "variables": [
+                  {
+                    "name": "fila",
+                    "before": "3"
+                  }
+                ],
+                "output": "1,1;1,2;1,3;|2,1;2,2;2,3;|Fin"
+              }
+            ]
+          }
+        },
+        {
           "type": "heading",
           "text": "Predecir la visita cuando cambian las posiciones iniciales"
         },
@@ -5848,6 +6457,702 @@
             "reading": "natural"
           }
         ]
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "8fe62b556f7e6bf8597925540966e7c56c02e0ae4d68a508438fabbdd08a81ce"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "d74abd93d57a87d126032829f13ac224247574dbfe8b23f9503c99edc03031f0"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/0/explanation",
+        "spans": [],
+        "sourceSha256": "c6245ff35c292cd80b17b5b2221966cba9eb6f8f4198edb8b8f763be623f6a30"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/1/explanation",
+        "spans": [
+          {
+            "start": 8,
+            "end": 9,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "52f7ae37f9bcf85132ac9ecf3cc62001cf810f42ac2878387f4f1b360cf1fe18"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/2/explanation",
+        "spans": [
+          {
+            "start": 46,
+            "end": 47,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "08db6f4c48834d73cee0c4319750183846966e6f87a7810bb555e7ec04262879"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/3/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 21,
+            "text": "1 <= 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 93,
+            "end": 94,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 108,
+            "end": 109,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "86a8d6fbf2aced1e3216a461268a3dd6f6c0a6382df6fb2b88d12c5765631fba"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/4/explanation",
+        "spans": [
+          {
+            "start": 34,
+            "end": 35,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d7383b4fc6e5b0ce2d001d4d9b036463659486801ddc4017211d375ab3f6dec2"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/5/explanation",
+        "spans": [
+          {
+            "start": 17,
+            "end": 18,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "1c092640abcba8d6fb48819b1863880d697aca9a5428278f1657b83fcadfff1e"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/6/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 21,
+            "text": "2 <= 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 93,
+            "end": 94,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 108,
+            "end": 109,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ce5d6d88d8048abb7223eb9e1c5da0740f1850888d102a00f226320fdaf676a9"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/7/explanation",
+        "spans": [
+          {
+            "start": 34,
+            "end": 35,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "b62a6d117e610c102dd4b919dc59a3de7fb91aadf86e094f97348610c30fd33f"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/8/explanation",
+        "spans": [
+          {
+            "start": 17,
+            "end": 18,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c7bb69b92f87dca60a7e5631050c52cd8cf8eb29828c87848bdcbb0fbb1da0fe"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/9/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 21,
+            "text": "3 <= 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 93,
+            "end": 94,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 108,
+            "end": 109,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "1e628badc89547d535db0c192a25004051d55c90f76d65bea662edd514f6b8c9"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/10/explanation",
+        "spans": [
+          {
+            "start": 34,
+            "end": 35,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "93441721c258d00ace84ae0ad8c44bfdc16d06fe6555dfe10f9ad1217c1cae5a"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/11/explanation",
+        "spans": [
+          {
+            "start": 17,
+            "end": 18,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "e31c6416a3c8326ee6d32bf03d182f29f3b1927bda080f3da6cca6946a22d0e8"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/12/explanation",
+        "spans": [
+          {
+            "start": 83,
+            "end": 84,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "1ca487f29e313c3ea7dce291df2a07159cb0bf5b9436768d68ef94af0c6f1391"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/13/explanation",
+        "spans": [
+          {
+            "start": 99,
+            "end": 100,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "31fbdc411e2b265e91463677acf6277113baa6a318b8af9432d5d46986fb8dc5"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/14/explanation",
+        "spans": [
+          {
+            "start": 18,
+            "end": 19,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 49,
+            "end": 50,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "0337ec1ea850f51a5a7a990c8bfe480e4a9c1875d7aa4d67af7d8d71b6738e30"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/15/explanation",
+        "spans": [
+          {
+            "start": 8,
+            "end": 9,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ea85bddec17c64512ae8f87ddce4fb09aa2eb8f6e997228b4a56c7c0b336700c"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/16/explanation",
+        "spans": [
+          {
+            "start": 46,
+            "end": 47,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "1655192d91e1847d54f6c798e4cc8d4d7d1c343f690f3e708564934982a557e6"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/17/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 21,
+            "text": "1 <= 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 93,
+            "end": 94,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 108,
+            "end": 109,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "86c1cb0f1123247cbaca257f5cec72dafa2d9ded84c18ce692cdd39fb2691621"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/18/explanation",
+        "spans": [
+          {
+            "start": 34,
+            "end": 35,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "decea543d159be5a873947d1fefc9013882eb7ba07ce2661289088818496329d"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/19/explanation",
+        "spans": [
+          {
+            "start": 17,
+            "end": 18,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "63bc7b08ffe6bf7e7785aa468f45aa54975d2f15d7962751fbac78f8849c6d0b"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/20/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 21,
+            "text": "2 <= 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 93,
+            "end": 94,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 108,
+            "end": 109,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "64fc9579cbd854fb99d4f827b80bd136c960e0a4e2b2b9ac651362d5e718bfeb"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/21/explanation",
+        "spans": [
+          {
+            "start": 34,
+            "end": 35,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ce529529b6039356dc2591c5a5dfbe18b4e5fda21108fbb5aee0fed7aa2f85cb"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/22/explanation",
+        "spans": [
+          {
+            "start": 17,
+            "end": 18,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "741f57b634facc4eb39e50e64d17a7a9c2408cce05848d2ca144b916466a98b7"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/23/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 21,
+            "text": "3 <= 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 25,
+            "end": 29,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 93,
+            "end": 94,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 108,
+            "end": 109,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "01e7c7e38802e8adef1b300f257b8f97d16f0e02454cec475fcdec10d323eca4"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/24/explanation",
+        "spans": [
+          {
+            "start": 34,
+            "end": 35,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 45,
+            "end": 46,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ceae33dd56746616f15926247566d536bbb251779983d7d92b462c2c113a9c41"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/25/explanation",
+        "spans": [
+          {
+            "start": 17,
+            "end": 18,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 43,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ce4c05b9679f211587f8bbb3721222bfd73b0fd4c1635858bfecf220c362237a"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/26/explanation",
+        "spans": [
+          {
+            "start": 83,
+            "end": 84,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "69a042144dfea704cfc9f12c7d501d31eb51bfdb2eca08f9878f4940c25271fb"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/27/explanation",
+        "spans": [
+          {
+            "start": 99,
+            "end": 100,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "4d8ff74725955172b3f8c48160a9215962abf360ad0301c861e2b15c04c7172c"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/28/explanation",
+        "spans": [
+          {
+            "start": 18,
+            "end": 19,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 49,
+            "end": 50,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "bbaa4957d5168141594e034df18e2687afe2f39179b5059a9b2bc261bb3a9bc2"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/29/explanation",
+        "spans": [],
+        "sourceSha256": "06fb4c8b30746452f72cf6caa7fe0fd8f611596f95e912657a2e73656ebde73c"
+      },
+      {
+        "block": "coordenadas_de_dos_filas",
+        "path": "/simulation/steps/30/explanation",
+        "spans": [
+          {
+            "start": 45,
+            "end": 48,
+            "text": "Fin",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d91c39b677f438aaff5ff5fbf02f47746e0159bb2c698670d42b29110617f300"
       }
     ],
     "rootFields": [
@@ -6706,6 +8011,7 @@
           "block_0000_0002",
           "block_0000_0003",
           "block_0000_0004",
+          "coordenadas_de_dos_filas",
           "block_0000_0005",
           "block_0000_0006"
         ]
@@ -7596,7 +8902,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "coordenadas_de_dos_filas",
+        "sha256": "c945c743429279a9f7caf1ad8439439e91a18f375d710caf6652b64e4acffc3d",
+        "storage": {
+          "page": 12,
+          "block": 0
+        },
+        "progressPage": "page_0000"
+      }
+    ],
     "editorial": []
   }
 }

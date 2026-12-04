@@ -69,6 +69,116 @@
           "text": "En la primera vuelta, 1 <= 6 da true y el programa entra en el cuerpo del for. Como 1 == 4 da false, el programa deja sin ejecutar el break; que está dentro del if. El cout que sigue al if escribe 1:. Al terminar el cuerpo, se ejecuta ++puesto y el número pasa de uno a dos.\n\nEn los puestos dos y tres también se cumple el límite del for. Ni dos ni tres son iguales a cuatro, así que el programa escribe 2: y después 3: en el mismo renglón. Al terminar la vuelta del puesto tres, ++puesto cambia el valor a cuatro.\n\nEn el puesto cuatro, 4 <= 6 todavía da true. El programa entra en el cuerpo y comprueba 4 == 4. El resultado es true y se ejecuta break;. El programa sale del for en ese momento. Quedan sin ejecutar tanto cout << puesto << \":\"; para el puesto cuatro como el incremento de esa vuelta. Los puestos cinco y seis quedan sin visitar.\n\nFuera del bucle, cout << \"Fin\"; añade la palabra final al mismo renglón. La consola muestra 1:2:3:Fin."
         },
         {
+          "type": "concept_diagram",
+          "schemaVersion": 3,
+          "id": "destino_del_break_del_puesto",
+          "title": "El camino desde el puesto cuatro hasta el mensaje final",
+          "nodes": [
+            {
+              "id": "ini",
+              "kind": "initialization",
+              "label": "Empezar en el primer puesto",
+              "row": 0,
+              "column": 0,
+              "value": "int puesto{1}"
+            },
+            {
+              "id": "cond",
+              "kind": "condition",
+              "label": "¿Está el puesto dentro del recorrido?",
+              "row": 1,
+              "column": 0,
+              "value": "puesto <= 6",
+              "caption": "El recorrido llega al puesto cuatro y sale por el corte antes de agotar los seis puestos."
+            },
+            {
+              "id": "corte",
+              "kind": "condition",
+              "label": "¿Se ha llegado al puesto de corte?",
+              "row": 2,
+              "column": 0,
+              "value": "puesto == 4"
+            },
+            {
+              "id": "escribe",
+              "kind": "body",
+              "label": "Escribir el puesto",
+              "row": 3,
+              "column": 0,
+              "value": "cout << puesto << \":\";",
+              "caption": "Se escribe una vez para cada uno de los puestos uno, dos y tres."
+            },
+            {
+              "id": "inc",
+              "kind": "increment",
+              "label": "Pasar al puesto siguiente",
+              "row": 4,
+              "column": 0,
+              "value": "++puesto"
+            },
+            {
+              "id": "salto",
+              "kind": "exit",
+              "label": "Salir del bucle desde el puesto cuatro",
+              "row": 3,
+              "column": 1,
+              "value": "break;",
+              "caption": "La vuelta del puesto cuatro termina antes de la escritura y del incremento."
+            },
+            {
+              "id": "fin",
+              "kind": "end",
+              "label": "Completar el renglón fuera del bucle",
+              "row": 4,
+              "column": 1,
+              "value": "cout << \"Fin\";",
+              "caption": "El renglón completo es 1:2:3:Fin."
+            }
+          ],
+          "links": [
+            {
+              "from": "ini",
+              "to": "cond"
+            },
+            {
+              "from": "cond",
+              "to": "corte",
+              "label": "Sí. Comprobar el puesto de corte.",
+              "when": true
+            },
+            {
+              "from": "cond",
+              "to": "fin",
+              "label": "No. Pasar al mensaje final.",
+              "when": false
+            },
+            {
+              "from": "corte",
+              "to": "salto",
+              "label": "Sí. Ejecutar la salida anticipada.",
+              "when": true
+            },
+            {
+              "from": "corte",
+              "to": "escribe",
+              "label": "No. Escribir el puesto.",
+              "when": false
+            },
+            {
+              "from": "escribe",
+              "to": "inc"
+            },
+            {
+              "from": "inc",
+              "to": "cond"
+            },
+            {
+              "from": "salto",
+              "to": "fin"
+            }
+          ]
+        },
+        {
           "type": "heading",
           "text": "Predecir qué puestos aparecerán en la consola"
         },
@@ -214,6 +324,334 @@
               "text": "Salida"
             }
           ]
+        },
+        {
+          "type": "simulation",
+          "id": "vueltas_que_omiten_el_cinco",
+          "title": "El puesto cinco también llega al incremento",
+          "description": "Compara lo que se escribe en las vueltas de los puestos cuatro, cinco y seis. El incremento prepara el seis incluso cuando el puesto cinco se omite.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "iterationTable",
+            "code": "for (int puesto{3}; puesto <= 6; ++puesto) {\n    if (puesto == 5) {\n        continue;\n    }\n\n    cout << puesto << \":\";\n}\n\ncout << \"Fin\";",
+            "fragments": [
+              {
+                "id": "ini",
+                "text": "int puesto{3}",
+                "line": 1,
+                "role": "init",
+                "label": "Primer puesto"
+              },
+              {
+                "id": "cond",
+                "text": "puesto <= 6",
+                "line": 1,
+                "role": "condition",
+                "label": "Comprobar el límite de puestos"
+              },
+              {
+                "id": "inc",
+                "text": "++puesto",
+                "line": 1,
+                "role": "update",
+                "label": "Avanzar al siguiente puesto"
+              },
+              {
+                "id": "cerrado",
+                "text": "puesto == 5",
+                "line": 2,
+                "role": "body",
+                "label": "Comprobar si el puesto está cerrado"
+              },
+              {
+                "id": "salto",
+                "text": "continue;",
+                "line": 3,
+                "role": "body",
+                "label": "Omitir la escritura de este puesto"
+              },
+              {
+                "id": "sal",
+                "text": "cout << puesto << \":\";",
+                "line": 6,
+                "role": "body",
+                "label": "Escribir un puesto abierto"
+              },
+              {
+                "id": "fin",
+                "text": "cout << \"Fin\";",
+                "line": 9,
+                "role": "exit",
+                "label": "Añadir el cierre del informe"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "ini",
+                "explanation": "Se empieza en el puesto tres.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El puesto 3 está dentro del límite de seis.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "3 <= 6",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "cerrado",
+                "explanation": "El puesto 3 está abierto. Se llegará a la escritura.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "3 == 5",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "sal",
+                "explanation": "Se escribe el puesto 3 seguido de dos puntos.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "3:"
+              },
+              {
+                "fragment": "inc",
+                "explanation": "El puesto pasa de 3 a 4.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "3",
+                    "after": "4"
+                  }
+                ],
+                "output": "3:"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El puesto 4 está dentro del límite de seis.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "3:",
+                "condition": {
+                  "expression": "4 <= 6",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "cerrado",
+                "explanation": "El puesto 4 está abierto. Se llegará a la escritura.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "3:",
+                "condition": {
+                  "expression": "4 == 5",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "sal",
+                "explanation": "Se escribe el puesto 4 seguido de dos puntos.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "3:4:"
+              },
+              {
+                "fragment": "inc",
+                "explanation": "El puesto pasa de 4 a 5.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "4",
+                    "after": "5"
+                  }
+                ],
+                "output": "3:4:"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El puesto 5 está dentro del límite de seis.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "3:4:",
+                "condition": {
+                  "expression": "5 <= 6",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "cerrado",
+                "explanation": "El puesto 5 está cerrado. Se ejecutará continue.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "3:4:",
+                "condition": {
+                  "expression": "5 == 5",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "salto",
+                "explanation": "El puesto cinco queda fuera del renglón. La ejecución continúa en el incremento del encabezado.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "3:4:"
+              },
+              {
+                "fragment": "inc",
+                "explanation": "El puesto pasa de 5 a 6.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "5",
+                    "after": "6"
+                  }
+                ],
+                "output": "3:4:"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El puesto 6 está dentro del límite de seis.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "6",
+                    "after": "6"
+                  }
+                ],
+                "output": "3:4:",
+                "condition": {
+                  "expression": "6 <= 6",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "cerrado",
+                "explanation": "El puesto 6 está abierto. Se llegará a la escritura.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "6",
+                    "after": "6"
+                  }
+                ],
+                "output": "3:4:",
+                "condition": {
+                  "expression": "6 == 5",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "sal",
+                "explanation": "Se escribe el puesto 6 seguido de dos puntos.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "6",
+                    "after": "6"
+                  }
+                ],
+                "output": "3:4:6:"
+              },
+              {
+                "fragment": "inc",
+                "explanation": "El puesto pasa de 6 a 7.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "6",
+                    "after": "7"
+                  }
+                ],
+                "output": "3:4:6:"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "Siete supera el último puesto, el seis. Termina el bucle.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "7",
+                    "after": "7"
+                  }
+                ],
+                "output": "3:4:6:",
+                "condition": {
+                  "expression": "7 <= 6",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "fin",
+                "explanation": "Al salir del bucle termina el alcance de puesto y se añade Fin al renglón.",
+                "variables": [
+                  {
+                    "name": "puesto",
+                    "before": "7"
+                  }
+                ],
+                "output": "3:4:6:Fin"
+              }
+            ],
+            "counter": "puesto"
+          }
         },
         {
           "type": "heading",
@@ -1032,6 +1470,7 @@
           "block_0000_0002",
           "u4l5_alcance_del_corte",
           "block_0000_0003",
+          "destino_del_break_del_puesto",
           "u4l5_titulo_salida_puestos",
           "block_0000_0004",
           "u4l5_titulo_fin_estantes",
@@ -1062,6 +1501,7 @@
           "block_0002_0001",
           "block_0002_0002",
           "block_0002_0003",
+          "vueltas_que_omiten_el_cinco",
           "u4l5_exclusion_puesto_tres",
           "block_0002_0004",
           "u4l5_antes_y_despues_continue",
@@ -1687,6 +2127,24 @@
           "block": 0
         },
         "progressPage": "page_0004"
+      },
+      {
+        "id": "destino_del_break_del_puesto",
+        "sha256": "6e09f34a7372c8f3c589adcfd1bb1a2929e0341aa2b336f78093ed1f2ff97dcb",
+        "storage": {
+          "page": 12,
+          "block": 0
+        },
+        "progressPage": "page_0000"
+      },
+      {
+        "id": "vueltas_que_omiten_el_cinco",
+        "sha256": "527c4d364d286aafc49958778a3a92ba5d8d20fa88038653b406f17f9b907098",
+        "storage": {
+          "page": 12,
+          "block": 1
+        },
+        "progressPage": "page_0002"
       }
     ],
     "editorial": [
@@ -6110,6 +6568,220 @@
             "reading": "technical"
           }
         ]
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "8f2a730385b7a66aa70a7d0cd9a795f40a81f2d3ed92d534ba9cf9cb61d0d7a0"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/0/label",
+        "spans": [],
+        "sourceSha256": "018d94de6c6ea3b62fbb910448981706432515a14b2dcde57a44af19504eaf0c"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/0/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 13,
+            "text": "int puesto{1}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "a741770661f7f41a2c918bcf4534a5eec1ee42b00d631ab16eaff74c0ddf2bad"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/1/label",
+        "spans": [],
+        "sourceSha256": "c9800d964e47c3e6dc506f387e4e0da8761bb4818bcf85ea9485a0ee08774b78"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/1/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 11,
+            "text": "puesto <= 6",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "588a607dc56841fc3b5545fb0cf1241a6491aad1b05e240bbb4cf76820535917"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/1/caption",
+        "spans": [],
+        "sourceSha256": "099a252252b39e2b28349fdbcad4a544755a352486354aaf9b8755bdf5a7c385"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/2/label",
+        "spans": [],
+        "sourceSha256": "a1585c4b7500db08825ca084e832572753a647f56a22fec6c3467b7bbfccd744"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/2/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 11,
+            "text": "puesto == 4",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "6ae4f430b586a97b59d48d556ed370b8d200d806909475ee14fa8ce391d361d8"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/3/label",
+        "spans": [],
+        "sourceSha256": "28ee6775928fb157191db695ab38d5ca026e26892bd561837364dfadc67cc031"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/3/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 22,
+            "text": "cout << puesto << \":\";",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "909e4d77b16944a8e26421c909c5264231bf0c5ba4ca86ec7f375976f65f9b97"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/3/caption",
+        "spans": [],
+        "sourceSha256": "074d97d38cc762e54e6d9d203500aef80ea6174bda88b8b36e3eba7098cc5303"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/4/label",
+        "spans": [],
+        "sourceSha256": "a274d817619ac8b63098d19c59342301a2de55feb56dc71de1342178c4ebaa8d"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/4/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "++puesto",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "274f4e86c7c07ed1f4b8e2c1d21c2976fe70627fd41ea1e84c19d1b5d5146ec1"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/5/label",
+        "spans": [],
+        "sourceSha256": "1fefe2ae215239d59e46f64fb3e7be3337e8ec8fbd62303b029c16a3ace52c63"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/5/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 6,
+            "text": "break;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "42af036c740443455b79633c4ad8b5b729798d3a7a26ae1ca2f96dda0e1d266f"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/5/caption",
+        "spans": [],
+        "sourceSha256": "598780997eff04784332a09b2714a6b65eb6ea1cbf19103ea1afaefc87d08323"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/6/label",
+        "spans": [],
+        "sourceSha256": "c96dab85c05355b058ba2f223c623da17ec9615717d3b50ae866a525d514dd87"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/6/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 14,
+            "text": "cout << \"Fin\";",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b93fe27cdaa290470a98d6f9df7d3445e04788bffbd2062736290cd68b77c09b"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/nodes/6/caption",
+        "spans": [
+          {
+            "start": 23,
+            "end": 32,
+            "text": "1:2:3:Fin",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "98edeae04d7d588952284c9829b73bb8c33b38aeb777aa1ce005876ae3d49f33"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/links/1/label",
+        "spans": [],
+        "sourceSha256": "aa23dbf14d17580c57926f84325eacec3d1a3a6af623bf928412f78b3bc9b2ca"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/links/2/label",
+        "spans": [],
+        "sourceSha256": "20966015b0eefbdb9247bb395f4ee89e4691846095f4204dd30cc18ace29b0f6"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/links/3/label",
+        "spans": [],
+        "sourceSha256": "5b98dbd811bfc1b8d1b775a71f23a49be449553e1afdc7feee912bcdc6b7e61f"
+      },
+      {
+        "block": "destino_del_break_del_puesto",
+        "path": "/links/4/label",
+        "spans": [],
+        "sourceSha256": "3da95f38d745727542879a2fc49f00a1bb9a20916cc5862e75cf4966b9184616"
+      },
+      {
+        "block": "vueltas_que_omiten_el_cinco",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "fcac9d20c6e2bff145c8d8f96a8245a634dc325db6616a52b2699d82b616cf61"
+      },
+      {
+        "block": "vueltas_que_omiten_el_cinco",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "0d80618c5494e1b018c548fbe6fb54f1d0ddc41739f7cb3fa348ed93e95999b6"
       }
     ]
   },

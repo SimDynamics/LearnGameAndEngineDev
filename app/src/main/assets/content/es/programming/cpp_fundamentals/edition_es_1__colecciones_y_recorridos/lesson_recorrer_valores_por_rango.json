@@ -301,6 +301,319 @@
           "text": "El segundo recorrido lee los dos enteros que hay en reservasPorSala. La suma del primer recorrido se hizo sobre la copia de cada vuelta. Por eso la primera sala sigue con tres reservas registradas y la segunda con una. Los cuatro renglones aparecen en este orden.\n\nReservas previstas: 5\nReservas previstas: 3\nReservas registradas: 3\nReservas registradas: 1"
         },
         {
+          "type": "simulation",
+          "title": "Las reservas previstas y las que conserva el vector",
+          "description": "Sigue las dos copias que se usan para calcular previsiones. Observa después los valores que vuelve a leer el segundo recorrido.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> reservasPorSala{3, 1};\n\n    for (int reservas : reservasPorSala) {\n        reservas += 2;\n        cout << \"Reservas previstas: \" << reservas << '\\n';\n    }\n\n    for (int registradas : reservasPorSala) {\n        cout << \"Reservas registradas: \" << registradas << '\\n';\n    }\n}\n",
+            "fragments": [
+              {
+                "id": "salas",
+                "line": 7,
+                "text": "const vector<int> reservasPorSala{3, 1};",
+                "label": "Registrar las dos salas",
+                "role": "init"
+              },
+              {
+                "id": "copiar",
+                "line": 9,
+                "text": "int reservas : reservasPorSala",
+                "label": "Copiar el número de reservas de una sala",
+                "role": "init"
+              },
+              {
+                "id": "sumar",
+                "line": 10,
+                "text": "reservas += 2;",
+                "label": "Calcular la previsión en la copia",
+                "role": "update"
+              },
+              {
+                "id": "prever",
+                "line": 11,
+                "text": "cout << \"Reservas previstas: \" << reservas << '\\n';",
+                "label": "Imprimir la previsión",
+                "role": "body"
+              },
+              {
+                "id": "fin_copia",
+                "line": 12,
+                "text": "}",
+                "label": "Terminar la vuelta de la previsión",
+                "role": "exit"
+              },
+              {
+                "id": "releer",
+                "line": 14,
+                "text": "int registradas : reservasPorSala",
+                "label": "Leer de nuevo el vector",
+                "role": "init"
+              },
+              {
+                "id": "mostrar",
+                "line": 15,
+                "text": "cout << \"Reservas registradas: \" << registradas << '\\n';",
+                "label": "Imprimir la cantidad registrada",
+                "role": "body"
+              },
+              {
+                "id": "fin_lectura",
+                "line": 16,
+                "text": "}",
+                "label": "Terminar la vuelta de la lectura",
+                "role": "exit"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "salas",
+                "explanation": "El vector se crea con tres reservas para la primera sala y una para la segunda.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "after": "{3, 1}"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "copiar",
+                "explanation": "La variable de esta vuelta recibe una copia del número de reservas de la primera sala.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "reservas",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "sumar",
+                "explanation": "La previsión para la primera sala pasa de 3 a 5 al sumar dos. El registro de la sala conserva 3.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "reservas",
+                    "before": "3",
+                    "after": "5"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "prever",
+                "explanation": "Se escribe la previsión de la primera sala y se empieza un nuevo renglón.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "reservas",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Reservas previstas: 5\n"
+              },
+              {
+                "fragment": "fin_copia",
+                "explanation": "Termina la vuelta de la primera sala. La copia que se usó para la previsión deja de existir.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "reservas",
+                    "before": "5"
+                  }
+                ],
+                "output": "Reservas previstas: 5\n"
+              },
+              {
+                "fragment": "copiar",
+                "explanation": "La variable de esta vuelta recibe una copia del número de reservas de la segunda sala.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "reservas",
+                    "after": "1"
+                  }
+                ],
+                "output": "Reservas previstas: 5\n"
+              },
+              {
+                "fragment": "sumar",
+                "explanation": "La previsión para la segunda sala pasa de 1 a 3 al sumar dos. El registro de la sala conserva 1.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "reservas",
+                    "before": "1",
+                    "after": "3"
+                  }
+                ],
+                "output": "Reservas previstas: 5\n"
+              },
+              {
+                "fragment": "prever",
+                "explanation": "Se escribe la previsión de la segunda sala y se empieza un nuevo renglón.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "reservas",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Reservas previstas: 5\nReservas previstas: 3\n"
+              },
+              {
+                "fragment": "fin_copia",
+                "explanation": "Termina la vuelta de la segunda sala. La copia que se usó para la previsión deja de existir.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "reservas",
+                    "before": "3"
+                  }
+                ],
+                "output": "Reservas previstas: 5\nReservas previstas: 3\n"
+              },
+              {
+                "fragment": "releer",
+                "explanation": "El segundo recorrido lee el valor guardado para la primera sala. Crea una copia para mostrar el registro.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "registradas",
+                    "after": "3"
+                  }
+                ],
+                "output": "Reservas previstas: 5\nReservas previstas: 3\n"
+              },
+              {
+                "fragment": "mostrar",
+                "explanation": "Se escribe el recuento registrado de la primera sala y un salto de línea.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "registradas",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Reservas previstas: 5\nReservas previstas: 3\nReservas registradas: 3\n"
+              },
+              {
+                "fragment": "fin_lectura",
+                "explanation": "Termina la vuelta de la primera sala. La siguiente vuelta leerá el registro de la segunda.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "registradas",
+                    "before": "3"
+                  }
+                ],
+                "output": "Reservas previstas: 5\nReservas previstas: 3\nReservas registradas: 3\n"
+              },
+              {
+                "fragment": "releer",
+                "explanation": "El segundo recorrido lee el valor guardado para la segunda sala. Crea una copia para mostrar el registro.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "registradas",
+                    "after": "1"
+                  }
+                ],
+                "output": "Reservas previstas: 5\nReservas previstas: 3\nReservas registradas: 3\n"
+              },
+              {
+                "fragment": "mostrar",
+                "explanation": "Se escribe el recuento registrado de la segunda sala y un salto de línea.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "registradas",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Reservas previstas: 5\nReservas previstas: 3\nReservas registradas: 3\nReservas registradas: 1\n"
+              },
+              {
+                "fragment": "fin_lectura",
+                "explanation": "Termina la vuelta de la segunda sala. Ya se han mostrado los dos recuentos guardados.",
+                "variables": [
+                  {
+                    "name": "reservasPorSala",
+                    "before": "{3, 1}",
+                    "after": "{3, 1}"
+                  },
+                  {
+                    "name": "registradas",
+                    "before": "1"
+                  }
+                ],
+                "output": "Reservas previstas: 5\nReservas previstas: 3\nReservas registradas: 3\nReservas registradas: 1\n"
+              }
+            ]
+          },
+          "id": "u5l3_prevision_y_registro"
+        },
+        {
           "type": "heading",
           "text": "Seguir una previsión para tres estaciones de bicicletas"
         },
@@ -3730,6 +4043,152 @@
           }
         ],
         "sourceSha256": "b0e87b6562eac5aaff4c1d7313c60bdc0f599dc51056f04aeac222fc04031957"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "d7e0c0bca3cc9e8a5481e529195e0861f94508a5515c68ea7567841b399c7c63"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "091ac70db23d1815a30c97aead583ad4a533dc4186df396bfd7931ae811753d8"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/0/explanation",
+        "spans": [],
+        "sourceSha256": "0936a767f1f941dddc5a51a2106f26352fbecc3c2aac45b91f7fecf808da0b52"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/1/explanation",
+        "spans": [],
+        "sourceSha256": "16dc21f54f79595f9106397ab62caf319a4e85ee02b858c428623f0acc286a6e"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/2/explanation",
+        "spans": [
+          {
+            "start": 42,
+            "end": 43,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 94,
+            "end": 95,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "2b229a9508629a302ec2b20f26f3565e99994e99ead4df1fab2b6f3a9c727ac5"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/3/explanation",
+        "spans": [],
+        "sourceSha256": "be402bdf2f1ae32dd65c3c60efbe9d7af97dd581f7604c5a779495fb3b107e9b"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/4/explanation",
+        "spans": [],
+        "sourceSha256": "e5225f459005c947dde81614207bf7332403fd946db61387b69f7687ec288965"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/5/explanation",
+        "spans": [],
+        "sourceSha256": "9105dba642f0fea6422a6f9138466eb6bb0cebf7f7478684db48ba9538ae8648"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/6/explanation",
+        "spans": [
+          {
+            "start": 42,
+            "end": 43,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 94,
+            "end": 95,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "3d7bb3af6855ea077ef5740cf7a23f8b8f2f0b5db007070a528373ec8a986f08"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/7/explanation",
+        "spans": [],
+        "sourceSha256": "4b7006f02663a0a8310d0869517faf3af193d71cd31ae501a86d6e400f33ced4"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/8/explanation",
+        "spans": [],
+        "sourceSha256": "2a2c35f5edbe01c52658b75ea093d62d29a1a76248d44e2f0e1fa1944c086952"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/9/explanation",
+        "spans": [],
+        "sourceSha256": "af38a455ccf3afcc08f33793def75b2a13c2a92c910bcc64cd597334deab3673"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/10/explanation",
+        "spans": [],
+        "sourceSha256": "62b8161544097434729a0895f33f4a01923a5903419796b0d7e7f8f347927e9c"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/11/explanation",
+        "spans": [],
+        "sourceSha256": "16232169aa3074d94011398f25da3bc9aebcec765844588fa41f6a84e0fca6b4"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/12/explanation",
+        "spans": [],
+        "sourceSha256": "44f301dc913dbaa5ba5ce3558eea7800a45f436e4307605d8471c668f33ec63a"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/13/explanation",
+        "spans": [],
+        "sourceSha256": "5a9673fff40e1cfac4eeb3aefead8edb76a0c1d9adfbf203df1a0c70166f5a01"
+      },
+      {
+        "block": "u5l3_prevision_y_registro",
+        "path": "/simulation/steps/14/explanation",
+        "spans": [],
+        "sourceSha256": "ecc456c15258d3e24c683096e0dbdc54e09beaa5d0b1af8fda60e74159976c83"
       }
     ],
     "rootFields": [
@@ -4237,6 +4696,7 @@
           "block_0002_0002",
           "block_0002_0003",
           "block_0002_0004",
+          "u5l3_prevision_y_registro",
           "block_0002_0005",
           "block_0002_0006",
           "block_0002_0007",
@@ -4745,7 +5205,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "u5l3_prevision_y_registro",
+        "sha256": "f38dbd98cafc8d4dba6cb00f6034b41f6ce0a40bfa59061cc01afaef84144f81",
+        "storage": {
+          "page": 5,
+          "block": 0
+        },
+        "progressPage": "page_0002"
+      }
+    ],
     "editorial": []
   }
 }

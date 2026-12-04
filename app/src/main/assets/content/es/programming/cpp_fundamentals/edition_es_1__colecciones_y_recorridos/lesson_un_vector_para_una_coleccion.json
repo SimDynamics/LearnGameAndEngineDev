@@ -211,6 +211,135 @@
           "text": "La declaración vector<int> porSesion{8}; guarda la asistencia de la primera sesión. En la llamada porSesion.push_back(asistencia);, asistencia vale tres. El programa conserva el ocho en el primer lugar y guarda una copia del tres en el segundo lugar. La instrucción asistencia = 5; cambia el valor de la variable que sirvió para hacer la copia. El primer registro del vector sigue siendo ocho y el segundo sigue siendo tres. cout << porSesion.size(); escribe 2 porque hay dos registros."
         },
         {
+          "type": "simulation",
+          "title": "La asistencia de la segunda sesión al guardar el registro",
+          "description": "Cada paso muestra el contenido del vector y, desde su declaración, el entero que se usa para registrar la asistencia.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> porSesion{8};\n    int asistencia{3};\n\n    porSesion.push_back(asistencia);\n    asistencia = 5;\n\n    cout << porSesion.size();\n}\n",
+            "fragments": [
+              {
+                "id": "primera",
+                "line": 7,
+                "text": "vector<int> porSesion{8};",
+                "label": "Registrar la primera sesión",
+                "role": "init"
+              },
+              {
+                "id": "dato",
+                "line": 8,
+                "text": "int asistencia{3};",
+                "label": "Preparar la asistencia de la segunda sesión",
+                "role": "init"
+              },
+              {
+                "id": "guardar",
+                "line": 10,
+                "text": "porSesion.push_back(asistencia);",
+                "label": "Añadir una sesión",
+                "role": "body"
+              },
+              {
+                "id": "otro",
+                "line": 11,
+                "text": "asistencia = 5;",
+                "label": "Cambiar el entero que proporcionó el dato",
+                "role": "update"
+              },
+              {
+                "id": "contar",
+                "line": 13,
+                "text": "cout << porSesion.size();",
+                "label": "Mostrar cuántos registros hay",
+                "role": "exit"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "primera",
+                "explanation": "Se crea el vector con un registro. Ocho es el número de asistentes de la primera sesión.",
+                "variables": [
+                  {
+                    "name": "porSesion",
+                    "after": "{8}"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "dato",
+                "explanation": "Se crea una variable con la asistencia de la segunda sesión. El vector todavía contiene únicamente el registro de la primera.",
+                "variables": [
+                  {
+                    "name": "porSesion",
+                    "before": "{8}",
+                    "after": "{8}"
+                  },
+                  {
+                    "name": "asistencia",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "guardar",
+                "explanation": "Se copia el tres al final del vector. El ocho corresponde a la primera sesión y el tres a la segunda.",
+                "variables": [
+                  {
+                    "name": "porSesion",
+                    "before": "{8}",
+                    "after": "{8, 3}"
+                  },
+                  {
+                    "name": "asistencia",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "otro",
+                "explanation": "La asignación guarda cinco en la variable de asistencia. El segundo elemento del vector contiene el tres que se copió antes de la asignación.",
+                "variables": [
+                  {
+                    "name": "porSesion",
+                    "before": "{8, 3}",
+                    "after": "{8, 3}"
+                  },
+                  {
+                    "name": "asistencia",
+                    "before": "3",
+                    "after": "5"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "contar",
+                "explanation": "Hay dos sesiones registradas. La consola muestra ese número, aunque las cantidades de asistentes sean ocho y tres.",
+                "variables": [
+                  {
+                    "name": "porSesion",
+                    "before": "{8, 3}",
+                    "after": "{8, 3}"
+                  },
+                  {
+                    "name": "asistencia",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "2"
+              }
+            ]
+          },
+          "id": "u5l1_asistencia_copiada"
+        },
+        {
           "type": "heading",
           "text": "Seguir los registros de tres turnos"
         },
@@ -3582,6 +3711,48 @@
           }
         ],
         "sourceSha256": "9a2050613fe4eaa20bb1e2c2ce312c44068fb738773f3834a67a7cd73f316041"
+      },
+      {
+        "block": "u5l1_asistencia_copiada",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "85576e83cfa74a00b955e567426a9453e7349d4058f9238477274fe757693afb"
+      },
+      {
+        "block": "u5l1_asistencia_copiada",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "87f70730e4e649cdbd4978292e4bc285d29587476389bb9b41ea2261483de920"
+      },
+      {
+        "block": "u5l1_asistencia_copiada",
+        "path": "/simulation/steps/0/explanation",
+        "spans": [],
+        "sourceSha256": "41fc6c4330493bfb586e3f27cb58e4193447f5b40b01e117c99a8712928e6b25"
+      },
+      {
+        "block": "u5l1_asistencia_copiada",
+        "path": "/simulation/steps/1/explanation",
+        "spans": [],
+        "sourceSha256": "359efc96fb140baee4d925cdd3e8909996c72429a9fdc252520c3f547720dba1"
+      },
+      {
+        "block": "u5l1_asistencia_copiada",
+        "path": "/simulation/steps/2/explanation",
+        "spans": [],
+        "sourceSha256": "55b933db7ef245908190aa9b0e6fa1e489fb327d1b06900f687e4e4503c79eaf"
+      },
+      {
+        "block": "u5l1_asistencia_copiada",
+        "path": "/simulation/steps/3/explanation",
+        "spans": [],
+        "sourceSha256": "7e7f6adb0550bcf4bb41e495f53d2d3db2ac2eacae308de08e9e73109e86642d"
+      },
+      {
+        "block": "u5l1_asistencia_copiada",
+        "path": "/simulation/steps/4/explanation",
+        "spans": [],
+        "sourceSha256": "81cb4e9f1c13bf82d62fd9e5c3c3af5c1c068394378e21b3106db44884d9b2c2"
       }
     ],
     "rootFields": [
@@ -4060,6 +4231,7 @@
           "block_0002_0001",
           "block_0002_0002",
           "block_0002_0003",
+          "u5l1_asistencia_copiada",
           "block_0002_0004",
           "block_0002_0005",
           "block_0002_0006",
@@ -4552,7 +4724,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "u5l1_asistencia_copiada",
+        "sha256": "44224894179ea176dc09827b12715d9e148dfc0b51aa3cf7191cdc68d3898472",
+        "storage": {
+          "page": 5,
+          "block": 0
+        },
+        "progressPage": "page_0002"
+      }
+    ],
     "editorial": []
   }
 }

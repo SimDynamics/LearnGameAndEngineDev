@@ -134,6 +134,116 @@
           "text": "Primer lote. Con dos piezas, 2 >= 4 da false. Se omiten las dos instrucciones del if. El recuento sigue en cero lotes y el total sigue en cero piezas.\n\nSegundo lote. Con tres piezas, 3 >= 4 también da false. El taller ya revisó dos lotes y todavía lleva cero lotes aceptados y cero piezas aceptadas.\n\nTercer lote. Con cuatro piezas, 4 >= 4 da true. La instrucción ++lotesAceptados; cuenta un lote y piezasAceptadas += piezas; suma sus cuatro piezas al total inicial de cero.\n\nCuarto lote. Con cinco piezas, 5 >= 4 da true. El contador pasa de un lote aceptado a dos. El acumulador suma cinco a las cuatro piezas del lote anterior y llega a nueve piezas aceptadas.\n\nDespués del cuarto lote, ++piezas cambia el valor de cinco a seis. La condición del bucle, 6 <= 5, da false. Los dos cout que están después del bucle escriben el resumen.\n\nLotes aceptados=2\nPiezas aceptadas=9"
         },
         {
+          "type": "concept_diagram",
+          "schemaVersion": 3,
+          "id": "decision_de_aceptar_lote",
+          "title": "Cuándo se cuenta un lote y se suman sus piezas",
+          "nodes": [
+            {
+              "id": "ini",
+              "kind": "initialization",
+              "label": "Empezar por el lote de dos piezas",
+              "row": 0,
+              "column": 0,
+              "value": "int piezas{2}",
+              "caption": "Al comenzar el recorrido, el número de lotes aceptados y el total de piezas aceptadas valen cero."
+            },
+            {
+              "id": "prueba",
+              "kind": "condition",
+              "label": "¿Queda un lote que revisar?",
+              "row": 1,
+              "column": 0,
+              "value": "piezas <= 5"
+            },
+            {
+              "id": "elige",
+              "kind": "condition",
+              "label": "¿Tiene al menos cuatro piezas?",
+              "row": 2,
+              "column": 0,
+              "value": "piezas >= 4",
+              "caption": "Con dos o tres piezas se pasa directamente al incremento."
+            },
+            {
+              "id": "contar",
+              "kind": "body",
+              "label": "Contar un lote aceptado",
+              "row": 3,
+              "column": 0,
+              "value": "++lotesAceptados;"
+            },
+            {
+              "id": "sumar",
+              "kind": "body",
+              "label": "Añadir las piezas del lote al total aceptado",
+              "row": 4,
+              "column": 0,
+              "value": "piezasAceptadas += piezas;",
+              "caption": "El lote de cuatro aporta cuatro piezas y el de cinco aporta cinco."
+            },
+            {
+              "id": "inc",
+              "kind": "increment",
+              "label": "Avanzar al tamaño del lote siguiente",
+              "row": 5,
+              "column": 0,
+              "value": "++piezas"
+            },
+            {
+              "id": "sal",
+              "kind": "exit",
+              "label": "Informar al terminar",
+              "row": 2,
+              "column": 1,
+              "value": "Lotes aceptados=2\nPiezas aceptadas=9",
+              "caption": "Se imprime un renglón para el número de lotes y otro para el número de piezas."
+            }
+          ],
+          "links": [
+            {
+              "from": "ini",
+              "to": "prueba"
+            },
+            {
+              "from": "prueba",
+              "to": "elige",
+              "label": "Sí. Revisar el lote.",
+              "when": true
+            },
+            {
+              "from": "prueba",
+              "to": "sal",
+              "label": "No. Mostrar los dos totales.",
+              "when": false
+            },
+            {
+              "from": "elige",
+              "to": "contar",
+              "label": "Sí. Contar el lote.",
+              "when": true
+            },
+            {
+              "from": "elige",
+              "to": "inc",
+              "label": "No. Avanzar al siguiente lote.",
+              "when": false
+            },
+            {
+              "from": "contar",
+              "to": "sumar"
+            },
+            {
+              "from": "sumar",
+              "to": "inc"
+            },
+            {
+              "from": "inc",
+              "to": "prueba"
+            }
+          ]
+        },
+        {
           "type": "heading",
           "text": "Contar los valores impares y calcular su suma"
         },
@@ -980,6 +1090,7 @@
           "block_0001_0001",
           "u4l4_seleccionar_lotes_de_cuatro_o_mas",
           "block_0001_0003",
+          "decision_de_aceptar_lote",
           "u4l4_titulo_reunir_impares",
           "block_0001_0004",
           "u4l4_titulo_seleccion_vacia",
@@ -1573,6 +1684,15 @@
         "storage": {
           "page": 9,
           "block": 9
+        },
+        "progressPage": "page_0001"
+      },
+      {
+        "id": "decision_de_aceptar_lote",
+        "sha256": "c01859b3d430a1a43232c6e0238f5a76002dcf66fe70da41807ff1472aaabb5b",
+        "storage": {
+          "page": 10,
+          "block": 0
         },
         "progressPage": "page_0001"
       }
@@ -9361,6 +9481,200 @@
         "path": "/text",
         "sourceSha256": "78e6fa899d0b1c85ede6fee325fabc4c957887aa6fe67847effb36fb6b383182",
         "spans": []
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "e7cfcd40f9214aa020bc584dc3b011eef47d9e999fde15bce3a8652747b0ecce"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/0/label",
+        "spans": [],
+        "sourceSha256": "87b2f46b7f77f7aeb8647ab96c63358064edbfbb534033dc7c1303230ea123f2"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/0/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 13,
+            "text": "int piezas{2}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "49eaf50b9e731e411d774c74ee79728ddaf1352b8a7261bf3b0b949bf402e42c"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/0/caption",
+        "spans": [],
+        "sourceSha256": "aeff725e7ffc4787df6270983161c33cee73677e009c47ffbf71c0a6764d2da0"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/1/label",
+        "spans": [],
+        "sourceSha256": "61f8eb758422c497231e8ec3afd9671c913dbebcd058747d6a1673768b49703f"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/1/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 11,
+            "text": "piezas <= 5",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "ec4bf269be52d94230c0418a04f65ea7ada5a5748692edda1ad75600b1ad77e9"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/2/label",
+        "spans": [],
+        "sourceSha256": "7d9691b1552c293b2bea71435ab8b1cd951cafdf3debb871ae885e07fd831f1e"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/2/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 11,
+            "text": "piezas >= 4",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "1d421ed7fefd5173022b751998f357ef1b8b175e5afaa7d160a507a326f057f4"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/2/caption",
+        "spans": [],
+        "sourceSha256": "22ef97d6ef63c2671257eaa8a69c06fdefc163fa2b9c3c35b74908cc6179b374"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/3/label",
+        "spans": [],
+        "sourceSha256": "d611e2d90adad64c35d34761106ff33f33c9117996f7333127cf9ef5ae84c3cc"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/3/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 17,
+            "text": "++lotesAceptados;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b272328f3d15c5a826d5ff57a98b73feb800b57458e8df7833d0a3f33a26d7dd"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/4/label",
+        "spans": [],
+        "sourceSha256": "409b1cdde161c73f24b0067a2cb24c7c50a57e68574f5096cc5686a9a584beef"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/4/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 26,
+            "text": "piezasAceptadas += piezas;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "9f5ed4a9d1856cb039671cf01fe4c1ea7e3e66d1bb720b1ff9f878f3ccf8fbf2"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/4/caption",
+        "spans": [],
+        "sourceSha256": "726e74da2c095c0e57a24b62adfa4530a9847f82e1a38b4e750737a346280270"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/5/label",
+        "spans": [],
+        "sourceSha256": "29119fcc0cb9218c86dc1199baf66a6c7e951c101cc35f433f932722d624c68d"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/5/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 8,
+            "text": "++piezas",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "239ae3f1c300de52a2044c6a99c0f8e5c93105c9977d1c0052cf76f48fd8c0e8"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/6/label",
+        "spans": [],
+        "sourceSha256": "d1629f8292520d7fcfb43b3da4c37c6ef70cffba7a7b2ed1c061f5a2fc8e67a4"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/6/value",
+        "spans": [
+          {
+            "start": 0,
+            "end": 36,
+            "text": "Lotes aceptados=2\nPiezas aceptadas=9",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "33a7b0e70f8958140c8ba76047a0c8c454c5a65439684baac59de9bbf862cee6"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/nodes/6/caption",
+        "spans": [],
+        "sourceSha256": "8b6ba5a27c1f2dcabb7baadfc4cb68129a7baaa3bcab78100ebc3242ca374be4"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/links/1/label",
+        "spans": [],
+        "sourceSha256": "433ad3f66040ee092ddaa303bb0f2d6f1d54cbf354fb41a48ae3d8feba9759f1"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/links/2/label",
+        "spans": [],
+        "sourceSha256": "85f8fe45d42e6842d91184994838456d09158a1dda2b51caf0069fe8b28e074c"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/links/3/label",
+        "spans": [],
+        "sourceSha256": "222851a0fcd46620fb25a0a46747e7ddeecaecd9d9ef1124411eec8a563e1b0f"
+      },
+      {
+        "block": "decision_de_aceptar_lote",
+        "path": "/links/4/label",
+        "spans": [],
+        "sourceSha256": "0eb7aa1e951a27a9f43561d94cf1cc873b6c28720fee2102e5c70036e1e45a11"
       }
     ]
   },

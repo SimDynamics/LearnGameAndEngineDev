@@ -182,6 +182,1209 @@
           "text": "Después del cuarto pedido, ++pedido deja el número de pedido en cinco. La condición pedido <= ultimo compara cinco con cuatro y da false. Fuera del for, la instrucción que empieza por cout << \"Pedidos=\" escribe Pedidos=4;Cajas=6. La consola distingue así las seis cajas del despacho de la única caja del cuarto pedido."
         },
         {
+          "type": "simulation",
+          "id": "cajas_y_resumen_del_despacho",
+          "title": "Cajas de cada pedido y totales del despacho",
+          "description": "Cada ficha de las cuatro vueltas corresponde a un pedido. La escritura posterior al bucle reúne el número total de pedidos y el total de cajas.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "outputTiles",
+            "code": "const int ultimo{4};\nint pedidos{};\nint cajas{};\n\nfor (int pedido{1}; pedido <= ultimo; ++pedido) {\n    int aporte{1};\n\n    if (pedido % 2 != 0) {\n        aporte = 2;\n    }\n\n    cout << \"Pedido \" << pedido << \": Cajas=\" << aporte << '\\n';\n    ++pedidos;\n    cajas += aporte;\n}\n\ncout << \"Pedidos=\" << pedidos << \";Cajas=\" << cajas;",
+            "fragments": [
+              {
+                "id": "ultimo",
+                "text": "const int ultimo{4}",
+                "line": 1,
+                "role": "init",
+                "label": "Fijar el último pedido"
+              },
+              {
+                "id": "ped",
+                "text": "int pedidos{}",
+                "line": 2,
+                "role": "init",
+                "label": "Empezar el recuento de pedidos"
+              },
+              {
+                "id": "caj",
+                "text": "int cajas{}",
+                "line": 3,
+                "role": "init",
+                "label": "Empezar el total de cajas"
+              },
+              {
+                "id": "ini",
+                "text": "int pedido{1}",
+                "line": 5,
+                "role": "init",
+                "label": "Iniciar el primer pedido"
+              },
+              {
+                "id": "cond",
+                "text": "pedido <= ultimo",
+                "line": 5,
+                "role": "condition",
+                "label": "Comprobar el número de pedido"
+              },
+              {
+                "id": "sig",
+                "text": "++pedido",
+                "line": 5,
+                "role": "update",
+                "label": "Pasar al pedido siguiente"
+              },
+              {
+                "id": "aporte",
+                "text": "int aporte{1}",
+                "line": 6,
+                "role": "body",
+                "label": "Preparar una caja para el pedido actual"
+              },
+              {
+                "id": "impar",
+                "text": "pedido % 2 != 0",
+                "line": 8,
+                "role": "body",
+                "label": "Comprobar si el número de pedido es impar"
+              },
+              {
+                "id": "doble",
+                "text": "aporte = 2;",
+                "line": 9,
+                "role": "body",
+                "label": "Asignar dos cajas al pedido impar"
+              },
+              {
+                "id": "lin",
+                "text": "cout << \"Pedido \" << pedido << \": Cajas=\" << aporte << '\\n';",
+                "line": 12,
+                "role": "body",
+                "label": "Escribir las cajas del pedido actual"
+              },
+              {
+                "id": "cuenta",
+                "text": "++pedidos;",
+                "line": 13,
+                "role": "body",
+                "label": "Contar el pedido atendido"
+              },
+              {
+                "id": "suma",
+                "text": "cajas += aporte;",
+                "line": 14,
+                "role": "body",
+                "label": "Añadir el aporte a las cajas totales"
+              },
+              {
+                "id": "fin",
+                "text": "cout << \"Pedidos=\" << pedidos << \";Cajas=\" << cajas;",
+                "line": 17,
+                "role": "exit",
+                "label": "Escribir los totales del despacho"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "ultimo",
+                "explanation": "El límite del despacho es el pedido cuatro.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "after": "4"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "ped",
+                "explanation": "Aún no se ha atendido ningún pedido.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "after": "0"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "caj",
+                "explanation": "El total inicial es de cero cajas.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "cajas",
+                    "after": "0"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "ini",
+                "explanation": "Se empieza por el pedido uno.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pedido",
+                    "after": "1"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El pedido 1 está dentro del límite de cuatro.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "1 <= 4",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "aporte",
+                "explanation": "Al abrir el pedido 1, su aporte inicial es de una caja.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "after": "1"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "impar",
+                "explanation": "El resto de dividir 1 entre dos es 1. Se prepararán dos cajas.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "1 % 2 != 0",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "doble",
+                "explanation": "El aporte del pedido 1 pasa de una caja a dos.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "lin",
+                "explanation": "Se imprime el aporte de 2 cajas del pedido 1.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\n"
+              },
+              {
+                "fragment": "cuenta",
+                "explanation": "El número de pedidos atendidos pasa de 0 a 1.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "0",
+                    "after": "1"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\n"
+              },
+              {
+                "fragment": "suma",
+                "explanation": "Al total anterior de 0 cajas se añade el aporte del pedido 1. El total pasa a 2.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "0",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\n"
+              },
+              {
+                "fragment": "sig",
+                "explanation": "Termina el alcance del aporte de este pedido. El número del próximo pedido pasa a 2.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "1",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El pedido 2 está dentro del límite de cuatro.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\n",
+                "condition": {
+                  "expression": "2 <= 4",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "aporte",
+                "explanation": "Al abrir el pedido 2, su aporte inicial es de una caja.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\n"
+              },
+              {
+                "fragment": "impar",
+                "explanation": "El resto de dividir 2 entre dos es 0. Se conservará una caja.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\n",
+                "condition": {
+                  "expression": "2 % 2 != 0",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "lin",
+                "explanation": "Se imprime el aporte de 1 caja del pedido 2.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\n"
+              },
+              {
+                "fragment": "cuenta",
+                "explanation": "El número de pedidos atendidos pasa de 1 a 2.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "1",
+                    "after": "2"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\n"
+              },
+              {
+                "fragment": "suma",
+                "explanation": "Al total anterior de 2 cajas se añade el aporte del pedido 2. El total pasa a 3.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "2",
+                    "after": "3"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\n"
+              },
+              {
+                "fragment": "sig",
+                "explanation": "Termina el alcance del aporte de este pedido. El número del próximo pedido pasa a 3.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "2",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El pedido 3 está dentro del límite de cuatro.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\n",
+                "condition": {
+                  "expression": "3 <= 4",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "aporte",
+                "explanation": "Al abrir el pedido 3, su aporte inicial es de una caja.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\n"
+              },
+              {
+                "fragment": "impar",
+                "explanation": "El resto de dividir 3 entre dos es 1. Se prepararán dos cajas.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\n",
+                "condition": {
+                  "expression": "3 % 2 != 0",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "doble",
+                "explanation": "El aporte del pedido 3 pasa de una caja a dos.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\n"
+              },
+              {
+                "fragment": "lin",
+                "explanation": "Se imprime el aporte de 2 cajas del pedido 3.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\n"
+              },
+              {
+                "fragment": "cuenta",
+                "explanation": "El número de pedidos atendidos pasa de 2 a 3.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "2",
+                    "after": "3"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\n"
+              },
+              {
+                "fragment": "suma",
+                "explanation": "Al total anterior de 3 cajas se añade el aporte del pedido 3. El total pasa a 5.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "3",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\n"
+              },
+              {
+                "fragment": "sig",
+                "explanation": "Termina el alcance del aporte de este pedido. El número del próximo pedido pasa a 4.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "5",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "3",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "El pedido 4 está dentro del límite de cuatro.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "5",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "4",
+                    "after": "4"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\n",
+                "condition": {
+                  "expression": "4 <= 4",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "aporte",
+                "explanation": "Al abrir el pedido 4, su aporte inicial es de una caja.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "5",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\n"
+              },
+              {
+                "fragment": "impar",
+                "explanation": "El resto de dividir 4 entre dos es 0. Se conservará una caja.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "5",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\n",
+                "condition": {
+                  "expression": "4 % 2 != 0",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "lin",
+                "explanation": "Se imprime el aporte de 1 caja del pedido 4.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "5",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\nPedido 4: Cajas=1\n"
+              },
+              {
+                "fragment": "cuenta",
+                "explanation": "El número de pedidos atendidos pasa de 3 a 4.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "3",
+                    "after": "4"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "5",
+                    "after": "5"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\nPedido 4: Cajas=1\n"
+              },
+              {
+                "fragment": "suma",
+                "explanation": "Al total anterior de 5 cajas se añade el aporte del pedido 4. El total pasa a 6.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "5",
+                    "after": "6"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\nPedido 4: Cajas=1\n"
+              },
+              {
+                "fragment": "sig",
+                "explanation": "Termina el alcance del aporte de este pedido. El número del próximo pedido pasa a 5.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "6",
+                    "after": "6"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "4",
+                    "after": "5"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "1"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\nPedido 4: Cajas=1\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "Cinco supera el último número de pedido, cuatro. El despacho termina.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "6",
+                    "after": "6"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "5",
+                    "after": "5"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\nPedido 4: Cajas=1\n",
+                "condition": {
+                  "expression": "5 <= 4",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "fin",
+                "explanation": "Fuera del bucle, el informe reúne los cuatro pedidos atendidos y sus seis cajas.",
+                "variables": [
+                  {
+                    "name": "ultimo",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "pedidos",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "cajas",
+                    "before": "6",
+                    "after": "6"
+                  },
+                  {
+                    "name": "pedido",
+                    "before": "5"
+                  }
+                ],
+                "output": "Pedido 1: Cajas=2\nPedido 2: Cajas=1\nPedido 3: Cajas=2\nPedido 4: Cajas=1\nPedidos=4;Cajas=6"
+              }
+            ],
+            "counter": "pedido"
+          }
+        },
+        {
           "type": "heading",
           "text": "Predecir el resumen de cinco pedidos"
         },
@@ -3645,6 +4848,18 @@
             "reading": "natural"
           }
         ]
+      },
+      {
+        "block": "cajas_y_resumen_del_despacho",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "5d91a157cecbd0a58c1ed4c645cb9906b5e3fe505b1f3a2fa635dbf4fd2303a5"
+      },
+      {
+        "block": "cajas_y_resumen_del_despacho",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "15212db1d8ee0bb56f440c8b662ab35011c9ea3415a950a68aa3902dc99fdcf5"
       }
     ],
     "rootFields": [
@@ -4238,6 +5453,7 @@
           "block_0002_0003",
           "block_0002_0004",
           "block_0002_0005",
+          "cajas_y_resumen_del_despacho",
           "block_0002_0006",
           "block_0002_0007",
           "block_0002_0008",
@@ -4668,7 +5884,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "cajas_y_resumen_del_despacho",
+        "sha256": "d3c660588cde5cdc32e2c875e0275ba0248fc34d380ba64ad06c4f9ed7d95226",
+        "storage": {
+          "page": 6,
+          "block": 0
+        },
+        "progressPage": "page_0002"
+      }
+    ],
     "editorial": []
   }
 }

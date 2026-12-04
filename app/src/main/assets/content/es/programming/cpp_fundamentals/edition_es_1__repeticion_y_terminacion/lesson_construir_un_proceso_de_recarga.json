@@ -207,6 +207,616 @@
           "text": "Primera ronda. Hay una unidad y faltan ocho. El aporte de tres cabe entero. energia += aporte; eleva la energía de uno a cuatro y ++rondas; cambia el contador de cero a uno. La consola escribe Ronda 1: 4.\n\nSegunda ronda. Hay cuatro unidades y faltan cinco. El aporte vuelve a empezar en tres. Después de añadir las tres unidades, hay siete y se han realizado dos rondas. La consola escribe Ronda 2: 7.\n\nTercera ronda. Hay siete unidades y faltan dos para llegar a nueve. La comparación 9 - energia < aporte equivale a 2 < 3 y da true. La asignación aporte = 9 - energia; guarda dos en aporte. La energía pasa de siete a nueve y el contador pasa de dos a tres. La consola escribe Ronda 3: 9.\n\nLa siguiente comprobación es 9 < 9 y da false. El programa sale del while. La instrucción que empieza por cout << \"Estado=\" escribe Estado=9;Rondas=3."
         },
         {
+          "type": "simulation",
+          "id": "aporte_final_de_la_recarga",
+          "title": "Por qué la última ronda aporta dos unidades",
+          "description": "La batería empieza con una unidad de energía y la meta es nueve. Compara el aporte previsto y el que se guarda cuando solo queda espacio para dos unidades.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "int energia{1};\n\nif (energia < 0 || energia > 9) {\n    cout << \"Dato invalido\";\n} else {\n    int rondas{};\n\n    while (energia < 9) {\n        int aporte{3};\n\n        if (9 - energia < aporte) {\n            aporte = 9 - energia;\n        }\n\n        energia += aporte;\n        ++rondas;\n\n        cout << \"Ronda \" << rondas << \": \" << energia << \"\\n\";\n    }\n\n    cout << \"Estado=\" << energia << \";Rondas=\" << rondas;\n}",
+            "fragments": [
+              {
+                "id": "ini",
+                "text": "int energia{1}",
+                "line": 1,
+                "role": "init",
+                "label": "Fijar la energía inicial"
+              },
+              {
+                "id": "valida",
+                "text": "energia < 0 || energia > 9",
+                "line": 3,
+                "role": "condition",
+                "label": "Comprobar si la energía queda fuera del intervalo"
+              },
+              {
+                "id": "cero",
+                "text": "int rondas{}",
+                "line": 6,
+                "role": "init",
+                "label": "Contar las rondas desde cero"
+              },
+              {
+                "id": "cond",
+                "text": "energia < 9",
+                "line": 8,
+                "role": "condition",
+                "label": "¿Falta energía para llegar a nueve?"
+              },
+              {
+                "id": "aporte",
+                "text": "int aporte{3}",
+                "line": 9,
+                "role": "init",
+                "label": "Preparar el aporte de esta ronda"
+              },
+              {
+                "id": "cabe",
+                "text": "9 - energia < aporte",
+                "line": 11,
+                "role": "condition",
+                "label": "¿Queda menos espacio que el aporte previsto?"
+              },
+              {
+                "id": "ajusta",
+                "text": "aporte = 9 - energia;",
+                "line": 12,
+                "role": "body",
+                "label": "Ajustar el aporte al espacio restante"
+              },
+              {
+                "id": "carga",
+                "text": "energia += aporte;",
+                "line": 15,
+                "role": "body",
+                "label": "Cargar la energía de esta ronda"
+              },
+              {
+                "id": "cuenta",
+                "text": "++rondas;",
+                "line": 16,
+                "role": "update",
+                "label": "Contar la ronda realizada"
+              },
+              {
+                "id": "lin",
+                "text": "cout << \"Ronda \" << rondas << \": \" << energia << \"\\n\";",
+                "line": 18,
+                "role": "body",
+                "label": "Escribir la energía al terminar la ronda"
+              },
+              {
+                "id": "fin",
+                "text": "cout << \"Estado=\" << energia << \";Rondas=\" << rondas;",
+                "line": 21,
+                "role": "exit",
+                "label": "Informar de la energía y del número de rondas"
+              }
+            ],
+            "steps": [
+              {
+                "fragment": "ini",
+                "explanation": "Se guarda una unidad de energía antes de la recarga.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "after": "1"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "valida",
+                "explanation": "Una unidad está dentro del intervalo de cero a nueve. Se entra en la rama que admite la recarga.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "1",
+                    "after": "1"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "1 < 0 || 1 > 9",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "cero",
+                "explanation": "La cuenta empieza en cero rondas.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "rondas",
+                    "after": "0"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cond",
+                "explanation": "Con 1 unidad de energía todavía se puede cargar la batería.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "0",
+                    "after": "0"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "1 < 9",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "aporte",
+                "explanation": "La ronda 1 comienza con un aporte previsto de tres unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "aporte",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cabe",
+                "explanation": "Faltan 8 unidades para llegar a nueve. Caben las tres unidades previstas.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "",
+                "condition": {
+                  "expression": "9 - 1 < 3",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "carga",
+                "explanation": "La energía pasa de 1 a 4 al añadir el aporte de 3 unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "1",
+                    "after": "4"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "0",
+                    "after": "0"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "cuenta",
+                "explanation": "La ronda realizada eleva el contador de 0 a 1.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "0",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": ""
+              },
+              {
+                "fragment": "lin",
+                "explanation": "El informe de la ronda 1 registra una energía de 4 unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "Con 4 unidades de energía todavía se puede cargar la batería.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\n",
+                "condition": {
+                  "expression": "4 < 9",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "aporte",
+                "explanation": "La ronda 2 comienza con un aporte previsto de tres unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\n"
+              },
+              {
+                "fragment": "cabe",
+                "explanation": "Faltan 5 unidades para llegar a nueve. Caben las tres unidades previstas.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "4",
+                    "after": "4"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\n",
+                "condition": {
+                  "expression": "9 - 4 < 3",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "carga",
+                "explanation": "La energía pasa de 4 a 7 al añadir el aporte de 3 unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "4",
+                    "after": "7"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "1",
+                    "after": "1"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\n"
+              },
+              {
+                "fragment": "cuenta",
+                "explanation": "La ronda realizada eleva el contador de 1 a 2.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "7",
+                    "after": "7"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "1",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\n"
+              },
+              {
+                "fragment": "lin",
+                "explanation": "El informe de la ronda 2 registra una energía de 7 unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "7",
+                    "after": "7"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "Con 7 unidades de energía todavía se puede cargar la batería.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "7",
+                    "after": "7"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\n",
+                "condition": {
+                  "expression": "7 < 9",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "aporte",
+                "explanation": "La ronda 3 comienza con un aporte previsto de tres unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "7",
+                    "after": "7"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\n"
+              },
+              {
+                "fragment": "cabe",
+                "explanation": "Faltan 2 unidades para llegar a nueve. El aporte previsto supera ese espacio.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "7",
+                    "after": "7"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\n",
+                "condition": {
+                  "expression": "9 - 7 < 3",
+                  "result": true
+                }
+              },
+              {
+                "fragment": "ajusta",
+                "explanation": "La resta de nueve menos 7 guarda un aporte de 2 unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "7",
+                    "after": "7"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "3",
+                    "after": "2"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\n"
+              },
+              {
+                "fragment": "carga",
+                "explanation": "La energía pasa de 7 a 9 al añadir el aporte de 2 unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "7",
+                    "after": "9"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "2",
+                    "after": "2"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\n"
+              },
+              {
+                "fragment": "cuenta",
+                "explanation": "La ronda realizada eleva el contador de 2 a 3.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "9",
+                    "after": "9"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "2",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\n"
+              },
+              {
+                "fragment": "lin",
+                "explanation": "El informe de la ronda 3 registra una energía de 9 unidades.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "9",
+                    "after": "9"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2",
+                    "after": "2"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\n"
+              },
+              {
+                "fragment": "cond",
+                "explanation": "Se han alcanzado nueve unidades. La comparación es falsa y termina la recarga.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "9",
+                    "after": "9"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "3",
+                    "after": "3"
+                  },
+                  {
+                    "name": "aporte",
+                    "before": "2"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\n",
+                "condition": {
+                  "expression": "9 < 9",
+                  "result": false
+                }
+              },
+              {
+                "fragment": "fin",
+                "explanation": "Se escriben la energía final de nueve unidades y las tres rondas realizadas.",
+                "variables": [
+                  {
+                    "name": "energia",
+                    "before": "9",
+                    "after": "9"
+                  },
+                  {
+                    "name": "rondas",
+                    "before": "3",
+                    "after": "3"
+                  }
+                ],
+                "output": "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3"
+              }
+            ]
+          }
+        },
+        {
           "type": "heading",
           "text": "Justificar la terminación para todos los valores admitidos"
         },
@@ -3184,6 +3794,405 @@
         "path": "/text",
         "sourceSha256": "12056eceba3333982799f47908d3befdafa365d421e920bfd4c73b5390acca79",
         "spans": []
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "109b6664a2ae9db22c8a0d0f9122c306c9ab2cbd2ceb8065a7cc1e91bf9f9a5b"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/description",
+        "spans": [],
+        "sourceSha256": "16b42c2d6aee1358a3a1da7a2134e570790f68ff0c93f51a28d27697a40fb5eb"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/0/explanation",
+        "spans": [],
+        "sourceSha256": "9eac043afef578c2edf552352b02bb04e6a161fac2c9f1fde34e8dcbe4fce030"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/1/explanation",
+        "spans": [],
+        "sourceSha256": "d97f563f12c72944c74f445e32f7a8cbf137df1aa34179d60313e9b14bbcceb3"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/2/explanation",
+        "spans": [],
+        "sourceSha256": "7f1d20b423f291c50cd79614f994221bbda32bd899b3efd777291a076ee17ddc"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/3/explanation",
+        "spans": [
+          {
+            "start": 4,
+            "end": 5,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "35466276d2dac6477b2e9759730d8733d2f769ad8ac356ca0986bf684e4dea64"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/4/explanation",
+        "spans": [
+          {
+            "start": 9,
+            "end": 10,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "76c46da5177fc1dbdcc5befc3fbe5d41cf2260a3baeb54f63170144d9909ddbc"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/5/explanation",
+        "spans": [
+          {
+            "start": 7,
+            "end": 8,
+            "text": "8",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "58bf067293353fc9c9cbcd20ddb71e7a3bff7c4f60a910c246dddb18642bfa34"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/6/explanation",
+        "spans": [
+          {
+            "start": 19,
+            "end": 20,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 23,
+            "end": 24,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 48,
+            "end": 49,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "0d87d661d953e856082257d88a86acac1a630621f0257fd432b4418af5e0e87c"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/7/explanation",
+        "spans": [
+          {
+            "start": 40,
+            "end": 41,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 44,
+            "end": 45,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d58fb117ec50beeae23e8d8383c98529e9b5299fcc15e292cbba0c740fab0c7a"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/8/explanation",
+        "spans": [
+          {
+            "start": 23,
+            "end": 24,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 49,
+            "end": 50,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ea3d0bb935d91a5880c28f3164b10e6eede047858937f19a14293088c13d99f1"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/9/explanation",
+        "spans": [
+          {
+            "start": 4,
+            "end": 5,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "dd7538603b4f216e8b7b9c529403a8a633fa5e686536358cb4103ee652d145c1"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/10/explanation",
+        "spans": [
+          {
+            "start": 9,
+            "end": 10,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "6e07a0c69ef633df658d9e0fd48429fd14bcb34ce931ed51818f5b86cb343e78"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/11/explanation",
+        "spans": [
+          {
+            "start": 7,
+            "end": 8,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ed3796ef2f659dada9950cafe937346c0006cf1220570a1354c38d69ddd41530"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/12/explanation",
+        "spans": [
+          {
+            "start": 19,
+            "end": 20,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 23,
+            "end": 24,
+            "text": "7",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 48,
+            "end": 49,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "9caa97aa116c4f54f26b68b9363105967ed9932a16291dce6708b60f0b8390ce"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/13/explanation",
+        "spans": [
+          {
+            "start": 40,
+            "end": 41,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 44,
+            "end": 45,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "0b6a2885dc691c615b9e3c07e6639eee8f21b3f073a7b191d644824d0e4caecc"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/14/explanation",
+        "spans": [
+          {
+            "start": 23,
+            "end": 24,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 49,
+            "end": 50,
+            "text": "7",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "516876bcb7aff8ca02c5407a09bc2e2c5bc25df5a0664dc2021e64c8d8a586fc"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/15/explanation",
+        "spans": [
+          {
+            "start": 4,
+            "end": 5,
+            "text": "7",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "0e43db2b99d32284c2a84f0903720baedea5c2f2180b5aaa821875421c0d3bb4"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/16/explanation",
+        "spans": [
+          {
+            "start": 9,
+            "end": 10,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "5f567b524742baa1412fef5cc085febda4e61623bec907979ba5911155f1c148"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/17/explanation",
+        "spans": [
+          {
+            "start": 7,
+            "end": 8,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "271d3335057767990c4ffabcecdedc68f9d2823090e04302714f62ff6f44f609"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/18/explanation",
+        "spans": [
+          {
+            "start": 24,
+            "end": 25,
+            "text": "7",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 47,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "4af6d33f84c3a112367d150ead17f2e0192e13927b380dbc5b15b9eb6f5b526c"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/19/explanation",
+        "spans": [
+          {
+            "start": 19,
+            "end": 20,
+            "text": "7",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 23,
+            "end": 24,
+            "text": "9",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 48,
+            "end": 49,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "20c5434da2d2ef368e3c1e63cf625f212425dcb559e30d49bab8020f143cba8d"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/20/explanation",
+        "spans": [
+          {
+            "start": 40,
+            "end": 41,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 44,
+            "end": 45,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c42042eada330320fb50413dfb56a553fe55cc712ed5c4be3031356d12d60610"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/21/explanation",
+        "spans": [
+          {
+            "start": 23,
+            "end": 24,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 49,
+            "end": 50,
+            "text": "9",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "06104dc302df1708c2d3c47f096f8762ad9da7d50d825079993d059be9477b72"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/22/explanation",
+        "spans": [],
+        "sourceSha256": "432a8c6cfcead36fbef83d4f6daa2a4470234c44f6f754dc4c46f6cddf713823"
+      },
+      {
+        "block": "aporte_final_de_la_recarga",
+        "path": "/simulation/steps/23/explanation",
+        "spans": [],
+        "sourceSha256": "e5c1592a3d32a0954266abc81f5a69bff13daf368c02db2ef2124c86c0b4abc4"
       }
     ],
     "rootFields": [
@@ -3719,6 +4728,7 @@
           "block_0002_0003",
           "block_0002_0004",
           "block_0002_0005",
+          "aporte_final_de_la_recarga",
           "block_0002_0006",
           "block_0002_0007",
           "block_0002_0008",
@@ -4110,7 +5120,17 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "aporte_final_de_la_recarga",
+        "sha256": "ff0efdcd61c3be86ed5fb3c3afe8999423d2a4e26913efebcc97a33125ae781d",
+        "storage": {
+          "page": 4,
+          "block": 0
+        },
+        "progressPage": "page_0002"
+      }
+    ],
     "editorial": []
   }
 }
