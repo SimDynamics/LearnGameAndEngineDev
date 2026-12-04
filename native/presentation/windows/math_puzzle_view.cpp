@@ -2,6 +2,7 @@
 #include "presentation/windows/internal_window.hpp"
 #include "presentation/windows/rich_text.hpp"
 #include "presentation/windows/reader_theme.hpp"
+#include "presentation/windows/lesson_flowchart.hpp"
 #include "presentation/windows/native_math_text.hpp"
 #include "presentation/windows/native_menu.hpp"
 #include "presentation/windows/icons.hpp"
@@ -806,6 +807,11 @@ struct MathPuzzleView::Impl {
     std::set<HWND> decorative_checks;
     std::optional<curriculum::ConceptDiagramSpec> diagram;
     std::map<HWND,bool> diagram_arrows; // true: downward after responsive reflow
+    struct FlowEndpoint { HWND card, field; };
+    LessonFlowchart shaped_flow;
+    HWND flow_graph = nullptr;
+    std::map<std::string,FlowEndpoint> flow_inputs;
+    std::vector<FlowEndpoint> flow_outputs;
     std::map<const void*,std::string> source_paths;
     std::vector<winrt::com_ptr<::IUnknown>> source_objects;
     static std::string pointer_token(std::string_view token){std::string result;for(const auto c:token)result+=c=='~'?"~0":c=='/'?"~1":std::string(1,c);return result;}
@@ -1142,17 +1148,53 @@ struct MathPuzzleView::Impl {
         const auto first=rows.size();
         diagram_field(diagram->title_field(),reader_theme::Surface::card,RichTextRole::prompt,false);
         const auto flow_start=rows.size();
+        if(diagram->version==3){
+            shaped_flow.nodes.resize(diagram->nodes.size());
+            shaped_flow.edges.resize(diagram->links.size());
+            for(size_t n=0;n<diagram->nodes.size();++n){
+                for(const auto& field:diagram->node_fields(n)){
+                    diagram_field(field,reader_theme::Surface::card,RichTextRole::body,true);
+                    shaped_flow.nodes[n].fields.push_back(rows.back().cells.front().window);
+                }
+                for(size_t e=0;e<diagram->links.size();++e)if(diagram->links[e].from==diagram->nodes[n].id){
+                    if(const auto field=diagram->link_field(e)){
+                        diagram_field(*field,reader_theme::Surface::card,RichTextRole::body,true);
+                        shaped_flow.edges[e].label=rows.back().cells.front().window;
+                    }
+                }
+            }
+            shaped_flow.window=group_content(flow_start);
+            shaped_flow.apply_colors(*diagram);
+            const auto outer=group_content(first,false,false,12,12,8);
+            contents.at(outer)->diagram_frame=true;
+            return;
+        }
+        flow_outputs.resize(diagram->links.size());
         for(std::size_t index=0;index<diagram->nodes.size();++index){
             const auto& node=diagram->nodes[index];const bool console=node.kind=="console";
             const auto surface=console?reader_theme::Surface::compiler_output:reader_theme::Surface::card;
             const auto card_start=rows.size();
             for(const auto& field:diagram->node_fields(index))
                 diagram_field(field,surface,RichTextRole::body,!console);
+            const HWND node_label=rows[card_start].cells.front().window;
+            if(diagram->version==2){
+                for(std::size_t e=0;e<diagram->links.size();++e){
+                    if(diagram->links[e].from!=node.id)continue;
+                    diagram_field(*diagram->link_field(e),surface,RichTextRole::body,false);
+                    flow_outputs[e].field=rows.back().cells.front().window;
+                }
+            }
             rows.back().gap_after=0;
             const auto card=group_content(card_start,false,false,12,12,4);
             auto& card_content=*contents.at(card);card_content.diagram_frame=!console;
             card_content.diagram_memory=node.kind=="memory";card_content.surface=surface;
             reader_theme::apply(card,surface);
+            if(diagram->version==2){
+                flow_inputs.emplace(node.id,FlowEndpoint{card,node_label});
+                for(std::size_t e=0;e<diagram->links.size();++e)
+                    if(diagram->links[e].from==node.id)flow_outputs[e].card=card;
+                continue;
+            }
             if(index>=diagram->links.size())continue;
             const auto connector_start=rows.size();const auto link=diagram->link_field(index);
             if(link)diagram_field(*link,reader_theme::Surface::card,RichTextRole::body,true);
@@ -1162,6 +1204,12 @@ struct MathPuzzleView::Impl {
             rows.push_back({{{arrow}},32,0});
             const auto connector=group_content(connector_start,false,false,0,0,2);
             contents.at(connector)->diagram_connector=true;contents.at(connector)->diagram_labeled=link.has_value();
+        }
+        if(diagram->version==2){
+            flow_graph=group_content(flow_start,false,false,0,4,8);
+            const auto outer=group_content(first,false,false,12,12,8);
+            contents.at(outer)->diagram_frame=true;
+            return;
         }
         Row flow;flow.height=0;flow.gap_after=0;
         for(std::size_t n=flow_start;n<rows.size();++n)flow.cells.push_back(rows[n].cells.front());
@@ -1222,7 +1270,23 @@ struct MathPuzzleView::Impl {
         return arrange_rows(arranged,content.window,width,move,0,0,8);
     }
     int content_layout(Content& content,int width,bool move){
+        if(content.window==shaped_flow.window){
+            const auto scale=[&](int v){return std::max(1,MulDiv(px(v),text_scale,100));};
+            const auto measure=[&](HWND item,int w){
+                SetWindowPos(item,nullptr,0,0,w,scale(64),SWP_NOMOVE|SWP_NOACTIVATE|SWP_NOZORDER|SWP_NOREDRAW);
+                RECT format{0,0,w,scale(64)};
+                SendMessageW(item,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&format));
+                SendMessageW(item,EM_REQUESTRESIZE,0,0);
+                return std::max(scale(22),requested_heights[item]+scale(4));
+            };
+            return shaped_flow.layout(*diagram,width,move,scale,measure);
+        }
         if(content.diagram_flow)return diagram_flow_layout(content,width,move);
+        if(content.window==flow_graph){
+            const auto width_dip=MulDiv(width,96,static_cast<int>(GetDpiForWindow(host)));
+            const int gutter=std::min(14+8*static_cast<int>(flow_outputs.size()),std::max(0,width_dip/3));
+            for(auto& row:content.rows)row.indent=flow_outputs.empty()?0:gutter;
+        }
         if(content.natural_columns){std::vector<int> columns;
             for(const auto& row:content.rows){if(columns.size()<row.cells.size())columns.resize(row.cells.size(),px(content.minimum_column));
                 for(std::size_t index=0;index<row.cells.size();++index){const auto& cell=row.cells[index];if(cell.text){SendMessageW(cell.window,EM_SETTARGETDEVICE,0,1);SendMessageW(cell.window,EM_REQUESTRESIZE,0,0);}
@@ -1853,6 +1917,10 @@ struct MathPuzzleView::Impl {
                 controls.height=MulDiv(measured,96,static_cast<int>(GetDpiForWindow(host)))+1;adaptive.push_back(std::move(controls));
             }
         }
+        if(shaped_flow.window){
+            const auto chart_width=std::min(current_width,px(896));
+            return arrange_rows(adaptive,host,chart_width,move,6,8,8,(current_width-chart_width)/2);
+        }
         return arrange_rows(adaptive,host,current_width,move,6,8);
     }
     static LRESULT CALLBACK field_proc(HWND item,UINT message,WPARAM wparam,LPARAM lparam,UINT_PTR,DWORD_PTR value) {
@@ -1997,11 +2065,41 @@ struct MathPuzzleView::Impl {
         if(found!=self->card_children.end()&&message==WM_MOUSEWHEEL)return SendMessageW(found->second,message,wparam,lparam);
         return DefSubclassProc(item,message,wparam,lparam);
     }
+    void paint_flow_edges(HDC dc)const{
+        if(flow_outputs.empty())return;
+        const auto point=[&](const FlowEndpoint& endpoint){
+            RECT field{},card{};
+            GetWindowRect(endpoint.field,&field);
+            GetWindowRect(endpoint.card,&card);
+            POINT port{card.left,(field.top+field.bottom)/2};
+            ScreenToClient(flow_graph,&port);
+            return port;
+        };
+        const auto palette=reader_theme::palette(flow_graph);
+        const auto pen=CreatePen(PS_SOLID,std::max(1,px(2)),palette.high_contrast?palette.text:palette.muted);
+        const auto old=SelectObject(dc,pen);
+        for(std::size_t edge=0;edge<flow_outputs.size();++edge){
+            const auto from=point(flow_outputs[edge]);
+            const auto to=point(flow_inputs.at(diagram->links[edge].to));
+            const auto lane=MulDiv(std::max(0L,from.x-px(8)),static_cast<int>(edge+1),
+                                   static_cast<int>(flow_outputs.size()+1));
+            const POINT path[]={{from.x,from.y},{lane,from.y},{lane,to.y},{to.x-1,to.y}};
+            const POINT head[]={{to.x-px(6),to.y-px(4)},{to.x-1,to.y},{to.x-px(6),to.y+px(4)}};
+            Polyline(dc,path,4);
+            Polyline(dc,head,3);
+        }
+        SelectObject(dc,old);
+        DeleteObject(pen);
+    }
     void paint_content(HWND window,HDC dc)const{
         RECT area{};GetClientRect(window,&area);
         const auto found=contents.find(window);
         const auto surface=found==contents.end()?reader_theme::Surface::card:found->second->surface;
         FillRect(dc,&area,reader_theme::brush(surface));
+        if(window==shaped_flow.window && diagram){
+            shaped_flow.paint(dc,*diagram,[&](int n){return px(n);});return;
+        }
+        if(window==flow_graph)paint_flow_edges(dc);
         if(found==contents.end()||(!found->second->code_scope&&!found->second->diagram_frame))return;
         // Nesting and margins carry the relationship without relying on hue.
         // Geometry canvases retain their own point/segment/accent policy.
@@ -2015,6 +2113,11 @@ struct MathPuzzleView::Impl {
         auto* self=reinterpret_cast<Impl*>(GetWindowLongPtrW(window,GWLP_USERDATA));
         if(message==WM_NCCREATE){self=static_cast<Impl*>(reinterpret_cast<CREATESTRUCTW*>(lparam)->lpCreateParams);SetWindowLongPtrW(window,GWLP_USERDATA,reinterpret_cast<LONG_PTR>(self));}
         if(!self)return DefWindowProcW(window,message,wparam,lparam);
+        if(window==self->shaped_flow.window && self->diagram &&
+            (message==WM_SYSCOLORCHANGE||message==WM_THEMECHANGED||message==WM_SETTINGCHANGE)){
+            self->shaped_flow.apply_colors(*self->diagram);
+            InvalidateRect(window,nullptr,TRUE);
+        }
         LRESULT themed{};if(reader_theme::control_color(message,wparam,lparam,themed))return themed;
         if(message==WM_PAINT){PAINTSTRUCT paint{};const auto dc=BeginPaint(window,&paint);self->paint_content(window,dc);EndPaint(window,&paint);return 0;}
         if(message==WM_PRINTCLIENT){self->paint_content(window,reinterpret_cast<HDC>(wparam));return 0;}
@@ -2112,6 +2215,7 @@ struct MathPuzzleView::Impl {
         initializing = true;
         for(const auto& canvas:canvases)canvas->close_expanded(false);
         for (auto item = GetWindow(host,GW_CHILD); item;) { const auto next = GetWindow(item,GW_HWNDNEXT); DestroyWindow(item); item = next; }
+        shaped_flow={};flow_graph=nullptr;flow_inputs.clear();flow_outputs.clear();
         decorative_checks.clear();diagram_arrows.clear();canvases.clear();rows.clear();contents.clear();card_children.clear();matching_empty_labels.clear();requested_widths.clear();intrinsic_widths.clear();label_formats.clear();typeset_fragments.clear(); regions.clear(); commands.clear(); editors.clear();expression_editors.clear();keyboard_contexts.clear();calculator_buttons.clear();input_disabled_readonly.clear(); orders.clear(); order_rows.clear(); order_cards.clear(); match_cards.clear(); selected_sources.clear(); choice_buttons.clear(); choice_options.clear();choice_labels.clear();choice_cards.clear();next_tap_positions.clear();matching_layouts.clear();expand_button=reset_button=nullptr;live_visuals.clear(); graph_fields.clear(); requested_heights.clear(); next_id = 100;
     }
 };

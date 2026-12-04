@@ -172,6 +172,46 @@ void verify_arrow(HWND arrow,HWND view,bool horizontal){
           "Diagram arrow lacks its shaft or points away from the next node");
 }
 
+void verify_flow(const curriculum::ConceptDiagramSpec& spec,const std::vector<MathReadingRegion>& regions){
+    const auto region=[&](const std::string& key){
+        const auto it=std::ranges::find(regions,key,&MathReadingRegion::key);
+        check(it!=regions.end(),"Missing labeled flow port: "+key);
+        return it->target;
+    };
+    const HWND graph=GetParent(GetParent(region(spec.node_fields(0).front().key)));
+    RECT bounds{};GetClientRect(graph,&bounds);
+    const auto screen=GetDC(graph);
+    const auto image=CreateCompatibleBitmap(screen,bounds.right,bounds.bottom);
+    const auto dc=CreateCompatibleDC(screen);ReleaseDC(graph,screen);
+    const auto old=SelectObject(dc,image);
+    struct Cleanup {HDC dc;HBITMAP image;HGDIOBJ old;
+        ~Cleanup(){SelectObject(dc,old);DeleteObject(image);DeleteDC(dc);}} cleanup{dc,image,old};
+    SendMessageW(graph,WM_PRINTCLIENT,reinterpret_cast<WPARAM>(dc),PRF_CLIENT);
+    const auto palette=reader_theme::palette(graph);
+    const auto ink=palette.high_contrast?palette.text:palette.muted;
+    for(std::size_t edge=0;edge<spec.links.size();++edge){
+        const auto from=region(spec.link_field(edge)->key);
+        const auto to=region("concept-diagram/node/"+spec.links[edge].to+"/label");
+        const auto field_center=[&](HWND item){
+            const auto r=code_scope_reader_test::bounds_in(item,graph);
+            return (r.top+r.bottom)/2;
+        };
+        const auto y1=field_center(from),y2=field_center(to);
+        const auto left=code_scope_reader_test::bounds_in(GetParent(to),graph).left;
+        check(y1!=y2&&left>2,"Flow arrow has no space for its directed route");
+        bool connected=false;
+        for(int x=0;x<left-1&&!connected;++x){
+            if(GetPixel(dc,x,y1)!=ink||GetPixel(dc,x,y2)!=ink)continue;
+            connected=true;
+            for(auto y=std::min(y1,y2);y<=std::max(y1,y2)&&connected;++y)
+                connected=GetPixel(dc,x,y)==ink;
+            for(auto p=x;p<left-1&&connected;++p)
+                connected=GetPixel(dc,p,y1)==ink&&GetPixel(dc,p,y2)==ink;
+        }
+        check(connected,"No drawn connection from "+spec.links[edge].from+" to "+spec.links[edge].to);
+    }
+}
+
 void visual(HWND parent,const curriculum::Block& block,const std::filesystem::path& artifacts,std::string_view name){
     check(block.concept_diagram.has_value(),"The full native loader lost its typed diagram");
     MathPuzzleView view(parent,block.raw_json,"es","{}",{},block.text_semantics,{},block.concept_diagram);
@@ -205,6 +245,23 @@ void visual(HWND parent,const curriculum::Block& block,const std::filesystem::pa
                 check((GetWindowLongPtrW(region.target,GWL_STYLE)&ES_READONLY)!=0,
                       "A reading-only diagram exposed an editable response");
                 verify_text_ink(region);
+            }
+            if(block.concept_diagram->version==3){
+                const auto port=[&](std::string_view id) {
+                    const auto node=std::ranges::find(regions,"concept-diagram/node/"+std::string(id)+"/label",&MathReadingRegion::key);
+                    check(node!=regions.end(),"Missing colored node");
+                    return code_scope_reader_test::bounds_in(node->target,view.window());
+                };
+                auto body=port("cuerpo"),exit=port("salida"),condition=port("prueba"),update=port("incremento");
+                check(condition.bottom<=body.top&&body.bottom<=update.top,"Loop phases changed vertical order");
+                if(width==1120)check(body.right<=exit.left,"False branch overlaps the loop body");
+                else check(body.bottom<=exit.top,"Narrow flowchart overlaps its branch labels");
+                continue;
+            }
+            if(block.concept_diagram->version==2){
+                verify_flow(*block.concept_diagram,regions);
+                check(JsonObject::Parse(wide(view.answers_json())).Size()==0,"Flowchart created an answer");
+                continue;
             }
             const auto first=code_scope_reader_test::bounds_in(regions[1].target,view.window());
             const auto last_key=block.concept_diagram->node_fields(count-1).front().key;
@@ -280,6 +337,8 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend,const std::fil
     Fixture f(backend,false,true,true,"es",lesson,true,0,true);
     visual(f.host,lesson.pages[0].blocks[0],artifacts,"memoria");
     visual(f.host,lesson.pages[1].blocks[0],artifacts,"flujo");
+    visual(f.host,lesson.pages[2].blocks[1],artifacts,"ramas-for");
+    visual(f.host,lesson.pages[2].blocks[2],artifacts,"flujo-con-rombo");
     check(lesson_page_state(f.view).can_next,"The example is being treated as a required puzzle");
     const auto first_fields=lesson.pages[0].blocks[0].concept_diagram->reading_fields();
     auto regions=lesson_reading_regions(f.view);

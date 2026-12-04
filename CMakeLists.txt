@@ -426,10 +426,13 @@ function(lgaed_add_simulation_tests)
     add_test(NAME native.simulation_view COMMAND lgaed_simulation_view_tests "${CMAKE_CURRENT_BINARY_DIR}/simulation-captures")
     add_executable(lgaed_simulation_lesson_tests native/presentation/windows/simulation_lesson_tests.cpp)
     target_link_libraries(lgaed_simulation_lesson_tests PRIVATE lgaed_curricular_windows)
+    target_compile_definitions(lgaed_simulation_lesson_tests PRIVATE LGAED_FOR_PREVIEW=L"${CMAKE_SOURCE_DIR}/docs/examples/for_visual_lesson.json")
     add_test(NAME native.simulation_lesson COMMAND lgaed_simulation_lesson_tests
         "${CMAKE_SOURCE_DIR}/docs/examples/array_runs_simulation.json"
         "${CMAKE_SOURCE_DIR}/native/presentation/windows/fixtures/simulation_state_layout.json"
-        "${CMAKE_SOURCE_DIR}/docs/examples/array_runs_empty_text_simulation.json")
+        "${CMAKE_SOURCE_DIR}/docs/examples/array_runs_empty_text_simulation.json"
+        "${CMAKE_SOURCE_DIR}/docs/examples/for_execution_trace_lesson.json"
+        "${CMAKE_CURRENT_BINARY_DIR}/simulation-captures")
     add_test(NAME native.simulation_authoring COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/scripts/curriculum" -p test_simulation.py)
     # Focused Windows QA: build the native model, UI and lesson tests without

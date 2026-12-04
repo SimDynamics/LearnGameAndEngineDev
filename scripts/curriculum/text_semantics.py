@@ -101,10 +101,14 @@ def public_text_fields(block):
         for index, link in enumerate(block.get("links", [])):
             text(link, "label", f"/links/{index}")
     elif kind == "simulation":
-        # Only immutable text already visible before interacting. Generated
-        # frames and future explanations are never preplanned as page reading.
         for field in ("title", "description"):
             text(block, field, "")
+        spec = block.get("simulation")
+        if (isinstance(spec, dict) and spec.get("model") == "executionTraceV1"
+                and spec.get("view") in ("walkthrough", "fragment", "variables", "stepCard")
+                and isinstance(spec.get("steps"), list)):
+            for index, step in enumerate(spec["steps"]):
+                text(step, "explanation", f"/simulation/steps/{index}")
     elif kind in {"multiple_choice", "fill_code", "output_prediction", "order_code", "drag_fill_code", "inline_fill_code"}:
         for field in ("question", "explanation"):
             text(block, field, "")

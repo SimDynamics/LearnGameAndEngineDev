@@ -174,6 +174,37 @@ class CurriculumVisibleSemanticsTest(unittest.TestCase):
                 self.assert_prepared("Vecino inalterado.", None, reply)
                 self.assertNotIn("ESTADO_FUTURO", " ".join(part["text"] for part in reply))
 
+    def test_worked_loop_can_annotate_a_step_without_preparing_its_solution(self):
+        example = json.loads((ROOT / "docs/examples/for_visual_lesson.json").read_bytes())
+        block = next(block for block in example["pages"][0]["blocks"]
+                     if block.get("simulation", {}).get("view") == "stepCard")
+        step = block["simulation"]["steps"][3]["explanation"]
+        explicit = descriptor(step, role="cpp", start=0, end=1)
+        plain = self.background(self.lesson(block))
+        for view in ("walkthrough", "fragment", "variables", "stepCard"):
+            with self.subTest(view=view):
+                block["simulation"]["view"] = view
+                current = self.lesson(block, [("/simulation/steps/3/explanation", step, explicit)])
+                self.assertEqual(self.background(current), plain)
+                self.assert_prepared(block["title"], None, plain)
+                self.assertNotIn("pasa de cero", " ".join(part["text"] for part in plain))
+                self.assertNotIn("0:1:2:3:Fin", " ".join(part["text"] for part in plain))
+
+    def test_flowchart_reads_each_branch_at_its_source(self):
+        block = json.loads((ROOT / "docs/examples/for_flow_diagram.json").read_bytes())
+        # Edge order across distinct sources must not move a path to another node.
+        block["links"].reverse()
+        sources = [block["title"]]
+        for node in block["nodes"]:
+            sources.extend((node["label"], node["value"]))
+            sources.extend(edge["label"] for edge in block["links"] if edge["from"] == node["id"])
+        expected = [part["key"] for source in ("QA", "Vecino inalterado.") for part in self.foreground(source)]
+        for source in sources:
+            parts = self.worker.ask("plan", text=source, language="es", voice="ef_dora",
+                                    mathMode="text", readingContext="auto", textSemantics={"spans":[]})["segments"]
+            expected.extend(part["key"] for part in parts)
+        self.assertEqual(expected, [part["key"] for part in self.background(self.lesson(block))])
+
     def test_concept_diagram_prepares_exact_native_fields_in_authored_order(self):
         block = json.loads((ROOT / "docs/examples/concept_diagram_memory_console.json").read_text(encoding="utf-8"))
         block["nodes"][0]["label"] = "y"

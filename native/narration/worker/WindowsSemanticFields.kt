@@ -92,7 +92,16 @@ internal object WindowsSemanticFields {
             when {
                 kind in setOf("heading","paragraph","note") -> text(block,"text","")
                 kind=="image" -> for (name in listOf("alt","caption")) text(block,name,"")
-                kind=="simulation" -> for (name in listOf("title","description")) text(block,name,"")
+                kind=="simulation" -> {
+                    for (name in listOf("title","description")) text(block,name,"")
+                    val spec = block.optJSONObject("simulation")
+                    if (spec?.optString("model")=="executionTraceV1" &&
+                        spec.optString("view") in setOf("walkthrough","fragment","variables","stepCard")) {
+                        spec.optJSONArray("steps")?.let { steps ->
+                            for (i in 0 until steps.length()) text(steps.optJSONObject(i),"explanation","/simulation/steps/$i")
+                        }
+                    }
+                }
                 kind=="concept_diagram" -> {
                     // The native reader owns separate fields in node/link order.
                     // IDs, kinds and connection endpoints are not spoken sources.
@@ -102,7 +111,10 @@ internal object WindowsSemanticFields {
                     for (i in 0 until nodes.length()) {
                         val node = nodes.getJSONObject(i)
                         for (name in listOf("label","value","caption")) text(node,name,"/nodes/$i")
-                        if (i < links.length()) text(links.getJSONObject(i),"label","/links/$i")
+                        for (j in 0 until links.length()) {
+                            val edge = links.getJSONObject(j)
+                            if (edge.getString("from") == node.getString("id")) text(edge,"label","/links/$j")
+                        }
                     }
                 }
                 kind in setOf("multiple_choice","fill_code","output_prediction","order_code","drag_fill_code","inline_fill_code") -> {

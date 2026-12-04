@@ -1,0 +1,636 @@
+{
+  "id": "qa_for__unit__visual",
+  "title": "Seguir un bucle for con cinco recursos visuales",
+  "pages": [
+    {
+      "title": "Del encabezado a la salida",
+      "blocks": [
+        {
+          "type": "simulation",
+          "id": "partes_del_encabezado",
+          "title": "Las tres partes del encabezado",
+          "description": "Lee las tres expresiones en el orden en que están escritas.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "annotatedHeader",
+            "code": "for (int i{0}; i < 4; ++i)",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 1,
+                "text": "int i{0}",
+                "label": "Inicialización",
+                "role": "init",
+                "description": "Crea el contador con valor cero. Se ejecuta una sola vez."
+              },
+              {
+                "id": "prueba",
+                "line": 1,
+                "text": "i < 4",
+                "label": "Condición",
+                "role": "condition",
+                "description": "Comprueba si debe ejecutarse el cuerpo."
+              },
+              {
+                "id": "incremento",
+                "line": 1,
+                "text": "++i",
+                "label": "Incremento",
+                "role": "update",
+                "description": "Aumenta el contador después de ejecutar el cuerpo."
+              }
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Aunque el incremento aparece escrito en el encabezado, se ejecuta después de terminar las instrucciones que están dentro de las llaves."
+        },
+        {
+          "type": "concept_diagram",
+          "schemaVersion": 3,
+          "id": "flujo_for_con_retorno",
+          "title": "Orden de ejecución",
+          "nodes": [
+            {
+              "id": "inicio",
+              "kind": "initialization",
+              "label": "Inicialización",
+              "value": "int i{0};",
+              "row": 0,
+              "column": 0
+            },
+            {
+              "id": "prueba",
+              "kind": "condition",
+              "label": "Condición",
+              "value": "i < 4",
+              "row": 1,
+              "column": 0
+            },
+            {
+              "id": "cuerpo",
+              "kind": "body",
+              "label": "Ejecutar el cuerpo",
+              "value": "std::cout << i << \":\";",
+              "row": 2,
+              "column": 0
+            },
+            {
+              "id": "incremento",
+              "kind": "increment",
+              "label": "Incremento",
+              "value": "++i",
+              "row": 3,
+              "column": 0
+            },
+            {
+              "id": "salida",
+              "kind": "exit",
+              "label": "Salir del bucle",
+              "value": "std::cout << \"Fin\";",
+              "row": 2,
+              "column": 1
+            },
+            {
+              "id": "fin",
+              "kind": "end",
+              "label": "Termina",
+              "row": 3,
+              "column": 1
+            }
+          ],
+          "links": [
+            {
+              "from": "inicio",
+              "to": "prueba"
+            },
+            {
+              "from": "prueba",
+              "to": "cuerpo",
+              "label": "true",
+              "when": true
+            },
+            {
+              "from": "prueba",
+              "to": "salida",
+              "label": "false",
+              "when": false
+            },
+            {
+              "from": "cuerpo",
+              "to": "incremento"
+            },
+            {
+              "from": "incremento",
+              "to": "prueba"
+            },
+            {
+              "from": "salida",
+              "to": "fin"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "Después de incrementar el contador, el programa vuelve a comprobar la condición."
+        },
+        {
+          "type": "heading",
+          "text": "Ejecución paso a paso"
+        },
+        {
+          "type": "simulation",
+          "id": "tarjeta_del_for",
+          "title": "Simulación del bucle",
+          "description": "Avanza una instrucción cada vez o retrocede para revisar el estado anterior.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "stepCard",
+            "code": "for (int i{0}; i < 4; ++i) {\n    std::cout << i << \":\";\n}\nstd::cout << \"Fin\";",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 1,
+                "text": "int i{0}",
+                "label": "Inicialización",
+                "role": "init"
+              },
+              {
+                "id": "prueba",
+                "line": 1,
+                "text": "i < 4",
+                "label": "Condición",
+                "role": "condition"
+              },
+              {
+                "id": "cuerpo",
+                "line": 2,
+                "text": "std::cout << i << \":\";",
+                "label": "Salida del cuerpo",
+                "role": "body"
+              },
+              {
+                "id": "incremento",
+                "line": 1,
+                "text": "++i",
+                "label": "Incremento",
+                "role": "update"
+              },
+              {
+                "id": "fin",
+                "line": 4,
+                "text": "std::cout << \"Fin\";",
+                "label": "Salida después del bucle",
+                "role": "exit"
+              }
+            ],
+            "counter": "i",
+            "steps": [
+              {
+                "fragment": "inicio",
+                "variables": [{"name": "i", "after": "0"}],
+                "output": "",
+                "explanation": "Se crea i con el valor cero. La consola está vacía."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "condition": {
+                  "expression": "0 < 4",
+                  "result": true
+                },
+                "output": "",
+                "explanation": "Se compara cero con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "output": "0:",
+                "explanation": "Se imprimen cero y dos puntos. El contador todavía vale cero."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "0", "after": "1"}],
+                "output": "0:",
+                "explanation": "i pasa de cero a uno. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "1", "after": "1"}],
+                "condition": {
+                  "expression": "1 < 4",
+                  "result": true
+                },
+                "output": "0:",
+                "explanation": "Se compara uno con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "1", "after": "1"}],
+                "output": "0:1:",
+                "explanation": "Se imprimen uno y dos puntos. El contador todavía vale uno."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "1", "after": "2"}],
+                "output": "0:1:",
+                "explanation": "i pasa de uno a dos. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "2", "after": "2"}],
+                "condition": {
+                  "expression": "2 < 4",
+                  "result": true
+                },
+                "output": "0:1:",
+                "explanation": "Se compara dos con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "2", "after": "2"}],
+                "output": "0:1:2:",
+                "explanation": "Se imprimen dos y dos puntos. El contador todavía vale dos."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "2", "after": "3"}],
+                "output": "0:1:2:",
+                "explanation": "i pasa de dos a tres. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "3", "after": "3"}],
+                "condition": {
+                  "expression": "3 < 4",
+                  "result": true
+                },
+                "output": "0:1:2:",
+                "explanation": "Se compara tres con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "3", "after": "3"}],
+                "output": "0:1:2:3:",
+                "explanation": "Se imprimen tres y dos puntos. El contador todavía vale tres."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "3", "after": "4"}],
+                "output": "0:1:2:3:",
+                "explanation": "i pasa de tres a cuatro. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "4", "after": "4"}],
+                "condition": {
+                  "expression": "4 < 4",
+                  "result": false
+                },
+                "output": "0:1:2:3:",
+                "explanation": "Se compara cuatro con cuatro. La condición es falsa y el bucle termina."
+              },
+              {
+                "fragment": "fin",
+                "variables": [{"name": "i", "before": "4"}],
+                "output": "0:1:2:3:Fin",
+                "explanation": "La variable i ha quedado fuera de alcance. Se imprime Fin."
+              }
+            ]
+          }
+        },
+        {
+          "type": "simulation",
+          "id": "vueltas_del_for",
+          "title": "Tabla de seguimiento",
+          "description": "Compara cada comprobación, lo que escribe el cuerpo y el nuevo valor del contador.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "iterationTable",
+            "code": "for (int i{0}; i < 4; ++i) {\n    std::cout << i << \":\";\n}\nstd::cout << \"Fin\";",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 1,
+                "text": "int i{0}",
+                "label": "Inicialización",
+                "role": "init"
+              },
+              {
+                "id": "prueba",
+                "line": 1,
+                "text": "i < 4",
+                "label": "Condición",
+                "role": "condition"
+              },
+              {
+                "id": "cuerpo",
+                "line": 2,
+                "text": "std::cout << i << \":\";",
+                "label": "Salida del cuerpo",
+                "role": "body"
+              },
+              {
+                "id": "incremento",
+                "line": 1,
+                "text": "++i",
+                "label": "Incremento",
+                "role": "update"
+              },
+              {
+                "id": "fin",
+                "line": 4,
+                "text": "std::cout << \"Fin\";",
+                "label": "Salida después del bucle",
+                "role": "exit"
+              }
+            ],
+            "counter": "i",
+            "steps": [
+              {
+                "fragment": "inicio",
+                "variables": [{"name": "i", "after": "0"}],
+                "output": "",
+                "explanation": "Se crea i con el valor cero. La consola está vacía."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "condition": {
+                  "expression": "0 < 4",
+                  "result": true
+                },
+                "output": "",
+                "explanation": "Se compara cero con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "output": "0:",
+                "explanation": "Se imprimen cero y dos puntos. El contador todavía vale cero."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "0", "after": "1"}],
+                "output": "0:",
+                "explanation": "i pasa de cero a uno. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "1", "after": "1"}],
+                "condition": {
+                  "expression": "1 < 4",
+                  "result": true
+                },
+                "output": "0:",
+                "explanation": "Se compara uno con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "1", "after": "1"}],
+                "output": "0:1:",
+                "explanation": "Se imprimen uno y dos puntos. El contador todavía vale uno."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "1", "after": "2"}],
+                "output": "0:1:",
+                "explanation": "i pasa de uno a dos. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "2", "after": "2"}],
+                "condition": {
+                  "expression": "2 < 4",
+                  "result": true
+                },
+                "output": "0:1:",
+                "explanation": "Se compara dos con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "2", "after": "2"}],
+                "output": "0:1:2:",
+                "explanation": "Se imprimen dos y dos puntos. El contador todavía vale dos."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "2", "after": "3"}],
+                "output": "0:1:2:",
+                "explanation": "i pasa de dos a tres. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "3", "after": "3"}],
+                "condition": {
+                  "expression": "3 < 4",
+                  "result": true
+                },
+                "output": "0:1:2:",
+                "explanation": "Se compara tres con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "3", "after": "3"}],
+                "output": "0:1:2:3:",
+                "explanation": "Se imprimen tres y dos puntos. El contador todavía vale tres."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "3", "after": "4"}],
+                "output": "0:1:2:3:",
+                "explanation": "i pasa de tres a cuatro. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "4", "after": "4"}],
+                "condition": {
+                  "expression": "4 < 4",
+                  "result": false
+                },
+                "output": "0:1:2:3:",
+                "explanation": "Se compara cuatro con cuatro. La condición es falsa y el bucle termina."
+              },
+              {
+                "fragment": "fin",
+                "variables": [{"name": "i", "before": "4"}],
+                "output": "0:1:2:3:Fin",
+                "explanation": "La variable i ha quedado fuera de alcance. Se imprime Fin."
+              }
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Cuando el contador llega a cuatro, la condición es falsa y se ejecuta la instrucción que imprime Fin."
+        },
+        {
+          "type": "simulation",
+          "id": "piezas_de_salida_del_for",
+          "title": "Resultado final",
+          "description": "Cada vuelta añade un número y dos puntos. La última escritura ocurre fuera del bucle.",
+          "simulation": {
+            "version": 1,
+            "model": "executionTraceV1",
+            "view": "outputTiles",
+            "code": "for (int i{0}; i < 4; ++i) {\n    std::cout << i << \":\";\n}\nstd::cout << \"Fin\";",
+            "fragments": [
+              {
+                "id": "inicio",
+                "line": 1,
+                "text": "int i{0}",
+                "label": "Inicialización",
+                "role": "init"
+              },
+              {
+                "id": "prueba",
+                "line": 1,
+                "text": "i < 4",
+                "label": "Condición",
+                "role": "condition"
+              },
+              {
+                "id": "cuerpo",
+                "line": 2,
+                "text": "std::cout << i << \":\";",
+                "label": "Salida del cuerpo",
+                "role": "body"
+              },
+              {
+                "id": "incremento",
+                "line": 1,
+                "text": "++i",
+                "label": "Incremento",
+                "role": "update"
+              },
+              {
+                "id": "fin",
+                "line": 4,
+                "text": "std::cout << \"Fin\";",
+                "label": "Salida después del bucle",
+                "role": "exit"
+              }
+            ],
+            "counter": "i",
+            "steps": [
+              {
+                "fragment": "inicio",
+                "variables": [{"name": "i", "after": "0"}],
+                "output": "",
+                "explanation": "Se crea i con el valor cero. La consola está vacía."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "condition": {
+                  "expression": "0 < 4",
+                  "result": true
+                },
+                "output": "",
+                "explanation": "Se compara cero con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "0", "after": "0"}],
+                "output": "0:",
+                "explanation": "Se imprimen cero y dos puntos. El contador todavía vale cero."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "0", "after": "1"}],
+                "output": "0:",
+                "explanation": "i pasa de cero a uno. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "1", "after": "1"}],
+                "condition": {
+                  "expression": "1 < 4",
+                  "result": true
+                },
+                "output": "0:",
+                "explanation": "Se compara uno con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "1", "after": "1"}],
+                "output": "0:1:",
+                "explanation": "Se imprimen uno y dos puntos. El contador todavía vale uno."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "1", "after": "2"}],
+                "output": "0:1:",
+                "explanation": "i pasa de uno a dos. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "2", "after": "2"}],
+                "condition": {
+                  "expression": "2 < 4",
+                  "result": true
+                },
+                "output": "0:1:",
+                "explanation": "Se compara dos con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "2", "after": "2"}],
+                "output": "0:1:2:",
+                "explanation": "Se imprimen dos y dos puntos. El contador todavía vale dos."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "2", "after": "3"}],
+                "output": "0:1:2:",
+                "explanation": "i pasa de dos a tres. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "3", "after": "3"}],
+                "condition": {
+                  "expression": "3 < 4",
+                  "result": true
+                },
+                "output": "0:1:2:",
+                "explanation": "Se compara tres con cuatro. La condición es verdadera y se ejecutará el cuerpo."
+              },
+              {
+                "fragment": "cuerpo",
+                "variables": [{"name": "i", "before": "3", "after": "3"}],
+                "output": "0:1:2:3:",
+                "explanation": "Se imprimen tres y dos puntos. El contador todavía vale tres."
+              },
+              {
+                "fragment": "incremento",
+                "variables": [{"name": "i", "before": "3", "after": "4"}],
+                "output": "0:1:2:3:",
+                "explanation": "i pasa de tres a cuatro. La salida se conserva y se vuelve a comprobar la condición."
+              },
+              {
+                "fragment": "prueba",
+                "variables": [{"name": "i", "before": "4", "after": "4"}],
+                "condition": {
+                  "expression": "4 < 4",
+                  "result": false
+                },
+                "output": "0:1:2:3:",
+                "explanation": "Se compara cuatro con cuatro. La condición es falsa y el bucle termina."
+              },
+              {
+                "fragment": "fin",
+                "variables": [{"name": "i", "before": "4"}],
+                "output": "0:1:2:3:Fin",
+                "explanation": "La variable i ha quedado fuera de alcance. Se imprime Fin."
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

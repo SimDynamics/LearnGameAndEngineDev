@@ -1,4 +1,5 @@
 #include "presentation/windows/simulation_view.hpp"
+#include "presentation/windows/simulation_test_capture.hpp"
 #include "presentation/windows/rich_text.hpp"
 #include "presentation/windows/reader_theme.hpp"
 #include "core/simulation.hpp"
@@ -28,7 +29,7 @@ constexpr int scenario_id=103,array_label_id=104,array_id=105,step_id=106,explan
     frequencies_id=127,frequencies_label_id=128,frequency_filter_id=129,
     progress_label_id=130,progress_id=131,add_empty_id=132,group_first_id=200;
 std::filesystem::path failure_captures;
-void capture(HWND window,const std::filesystem::path& path);
+using lgaed::test::capture;
 void fitted_text(SimulationView& view);
 void check(bool value,const char* reason){if(!value)throw std::runtime_error(reason);}
 // The QA host is deliberately hidden. IsWindowVisible follows ancestors,
@@ -331,22 +332,6 @@ struct KeyboardProbe {
         check(SetWindowSubclass(window,keyboard_delivery_probe,id,reinterpret_cast<DWORD_PTR>(&delivered)),"Cannot inspect native keyboard delivery");}
     ~KeyboardProbe(){if(IsWindow(window))RemoveWindowSubclass(window,keyboard_delivery_probe,id);}
 };
-void capture(HWND window,const std::filesystem::path& path) {
-    RECT area{};GetClientRect(window,&area);const int width=area.right,height=area.bottom;
-    check(width>0&&height>0&&height<20000,"Invalid native capture dimensions");
-    const auto screen=GetDC(window);const auto dc=CreateCompatibleDC(screen);
-    BITMAPINFO info{};info.bmiHeader.biSize=sizeof(BITMAPINFOHEADER);info.bmiHeader.biWidth=width;
-    info.bmiHeader.biHeight=-height;info.bmiHeader.biPlanes=1;info.bmiHeader.biBitCount=32;info.bmiHeader.biCompression=BI_RGB;
-    void* bits=nullptr;const auto bitmap=CreateDIBSection(screen,&info,DIB_RGB_COLORS,&bits,nullptr,0);
-    check(dc&&bitmap&&bits,"Cannot allocate a real Windows UI capture");const auto previous=SelectObject(dc,bitmap);
-    SendMessageW(window,WM_PRINT,reinterpret_cast<WPARAM>(dc),PRF_CLIENT|PRF_CHILDREN|PRF_ERASEBKGND);
-    GdiFlush();const auto length=static_cast<DWORD>(width*height*4);
-    BITMAPFILEHEADER header{};header.bfType=0x4D42;header.bfOffBits=sizeof(header)+sizeof(info.bmiHeader);header.bfSize=header.bfOffBits+length;
-    std::filesystem::create_directories(path.parent_path());std::ofstream file(path,std::ios::binary);
-    file.write(reinterpret_cast<const char*>(&header),sizeof(header));file.write(reinterpret_cast<const char*>(&info.bmiHeader),sizeof(info.bmiHeader));
-    file.write(static_cast<const char*>(bits),length);check(bool(file),"Cannot save native simulation capture");
-    SelectObject(dc,previous);DeleteObject(bitmap);DeleteDC(dc);ReleaseDC(window,screen);
-}
 void group_colors_are_visible(HWND canvas) {
     if(reader_theme::palette(canvas).high_contrast)return;
     RECT bounds{};GetClientRect(canvas,&bounds);const auto screen=GetDC(canvas),dc=CreateCompatibleDC(screen);
@@ -6903,15 +6888,172 @@ void scrollable_text_keyboard(HWND host,const std::filesystem::path& captures) {
 }
 }
 
+namespace {
+void execution_step_card(HWND host,const std::filesystem::path& captures){
+    SimulationSpec spec;spec.model="executionTraceV1";spec.view=SimulationViewMode::stepCard;
+    spec.title="Simulación del bucle";spec.description="Sigue la instrucción activa, el contador y la consola.";
+    auto& trace=spec.execution.emplace();trace.counter="i";
+    trace.code="for (int i{0}; i < 4; ++i) {\n    std::cout << i << \":\";\n}\nstd::cout << \"Fin\";";
+    trace.fragments={{"init","int i{0}","Inicialización",1,1,"init"},{"test","i < 4","Condición",1,1,"condition"},
+        {"emit","std::cout << i << \":\";","Cuerpo",2,1,"body"},{"inc","++i","Incremento",1,1,"update"},
+        {"end","std::cout << \"Fin\";","Salir del bucle",4,1,"exit"}};
+    trace.steps.push_back({"init","El programa inicializa el contador i con el valor 0.","",{{"i",std::nullopt,"0"}}});
+    std::string output;
+    for(int i=0;i<=4;++i){
+        const auto value=std::to_string(i),condition=value+" < 4";const bool passes=i<4;
+        trace.steps.push_back({"test","El programa comprueba "+condition+". El resultado es "+
+            (passes?"true y entra en el cuerpo.":"false y sale del bucle."),output,{{"i",value,value}},SimulationCondition{condition,passes}});
+        if(!passes)break;
+        output+=value+":";
+        trace.steps.push_back({"emit","La consola muestra el número y los dos puntos.",output,{{"i",value,value}}});
+        trace.steps.push_back({"inc","i pasa de "+value+" a "+std::to_string(i+1)+". El programa vuelve a i < 4.",output,
+            {{"i",value,std::to_string(i+1)}}});
+    }
+    trace.steps.push_back({"end","Fuera del bucle, el programa imprime Fin. El contador local ha quedado fuera de alcance.",
+        output+"Fin",{{"i","4",std::nullopt}}});
+    SimulationView view(host,spec,"es");resize(view,900);
+    const auto save=[&](const char* name){
+        if(captures.empty())return;
+        resize(view,900);capture(view.window(),captures/name);
+    };
+    const auto active=[&](int idx){
+        for(int i=0;i<5;++i)check(text(view,1600+i).starts_with(i==idx?"→":"–"),"A step card has a missing or duplicate active arrow");
+        const auto regions=view.reading_regions();check(std::ranges::any_of(regions,[&](const auto& item){
+            return item.key=="execution/"+std::to_string(view.step_index())+"/fragment"&&item.source_text.starts_with("Activo");}),
+            "The active card fragment has no verbal indication");
+    };
+    active(0);check(text(view,step_id)=="Paso 1 de 15"&&text(view,output_id).empty(),"Wrong first card");
+    save("step-card-01.bmp");click(view,next_id);active(1);
+    check(text(view,134)=="0 < 4 → true"&&std::ranges::any_of(view.reading_regions(),[](const auto& region){
+        return region.key=="execution/1/condition"&&region.source_text=="0 < 4 → true";}),
+        "The true condition must show and narrate its concrete comparison");
+    RECT condition_box{},prose_box{};
+    GetWindowRect(GetDlgItem(view.window(),134),&condition_box);
+    GetWindowRect(GetDlgItem(view.window(),explanation_id),&prose_box);
+    check(prose_box.top-condition_box.top<80,"Revealing the first short condition left a blank panel before the explanation");
+    save("step-card-02.bmp");
+    click(view,next_id);active(2);check(text(view,output_id)=="0:","The body did not write exactly once");
+    click(view,previous_id);check(text(view,output_id).empty(),"Previous did not restore an empty console");
+    click(view,next_id);check(text(view,output_id)=="0:","Replaying duplicated the console");
+    click(view,next_id);active(3);
+    check(text(view,variables_id).find("0 → 1")!=std::string::npos,"The card lost the increment transition");
+    save("step-card-04.bmp");
+    for(int i=0;i<10;++i)click(view,next_id);
+    active(1);check(text(view,variables_id).find("\n4\n")!=std::string::npos&&text(view,output_id)=="0:1:2:3:","Exit condition lost the counter or console");
+    check(text(view,134)=="4 < 4 → false","The exit test lost the false condition");
+    save("step-card-14.bmp");click(view,next_id);active(4);
+    check(text(view,output_id)=="0:1:2:3:Fin"&&text(view,variables_id).find("Fuera de alcance")!=std::string::npos&&
+        !IsWindowEnabled(GetDlgItem(view.window(),next_id)),"The terminal card lost the output, scope or button state");
+    save("step-card-15.bmp");
+    view.set_text_scale(150);resize(view,280);
+    SetFocus(GetDlgItem(view.window(),reset_id));key(host,VK_RETURN);active(0);
+    check(rich_edit_scale(GetDlgItem(view.window(),1600))==150&&!IsWindowEnabled(GetDlgItem(view.window(),previous_id)),
+        "The narrow card lost scale or keyboard restart");
+    SetFocus(nullptr);
+    auto& long_test=spec.execution->steps[1].condition->expression;
+    long_test="contadorPendiente < limiteDeTrabajo && contadorPendiente + tareasTerminadas < limiteDeTrabajo + margen && tareasTerminadas != 0";
+    SimulationView narrow(host,spec,"es");narrow.set_text_scale(150);narrow.go_to_step(1);
+    int wide_height=0;
+    for(const int width:{390,280}){
+        resize(narrow,width);bounds(narrow,"wrapped step card condition");
+        const auto label=GetDlgItem(narrow.window(),134);const auto label_height=window_height(label);
+        if(width==390)wide_height=label_height;
+        check(label_height>80&&(width==390||label_height>wide_height),"A long comparison must wrap as the card narrows");
+        const auto expected=long_test+" → true";
+        check(text(narrow,134)==expected&&std::ranges::any_of(narrow.reading_regions(),[&](const auto& region){
+            return region.target==label&&region.source_text==expected&&region.passive_label;}),
+            "The complete wrapped comparison must be available to the lesson reader");
+    }
+}
+void execution_trace_presentation(HWND host){
+    SimulationSpec spec;
+    spec.model="executionTraceV1";spec.title="Una segunda aparición";spec.description="Observa el incremento.";
+    auto& execution=spec.execution.emplace();
+    execution.code="// Área 📌\r\n++i; ++i;";
+    execution.fragments={{"primero","++i","Primer incremento",2,1},{"segundo","++i","Segundo incremento",2,2}};
+    execution.steps={{"primero","i pasa de cero a uno.","",{{"i","0","1"}},std::nullopt},
+        {"segundo","i pasa de uno a dos.","2:",{{"i","1","2"}},std::nullopt}};
+    const auto formatted=[&](HWND field,LONG offset){
+        CHARRANGE selection{offset,offset+1};
+        SendMessageW(field,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&selection));
+        CHARFORMAT2W style{};style.cbSize=sizeof(style);
+        SendMessageW(field,EM_GETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&style));
+        return style;
+    };
+    SimulationView view(host,spec,"es");
+    resize(view,740);
+    const auto code=GetDlgItem(view.window(),133);
+    const auto source=wide(edit_text(code));
+    const auto first=static_cast<LONG>(source.find(L"++i")),second=static_cast<LONG>(source.rfind(L"++i"));
+    check(first>0&&second>first,"Missing repeated fragment after Unicode/CRLF source");
+    const auto highlighted=[&](LONG offset){
+        const auto style=formatted(code,offset);
+        return !(style.dwEffects&CFE_AUTOBACKCOLOR)&&style.crBackColor==reader_theme::palette(code).accent;
+    };
+    check(highlighted(first)&&highlighted(first+2)&&!highlighted(first+3)&&!highlighted(second),
+        "The first visual focus includes punctuation or both occurrences");
+    const auto next=GetDlgItem(view.window(),next_id);
+    SetFocus(next);key(host,VK_RETURN);
+    check(view.step_index()==1&&highlighted(second)&&highlighted(second+2)&&!highlighted(first)&&!highlighted(second+3),
+        "Enter did not move the exact active highlight to occurrence two");
+    check(text(view,step_id).find("Segundo incremento")!=std::string::npos&&
+        text(view,variables_id).find("actual: 2")!=std::string::npos&&text(view,output_id)=="2:",
+        "The active text label, variables and console disagree");
+    click(view,previous_id);check(text(view,output_id).empty(),"Previous retained future output");
+    click(view,next_id);check(text(view,output_id)=="2:","Forward appended duplicate output");
+    view.set_text_scale(150);resize(view,280);
+    const auto style=formatted(code,second);
+    check(highlighted(second)&&rich_edit_scale(code)==150&&style.yHeight>=rich_text_height(),
+        "Reflow changed the fragment, its scale or its curricular size");
+    click(view,reset_id);check(view.step_index()==0&&highlighted(first),"Restart failed to restore source focus");
+    SetFocus(nullptr);
+    for(const auto mode:{SimulationViewMode::table,SimulationViewMode::fragment,SimulationViewMode::variables}){
+        spec.view=mode;SimulationView single(host,spec,"es");resize(single,940);
+        const auto child=[&](int id){return GetDlgItem(single.window(),id);};
+        if(mode==SimulationViewMode::table){
+            check(text(single,1003)=="Consola acumulada"&&text(single,1011)=="2:"&&
+                !child(133)&&!child(next_id),"A standalone table lost its column, exact output or independence");
+            RECT first_cell{},second_cell{};GetWindowRect(child(1004),&first_cell);GetWindowRect(child(1005),&second_cell);
+            check(second_cell.left>first_cell.left&&second_cell.top==first_cell.top,"A wide table did not align its columns");
+            single.set_text_scale(150);resize(single,260);
+            GetWindowRect(child(1004),&first_cell);GetWindowRect(child(1005),&second_cell);
+            check(second_cell.left==first_cell.left&&second_cell.top>=first_cell.bottom&&
+                text(single,1011).find("Consola acumulada · 2:")!=std::string::npos&&
+                rich_edit_scale(child(1011))==150,"A narrow table clipped its cells or lost column labels at reading scale");
+        }else{
+            click(single,next_id);
+            check(!child(output_id)&&((mode==SimulationViewMode::variables)==(child(variables_id)!=nullptr))&&
+                ((mode==SimulationViewMode::fragment)==(child(133)!=nullptr)),"An independent resource mounted another type of panel");
+        }
+    }
+    execution.code.clear();execution.fragments.clear();
+    for(auto& step:execution.steps)step.fragment.clear();
+    for(const auto mode:{SimulationViewMode::table,SimulationViewMode::variables}){
+        spec.view=mode;SimulationView cases(host,spec,"es");resize(cases,760);
+        if(mode==SimulationViewMode::table){
+            check(text(cases,1000)=="Caso"&&text(cases,1004)==execution.steps.front().explanation,
+                "Comparison cases without source lost their names");
+        }else{
+            click(cases,next_id);
+            check(!GetDlgItem(cases.window(),133)&&text(cases,explanation_id)==execution.steps.back().explanation,
+                "A standalone variable comparison requires unrelated source");
+        }
+    }
+}
+}
+
 int main(int argc,char** argv)try {
-    check(argc<=2,"Expected an optional native capture directory or --blank-label");
+    const bool card_only=argc>=2&&std::string_view(argv[1])=="--step-card";
+    check(argc<=2||(card_only&&argc==3),"Expected a capture directory, --step-card [directory], --execution-trace or --blank-label");
     const bool blank_only=argc==2&&std::string_view(argv[1])=="--blank-label";
+    const bool execution_only=argc==2&&std::string_view(argv[1])=="--execution-trace";
     const auto initialized=OleInitialize(nullptr);check(SUCCEEDED(initialized),"Cannot initialize native simulation accessibility");
     INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};check(InitCommonControlsEx(&common),"Cannot initialize native controls");
     reader_theme::prepare_fonts();
     Window host{CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_NOACTIVATE,L"STATIC",L"Isolated simulation QA",WS_OVERLAPPEDWINDOW,
         0,0,1200,900,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr)};check(host.value,"Cannot create hidden simulation QA host");
-    const auto captures=argc==2&&!blank_only?std::filesystem::path(wide(argv[1])):std::filesystem::path{};
+    const auto captures=card_only&&argc==3?std::filesystem::path(wide(argv[2])):
+        argc==2&&!blank_only&&!execution_only&&!card_only?std::filesystem::path(wide(argv[1])):std::filesystem::path{};
     failure_captures=captures;
     int failures=0;
     const auto run=[&](const char* label,const auto& scenario){
@@ -6920,6 +7062,13 @@ int main(int argc,char** argv)try {
         catch(...){++failures;std::cerr<<"FAIL simulation scenario "<<label<<": unknown native failure\n";}
         pump(host.value);
     };
+    if(card_only){
+        run("execution_step_card",[&]{execution_step_card(host.value,captures);});return failures?1:0;
+    }
+    if(execution_only){
+        run("execution_trace_presentation",[&]{execution_trace_presentation(host.value);});
+        return failures?1:0;
+    }
     if(blank_only) {
         run("explicit_blank_label_button_prepares_but_does_not_apply",[&]{
             explicit_blank_label_button_prepares_but_does_not_apply(host.value);});
@@ -6929,6 +7078,8 @@ int main(int argc,char** argv)try {
         return 0;
     }
     run("native_text_control_contract",[&]{native_text_control_contract(host.value);});
+    run("execution_trace_presentation",[&]{execution_trace_presentation(host.value);});
+    run("execution_step_card",[&]{execution_step_card(host.value,captures);});
     run("current_frequency_decision",[&]{current_frequency_decision(host.value,captures);});
     run("layout_reflow_cancels_pending_histogram_and_array_click",[&]{layout_reflow_cancels_pending_histogram_and_array_click(host.value);});
     run("intervening_interaction_cancels_pending_mouse_press",[&]{intervening_interaction_cancels_pending_mouse_press(host.value);});

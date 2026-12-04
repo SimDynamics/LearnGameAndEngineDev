@@ -212,6 +212,7 @@ target_compile_options(lgaed_simulation_view_tests PRIVATE /bigobj)
 add_executable(lgaed_simulation_lesson_tests
     "${_lgaed_root}/native/presentation/windows/simulation_lesson_tests.cpp")
 target_link_libraries(lgaed_simulation_lesson_tests PRIVATE lgaed_curricular_windows)
+target_compile_definitions(lgaed_simulation_lesson_tests PRIVATE LGAED_FOR_PREVIEW=L"${_lgaed_root}/docs/examples/for_visual_lesson.json")
 add_test(NAME native.simulation_model COMMAND lgaed_simulation_tests)
 add_test(NAME native.simulation_empty_text_controls
     COMMAND lgaed_simulation_view_tests --blank-label)
@@ -219,7 +220,8 @@ add_test(NAME native.simulation_empty_text_lesson
     COMMAND lgaed_simulation_lesson_tests
     "${_lgaed_root}/docs/examples/array_runs_simulation.json"
     "${_lgaed_root}/native/presentation/windows/fixtures/simulation_state_layout.json"
-    "${_lgaed_root}/docs/examples/array_runs_empty_text_simulation.json")
+    "${_lgaed_root}/docs/examples/array_runs_empty_text_simulation.json"
+    "${_lgaed_root}/docs/examples/for_execution_trace_lesson.json")
 set_tests_properties(native.simulation_model PROPERTIES TIMEOUT 40)
 set_tests_properties(native.simulation_empty_text_controls
     native.simulation_empty_text_lesson PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE)

@@ -1458,6 +1458,59 @@ void expansion_bounds_and_modes() {
     check(session.specification()==original&&spec==original,
         "Rejecting a large draft changed validated authoring or source state");
 }
+
+void authored_execution_fragments() {
+    SimulationSpec spec;
+    spec.model = "executionTraceV1";
+    spec.title = "Dos apariciones";
+    spec.description = "Identifica el segundo acceso de la expresión.";
+    auto& trace = spec.execution.emplace();
+    trace.code = "// revisión\r\n  valor = valor + 1;";
+    trace.fragments = {{"lectura", "valor", "Valor leído", 2, 2}};
+    trace.steps = {{"lectura", "El valor se conserva hasta la suma.", "",
+        {{"valor", "0", "0"}}, std::nullopt}};
+    const auto& focus = trace.fragments.front();
+    check(execution_fragment_offset(trace, focus) == trace.code.rfind("valor"),
+        "A repeated fragment after UTF-8 text and CRLF did not select its literal occurrence");
+    SimulationSession session(spec);
+    check(session.specification().execution == spec.execution && session.take_initial_trace().frames.empty(),
+        "An authored execution was replaced with array frames");
+    rejected([&] { (void)session.build_trace(integers({1})); }, "Authored execution accepted replacement array data");
+    trace.fragments[0].occurrence = 3;
+    rejected([&] { validate_simulation_spec(spec); }, "An absent fragment occurrence escaped native validation");
+    trace.fragments[0].occurrence = 1;
+    trace.steps[0].fragment = "inexistente";
+    rejected([&] { validate_simulation_spec(spec); }, "An execution step accepted an absent fragment");
+    trace.steps[0].fragment = "lectura";
+    trace.steps[0].variables.front() = {"valor", std::nullopt, std::nullopt};
+    rejected([&] { validate_simulation_spec(spec); }, "Native validation accepted an empty change record");
+}
+
+void loop_summaries_follow_the_actual_steps() {
+    SimulationExecution trace;
+    trace.counter = "n";
+    trace.fragments = {{"c", "test", "Comprobar", 1, 1, "condition"},
+        {"b", "write", "Escribir", 1, 1, "body"}, {"u", "update", "Cambiar", 1, 1, "update"},
+        {"e", "finish", "Salir", 1, 1, "exit"}};
+    trace.steps = {
+        {"c", "Primera comprobación", "", {{"n", "2", "2"}}, SimulationCondition{"2 > 0", true}},
+        {"b", "Primera escritura", "a", {}, {}}, {"b", "Segunda escritura", "ab", {}, {}},
+        {"u", "Restar dos", "ab", {{"n", "2", "0"}}, {}},
+        {"c", "Comprobar otra vez", "ab", {{"n", "0", "0"}}, SimulationCondition{"0 > 0", false}},
+        {"e", "Imprimir después del bucle", "ab!", {}, {}}};
+    const auto rows = simulation_iterations(trace);
+    const auto tiles = simulation_output_tiles(trace);
+    check(rows.size() == 2 && rows[0].value == "2" && rows[0].written == "ab" && rows[0].next == "0" &&
+        rows[1].value == "0" && !rows[1].condition.result && rows[1].written.empty() && !rows[1].next,
+        "Summary lost the two writes in a single iteration or invented work after a false condition");
+    check(tiles.size() == 2 && tiles[0].text == "ab" && tiles[0].iteration == 1 &&
+        tiles[1].text == "!" && tiles[1].iteration == 0, "Output tiles did not separate loop output from the suffix");
+    trace.steps.erase(trace.steps.begin(), trace.steps.begin() + 4);
+    trace.steps[0].output.clear(); trace.steps[1].output = "!";
+    const auto zero = simulation_output_tiles(trace);
+    check(zero.size() == 1 && zero[0].iteration == 0 && simulation_iterations(trace).size() == 1,
+        "A false initial test produced a fictitious iteration");
+}
 } // namespace
 
 int main() {
@@ -1481,6 +1534,8 @@ int main() {
         explicit_text_list_input();
         contract_rejections();
         expansion_bounds_and_modes();
+        authored_execution_fragments();
+        loop_summaries_follow_the_actual_steps();
         parsed_trace_reuse();
         exhaustive_small_arrays();
         exhaustive_small_text_arrays();
