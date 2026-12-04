@@ -1,0 +1,5134 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__colecciones_y_recorridos__indices_y_limites_de_acceso",
+  "title": "Acceder a elementos dentro de sus límites",
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Leer la medición que ocupa un lugar concreto"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un termómetro registra tres mediciones en el orden en que se tomaron. Marca dieciocho grados en la primera, catorce en la segunda y dieciocho en la tercera. Queremos consultar la segunda medición sin cambiar el registro. Para elegirla, el programa necesita saber qué lugar ocupa."
+        },
+        {
+          "type": "paragraph",
+          "text": "Cada lugar de un vector tiene un número llamado índice (index en inglés). Al primer elemento le corresponde el índice cero. Al avanzar al elemento siguiente, el índice aumenta en uno. Por eso, al hablar del segundo elemento de un vector, su índice es uno (Stroustrup, 2024)."
+        },
+        {
+          "type": "concept_diagram",
+          "schemaVersion": 1,
+          "id": "posiciones_del_registro",
+          "title": "Las tres mediciones en el orden en que se tomaron",
+          "nodes": [
+            {
+              "id": "primera",
+              "kind": "generic",
+              "label": "Primera medición",
+              "value": "Índice 0",
+              "caption": "18 grados"
+            },
+            {
+              "id": "segunda",
+              "kind": "generic",
+              "label": "Segunda medición",
+              "value": "Índice 1",
+              "caption": "14 grados"
+            },
+            {
+              "id": "tercera",
+              "kind": "generic",
+              "label": "Tercera medición",
+              "value": "Índice 2",
+              "caption": "18 grados"
+            }
+          ],
+          "links": [
+            {
+              "from": "primera",
+              "to": "segunda"
+            },
+            {
+              "from": "segunda",
+              "to": "tercera"
+            }
+          ]
+        },
+        {
+          "type": "paragraph",
+          "text": "La flecha indica qué medición viene a continuación. La primera y la tercera tienen el mismo valor, dieciocho grados. Podemos distinguirlas por sus índices: el cero identifica la primera medición y el dos identifica la tercera."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> gradosPorMedicion{18, 14, 18};\n\n    cout << \"Segunda medición: \" << gradosPorMedicion[1];\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En gradosPorMedicion[1], el nombre antes de los corchetes identifica el vector y el entero entre los corchetes indica el índice que se quiere leer. La expresión lee el elemento de índice uno, donde se guardó la segunda medición. La consola escribe Segunda medición: 14. Al terminar, el vector conserva sus tres mediciones."
+        },
+        {
+          "type": "heading",
+          "text": "Localizar dos mediciones iguales"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "indices_de_mediciones_iguales",
+          "question": "El lunes se registran estas cuatro temperaturas, en orden: {7, 2, 7, 5}. ¿Qué índices identifican las dos mediciones de siete grados, de la primera a la última?",
+          "options": [
+            "Los índices uno y tres.",
+            "Los índices cero y dos.",
+            "Los índices siete y siete."
+          ],
+          "correctIndex": 1,
+          "reviewFeedback": [
+            "Localiza la primera medición de siete grados. Comprueba qué índice tiene el primer elemento de un vector.",
+            "Numera las cuatro mediciones empezando en cero y comprueba las dos posiciones donde aparece siete.",
+            "Siete grados es la temperatura que marca el termómetro. Busca el lugar que ocupa cada una de esas dos lecturas en el registro."
+          ],
+          "explanation": "Las cuatro mediciones tienen, en orden, los índices cero, uno, dos y tres. El primer siete ocupa el índice cero. El dos ocupa el índice uno. El segundo siete ocupa el índice dos y el cinco ocupa el índice tres. Para leer los dos sietes hay que consultar los índices cero y dos."
+        },
+        {
+          "type": "heading",
+          "text": "Completar la lectura de una caja"
+        },
+        {
+          "type": "fill_code",
+          "id": "indice_cuarta_caja",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> piezasPorCaja{8, 3, 6, 2};\n\n    cout << piezasPorCaja[___];\n}\n",
+          "question": "El almacén quiere mostrar cuántas piezas tiene la cuarta caja. Escribe un solo dígito en el hueco de los corchetes.",
+          "answers": [
+            "3"
+          ],
+          "reviewFeedback": "Empieza con el índice de la primera caja y avanza un lugar por cada caja que sigue.",
+          "explanation": "La primera caja tiene índice cero. Las siguientes tienen índices uno, dos y tres. La instrucción cout << piezasPorCaja[3]; lee la cuarta caja, que contiene dos piezas. La consola escribe 2."
+        },
+        {
+          "type": "heading",
+          "text": "Elegir la posición mediante una variable"
+        },
+        {
+          "type": "paragraph",
+          "text": "También podemos guardar el índice en una variable. En el siguiente almacén las tres cajas tienen diez, cinco y ocho piezas. Para consultar la tercera caja, el programa guarda el índice dos en indiceElegido."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> piezasPorCaja{10, 5, 8};\n    const int indiceElegido{2};\n\n    cout << \"Piezas en la caja: \" << piezasPorCaja[indiceElegido];\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La expresión piezasPorCaja[indiceElegido] usa el valor dos que guarda indiceElegido. El acceso equivale en esta ejecución a piezasPorCaja[2]. En ese lugar se guardó el ocho, de modo que la consola escribe Piezas en la caja: 8."
+        },
+        {
+          "type": "heading",
+          "text": "Predecir el tamaño del registro y la medición elegida"
+        },
+        {
+          "type": "output_prediction",
+          "id": "distinguir_indice_valor_y_tamano",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> gradosPorMuestra{4, 6, 1, 8};\n    const int indiceElegido{1};\n\n    cout << \"Muestras: \" << gradosPorMuestra.size()\n         << \"\\nLectura: \" << gradosPorMuestra[indiceElegido];\n}\n",
+          "question": "El programa escribe dos renglones. En el primero cuenta las muestras. En el segundo consulta el vector con el índice que guarda indiceElegido. Escribe la salida con los dos rótulos.",
+          "answers": [
+            "Muestras: 4\nLectura: 6"
+          ],
+          "reviewFeedback": "Cuenta primero todos los elementos entre las llaves. Para el segundo renglón, lee el valor de indiceElegido y busca qué dato ocupa ese lugar empezando a contar los índices desde cero.",
+          "explanation": "La llamada gradosPorMuestra.size() devuelve cuatro. La variable indiceElegido vale uno. El índice uno corresponde al segundo elemento del vector, que vale seis. Los dos renglones de la consola son\n\nMuestras: 4\nLectura: 6"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Decidir si existe el índice recibido"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un almacén tiene dos cajas. La primera contiene ocho piezas y la segunda contiene cinco. En el campo Entrada se escribe el índice de la caja que se quiere consultar. El índice puede ser negativo, cero o positivo. Queremos mostrar las piezas de la caja si existe y el aviso Sin caja si el índice queda fuera del registro."
+        },
+        {
+          "type": "paragraph",
+          "text": "Para que exista un elemento, el índice debe cumplir dos condiciones a la vez: ser mayor o igual que cero y ser estrictamente menor que el tamaño del vector. Si hay dos cajas, size() devuelve dos. Existen los índices cero y uno. El dos ya queda fuera. En C++23, los corchetes requieren un índice válido. Si se usan con una posición inexistente, el lenguaje no garantiza un resultado ni un aviso. Por eso el programa comprueba el índice antes de usarlo (Köppe et al., 2023)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> piezasPorCaja{8, 5};\n    const int cantidad{static_cast<int>(piezasPorCaja.size())};\n    int indice{};\n    cin >> indice;\n\n    if (indice >= 0 && indice < cantidad) {\n        cout << \"Piezas: \" << piezasPorCaja[indice];\n    } else {\n        cout << \"Sin caja\";\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La variable indice es de tipo int, que puede representar el menos uno que alguien podría escribir. piezasPorCaja.size() devuelve un tamaño de tipo entero sin signo, cuyos valores van de cero hasta un máximo (Köppe et al., 2023). En este programa conocemos el tamaño: hay dos cajas y el número dos cabe en int. La expresión static_cast<int>(piezasPorCaja.size()) convierte ese tamaño al tipo int y cantidad guarda dos. Así, indice < cantidad compara dos valores del mismo tipo. Para aplicar esa conversión a otro vector, primero hay que saber que su tamaño cabe en int."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con la entrada 1, 1 >= 0 da true y 1 < 2 también da true. El operador && exige que se cumplan ambas comparaciones. El programa entra en el primer bloque y piezasPorCaja[indice] lee las cinco piezas que hay en la segunda caja. La consola escribe Piezas: 5."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con el mismo vector y la entrada -1, la primera comparación, -1 >= 0, da false. Al evaluar &&, el programa ya sabe que la condición es falsa y omite la segunda comparación. Pasa al else y escribe Sin caja.\n\nCon la entrada 2, la primera comparación sí da true. La segunda, 2 < 2, da false. El programa vuelve a escribir Sin caja. En ambas ejecuciones el acceso con corchetes queda en el bloque que se omitió."
+        },
+        {
+          "type": "heading",
+          "text": "Probar dos condiciones en el límite de cuatro cajas"
+        },
+        {
+          "type": "paragraph",
+          "text": "Otro almacén tiene cuatro cajas. Queremos comprobar qué ocurriría si una segunda condición incluyera el tamaño entre los índices admitidos. El siguiente programa muestra el resultado de las dos condiciones para un mismo índice. Escribe uno cuando la condición da verdadero y cero cuando da falso. Aquí se comparan los índices sin acceder a las cajas."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> piezasPorCaja{9, 2, 8, 1};\n    const int cantidad{static_cast<int>(piezasPorCaja.size())};\n    int indice{};\n    cin >> indice;\n\n    const bool aceptaA{indice >= 0 && indice < cantidad};\n    const bool aceptaB{indice >= 0 && indice <= cantidad};\n\n    cout << \"A: \" << aceptaA\n         << \"\\nB: \" << aceptaB;\n}\n"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "comparar_limite_excluido_e_incluido",
+          "question": "En el programa anterior, ¿con cuál de estas entradas aceptaA da false y aceptaB da true?",
+          "options": [
+            "-1",
+            "3",
+            "4",
+            "5"
+          ],
+          "correctIndex": 2,
+          "reviewFeedback": [
+            "Comprueba la primera comparación, que es idéntica en ambas condiciones.",
+            "Sustituye cantidad por cuatro. Comprueba si el tres es menor que cuatro y también menor o igual que cuatro.",
+            "Compara el índice con el tamaño usando primero < y luego <=.",
+            "Compara el cinco con el cuatro. Comprueba si incluir la igualdad permite un valor mayor que el tamaño."
+          ],
+          "explanation": "Con la entrada 4, el índice es igual al tamaño. 4 < 4 da false y 4 <= 4 da true. La consola escribe A: 0 y B: 1 en renglones separados. Las cuatro cajas ocupan los índices cero, uno, dos y tres. La condición B aceptaría el índice cuatro, para el que no existe caja."
+        },
+        {
+          "type": "heading",
+          "text": "Consultar un registro que empieza vacío"
+        },
+        {
+          "type": "output_prediction",
+          "id": "predecir_consulta_del_vacio",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> gradosPorMedicion{};\n    const int cantidad{static_cast<int>(gradosPorMedicion.size())};\n    const int indice{0};\n\n    if (indice >= 0 && indice < cantidad) {\n        cout << \"Grados: \" << gradosPorMedicion[indice];\n    } else {\n        cout << \"Sin lectura\";\n    }\n}\n",
+          "question": "Este registro de temperaturas empieza sin mediciones. La declaración const int indice{0}; fija el índice que se quiere consultar. ¿Qué mensaje escribe?",
+          "answers": [
+            "Sin lectura"
+          ],
+          "reviewFeedback": "Obtén el tamaño del vector que se declara con las llaves vacías. Sustituye cantidad por ese tamaño en la segunda comparación.",
+          "explanation": "El vector vacío tiene tamaño cero. 0 >= 0 da true, pero 0 < 0 da false. El programa entra en el else y escribe Sin lectura. En un vector vacío no existe un primer elemento que leer con el índice cero."
+        },
+        {
+          "type": "heading",
+          "text": "Programar una consulta de temperatura"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un termómetro tiene guardadas tres temperaturas en este orden: doce grados, cero grados y nueve grados. Escribe un programa que guarde esas mediciones en un vector de enteros y lea un índice entero del campo Entrada. El dato siempre cabe en int y puede ser negativo. Usa el tamaño del vector para comprobar si el índice corresponde a una medición."
+        },
+        {
+          "type": "paragraph",
+          "text": "Si existe el índice, lee el valor en esa posición y escribe Lectura:  seguido de la temperatura. Si queda fuera del registro, escribe Índice no disponible. En la primera prueba se consulta la segunda medición. Pulsa «Compilar, ejecutar y comprobar» para comprobar tu programa.\n\nEntrada\n1\n\nSalida esperada\nLectura: 0"
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    // Escribe aquí la consulta del termómetro.\n\n}\n",
+          "initialStandardInput": "1",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "1",
+                "outputs": [
+                  "Lectura: 0",
+                  "Lectura: 0\n"
+                ]
+              },
+              {
+                "standardInput": "-1",
+                "outputs": [
+                  "Índice no disponible",
+                  "Índice no disponible\n"
+                ]
+              },
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "Lectura: 12",
+                  "Lectura: 12\n"
+                ]
+              },
+              {
+                "standardInput": "2",
+                "outputs": [
+                  "Lectura: 9",
+                  "Lectura: 9\n"
+                ]
+              },
+              {
+                "standardInput": "3",
+                "outputs": [
+                  "Índice no disponible",
+                  "Índice no disponible\n"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Pruebas opcionales del termómetro"
+        },
+        {
+          "type": "paragraph",
+          "text": "Puedes avanzar tras el primer caso correcto. Para probar otro índice, conserva el mismo programa y las mismas tres temperaturas. Cambia únicamente el entero del campo Entrada."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con el índice menos uno se pide una posición anterior a la primera. Comprueba el aviso del límite inferior.\n\nEntrada\n-1\n\nSalida esperada\nÍndice no disponible"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara la entrada 0 con la entrada -1. Al pasar de menos uno a cero, la consulta alcanza la primera posición válida. Comprueba que el doce guardado en esa posición aparece como temperatura.\n\nEntrada\n0\n\nSalida esperada\nLectura: 12"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con el índice dos se pide la tercera y última medición. Comprueba que se lee la temperatura nueve.\n\nEntrada\n2\n\nSalida esperada\nLectura: 9"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara la entrada 3 con la entrada 2. El índice aumenta en uno y pasa de la última posición válida al tamaño del vector. Comprueba que el programa pasa al aviso.\n\nEntrada\n3\n\nSalida esperada\nÍndice no disponible"
+        },
+        {
+          "type": "heading",
+          "text": "Una solución que comprueba las dos condiciones antes de leer"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> gradosPorMedicion{12, 0, 9};\n    const int cantidad{static_cast<int>(gradosPorMedicion.size())};\n    int indice{};\n    cin >> indice;\n\n    if (indice >= 0 && indice < cantidad) {\n        cout << \"Lectura: \" << gradosPorMedicion[indice];\n    } else {\n        cout << \"Índice no disponible\";\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con la entrada 1, esta solución guarda uno en indice. El vector contiene tres enteros, así que cantidad vale tres. La condición indice >= 0 && indice < cantidad da true porque uno es mayor o igual que cero y es menor que tres. El programa entra en la rama que lee gradosPorMedicion[indice]. En el índice uno está la segunda medición, cero grados. La consola escribe Lectura: 0. El cero de ese renglón es la temperatura guardada. El índice usado para obtenerla fue uno."
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Corregir la cantidad de una caja ya registrada"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un almacén guarda tres cantidades en el orden de las cajas. Anotó seis piezas para la primera, dos para la segunda y seis para la tercera. Al volver a contar la tercera caja encuentra cuatro piezas. Para corregir el registro, el programa puede escribir un nuevo valor en un elemento existente. El índice entre los corchetes elige qué elemento recibe el valor de la asignación (Köppe et al., 2023)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> piezasPorCaja{6, 2, 6};\n\n    piezasPorCaja[2] = 4;\n\n    cout << \"Primera caja: \" << piezasPorCaja[0]\n         << \"\\nTercera caja: \" << piezasPorCaja[2]\n         << \"\\nCajas registradas: \" << piezasPorCaja.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En piezasPorCaja[2] = 4;, el índice dos señala la tercera caja. La asignación sustituye el seis de esa caja por cuatro. La primera caja también tenía seis piezas, pero ocupa el índice cero y conserva su seis. Después de la corrección, el vector contiene {6, 2, 4}. El tamaño sigue siendo tres porque las tres cajas ya estaban registradas.\n\nPrimera caja: 6\nTercera caja: 4\nCajas registradas: 3"
+        },
+        {
+          "type": "heading",
+          "text": "Registrar la llegada de otra caja"
+        },
+        {
+          "type": "paragraph",
+          "text": "Considera ahora otro almacén que empieza con las mismas tres cantidades, {6, 2, 6}. En este almacén los tres recuentos son correctos y llega una cuarta caja con cuatro piezas. El siguiente programa registra esa llegada."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> piezasPorCaja{6, 2, 6};\n\n    piezasPorCaja.push_back(4);\n\n    cout << \"Tercera caja: \" << piezasPorCaja[2]\n         << \"\\nCuarta caja: \" << piezasPorCaja[3]\n         << \"\\nCajas registradas: \" << piezasPorCaja.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La llamada piezasPorCaja.push_back(4); añade un elemento al final. El valor seis de la tercera caja sigue en el índice dos. El valor cuatro de la caja recién llegada ocupa el índice tres, que existe desde que el vector pasó de tres elementos a cuatro. La salida permite comprobar el contenido de las dos últimas cajas y el nuevo tamaño.\n\nTercera caja: 6\nCuarta caja: 4\nCajas registradas: 4"
+        },
+        {
+          "type": "heading",
+          "text": "Elegir cómo corregir el segundo recuento"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "cajas_corregir_una_medicion",
+          "question": "El vector piezasPorCaja contiene {5, 8, 8}. Al volver a contar la segunda caja se encuentran seis piezas. El almacén conserva las mismas tres cajas. ¿Qué instrucción deja correcto el registro?",
+          "options": [
+            "piezasPorCaja.push_back(6);",
+            "piezasPorCaja[1] = 6;",
+            "piezasPorCaja[2] = 6;"
+          ],
+          "correctIndex": 1,
+          "reviewFeedback": [
+            "Cuenta cuántas cajas había y cuántas habría tras añadir un registro al final.",
+            "Identifica el índice de la segunda caja y comprueba qué valor debe recibir.",
+            "Las dos últimas cajas tenían ocho piezas. Distingue cuál se ha vuelto a contar por el lugar que ocupa."
+          ],
+          "explanation": "El índice uno corresponde a la segunda caja. La instrucción piezasPorCaja[1] = 6; deja {5, 6, 8}. El registro de la tercera caja sigue valiendo ocho. La operación push_back(6) habría creado un cuarto registro y piezasPorCaja[2] = 6; habría corregido la tercera caja."
+        },
+        {
+          "type": "heading",
+          "text": "Sumar piezas a una caja"
+        },
+        {
+          "type": "paragraph",
+          "text": "Una caja que ya contiene tres piezas recibe otras dos. Para dejar anotado el total hay que sumar las dos piezas a las tres que ya tenía. El operador += lee el valor actual del elemento, suma la cantidad indicada y guarda el resultado en ese mismo elemento (Köppe et al., 2023)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> piezasPorCaja{8, 3};\n    const int piezasRecibidas{2};\n\n    piezasPorCaja[1] += piezasRecibidas;\n\n    cout << \"Segunda caja: \" << piezasPorCaja[1];\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La segunda caja ocupa el índice uno. En piezasPorCaja[1] += piezasRecibidas; el valor del elemento es tres y el de piezasRecibidas es dos. La suma da cinco. El vector queda con ocho piezas en la primera caja y cinco en la segunda. La consola muestra Segunda caja: 5."
+        },
+        {
+          "type": "heading",
+          "text": "Completar la actualización de la tercera caja"
+        },
+        {
+          "type": "inline_fill_code",
+          "id": "cajas_sumar_entrega",
+          "language": "cpp",
+          "template": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> piezasPorCaja{4, 7, 4};\n    const int piezasRecibidas{3};\n\n    piezasPorCaja[[]] [] piezasRecibidas;\n\n    cout << \"Tercera caja: \" << piezasPorCaja[2];\n}\n",
+          "question": "Llegan tres piezas para la tercera caja, que ya contiene cuatro. Completa la instrucción que aumenta su cantidad. En el primer hueco escribe un solo dígito para el índice. En el segundo, escribe el operador de asignación compuesta que suma las piezas recibidas.",
+          "answers": [
+            "2",
+            "+="
+          ],
+          "reviewFeedback": "Cuenta las posiciones a partir del índice cero. Después, elige el operador que utiliza tanto las piezas que ya había como las que acaban de llegar.",
+          "explanation": "La instrucción completa es piezasPorCaja[2] += piezasRecibidas;. El índice dos señala la tercera caja. A las cuatro piezas de esa caja se les suman las tres recibidas. En la primera caja quedan cuatro, en la segunda siete y en la tercera siete. El programa escribe Tercera caja: 7."
+        },
+        {
+          "type": "heading",
+          "text": "Conservar la cantidad anterior a una corrección"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un comercio quiere mostrar la cifra que había anotado para el segundo turno y la cifra que obtiene tras corregirla. Antes de escribir la corrección, guarda el entero que está en esa posición en otra variable."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> ventasPorTurno{8, 5};\n    const int ventasAnotadas{ventasPorTurno[1]};\n\n    ventasPorTurno[1] = 7;\n\n    cout << \"Segundo turno antes: \" << ventasAnotadas\n         << \"\\nSegundo turno corregido: \" << ventasPorTurno[1];\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Al inicializar ventasAnotadas, el programa lee el cinco del índice uno y copia ese entero a la nueva variable. Después, ventasPorTurno[1] = 7; guarda siete en el vector. ventasAnotadas conserva cinco porque recibió una copia del valor que había en el momento de la lectura. Por eso los dos renglones muestran cifras distintas.\n\nSegundo turno antes: 5\nSegundo turno corregido: 7"
+        },
+        {
+          "type": "heading",
+          "text": "Seguir dos cambios y una copia anterior"
+        },
+        {
+          "type": "output_prediction",
+          "id": "cajas_copia_y_recuento",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> piezasPorCaja{4, 6, 4};\n    const int piezasAlInicio{piezasPorCaja[0]};\n\n    piezasPorCaja[0] += 3;\n    piezasPorCaja[2] = piezasAlInicio + 1;\n\n    cout << \"Primera caja al inicio: \" << piezasAlInicio\n         << \"\\nPrimera caja al final: \" << piezasPorCaja[0]\n         << \"\\nTercera caja al final: \" << piezasPorCaja[2];\n}\n",
+          "question": "El programa guarda la cantidad inicial de la primera caja y después modifica dos elementos. Escribe los tres renglones de la consola con los rótulos que usa el programa.",
+          "answers": [
+            "Primera caja al inicio: 4\nPrimera caja al final: 7\nTercera caja al final: 5"
+          ],
+          "reviewFeedback": "Sigue primero la declaración de piezasAlInicio. Al llegar a la última asignación, mira de cuál de las dos cantidades de la primera caja sale el valor que se incrementa en uno.",
+          "explanation": "La copia piezasAlInicio recibe cuatro del índice cero. La instrucción piezasPorCaja[0] += 3; deja siete en el índice cero. Para asignar la cantidad de la tercera caja, el programa evalúa piezasAlInicio + 1. Usa el cuatro guardado antes del cambio y suma uno, de modo que el índice dos recibe cinco. El registro final es {7, 6, 5}.\n\nPrimera caja al inicio: 4\nPrimera caja al final: 7\nTercera caja al final: 5"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Consultar y corregir un peso con una comprobación de índice"
+        },
+        {
+          "type": "paragraph",
+          "text": "El almacén pesó dos sacos y anotó sus pesos en kilogramos. La biblioteca de C++ ofrece la operación at para acceder a un elemento del vector. Se escribe un punto después del nombre del vector y el índice entre los paréntesis de la llamada. La operación comprueba si existe el índice solicitado. Si existe, permite leer el elemento y, en un vector que admite cambios, escribir en él (Köppe et al., 2023)."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> pesos{9, 4};\n    const int pesoAnterior{pesos.at(1)};\n\n    pesos.at(1) = 6;\n\n    cout << \"Peso anterior (kg): \" << pesoAnterior\n         << \"\\nPeso corregido (kg): \" << pesos[1];\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "El vector pesos tiene dos elementos. La llamada pesos.at(1) comprueba que el índice uno está dentro de los límites y permite leer el peso del segundo saco. La variable pesoAnterior guarda cuatro. Después, pesos.at(1) = 6; corrige el peso del mismo saco. Después de esa asignación siguen registrados los dos sacos originales. Cuando cout lee pesos[1], encuentra los seis kilogramos recién anotados.\n\nPeso anterior (kg): 4\nPeso corregido (kg): 6"
+        },
+        {
+          "type": "heading",
+          "text": "Qué indica una consulta fuera del vector"
+        },
+        {
+          "type": "paragraph",
+          "text": "Supón que se pide el peso de un tercer saco en ese mismo vector de dos elementos. Los índices que existen son cero y uno. La llamada pesos.at(2) detectaría que el índice dos es igual al tamaño del vector. En ese caso, la biblioteca interrumpe la operación y señala el fallo mediante una excepción (exception en inglés). La excepción que indica que la posición queda fuera del intervalo se llama std::out_of_range. La llamada termina sin devolver un peso (Köppe et al., 2023)."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con los corchetes, el programa tiene que garantizar que el índice existe antes de hacer el acceso. En ese ejemplo, evaluar pesos[2] en C++23 tendría lo que se llama comportamiento indefinido (undefined behavior en inglés). El lenguaje deja sin definir el resultado de ese acceso (Köppe et al., 2023). Para mostrar un aviso propio al recibir un índice inválido, el programa puede comprobar el índice y escribir el aviso en la rama que evita el acceso."
+        },
+        {
+          "type": "heading",
+          "text": "Distinguir un elemento de valor cero de una posición ausente"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "at_limite_y_valor_cero",
+          "question": "Un registro de dos turnos se declara como vector<int> ventas{8, 0};. La llamada ventas.at(1) permite leer las cero ventas del segundo turno. Ahora considera por separado ventas.at(2) y ventas[2], sin ejecutarlas. ¿Qué establece C++23 para esas dos consultas?",
+          "options": [
+            "Ambas consultas señalan el error mediante la excepción std::out_of_range.",
+            "La llamada a at señala el error mediante una excepción y la consulta con corchetes devuelve cero.",
+            "La llamada a at señala el error mediante una excepción y el acceso con corchetes tiene comportamiento indefinido."
+          ],
+          "correctIndex": 2,
+          "reviewFeedback": [
+            "Distingue qué operación comprueba el intervalo y cuál exige que el programa ya lo haya comprobado o establecido por sus datos.",
+            "Identifica el índice en el que se guardó el cero. Comprueba si hay también un elemento en el índice dos.",
+            "Compara el índice dos con el tamaño del vector y aplica la regla de cada forma de acceso."
+          ],
+          "explanation": "La llamada ventas.at(1) llega al segundo turno, que tiene registradas cero ventas. El índice dos de ventas.at(2) queda fuera del vector porque hay dos turnos y los índices empiezan en cero. La llamada ventas.at(2) lanzaría std::out_of_range. Con los corchetes también se solicitaría el índice dos, que no existe. Por eso ventas[2] tendría comportamiento indefinido y C++23 no garantiza ninguna salida ni excepción para ese acceso."
+        },
+        {
+          "type": "heading",
+          "text": "Encontrar la última sesión registrada"
+        },
+        {
+          "type": "paragraph",
+          "text": "Si hay tres sesiones, sus índices son cero, uno y dos. El tamaño vale tres y el último índice vale dos. Cuando el vector contiene al menos un elemento, basta con restar uno al tamaño para obtener el índice del último. Un vector vacío tiene cero elementos y carece de último índice. Por eso este programa comprueba primero si hay sesiones y solo hace la resta en la rama que tiene al menos una."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> visitas{4, 7, 3};\n\n    if (visitas.empty()) {\n        cout << \"Sin sesiones\";\n    } else {\n        const auto ultimoIndice{visitas.size() - 1};\n\n        cout << \"Última sesión: \" << visitas.at(ultimoIndice);\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con visitas{4, 7, 3} hay tres sesiones. La condición visitas.empty() da false y el programa entra en el else. La expresión visitas.size() - 1 da dos. En const auto ultimoIndice{visitas.size() - 1};, la palabra auto indica al compilador que deduzca el tipo de la variable a partir de esa expresión. La operación size() devuelve la cantidad de elementos en un tipo entero sin signo. Ese tipo representa cero y enteros positivos. En el compilador de Windows del curso, la resta de uno en esta expresión también usa el tipo sin signo del tamaño. Por eso ultimoIndice tiene ese mismo tipo y guarda el índice dos. La llamada visitas.at(ultimoIndice) lee el tres guardado en la tercera sesión. El mensaje muestra el número de visitas que recibió esa sesión.\n\nÚltima sesión: 3"
+        },
+        {
+          "type": "paragraph",
+          "text": "Si el vector se declara como const vector<int> visitas{};, su tamaño es cero. La condición visitas.empty() da true y el programa escribe Sin sesiones. La resta y la lectura del elemento están en el else, de modo que ninguna se ejecuta con el vector vacío. Si se trasladara el cálculo visitas.size() - 1 antes del if, el programa intentaría restar uno al cero sin signo. En esta aritmética, al restar uno a cero se obtiene el mayor entero que puede representar ese tipo (Köppe et al., 2023). Ese número tampoco corresponde a una posición, porque el vector sigue vacío."
+        },
+        {
+          "type": "heading",
+          "text": "Decidir cuándo calcular la última posición"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "ultimo_indice_y_vector_vacio",
+          "question": "Un programa debe aceptar tanto un vector vacío como uno con datos. Quiere guardar el índice del último elemento y usarlo únicamente si existe. ¿Por qué conviene calcular size() - 1 dentro de la rama que ya comprobó que hay elementos?",
+          "options": [
+            "Porque la propia resta lanzaría std::out_of_range al recibir un tamaño de cero.",
+            "Porque, con cero elementos, la resta sin signo produciría un número que no identifica ninguna posición.",
+            "Porque restar uno a la cantidad devuelta por size() reduciría en uno el número de elementos del vector."
+          ],
+          "correctIndex": 1,
+          "reviewFeedback": [
+            "Localiza la operación de acceso que puede lanzar esa excepción. En la resta todavía no se consulta ningún elemento.",
+            "Considera el número de posiciones de un vector vacío y el tipo entero que usa el tamaño.",
+            "La resta opera sobre el número que devuelve la consulta. Comprueba si hay una instrucción que quite algún elemento."
+          ],
+          "explanation": "Con un vector vacío, el tamaño es cero y no hay un último elemento. Al hacer la resta sin signo en el entorno del curso se obtendría un entero grande. La prueba de vacío permite escribir el aviso sin calcular ni usar un supuesto índice. Con un elemento, la resta dentro de la rama válida da cero y ese sí es el índice del único elemento."
+        },
+        {
+          "type": "heading",
+          "text": "Completar el cálculo del índice del último turno"
+        },
+        {
+          "type": "fill_code",
+          "id": "ultimo_turno_resta",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> ventas{6, 0};\n\n    if (ventas.empty()) {\n        cout << \"Sin turnos\";\n    } else {\n        const auto ultimoIndice{ventas.size() - ___};\n\n        cout << \"Ventas del último turno: \" << ventas.at(ultimoIndice);\n    }\n}\n",
+          "question": "La tienda registra las ventas de cada turno en orden. Completa la resta con un solo dígito para que, siempre que haya al menos un turno, el programa lea las ventas del último.",
+          "answers": [
+            "1"
+          ],
+          "reviewFeedback": "Con dos turnos, sitúa el primer turno en el índice cero y averigua el índice que corresponde al segundo. Compara ese índice con el tamaño del vector.",
+          "explanation": "Los dos turnos ocupan los índices cero y uno. La expresión ventas.size() - 1 da uno. En ese índice se guardó el cero del segundo turno y la consola escribe Ventas del último turno: 0. Con cualquier tamaño mayor que cero, restar uno al tamaño da el último índice válido."
+        },
+        {
+          "type": "heading",
+          "text": "Consultar los extremos de un registro con una sesión"
+        },
+        {
+          "type": "output_prediction",
+          "id": "extremos_una_sesion",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    const vector<int> visitas{0};\n\n    if (visitas.empty()) {\n        cout << \"Sin sesiones\";\n    } else {\n        const auto ultimoIndice{visitas.size() - 1};\n\n        cout << \"Primera sesión: \" << visitas.at(0)\n             << \"\\nÚltima sesión: \" << visitas.at(ultimoIndice);\n    }\n}\n",
+          "question": "El programa siguiente informa de las visitas de la primera sesión y de la última, o avisa si faltan registros. ¿Qué aparece en la consola con el vector declarado en el programa?",
+          "answers": [
+            "Primera sesión: 0\nÚltima sesión: 0"
+          ],
+          "reviewFeedback": "Cuenta los elementos de visitas para elegir la rama. Si entras en el else, calcula el índice que almacena ultimoIndice y compáralo con el índice de la primera sesión.",
+          "explanation": "El cero entre las llaves registra una sesión que recibió cero visitas. Hay un elemento, así que visitas.empty() da false. En el else, el último índice vale 1 - 1, es decir, cero. Tanto visitas.at(0) como visitas.at(ultimoIndice) leen el mismo elemento. Por eso los dos renglones muestran cero visitas.\n\nPrimera sesión: 0\nÚltima sesión: 0"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Retirar una pieza de la última caja"
+        },
+        {
+          "type": "paragraph",
+          "text": "Un almacén lleva un registro por caja. En este ejemplo hay dos cajas. En la primera quedan ocho piezas y en la segunda, tres. Se retira una pieza de la última caja. El encargado quiere consultar las cantidades que quedan en la primera y en la última después de esa retirada."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    vector<int> piezasPorCaja{8, 3};\n    const auto ultimoIndice{piezasPorCaja.size() - 1};\n\n    piezasPorCaja.at(ultimoIndice) -= 1;\n\n    cout << \"Piezas en la primera caja: \" << piezasPorCaja.at(0)\n         << \"\\nPiezas en la última caja: \" << piezasPorCaja.at(ultimoIndice);\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La declaración vector<int> piezasPorCaja{8, 3}; ya crea dos elementos. Eso permite calcular el último índice directamente en este ejemplo. piezasPorCaja.size() - 1 da uno. La instrucción piezasPorCaja.at(ultimoIndice) -= 1; cambia el valor del índice uno de tres a dos. El valor del índice cero sigue siendo ocho. La caja de la que se retiró una pieza sigue ocupando el mismo lugar.\n\nPiezas en la primera caja: 8\nPiezas en la última caja: 2"
+        },
+        {
+          "type": "heading",
+          "text": "Seguir una retirada con una, dos y tres cajas"
+        },
+        {
+          "type": "math_puzzle",
+          "schemaVersion": 1,
+          "id": "indices_retirar_pieza_tres_inventarios",
+          "prompt": "En cada fila se ejecuta el programa anterior con otra lista de valores iniciales para piezasPorCaja. Cada fila empieza con las cantidades que figuran entre llaves. El programa retira una pieza de la última caja una sola vez. Escribe el índice de esa caja y las cantidades que quedan en la primera y en la última.",
+          "representations": [],
+          "tools": [],
+          "responses": [
+            {
+              "id": "cajas",
+              "type": "math_multi_input",
+              "label": "Una retirada en cada inventario",
+              "layout": "table",
+              "headers": [
+                "Inventario inicial",
+                "Índice de la última caja",
+                "Piezas en la primera tras retirar una",
+                "Piezas en la última tras retirar una"
+              ],
+              "rows": [
+                [
+                  "{6}",
+                  {
+                    "field": "indice_1"
+                  },
+                  {
+                    "field": "primera_1"
+                  },
+                  {
+                    "field": "ultima_1"
+                  }
+                ],
+                [
+                  "{6, 6}",
+                  {
+                    "field": "indice_2"
+                  },
+                  {
+                    "field": "primera_2"
+                  },
+                  {
+                    "field": "ultima_2"
+                  }
+                ],
+                [
+                  "{6, 2, 1}",
+                  {
+                    "field": "indice_3"
+                  },
+                  {
+                    "field": "primera_3"
+                  },
+                  {
+                    "field": "ultima_3"
+                  }
+                ]
+              ],
+              "fields": [
+                {
+                  "id": "indice_1",
+                  "type": "numeric",
+                  "label": "Inventario 1. Índice de la última caja",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "primera_1",
+                  "type": "numeric",
+                  "label": "Inventario 1. Piezas en la primera tras retirar una",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "ultima_1",
+                  "type": "numeric",
+                  "label": "Inventario 1. Piezas en la última tras retirar una",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "indice_2",
+                  "type": "numeric",
+                  "label": "Inventario 2. Índice de la última caja",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "primera_2",
+                  "type": "numeric",
+                  "label": "Inventario 2. Piezas en la primera tras retirar una",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "ultima_2",
+                  "type": "numeric",
+                  "label": "Inventario 2. Piezas en la última tras retirar una",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "indice_3",
+                  "type": "numeric",
+                  "label": "Inventario 3. Índice de la última caja",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "primera_3",
+                  "type": "numeric",
+                  "label": "Inventario 3. Piezas en la primera tras retirar una",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "ultima_3",
+                  "type": "numeric",
+                  "label": "Inventario 3. Piezas en la última tras retirar una",
+                  "keyboard": "NUMERIC"
+                }
+              ],
+              "validator": {
+                "type": "fields",
+                "fields": {
+                  "indice_1": {
+                    "type": "numeric",
+                    "expected": "0"
+                  },
+                  "primera_1": {
+                    "type": "numeric",
+                    "expected": "5"
+                  },
+                  "ultima_1": {
+                    "type": "numeric",
+                    "expected": "5"
+                  },
+                  "indice_2": {
+                    "type": "numeric",
+                    "expected": "1"
+                  },
+                  "primera_2": {
+                    "type": "numeric",
+                    "expected": "6"
+                  },
+                  "ultima_2": {
+                    "type": "numeric",
+                    "expected": "5"
+                  },
+                  "indice_3": {
+                    "type": "numeric",
+                    "expected": "2"
+                  },
+                  "primera_3": {
+                    "type": "numeric",
+                    "expected": "6"
+                  },
+                  "ultima_3": {
+                    "type": "numeric",
+                    "expected": "0"
+                  }
+                }
+              }
+            }
+          ],
+          "feedback": {
+            "incorrect": "Cuenta cuántas cajas hay en esa fila y resta uno para obtener el índice de la última. Resta una pieza solo a la caja de ese índice. Consulta después los valores del índice cero y del último índice.",
+            "correct": "Con {6} el último índice es cero. La única caja pasa de seis a cinco piezas, así que ambas consultas dan cinco. Con {6, 6} el último índice es uno. La primera caja conserva seis piezas y la segunda pasa de seis a cinco. Con {6, 2, 1} el último índice es dos. La primera caja conserva seis y la tercera pasa de una pieza a cero. La tercera caja sigue registrada."
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Leer el inventario que llega por consola"
+        },
+        {
+          "type": "paragraph",
+          "text": "En la siguiente tarea el almacén envía por consola las cantidades que ya contó. Primero veremos cómo leer ese inventario. El primer entero del campo Entrada indica cuántas cajas hay. Después viene un entero por caja, en el orden en que se registraron. Con 2 8 3 el primer dos anuncia dos cajas. El ocho y el tres son las cantidades que el programa debe guardar."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    int cantidadCajas{};\n    cin >> cantidadCajas;\n\n    vector<int> piezasPorCaja;\n    for (int leidas{}; leidas < cantidadCajas; ++leidas) {\n        int piezas{};\n        cin >> piezas;\n        piezasPorCaja.push_back(piezas);\n    }\n\n    cout << \"Cajas leídas: \" << piezasPorCaja.size();\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con 2 8 3, la extracción anterior al bucle guarda dos en cantidadCajas. El contador leidas comienza en cero. En la primera vuelta, 0 < 2 da true, se lee el ocho y push_back lo añade al vector. Al terminar la vuelta, el contador aumenta a uno. En la segunda vuelta, 1 < 2 da true, se lee el tres y el vector queda con {8, 3}. El contador aumenta a dos. La condición 2 < 2 da false y el programa escribe Cajas leídas: 2.\n\nCon la entrada 0, la primera comprobación es 0 < 0. El cuerpo del bucle se ejecuta cero veces, el vector queda vacío y la consola escribe Cajas leídas: 0."
+        },
+        {
+          "type": "heading",
+          "text": "Programar la corrección de la primera caja"
+        },
+        {
+          "type": "paragraph",
+          "text": "El encargado recibe una corrección para el inventario. Si hay al menos una caja, debe añadir al primer registro cuatro piezas que se contaron después. Si no hay cajas registradas, debe informar de que faltan datos. Escribe el programa que lee el inventario y aplica esa regla. Las entradas están completas. El número de cajas va de cero a veinte. Cada cantidad inicial de piezas va de cero a cincuenta, incluidos los extremos. Cero piezas es una cantidad válida para una caja.\n\nGuarda en un vector una cantidad por caja. Si el vector está vacío, muestra únicamente Sin datos. En ese caso el programa termina sin consultar ningún elemento."
+        },
+        {
+          "type": "paragraph",
+          "text": "Si hay al menos una caja, guarda en una variable la cantidad de piezas de la primera antes de corregirla. Añade cuatro al valor del primer elemento del vector. Consulta entonces cuántas piezas hay en la primera caja y cuántas hay en la última. Conserva la cantidad de cajas y el orden del inventario."
+        },
+        {
+          "type": "paragraph",
+          "text": "Escribe tres renglones cuando haya cajas. Después de Piezas en la primera caja antes:  muestra la cantidad que guardaste antes de la corrección. Después de Piezas en la primera caja ahora:  muestra la cantidad de la primera caja tras la corrección. Después de Piezas en la última caja ahora:  muestra la cantidad de la última caja en ese mismo momento."
+        },
+        {
+          "type": "paragraph",
+          "text": "En la primera prueba hay tres cajas con tres, siete y dos piezas. El registro de la primera caja pasa de tres a siete al incluir las cuatro piezas que faltaba contar. El registro de la última caja sigue indicando dos. Comprueba tu programa con «Compilar, ejecutar y comprobar».\n\nEntrada\n3 3 7 2\n\nSalida esperada\nPiezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 2"
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    // Lee las cajas y corrige el inventario.\n\n}\n",
+          "initialStandardInput": "3 3 7 2",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "3 3 7 2",
+                "outputs": [
+                  "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 2",
+                  "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 2\n"
+                ]
+              },
+              {
+                "standardInput": "1 3",
+                "outputs": [
+                  "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 7",
+                  "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 7\n"
+                ]
+              },
+              {
+                "standardInput": "2 3 3",
+                "outputs": [
+                  "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 3",
+                  "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 3\n"
+                ]
+              },
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "Sin datos",
+                  "Sin datos\n"
+                ]
+              },
+              {
+                "standardInput": "3 0 7 2",
+                "outputs": [
+                  "Piezas en la primera caja antes: 0\nPiezas en la primera caja ahora: 4\nPiezas en la última caja ahora: 2",
+                  "Piezas en la primera caja antes: 0\nPiezas en la primera caja ahora: 4\nPiezas en la última caja ahora: 2\n"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Pruebas opcionales del inventario"
+        },
+        {
+          "type": "paragraph",
+          "text": "El primer caso correcto permite avanzar. Para probar otra situación, conserva tu programa y cambia los números del campo Entrada. Cada ejecución empieza con el inventario indicado en esa entrada."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con 1 3 hay una sola caja y tiene tres piezas. Comprueba qué valor aparece al consultar la última caja después de sumar cuatro piezas a la primera.\n\nEntrada\n1 3\n\nSalida esperada\nPiezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 7"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara 1 3 con 2 3 3. La primera caja empieza con tres piezas en ambos inventarios. El segundo inventario añade otra caja que también empieza con tres. Comprueba en qué renglón se aprecia que la segunda caja conserva sus propias piezas.\n\nEntrada\n2 3 3\n\nSalida esperada\nPiezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 3"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con la entrada 0 el primer entero indica cero cajas. Comprueba el mensaje previsto para un inventario vacío.\n\nEntrada\n0\n\nSalida esperada\nSin datos"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara 3 3 7 2 con 3 0 7 2. Se conservan las tres cajas y las cantidades de la segunda y de la tercera. La cantidad inicial de la primera cambia de tres piezas a cero. Comprueba cómo cambian los dos renglones de la primera caja.\n\nEntrada\n3 0 7 2\n\nSalida esperada\nPiezas en la primera caja antes: 0\nPiezas en la primera caja ahora: 4\nPiezas en la última caja ahora: 2"
+        },
+        {
+          "type": "heading",
+          "text": "Una solución que guarda las piezas antes de la corrección"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    using namespace std;\n\n    int cantidadCajas{};\n    cin >> cantidadCajas;\n\n    vector<int> piezasPorCaja;\n    for (int leidas{}; leidas < cantidadCajas; ++leidas) {\n        int piezas{};\n        cin >> piezas;\n        piezasPorCaja.push_back(piezas);\n    }\n\n    if (piezasPorCaja.empty()) {\n        cout << \"Sin datos\";\n    } else {\n        const int primeroAntes{piezasPorCaja.at(0)};\n        piezasPorCaja.at(0) += 4;\n        const auto ultimoIndice{piezasPorCaja.size() - 1};\n\n        cout << \"Piezas en la primera caja antes: \" << primeroAntes\n             << \"\\nPiezas en la primera caja ahora: \" << piezasPorCaja.at(0)\n             << \"\\nPiezas en la última caja ahora: \" << piezasPorCaja.at(ultimoIndice);\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En esta solución, con la entrada 3 3 7 2, cin >> cantidadCajas; consume el primer tres. El bucle lee los otros tres enteros y deja el vector con {3, 7, 2}. La condición piezasPorCaja.empty() da false, por lo que el programa entra en el else."
+        },
+        {
+          "type": "paragraph",
+          "text": "La declaración const int primeroAntes{piezasPorCaja.at(0)}; guarda en otro entero las tres piezas de la primera caja. La instrucción piezasPorCaja.at(0) += 4; actualiza esa caja a siete. La copia primeroAntes conserva tres. El vector contiene ahora {7, 7, 2}. El tamaño sigue siendo tres y ultimoIndice recibe dos. Por eso los tres renglones son Piezas en la primera caja antes: 3, Piezas en la primera caja ahora: 7 y Piezas en la última caja ahora: 2."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con 1 3, ultimoIndice vale cero porque solo hay una caja. En la instrucción de salida, piezasPorCaja.at(0) y piezasPorCaja.at(ultimoIndice) leen el mismo elemento ya corregido. Ambas consultas devuelven siete. Con 0, piezasPorCaja.empty() da true. El programa escribe Sin datos y termina. Todas las instrucciones que consultan una caja o calculan el último índice están en el else."
+        }
+      ]
+    }
+  ],
+  "compilerPuzzlesRequired": true,
+  "referenceAfter": [
+    {
+      "activity": "block_0001_0016",
+      "blocks": [
+        "block_0001_0017",
+        "block_0001_0018",
+        "block_0001_0019",
+        "block_0001_0020",
+        "block_0001_0021",
+        "block_0001_0022",
+        "block_0001_0023",
+        "block_0001_0024",
+        "block_0001_0025"
+      ]
+    },
+    {
+      "activity": "block_0004_0015",
+      "blocks": [
+        "block_0004_0016",
+        "block_0004_0017",
+        "block_0004_0018",
+        "block_0004_0019",
+        "block_0004_0020",
+        "block_0004_0021",
+        "block_0004_0022",
+        "block_0004_0023",
+        "block_0004_0024",
+        "block_0004_0025",
+        "block_0004_0026"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0001_0016",
+      "probes": [
+        {
+          "standardInput": "0",
+          "outputs": [
+            "Lectura: 12",
+            "Lectura: 12\n"
+          ]
+        },
+        {
+          "standardInput": "2",
+          "outputs": [
+            "Lectura: 9",
+            "Lectura: 9\n"
+          ]
+        },
+        {
+          "standardInput": "-4",
+          "outputs": [
+            "Índice no disponible",
+            "Índice no disponible\n"
+          ]
+        },
+        {
+          "standardInput": "4",
+          "outputs": [
+            "Índice no disponible",
+            "Índice no disponible\n"
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0004_0015",
+      "probes": [
+        {
+          "standardInput": "0",
+          "outputs": [
+            "Sin datos",
+            "Sin datos\n"
+          ]
+        },
+        {
+          "standardInput": "1 0",
+          "outputs": [
+            "Piezas en la primera caja antes: 0\nPiezas en la primera caja ahora: 4\nPiezas en la última caja ahora: 4",
+            "Piezas en la primera caja antes: 0\nPiezas en la primera caja ahora: 4\nPiezas en la última caja ahora: 4\n"
+          ]
+        },
+        {
+          "standardInput": "1 50",
+          "outputs": [
+            "Piezas en la primera caja antes: 50\nPiezas en la primera caja ahora: 54\nPiezas en la última caja ahora: 54",
+            "Piezas en la primera caja antes: 50\nPiezas en la primera caja ahora: 54\nPiezas en la última caja ahora: 54\n"
+          ]
+        },
+        {
+          "standardInput": "2 6 6",
+          "outputs": [
+            "Piezas en la primera caja antes: 6\nPiezas en la primera caja ahora: 10\nPiezas en la última caja ahora: 6",
+            "Piezas en la primera caja antes: 6\nPiezas en la primera caja ahora: 10\nPiezas en la última caja ahora: 6\n"
+          ]
+        },
+        {
+          "standardInput": "2 2 7",
+          "outputs": [
+            "Piezas en la primera caja antes: 2\nPiezas en la primera caja ahora: 6\nPiezas en la última caja ahora: 7",
+            "Piezas en la primera caja antes: 2\nPiezas en la primera caja ahora: 6\nPiezas en la última caja ahora: 7\n"
+          ]
+        },
+        {
+          "standardInput": "4 1 9 9 0",
+          "outputs": [
+            "Piezas en la primera caja antes: 1\nPiezas en la primera caja ahora: 5\nPiezas en la última caja ahora: 0",
+            "Piezas en la primera caja antes: 1\nPiezas en la primera caja ahora: 5\nPiezas en la última caja ahora: 0\n"
+          ]
+        },
+        {
+          "standardInput": "20 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50 50",
+          "outputs": [
+            "Piezas en la primera caja antes: 50\nPiezas en la primera caja ahora: 54\nPiezas en la última caja ahora: 50",
+            "Piezas en la primera caja antes: 50\nPiezas en la primera caja ahora: 54\nPiezas en la última caja ahora: 50\n"
+          ]
+        }
+      ]
+    }
+  ],
+  "textSemantics": {
+    "version": 1,
+    "fields": [
+      {
+        "block": "block_0000_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "70fdf34b6e2b3132eb417b6a897df895568ce1c8acf07a3376e1c637e3a8d26a"
+      },
+      {
+        "block": "block_0000_0001",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "9b31bcdcea68faf02451a4b2ab5c07405d1d039d888d360f8713bd6de58dd4d4"
+      },
+      {
+        "block": "block_0000_0002",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 255,
+            "end": 273,
+            "text": "(Stroustrup, 2024)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "7b986c35dcec3d5b50cd23bf6ddb1bb5f5538beb0e207f6edd804f423415d1ce"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "d8916e6a9d45e9952bf7249208cac993b42afef59d648f3cb7ab8b502b25f086"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/0/label",
+        "spans": [],
+        "sourceSha256": "86d5d3ca03a703a75e5b6b8778e9a82a37f149a096fbc2f788ffc2ce21998832"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/0/value",
+        "spans": [
+          {
+            "start": 7,
+            "end": 8,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "b127f3d44e22b08e4c3201ff786e1af501de9c31b7c2d781db05565a6a96055c"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/0/caption",
+        "spans": [
+          {
+            "start": 0,
+            "end": 2,
+            "text": "18",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "286d9bcfa14b49468324199e00d2a320f405a345b0dff22a744d60f455e3cfa8"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/1/label",
+        "spans": [],
+        "sourceSha256": "1a869517f20ceb79930111e3a22a9268e68be37b6d2971b6cc053869b379755e"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/1/value",
+        "spans": [
+          {
+            "start": 7,
+            "end": 8,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "3cd293df85bd7f315c552070e4cdd41040e9fdf4285a19cf7098b4eafd7206a2"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/1/caption",
+        "spans": [
+          {
+            "start": 0,
+            "end": 2,
+            "text": "14",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "2e0d1142b12aae6b4dcfe4098e94425de7528b80a10c9aac77328058d7f3eb19"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/2/label",
+        "spans": [],
+        "sourceSha256": "ab3d50d6392e2933874b114a651226af6f8929436fca99df4cbc8e171db1a092"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/2/value",
+        "spans": [
+          {
+            "start": 7,
+            "end": 8,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "e4db466a7c18984ba1c0ee30c484e51c8b4986ea520ac799ef2a2a5facd6e261"
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/nodes/2/caption",
+        "spans": [
+          {
+            "start": 0,
+            "end": 2,
+            "text": "18",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "286d9bcfa14b49468324199e00d2a320f405a345b0dff22a744d60f455e3cfa8"
+      },
+      {
+        "block": "block_0000_0004",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "183ea185e1b833fcd928afdc05a2bed45f5caa3cf24251dfbabd9fbdeae353a0"
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 3,
+            "end": 23,
+            "text": "gradosPorMedicion[1]",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 248,
+            "end": 268,
+            "text": "Segunda medición: 14",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "3676921364ac562b2cc54c8ba864bb877f470c247f84fdb2343548fb21604bb6"
+      },
+      {
+        "block": "block_0000_0007",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "351fef0f68e8c7ef3abea92959003b4430c9100067c6f65b1ea45b940e9d8914"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 59,
+            "end": 71,
+            "text": "{7, 2, 7, 5}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "e1961d600c63e4a4834ba139179698a006eb0eef0075115982f652455de44d85"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/explanation",
+        "spans": [],
+        "sourceSha256": "d73d0b3d94f6dbd7311d1f9ada61bf632eadecab94b9a31a968b4b302db4d3da"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/options/0",
+        "spans": [],
+        "sourceSha256": "878a4ad70501ae768ad8d9807dc40bdda2a0484f7cfb3cc563813dc459508fda"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/options/1",
+        "spans": [],
+        "sourceSha256": "755a176334760d75af97b4a0522e7b51791d5960ed9c7fc3074b6ce25730013c"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/options/2",
+        "spans": [],
+        "sourceSha256": "82cc83981da37be85f0ce536fa6d79cded87d100e530641e017a376f0891fea6"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "8ac6c8af816824a79ba3eb35f718d5c8af472849dacf4237af1a338211523354"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/reviewFeedback/1",
+        "spans": [],
+        "sourceSha256": "3e385b8a7e46fe4fb5e59109c1b0df728ca62908ff5c53ab570a4c1b91cd1ea0"
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/reviewFeedback/2",
+        "spans": [],
+        "sourceSha256": "0548c36b682105be71a1af8d8759c6c8321628da3c74f8821788f6512a5fd3cf"
+      },
+      {
+        "block": "block_0000_0009",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "393bc44d37df28ab0230d2a18e348e573e4060b0a52af636e67f7984d378b617"
+      },
+      {
+        "block": "block_0000_0010",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "e78493235701a6b7137cf1c14e21177246bd9126a7cbef50894e98dcf8bad04c"
+      },
+      {
+        "block": "block_0000_0010",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 97,
+            "end": 122,
+            "text": "cout << piezasPorCaja[3];",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 187,
+            "end": 188,
+            "text": "2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "f3e9d6cb724f1effc115c3987013923f59941df754b0d12ad949d2862b5118a1"
+      },
+      {
+        "block": "block_0000_0010",
+        "path": "/reviewFeedback",
+        "spans": [],
+        "sourceSha256": "79e9a648a2094e31a16a51199177b2f17ab3d75fd8891273121cf712ca4d9c38"
+      },
+      {
+        "block": "block_0000_0011",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "08772f232c5d8dc5aa71aa90c94aa930715d6876d93060cfcf98b38460564a29"
+      },
+      {
+        "block": "block_0000_0012",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 192,
+            "end": 205,
+            "text": "indiceElegido",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "a0a4ba32bf09c5f491e2d8635b6400f7ea334e0bb471dcb67a6b813fab45bfac"
+      },
+      {
+        "block": "block_0000_0014",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 13,
+            "end": 41,
+            "text": "piezasPorCaja[indiceElegido]",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 70,
+            "end": 83,
+            "text": "indiceElegido",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 124,
+            "end": 140,
+            "text": "piezasPorCaja[2]",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 205,
+            "end": 225,
+            "text": "Piezas en la caja: 8",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "a2acc55d9e4cec764798e64e422d69b12144c3aab47e0562138ef4e723303b50"
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "17c4c7bd92d960d810a2e20598b68f3401c2b6e6a731e0ddff6fc507dc541f18"
+      },
+      {
+        "block": "block_0000_0016",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 128,
+            "end": 141,
+            "text": "indiceElegido",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "16fdc0ed87f2f457f2dc15ecfdc97203413a11e628b18eded8591dd3b2cd16b5"
+      },
+      {
+        "block": "block_0000_0016",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 11,
+            "end": 34,
+            "text": "gradosPorMuestra.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 64,
+            "end": 77,
+            "text": "indiceElegido",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 198,
+            "end": 220,
+            "text": "Muestras: 4\nLectura: 6",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "652a5c40cd96b580c1305b7c8f09b2c695f029f336d95475bf7510b1966a0c67"
+      },
+      {
+        "block": "block_0000_0016",
+        "path": "/reviewFeedback",
+        "spans": [
+          {
+            "start": 94,
+            "end": 107,
+            "text": "indiceElegido",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "54208f0ff16d7749cd02ac906b1fbb439144280a9e2f480764626442af654c8c"
+      },
+      {
+        "block": "block_0001_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "2129300259a0f442bf91e0b6d8502c5d19e5c53232a735f0058bf58713be8966"
+      },
+      {
+        "block": "block_0001_0001",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 273,
+            "end": 281,
+            "text": "Sin caja",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "2edfd6ba8f0cfc0bc2def6268ad71f65a2e190d777d749f0e9daa9c7125c18f1"
+      },
+      {
+        "block": "block_0001_0002",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 175,
+            "end": 181,
+            "text": "size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 451,
+            "end": 471,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "1986855fb62233d19d0f6ce5daca1267675df25132162c48a85ca461de4b91c2"
+      },
+      {
+        "block": "block_0001_0004",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 12,
+            "end": 18,
+            "text": "indice",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 30,
+            "end": 33,
+            "text": "int",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 99,
+            "end": 119,
+            "text": "piezasPorCaja.size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 207,
+            "end": 227,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          },
+          {
+            "start": 305,
+            "end": 308,
+            "text": "int",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 323,
+            "end": 361,
+            "text": "static_cast<int>(piezasPorCaja.size())",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 391,
+            "end": 394,
+            "text": "int",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 397,
+            "end": 405,
+            "text": "cantidad",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 423,
+            "end": 440,
+            "text": "indice < cantidad",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 564,
+            "end": 567,
+            "text": "int",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "10ec5b17a807f84dd93d07fce65db88ba81664c81d9613580c932134971938d8"
+      },
+      {
+        "block": "block_0001_0005",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 18,
+            "end": 24,
+            "text": "1 >= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 28,
+            "end": 32,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 35,
+            "end": 40,
+            "text": "1 < 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 52,
+            "end": 56,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 70,
+            "end": 72,
+            "text": "&&",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 155,
+            "end": 176,
+            "text": "piezasPorCaja[indice]",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 245,
+            "end": 254,
+            "text": "Piezas: 5",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "0a2210adc775b2283dbde05950222a0b199b073a9f8ed6a0df20636dbe02b495"
+      },
+      {
+        "block": "block_0001_0006",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 33,
+            "end": 35,
+            "text": "-1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 61,
+            "end": 68,
+            "text": "-1 >= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 73,
+            "end": 78,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 91,
+            "end": 93,
+            "text": "&&",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 181,
+            "end": 185,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 196,
+            "end": 204,
+            "text": "Sin caja",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 222,
+            "end": 223,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 254,
+            "end": 258,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 272,
+            "end": 277,
+            "text": "2 < 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 282,
+            "end": 287,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 319,
+            "end": 327,
+            "text": "Sin caja",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "10950243311baeba8bd34a2ee696fa704a64f311da1fcc0cca64dfc90b0b133b"
+      },
+      {
+        "block": "block_0001_0007",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "f64c9a8d4498ffd85bbae08206cde2753a662bc5b493a421c2438b754158ea30"
+      },
+      {
+        "block": "block_0001_0008",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "ae4e4804e30fe53667cc56ac98870249f54785b3b8e5cf83b6429c40467f29bb"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 53,
+            "end": 60,
+            "text": "aceptaA",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 64,
+            "end": 69,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 79,
+            "text": "aceptaB",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 83,
+            "end": 87,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b3682571a1aca278d0fa4189f36f83b7cb5a68c51ccb76a5c2df983c66769d1e"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 48,
+            "end": 53,
+            "text": "4 < 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 57,
+            "end": 62,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 65,
+            "end": 71,
+            "text": "4 <= 4",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 75,
+            "end": 79,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 100,
+            "end": 104,
+            "text": "A: 0",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 107,
+            "end": 111,
+            "text": "B: 1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d029b16f581eb9b8b05788931b2fbfa1fdbef65a20861b2aa5554f0c9f1dc0be"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/options/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 2,
+            "text": "-1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "1bad6b8cf97131fceab8543e81f7757195fbb1d36b376ee994ad1cf17699c464"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/options/1",
+        "spans": [
+          {
+            "start": 0,
+            "end": 1,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/options/2",
+        "spans": [
+          {
+            "start": 0,
+            "end": 1,
+            "text": "4",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/options/3",
+        "spans": [
+          {
+            "start": 0,
+            "end": 1,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "f5d7d35edd5001beb5b93b9a79e553d615a3e8517956546a86325348e289736b"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/reviewFeedback/1",
+        "spans": [
+          {
+            "start": 10,
+            "end": 18,
+            "text": "cantidad",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "7d8e8aa16a1d75fdf25f08cd45ab79b3954862b3ee0c3aec649b431d208b7145"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/reviewFeedback/2",
+        "spans": [
+          {
+            "start": 47,
+            "end": 48,
+            "text": "<",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 57,
+            "end": 59,
+            "text": "<=",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "b4ae40a631d9dc19b8383a553a6948b04f6fc2dc4c9d61181331566cf14f0fe7"
+      },
+      {
+        "block": "block_0001_0010",
+        "path": "/reviewFeedback/3",
+        "spans": [],
+        "sourceSha256": "e38b1b306f6d1ece7513facf7db1cb2c57de74027c43ceb41c6a8de2556851a7"
+      },
+      {
+        "block": "block_0001_0011",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "47f3e32260afbd20e5dc28c2152f09a47e0d922416e7f9a03d2bb2bfe6502222"
+      },
+      {
+        "block": "block_0001_0012",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 69,
+            "end": 89,
+            "text": "const int indice{0};",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "f5a915f9db14420939bfe84c32fb07e6240c82238337dcbbbf730b840aeb1e53"
+      },
+      {
+        "block": "block_0001_0012",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 35,
+            "end": 41,
+            "text": "0 >= 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 45,
+            "end": 49,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 56,
+            "end": 61,
+            "text": "0 < 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 65,
+            "end": 70,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 96,
+            "end": 100,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 111,
+            "end": 122,
+            "text": "Sin lectura",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "2932e3d21f214ec18761bb96de16d252db34db4840b157ae879c615e2ebc9b95"
+      },
+      {
+        "block": "block_0001_0012",
+        "path": "/reviewFeedback",
+        "spans": [
+          {
+            "start": 75,
+            "end": 83,
+            "text": "cantidad",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "ba0f6cf926c7457cbe48dbb55dd9f6b4d9a7e13ecc1652de4a2ca0b4b81b1ce1"
+      },
+      {
+        "block": "block_0001_0013",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "c9b2691ac6f92b1dfe249e3e36c9f29adf0878a0c3db51f2a1199723578ce075"
+      },
+      {
+        "block": "block_0001_0014",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 241,
+            "end": 244,
+            "text": "int",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "9e3924f07e29ececf5423c69102a6cc2a84a7a9317ec083215978cfdd2e7a3ae"
+      },
+      {
+        "block": "block_0001_0015",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 60,
+            "end": 69,
+            "text": "Lectura: ",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 134,
+            "end": 154,
+            "text": "Índice no disponible",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 286,
+            "end": 287,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 305,
+            "end": 315,
+            "text": "Lectura: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "273db80ff134f9a0a8c4cb16e3c9099c79d2aea0ce6759899b21d8b8734951e3"
+      },
+      {
+        "block": "block_0001_0017",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "a7dc6022cbb3726b44dfbe3f7c0853d3e811640fcd5d07d62d894ed31f442e34"
+      },
+      {
+        "block": "block_0001_0018",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "52881a7f2e3e1dcc3789b3dfe4c679f27fc8aebd2a03313df0f9594c13a73eb3"
+      },
+      {
+        "block": "block_0001_0019",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 117,
+            "end": 119,
+            "text": "-1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 137,
+            "end": 157,
+            "text": "Índice no disponible",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "0958803e9fea960ec128fae11d28e3dc2fd0be75056f661eb6667543984c04a5"
+      },
+      {
+        "block": "block_0001_0020",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 19,
+            "end": 20,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 36,
+            "end": 38,
+            "text": "-1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 200,
+            "end": 201,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 219,
+            "end": 230,
+            "text": "Lectura: 12",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "af9407b73280160f382f4a9a2f284678904238541a9e98c6d1364d3ffb7d0aa7"
+      },
+      {
+        "block": "block_0001_0021",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 108,
+            "end": 109,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 127,
+            "end": 137,
+            "text": "Lectura: 9",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "bdc322b605019941264c26bb0baecfcccfb5d26b3a8b5508655f565d1561a5e6"
+      },
+      {
+        "block": "block_0001_0022",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 19,
+            "end": 20,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 36,
+            "end": 37,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 172,
+            "end": 173,
+            "text": "3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 191,
+            "end": 211,
+            "text": "Índice no disponible",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "6a5bb51d78ed4e243e9b6dfb4538276a8ecc4cede21831de936c35bcb24f2403"
+      },
+      {
+        "block": "block_0001_0023",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "1e516505985b0b14a9adee839a0b7444f058346f6c803f6ad07bac34cc2d7478"
+      },
+      {
+        "block": "block_0001_0025",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 46,
+            "end": 52,
+            "text": "indice",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 95,
+            "end": 103,
+            "text": "cantidad",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 128,
+            "end": 160,
+            "text": "indice >= 0 && indice < cantidad",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 164,
+            "end": 168,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 264,
+            "end": 289,
+            "text": "gradosPorMedicion[indice]",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 366,
+            "end": 376,
+            "text": "Lectura: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "4636d9f6be1c84e7a6de2f54b49a2e634e2f078dddc5aa65890f2ea70f44dfbe"
+      },
+      {
+        "block": "block_0002_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "75a01f2fa014c54fc72cb73e28d5b2d0b2d5bef2277a1f4ab549d88171f3865a"
+      },
+      {
+        "block": "block_0002_0001",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 376,
+            "end": 396,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "e644bef9f28623b838adb39382f7f96c49313e2677215536bea79a4a9b4f98c8"
+      },
+      {
+        "block": "block_0002_0003",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 3,
+            "end": 24,
+            "text": "piezasPorCaja[2] = 4;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 254,
+            "end": 263,
+            "text": "{6, 2, 4}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 340,
+            "end": 392,
+            "text": "Primera caja: 6\nTercera caja: 4\nCajas registradas: 3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "780551d7ab175c804d3ce1af3d4131d6f60c44b3bcccfefb0c5a09e1e9d25521"
+      },
+      {
+        "block": "block_0002_0004",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "897f7a2b90db37cb18b408efd373d06e8547998b9bcc86ada2c84906cb7a9306"
+      },
+      {
+        "block": "block_0002_0005",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 73,
+            "end": 82,
+            "text": "{6, 2, 6}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "d75c3690caeda7d1f77119558144bf4c1318b1f8d1131cd268a1672086192e8a"
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 11,
+            "end": 38,
+            "text": "piezasPorCaja.push_back(4);",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 338,
+            "end": 389,
+            "text": "Tercera caja: 6\nCuarta caja: 4\nCajas registradas: 4",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "74d2fa1c4e274a5e5ee3b0b856f5cf607f3fb501313bb755db253ec0cfe0085e"
+      },
+      {
+        "block": "block_0002_0008",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "156d2bc23a3cac89a421b8473f1c8769bc9c39f3af373c92cf2801a04e74cea5"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 10,
+            "end": 23,
+            "text": "piezasPorCaja",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 33,
+            "end": 42,
+            "text": "{5, 8, 8}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "0b0ad19720e28947f0a96e7df5acd8ff7dcc19f8cae369b4a72fc85e266c8487"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 60,
+            "end": 81,
+            "text": "piezasPorCaja[1] = 6;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 87,
+            "end": 96,
+            "text": "{5, 6, 8}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 163,
+            "end": 175,
+            "text": "push_back(6)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 211,
+            "end": 232,
+            "text": "piezasPorCaja[2] = 6;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "628b46d6e73104088410be0100c8107e937c31db0ce41e30880b5a494be76f83"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/options/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 27,
+            "text": "piezasPorCaja.push_back(6);",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "72fb58bcb4a6f15d36662065e9a35460466a4f289727a28c0b9e25b9a80add95"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/options/1",
+        "spans": [
+          {
+            "start": 0,
+            "end": 21,
+            "text": "piezasPorCaja[1] = 6;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "0eeb1434162cfec166e44597dbebdacac358a75379b5002a0df822a04069eba0"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/options/2",
+        "spans": [
+          {
+            "start": 0,
+            "end": 21,
+            "text": "piezasPorCaja[2] = 6;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "a0d4dbb96bf767ea2a497bdcba12b9d5d30622b23438cdd064589dfef41ba0ca"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "9525a234c646a35bd5d3f8f4e0b4042ce035c41a030dd4b1bca9afe148f0a684"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/reviewFeedback/1",
+        "spans": [],
+        "sourceSha256": "002057b6e8e299bffb0907c9af1db5d8d35bf46d6d13a386a333695885abee23"
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/reviewFeedback/2",
+        "spans": [],
+        "sourceSha256": "6d7d5100a8a1c5d5102e35263dbe5c3abb3fb831d89229cf0be5ad3226597d2b"
+      },
+      {
+        "block": "block_0002_0010",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "4f8b14a531670ac85ef341c83ffdf3ebf41f500de63a0408490266e599d2e070"
+      },
+      {
+        "block": "block_0002_0011",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 149,
+            "end": 151,
+            "text": "+=",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 256,
+            "end": 276,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "3cdecd7ca1ddc9a9fa923bc0c1fcb3e99d0fce3ee85edeb672ea00df1f671c2f"
+      },
+      {
+        "block": "block_0002_0013",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 40,
+            "end": 76,
+            "text": "piezasPorCaja[1] += piezasRecibidas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 115,
+            "end": 130,
+            "text": "piezasRecibidas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 250,
+            "end": 265,
+            "text": "Segunda caja: 5",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "bd0bfde5fbd74f62b4e51183df069fd52501bb78ca4ec9ca9053352cefd7d580"
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "8d7d13bf066d3e5c379f39df1661e7a7c88c3c06802e1e655d4f5a8114866cfd"
+      },
+      {
+        "block": "block_0002_0015",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "6ee1d033dfaf69d4663047adae536199c0ea2efb219c9d44ae12392cb760dd3e"
+      },
+      {
+        "block": "block_0002_0015",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 27,
+            "end": 63,
+            "text": "piezasPorCaja[2] += piezasRecibidas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 265,
+            "end": 280,
+            "text": "Tercera caja: 7",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "548532a53a45053d21acd4a68512f3e6f50240177820352de655655f3f694a7b"
+      },
+      {
+        "block": "block_0002_0015",
+        "path": "/reviewFeedback",
+        "spans": [],
+        "sourceSha256": "56a163e12f71b65c6fbca8c6eda1f393d08c760e855e9971ca6877b73ba44f91"
+      },
+      {
+        "block": "block_0002_0016",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "150c0e8da39f6ec0575e54ee53725486d8b5bc3140be700e3a935ac6d0e004d6"
+      },
+      {
+        "block": "block_0002_0017",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "32c8f19ab98e697dd574dce9d8f32fd3ad3e8d3c3aad709bc402aa9770978074"
+      },
+      {
+        "block": "block_0002_0019",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 29,
+            "text": "ventasAnotadas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 120,
+            "end": 142,
+            "text": "ventasPorTurno[1] = 7;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 170,
+            "end": 184,
+            "text": "ventasAnotadas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 328,
+            "end": 377,
+            "text": "Segundo turno antes: 5\nSegundo turno corregido: 7",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "0c1621b6d78f6d9db4aada8274e2665d19ab6f55b20a33e3a52a5fbc1216f26c"
+      },
+      {
+        "block": "block_0002_0020",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "d01e29d159606a763f140e70037000e0092d511b16bd3c7b313040e5295588ae"
+      },
+      {
+        "block": "block_0002_0021",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "ffc7e401bd7643dcdb73afa2068dff93258149cb54d9b55ad5f423fd517d8bbb"
+      },
+      {
+        "block": "block_0002_0021",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 9,
+            "end": 23,
+            "text": "piezasAlInicio",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 70,
+            "end": 92,
+            "text": "piezasPorCaja[0] += 3;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 187,
+            "end": 205,
+            "text": "piezasAlInicio + 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 320,
+            "end": 329,
+            "text": "{7, 6, 5}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 332,
+            "end": 407,
+            "text": "Primera caja al inicio: 4\nPrimera caja al final: 7\nTercera caja al final: 5",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "6ea2904580dece5d357e00d0b9faf4a7db8ded193a3c902db0e34aa5b79a4850"
+      },
+      {
+        "block": "block_0002_0021",
+        "path": "/reviewFeedback",
+        "spans": [
+          {
+            "start": 32,
+            "end": 46,
+            "text": "piezasAlInicio",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "35c960b72ee10e90c389649f7e366329b28b57293e4504b19b9cd586b3140f7b"
+      },
+      {
+        "block": "block_0003_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "d622ecfd79e26f84b1d0baaf42e4568c26dfc4672802bdfd97fbb684a7d5f677"
+      },
+      {
+        "block": "block_0003_0001",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 100,
+            "end": 102,
+            "text": "at",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 382,
+            "end": 402,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "2ee7981cb1c8f3354ec79d0cfac6cc30657676a5bb808bc95ba29177241a8727"
+      },
+      {
+        "block": "block_0003_0003",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 10,
+            "end": 15,
+            "text": "pesos",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 48,
+            "end": 59,
+            "text": "pesos.at(1)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 168,
+            "end": 180,
+            "text": "pesoAnterior",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 205,
+            "end": 221,
+            "text": "pesos.at(1) = 6;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 332,
+            "end": 336,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 341,
+            "end": 349,
+            "text": "pesos[1]",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 399,
+            "end": 443,
+            "text": "Peso anterior (kg): 4\nPeso corregido (kg): 6",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "da18d83893959a96b2eb226cf9f1709a43668f98fa7c8b153ca4cc8659e08b93"
+      },
+      {
+        "block": "block_0003_0004",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "e661443b57be1a519cf2cdda8502716fcacfa8d03d231b0fa777c31fad6ef785"
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 133,
+            "end": 144,
+            "text": "pesos.at(2)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 395,
+            "end": 412,
+            "text": "std::out_of_range",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 454,
+            "end": 474,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "77c37a42123f50f78a9e6e37c169931e101f67c2b74ed3462fec2478c54f4097"
+      },
+      {
+        "block": "block_0003_0006",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 123,
+            "end": 131,
+            "text": "pesos[2]",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 279,
+            "end": 299,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "91d61928356880fc57dd2f3cc26915150d1c29fe09658355e8e16824c001b33b"
+      },
+      {
+        "block": "block_0003_0007",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "b65f63f608aed0223d48e17167b643a152bf00fdaf1e751793c7b67cb700a1a8"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 42,
+            "end": 67,
+            "text": "vector<int> ventas{8, 0};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 80,
+            "end": 92,
+            "text": "ventas.at(1)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 170,
+            "end": 182,
+            "text": "ventas.at(2)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 185,
+            "end": 194,
+            "text": "ventas[2]",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "960d20a9fca68274b52370c18284cb44132593ec2063dff8d57dff5f550ff590"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 11,
+            "end": 23,
+            "text": "ventas.at(1)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 100,
+            "end": 112,
+            "text": "ventas.at(2)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 201,
+            "end": 213,
+            "text": "ventas.at(2)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 223,
+            "end": 240,
+            "text": "std::out_of_range",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 321,
+            "end": 330,
+            "text": "ventas[2]",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "e34e7d8bf570b8bceaa1b6c827e1c2150e4c064ec1fd0a0adc3c867457833c8d"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/options/0",
+        "spans": [
+          {
+            "start": 55,
+            "end": 72,
+            "text": "std::out_of_range",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "77a0ff4786e9879207bbed5fd1c9540fc1729c5fba9f302e30735a94e814ae01"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/options/1",
+        "spans": [
+          {
+            "start": 13,
+            "end": 15,
+            "text": "at",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "e8834f465dd196f4c42603277e557e690d35e23ace91547746ac0125627023f3"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/options/2",
+        "spans": [
+          {
+            "start": 13,
+            "end": 15,
+            "text": "at",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "be2956735cf2ec74ebd1eb8b319b78a504f2a5a961d241964ada77f6a815722f"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "18f68cc9e9e880f3debe1ba904784b26f2f9fca9819d08a953088f2a172c5e8b"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/reviewFeedback/1",
+        "spans": [],
+        "sourceSha256": "8a79ef0247d20619c4c05e2ba29a319764fe042389ce17b0b9bf36bd72de05db"
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/reviewFeedback/2",
+        "spans": [],
+        "sourceSha256": "422911c1a7f6066cf074532a7a0934eb389a7ca8500001db2456373c441b0eea"
+      },
+      {
+        "block": "block_0003_0009",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "8536cc540c58b457e5f044003d02e2564340f8c0eb0f9f37e1b0fed0a8697551"
+      },
+      {
+        "block": "block_0003_0010",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "7f37057fd150d49d23c3018edbd876c44d5de2778f6e10c76611707f9afb7497"
+      },
+      {
+        "block": "block_0003_0012",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 20,
+            "text": "visitas{4, 7, 3}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 53,
+            "end": 68,
+            "text": "visitas.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 77,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 104,
+            "end": 108,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 123,
+            "end": 141,
+            "text": "visitas.size() - 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 153,
+            "end": 197,
+            "text": "const auto ultimoIndice{visitas.size() - 1};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 210,
+            "end": 214,
+            "text": "auto",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 311,
+            "end": 317,
+            "text": "size()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 550,
+            "end": 562,
+            "text": "ultimoIndice",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 619,
+            "end": 643,
+            "text": "visitas.at(ultimoIndice)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 752,
+            "end": 768,
+            "text": "Última sesión: 3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "c3ee70b17393cd3cb8c286da2c78b45eaf02b25dabc2b73ead8f18ee1ae04f61"
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 29,
+            "end": 57,
+            "text": "const vector<int> visitas{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 91,
+            "end": 106,
+            "text": "visitas.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 110,
+            "end": 114,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 137,
+            "end": 149,
+            "text": "Sin sesiones",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 198,
+            "end": 202,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 284,
+            "end": 302,
+            "text": "visitas.size() - 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 313,
+            "end": 315,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 469,
+            "end": 489,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d19c2a3013f9a0e6bac2f9516ccf5cefabc3bd0fcc021c87d85985fe6933e192"
+      },
+      {
+        "block": "block_0003_0014",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "7dc0fac08fbe53e598cdf3c97fa68e75f87cb4c1528746c5f8cc0d1715322a7c"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/question",
+        "spans": [
+          {
+            "start": 170,
+            "end": 180,
+            "text": "size() - 1",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "ae0b045a5963e7330c6f39b3b801549d24d3415bf83fbb4dc2d627ddc4562f31"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/explanation",
+        "spans": [],
+        "sourceSha256": "5d5aab94f1fabc2e365d19538c78e850f36e8b17ffe44745db234c2123a0451d"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/options/0",
+        "spans": [
+          {
+            "start": 32,
+            "end": 49,
+            "text": "std::out_of_range",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "78e514d3a2d5a32f12daa08abeca0d201e80336b433ee9d899d289ed1368be38"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/options/1",
+        "spans": [],
+        "sourceSha256": "4c6fb048ccaa2fc380e79a2e5ab72dde58c578bf81a3b6f6c254adbaf5955bd2"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/options/2",
+        "spans": [
+          {
+            "start": 45,
+            "end": 51,
+            "text": "size()",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "75c890d29ff2dfa28db3f1142e9eea5e3af9f4ac1fba24db535622332b1c40f7"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/reviewFeedback/0",
+        "spans": [],
+        "sourceSha256": "8d1d9338a51b68f770441cd3f23d76b1eea08f0af3eddfda5742cda5f658462e"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/reviewFeedback/1",
+        "spans": [],
+        "sourceSha256": "7a3aef1cb40e80d6efd4ce590030178f3034f09657b13811c7c6e08d4032d2bc"
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/reviewFeedback/2",
+        "spans": [],
+        "sourceSha256": "45eebe714a620fa4a91797fd6dcfe3cc1985f6dab90daf9aff9401557634e77e"
+      },
+      {
+        "block": "block_0003_0016",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "1e4d0fdfb95b097797f0a0e986d7ed6a0f508d03a8460a974384ffd3ea30efe4"
+      },
+      {
+        "block": "block_0003_0017",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "fb3c0a55d0c4ef3c522e1c30e0928ff27dcb8ce69355392070bec3424f2e12aa"
+      },
+      {
+        "block": "block_0003_0017",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 59,
+            "end": 76,
+            "text": "ventas.size() - 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 156,
+            "end": 182,
+            "text": "Ventas del último turno: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "72d52136cba3284dda65d9e7285cf1a66c2a278851ea72deda97eb43fea80bbd"
+      },
+      {
+        "block": "block_0003_0017",
+        "path": "/reviewFeedback",
+        "spans": [],
+        "sourceSha256": "5bff5a2e1deaa1eaf434d7c9907cd59d733aff9a2c9e6ffec0eeca100740d25f"
+      },
+      {
+        "block": "block_0003_0018",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "cba1a4f4314f3798b8f6cbd0f0301e151bd1d47b6f16cf240d46e36adc3de9ea"
+      },
+      {
+        "block": "block_0003_0019",
+        "path": "/question",
+        "spans": [],
+        "sourceSha256": "c49e07b9e3fd8442c778051bceb814c3b57d1146d170ea69f2d404b275c09e2e"
+      },
+      {
+        "block": "block_0003_0019",
+        "path": "/explanation",
+        "spans": [
+          {
+            "start": 96,
+            "end": 111,
+            "text": "visitas.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 115,
+            "end": 120,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 128,
+            "end": 132,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 156,
+            "end": 161,
+            "text": "1 - 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 185,
+            "end": 198,
+            "text": "visitas.at(0)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 204,
+            "end": 228,
+            "text": "visitas.at(ultimoIndice)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 303,
+            "end": 337,
+            "text": "Primera sesión: 0\nÚltima sesión: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "8e3235511893215e2a9d030a534f4f28d05d5b9e3b6239291d1c99de6d81dc30"
+      },
+      {
+        "block": "block_0003_0019",
+        "path": "/reviewFeedback",
+        "spans": [
+          {
+            "start": 24,
+            "end": 31,
+            "text": "visitas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 69,
+            "end": 73,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 106,
+            "end": 118,
+            "text": "ultimoIndice",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "1074d61a6f5f8909274ddde8cfc4dc33ed0b52b866ba886dd37fe3165a6a965d"
+      },
+      {
+        "block": "block_0004_0000",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "41a006a9c3ebd02c1cc8481d7c324b2e695712ba5a47e68181e88e4e864a0086"
+      },
+      {
+        "block": "block_0004_0001",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "cec7eddcd266ae918c2741df7636f85c3a9cf736df29e4ea6d03523ab7fc2462"
+      },
+      {
+        "block": "block_0004_0003",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 47,
+            "text": "vector<int> piezasPorCaja{8, 3};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 139,
+            "end": 163,
+            "text": "piezasPorCaja.size() - 1",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 187,
+            "end": 223,
+            "text": "piezasPorCaja.at(ultimoIndice) -= 1;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 384,
+            "end": 440,
+            "text": "Piezas en la primera caja: 8\nPiezas en la última caja: 2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "8087c8830d07db31c8c1a83d4e267715bf8d39ba0367b718e358271c0fc0a4d4"
+      },
+      {
+        "block": "block_0004_0004",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "c91dac7291d18ba7eae64ef150539c727948e1d642b1512e5f523de77edc6b6e"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/prompt",
+        "spans": [
+          {
+            "start": 86,
+            "end": 99,
+            "text": "piezasPorCaja",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "4d452afee46651039848dc59b896993b82bde799ce80b1dca9a7c3be3f2d5c4d"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/feedback/correct",
+        "spans": [
+          {
+            "start": 4,
+            "end": 7,
+            "text": "{6}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 116,
+            "end": 122,
+            "text": "{6, 6}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 224,
+            "end": 233,
+            "text": "{6, 2, 1}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "31917c8a165bcda10137918de287bb3280306c660c9f49ca4f42128bfda18179"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/feedback/incorrect",
+        "spans": [],
+        "sourceSha256": "745a643904efb224846741691d036abf8b04b7f591c826b15cb4732f013da63e"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/label",
+        "spans": [],
+        "sourceSha256": "b9e7ea3fbf8960a85f6e4cb072b96eb15f1cc06a9b3f1874aa29035d7828269c"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/0/label",
+        "spans": [],
+        "sourceSha256": "724915cb88d6bef8f333dae603462a7487b0e65fccf8f139fe493e9bb6c11488"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/1/label",
+        "spans": [],
+        "sourceSha256": "d50f2719312fd8a6c5fb31230404e0febdbba28b245c33e8b5dc9077f87ad605"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/2/label",
+        "spans": [],
+        "sourceSha256": "8552e18e26f738825ee957d02b4d29a1933988d868429f49f173c0db98f235d2"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/3/label",
+        "spans": [],
+        "sourceSha256": "5b23e1a13e485ca548f7adf1176f5cec6dcb591439a7e40dbae1874b2ab31691"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/4/label",
+        "spans": [],
+        "sourceSha256": "f432556ff1c7e2d534f8c1f74eb49bdb4f0ca9bf880e2c955aecee9e05f60c7b"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/5/label",
+        "spans": [],
+        "sourceSha256": "9887577a9d6af2e877fe6953f8ffbd63643741e3654f3a48984c78e00d8acc63"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/6/label",
+        "spans": [],
+        "sourceSha256": "953c2c07bca60be0118cd432d108fc97fb473d31fea262c5a4645e736126b516"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/7/label",
+        "spans": [],
+        "sourceSha256": "4d2da57b2d5a4cb152e236c4d83d1ec0c0d2e8ae040fbf2c3ad352fe5232ae85"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/fields/8/label",
+        "spans": [],
+        "sourceSha256": "40bb0bd7783a294943b5146d3c06c5a75ebb75fbb6941b4ff782dc93ad9ad3c1"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/headers/0",
+        "spans": [],
+        "sourceSha256": "31a0d0577b3cc0944d547690365e73382b7d82a1ad9abf1d27a42bc69ea36f33"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/headers/1",
+        "spans": [],
+        "sourceSha256": "d5bfc8020864a6afa956bb77b14416c0e32d99f8826ecfdc885d005d684f99c0"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/headers/2",
+        "spans": [],
+        "sourceSha256": "aa001c17bf122fce2d5b3adfdaa7673f32aa7ef72290d8ea936e95840b473cfc"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/headers/3",
+        "spans": [],
+        "sourceSha256": "45b8e295e021e70183157c2b74aef6f8f6cb1363add6613923d4ed50440b2874"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/rows/0/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 3,
+            "text": "{6}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "bcd69d66128edb57808dbd5522ef9f1a82acc53a5211bf8936ab7e90e501afb4"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/rows/1/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 6,
+            "text": "{6, 6}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "082d24548687cab9da7e57b9a61f71bc7a5c88d2647bd104b9a45cd3e115fb46"
+      },
+      {
+        "block": "block_0004_0005",
+        "path": "/responses/0/rows/2/0",
+        "spans": [
+          {
+            "start": 0,
+            "end": 9,
+            "text": "{6, 2, 1}",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "4a60c53601727183d2237148f4f66fa114a5f08049ceb94061a0a862b0443ae7"
+      },
+      {
+        "block": "block_0004_0006",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "996dd66547b2661830a2b7c98b4c91192792608b335528e3d4f15d873c1e6b44"
+      },
+      {
+        "block": "block_0004_0007",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 256,
+            "end": 261,
+            "text": "2 8 3",
+            "role": "data",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d59b47d0534a91096650f7b60c4cb0a1dd596a4d15840d124a2c5f4a52c69464"
+      },
+      {
+        "block": "block_0004_0009",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 9,
+            "text": "2 8 3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 57,
+            "end": 70,
+            "text": "cantidadCajas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 84,
+            "end": 90,
+            "text": "leidas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 131,
+            "end": 136,
+            "text": "0 < 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 140,
+            "end": 144,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 163,
+            "end": 172,
+            "text": "push_back",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 265,
+            "end": 270,
+            "text": "1 < 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 274,
+            "end": 278,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 317,
+            "end": 323,
+            "text": "{8, 3}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 365,
+            "end": 370,
+            "text": "2 < 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 374,
+            "end": 379,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 402,
+            "end": 417,
+            "text": "Cajas leídas: 2",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 435,
+            "end": 436,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 465,
+            "end": 470,
+            "text": "0 < 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 558,
+            "end": 573,
+            "text": "Cajas leídas: 0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d04f1d3ed608ba5a1ae97c1567edc3c517ee3ce057c5cc81c98c40835b67ffd8"
+      },
+      {
+        "block": "block_0004_0010",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "350bbe9c869da951c8d3a7fa13c759f4006e832d91c96469fd02e966bd389df2"
+      },
+      {
+        "block": "block_0004_0011",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 565,
+            "end": 574,
+            "text": "Sin datos",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "d4e6aec3aea49177a1ae73f2dfad10feb673dfc267b6b22fc22af0cb121f9cea"
+      },
+      {
+        "block": "block_0004_0012",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "3ddfbfc3f50abc0b915c75d4d061e25807cc11be52d364cc290ba2f05b6bde6f"
+      },
+      {
+        "block": "block_0004_0013",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 53,
+            "end": 86,
+            "text": "Piezas en la primera caja antes: ",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 156,
+            "end": 189,
+            "text": "Piezas en la primera caja ahora: ",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 260,
+            "end": 292,
+            "text": "Piezas en la última caja ahora: ",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "fb87ddcc76da97570068911e6cebd7560c62d8ff4b6225890a76c9cef77d038d"
+      },
+      {
+        "block": "block_0004_0014",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 287,
+            "end": 294,
+            "text": "3 3 7 2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 312,
+            "end": 415,
+            "text": "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "e873114edf81c7d07f1a2f45b030a7fe94ec0f01a33abed9ec65170857206981"
+      },
+      {
+        "block": "block_0004_0016",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "17c0128f166f1b5693594b62a4ab5f3b98754bb48e9118d408490e50955418e3"
+      },
+      {
+        "block": "block_0004_0017",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "6584e5dac2a4267cdb66cea99fc9441e72436ba9e9c49661846829827344ba94"
+      },
+      {
+        "block": "block_0004_0018",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 7,
+            "text": "1 3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 157,
+            "end": 160,
+            "text": "1 3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 178,
+            "end": 281,
+            "text": "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 7",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "94f1efa5f51fa2123d853c66dc351288c8175fce85e37193fdc59698ca862e9e"
+      },
+      {
+        "block": "block_0004_0019",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 8,
+            "end": 11,
+            "text": "1 3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 16,
+            "end": 21,
+            "text": "2 3 3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 247,
+            "end": 252,
+            "text": "2 3 3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 270,
+            "end": 373,
+            "text": "Piezas en la primera caja antes: 3\nPiezas en la primera caja ahora: 7\nPiezas en la última caja ahora: 3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "67a581545ddda2461b36d1047277ebc09ff9e856ff0e69948f950f05db5553ef"
+      },
+      {
+        "block": "block_0004_0020",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 118,
+            "end": 119,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 137,
+            "end": 146,
+            "text": "Sin datos",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "670c1facb5aaf7a2ed35b7e3f4795225eca740e7e8432676d8357522384e5d75"
+      },
+      {
+        "block": "block_0004_0021",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 8,
+            "end": 15,
+            "text": "3 3 7 2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 20,
+            "end": 27,
+            "text": "3 0 7 2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 239,
+            "end": 246,
+            "text": "3 0 7 2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 264,
+            "end": 367,
+            "text": "Piezas en la primera caja antes: 0\nPiezas en la primera caja ahora: 4\nPiezas en la última caja ahora: 2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "1956a4f0c90f77ea1217c9aa38bab6d4e9492c2e41d3b587843f1fe3ad46f2a2"
+      },
+      {
+        "block": "block_0004_0022",
+        "path": "/text",
+        "spans": [],
+        "sourceSha256": "5fa6983d641665cec589170c13b03629d88cc4bac8b05761ca7a167cc3375644"
+      },
+      {
+        "block": "block_0004_0024",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 33,
+            "end": 40,
+            "text": "3 3 7 2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 42,
+            "end": 63,
+            "text": "cin >> cantidadCajas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 145,
+            "end": 154,
+            "text": "{3, 7, 2}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 169,
+            "end": 190,
+            "text": "piezasPorCaja.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 194,
+            "end": 199,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 236,
+            "end": 240,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "ecd9e7a8c46885fa81850e8a71c6981e6497dc66319cc82c29f92004da887007"
+      },
+      {
+        "block": "block_0004_0025",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 15,
+            "end": 59,
+            "text": "const int primeroAntes{piezasPorCaja.at(0)};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 133,
+            "end": 158,
+            "text": "piezasPorCaja.at(0) += 4;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 196,
+            "end": 208,
+            "text": "primeroAntes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 249,
+            "end": 258,
+            "text": "{7, 7, 2}",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 290,
+            "end": 302,
+            "text": "ultimoIndice",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 346,
+            "end": 380,
+            "text": "Piezas en la primera caja antes: 3",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 382,
+            "end": 416,
+            "text": "Piezas en la primera caja ahora: 7",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 419,
+            "end": 452,
+            "text": "Piezas en la última caja ahora: 2",
+            "role": "output",
+            "reading": "natural"
+          }
+        ],
+        "sourceSha256": "b0af5ec8605b7c3094f2642738ae28af592d1936070c35c3f178e6ba0df00b5b"
+      },
+      {
+        "block": "block_0004_0026",
+        "path": "/text",
+        "spans": [
+          {
+            "start": 4,
+            "end": 7,
+            "text": "1 3",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 9,
+            "end": 21,
+            "text": "ultimoIndice",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 87,
+            "end": 106,
+            "text": "piezasPorCaja.at(0)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 109,
+            "end": 139,
+            "text": "piezasPorCaja.at(ultimoIndice)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 214,
+            "end": 215,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 217,
+            "end": 238,
+            "text": "piezasPorCaja.empty()",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 242,
+            "end": 246,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 268,
+            "end": 277,
+            "text": "Sin datos",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 376,
+            "end": 380,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ],
+        "sourceSha256": "dadce18f2b0135781a674e2918e6ddbcce42e67369f2496c6c588568bc9468c5"
+      }
+    ],
+    "rootFields": [
+      {
+        "path": "/title",
+        "spans": [],
+        "sourceSha256": "1d4a964b3892389c4664a30dc20a2c1ffb429729e1ea51ef0f26dea6c0d3b8a8"
+      }
+    ]
+  },
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0002",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0003",
+            "sha256": "3924c2b51cdd2143e141ba8fed278e0bdd6f8b7d56a12d9ee88bf2889b3241d7"
+          },
+          {
+            "id": "block_0000_0004",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0005",
+            "sha256": "d597e24d815fbcf9d51523250f455b0138534b126422704aa969c7d512363a8c"
+          },
+          {
+            "id": "block_0000_0006",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0007",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0008",
+            "sha256": "758192767594a15abc3d240d29017ece8068591ff45f05a84bcd4a2323916e11"
+          },
+          {
+            "id": "block_0000_0009",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0010",
+            "sha256": "682234c8e2f61af93795d0ab65f903edaed1d131e785928955db2ba50b43b417"
+          },
+          {
+            "id": "block_0000_0011",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0012",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0013",
+            "sha256": "5758c8d19237239fd4cae8bb4ddd8adae971af0a2699d228c0f33f3c4b239e7b"
+          },
+          {
+            "id": "block_0000_0014",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0015",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0016",
+            "sha256": "a79697fbd2ac58bb9ff2ca1b63fc8141509606c48839a5e4fdd50bbdbffa053a"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0002",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0003",
+            "sha256": "107174aadab7395f18621512f992d592fc0e2bcc03b5f767b2011505b4a7e898"
+          },
+          {
+            "id": "block_0001_0004",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0005",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0006",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0007",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0008",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0009",
+            "sha256": "b4a3dca8bee97bf90c7bdfc540d2fe6b02c31c29862d0d9de473f5ee1d7d01e4"
+          },
+          {
+            "id": "block_0001_0010",
+            "sha256": "3b94fdef1c6a1c349e221fc30e956c172e66f12adc15b0c34a8d27bc39ee398b"
+          },
+          {
+            "id": "block_0001_0011",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0012",
+            "sha256": "2fd2f6b1498bd656e3f8b62d1964f7825bdbee4f927d3399cf10cca9c6e837e2"
+          },
+          {
+            "id": "block_0001_0013",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0014",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0015",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0016",
+            "sha256": "558cbaece6446408ffad9e556db7ec712bf5b960a67f53e512be37ee7ceddfa1"
+          },
+          {
+            "id": "block_0001_0017",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0018",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0019",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0020",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0021",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0022",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0023",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0024",
+            "sha256": "3e3fa4b6619d595cc3de738da5a644bb41a43336b32715b09df1b084347366ed"
+          },
+          {
+            "id": "block_0001_0025",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0002",
+            "sha256": "a729250214d689bd0c2775843cd18e3cda4e9a53e7d265e8f34e8c6c7e55d929"
+          },
+          {
+            "id": "block_0002_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0004",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0005",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0006",
+            "sha256": "a2693ce76741bada793b85c7ef07134725433627177a9111c18c6b6f3791f49b"
+          },
+          {
+            "id": "block_0002_0007",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0008",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0009",
+            "sha256": "249d2855756413a57533ce940fa5f0ceeca97e97ebc78e7eb302870f9dafcdef"
+          },
+          {
+            "id": "block_0002_0010",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0011",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0012",
+            "sha256": "4f184456aa3d962a5086861e40b895021dd3168d208244369f38c37503152f91"
+          },
+          {
+            "id": "block_0002_0013",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0014",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0015",
+            "sha256": "74a858a82fd98a002350987360144de2ebda994980f7ca8f68fc6f8ebda701d2"
+          },
+          {
+            "id": "block_0002_0016",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0017",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0018",
+            "sha256": "006e9d62b2c0fcb1128126544e0b8160308afc0e3d70e082026c2eb9339299a8"
+          },
+          {
+            "id": "block_0002_0019",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0020",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0021",
+            "sha256": "f77799314be0bc1ac738f5cef964b528e7885ee9bac4bc5283067b34cffebc89"
+          }
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {
+            "id": "block_0003_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0002",
+            "sha256": "f40b58d6f5a37508bde0f3ce7691eccef8d4f5ec1d3a0fdaf6f4f6e1512e972f"
+          },
+          {
+            "id": "block_0003_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0004",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0005",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0006",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0007",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0008",
+            "sha256": "2b781d4c5c1fdd47cd6db78c1765fdb98d3ce383c82ad0c44ee73a58ae9aa4b8"
+          },
+          {
+            "id": "block_0003_0009",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0010",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0011",
+            "sha256": "7bc5d30e22dccd1ea0e09c3a2a73937e417c05903b8b9cc5cfba648eb2cf2eeb"
+          },
+          {
+            "id": "block_0003_0012",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0013",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0014",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0015",
+            "sha256": "cdc225aa24a40d18fb72314ce0b743d8ba633e85bba283b8736dab627e1bc07c"
+          },
+          {
+            "id": "block_0003_0016",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0017",
+            "sha256": "5d38e8db6ee6a023f2470df23d013194e60f83700e82ba6e099687818a0db6eb"
+          },
+          {
+            "id": "block_0003_0018",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0019",
+            "sha256": "8663db007820d3a488122e8834e5d6958e756c20a70fee3383a2de2eff2f8d37"
+          }
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          {
+            "id": "block_0004_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0002",
+            "sha256": "53be1d1f73554fc311a4309cc272e010e900d0f690ce577303de88619ce10678"
+          },
+          {
+            "id": "block_0004_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0004",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0005",
+            "sha256": "e452bb337932f030b79a40e7f9bd0c6e97e4535d040ebfd29a211769ad8f9cc7"
+          },
+          {
+            "id": "block_0004_0006",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0007",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0008",
+            "sha256": "c57d022782f0c866f881c0aec426d276e2744738943244ed12688df2b0ba4036"
+          },
+          {
+            "id": "block_0004_0009",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0010",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0011",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0012",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0013",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0014",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0015",
+            "sha256": "3fa977dcfde078b100a016f24a58fc753f93a81f8e1f7a8ee29317c32a76cce7"
+          },
+          {
+            "id": "block_0004_0016",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0017",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0018",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0019",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0020",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0021",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0022",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0004_0023",
+            "sha256": "5245af5e681b99abac4a76f1a41b1c0430bc91f47b808791c0ee2f36fc1526f0"
+          },
+          {
+            "id": "block_0004_0024",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0025",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0004_0026",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001",
+          "block_0000_0002",
+          "block_0000_0003",
+          "block_0000_0004",
+          "block_0000_0005",
+          "block_0000_0006",
+          "block_0000_0007",
+          "block_0000_0008",
+          "block_0000_0009",
+          "block_0000_0010",
+          "block_0000_0011",
+          "block_0000_0012",
+          "block_0000_0013",
+          "block_0000_0014",
+          "block_0000_0015",
+          "block_0000_0016"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001",
+          "block_0001_0002",
+          "block_0001_0003",
+          "block_0001_0004",
+          "block_0001_0005",
+          "block_0001_0006",
+          "block_0001_0007",
+          "block_0001_0008",
+          "block_0001_0009",
+          "block_0001_0010",
+          "block_0001_0011",
+          "block_0001_0012",
+          "block_0001_0013",
+          "block_0001_0014",
+          "block_0001_0015",
+          "block_0001_0016",
+          "block_0001_0017",
+          "block_0001_0018",
+          "block_0001_0019",
+          "block_0001_0020",
+          "block_0001_0021",
+          "block_0001_0022",
+          "block_0001_0023",
+          "block_0001_0024",
+          "block_0001_0025"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000",
+          "block_0002_0001",
+          "block_0002_0002",
+          "block_0002_0003",
+          "block_0002_0004",
+          "block_0002_0005",
+          "block_0002_0006",
+          "block_0002_0007",
+          "block_0002_0008",
+          "block_0002_0009",
+          "block_0002_0010",
+          "block_0002_0011",
+          "block_0002_0012",
+          "block_0002_0013",
+          "block_0002_0014",
+          "block_0002_0015",
+          "block_0002_0016",
+          "block_0002_0017",
+          "block_0002_0018",
+          "block_0002_0019",
+          "block_0002_0020",
+          "block_0002_0021"
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          "block_0003_0000",
+          "block_0003_0001",
+          "block_0003_0002",
+          "block_0003_0003",
+          "block_0003_0004",
+          "block_0003_0005",
+          "block_0003_0006",
+          "block_0003_0007",
+          "block_0003_0008",
+          "block_0003_0009",
+          "block_0003_0010",
+          "block_0003_0011",
+          "block_0003_0012",
+          "block_0003_0013",
+          "block_0003_0014",
+          "block_0003_0015",
+          "block_0003_0016",
+          "block_0003_0017",
+          "block_0003_0018",
+          "block_0003_0019"
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          "block_0004_0000",
+          "block_0004_0001",
+          "block_0004_0002",
+          "block_0004_0003",
+          "block_0004_0004",
+          "block_0004_0005",
+          "block_0004_0006",
+          "block_0004_0007",
+          "block_0004_0008",
+          "block_0004_0009",
+          "block_0004_0010",
+          "block_0004_0011",
+          "block_0004_0012",
+          "block_0004_0013",
+          "block_0004_0014",
+          "block_0004_0015",
+          "block_0004_0016",
+          "block_0004_0017",
+          "block_0004_0018",
+          "block_0004_0019",
+          "block_0004_0020",
+          "block_0004_0021",
+          "block_0004_0022",
+          "block_0004_0023",
+          "block_0004_0024",
+          "block_0004_0025",
+          "block_0004_0026"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "cbdccf28aae256fff1c876859bca267542baf11207ca1b6a5aa68858911d0b79",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0002",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0003",
+                "sha256": "3924c2b51cdd2143e141ba8fed278e0bdd6f8b7d56a12d9ee88bf2889b3241d7"
+              },
+              {
+                "id": "block_0000_0004",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0005",
+                "sha256": "d597e24d815fbcf9d51523250f455b0138534b126422704aa969c7d512363a8c"
+              },
+              {
+                "id": "block_0000_0006",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0007",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0008",
+                "sha256": "758192767594a15abc3d240d29017ece8068591ff45f05a84bcd4a2323916e11"
+              },
+              {
+                "id": "block_0000_0009",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0010",
+                "sha256": "682234c8e2f61af93795d0ab65f903edaed1d131e785928955db2ba50b43b417"
+              },
+              {
+                "id": "block_0000_0011",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0012",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0013",
+                "sha256": "5758c8d19237239fd4cae8bb4ddd8adae971af0a2699d228c0f33f3c4b239e7b"
+              },
+              {
+                "id": "block_0000_0014",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0015",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0016",
+                "sha256": "a79697fbd2ac58bb9ff2ca1b63fc8141509606c48839a5e4fdd50bbdbffa053a"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0002",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0003",
+                "sha256": "107174aadab7395f18621512f992d592fc0e2bcc03b5f767b2011505b4a7e898"
+              },
+              {
+                "id": "block_0001_0004",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0005",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0006",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0007",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0008",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0009",
+                "sha256": "b4a3dca8bee97bf90c7bdfc540d2fe6b02c31c29862d0d9de473f5ee1d7d01e4"
+              },
+              {
+                "id": "block_0001_0010",
+                "sha256": "3b94fdef1c6a1c349e221fc30e956c172e66f12adc15b0c34a8d27bc39ee398b"
+              },
+              {
+                "id": "block_0001_0011",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0012",
+                "sha256": "2fd2f6b1498bd656e3f8b62d1964f7825bdbee4f927d3399cf10cca9c6e837e2"
+              },
+              {
+                "id": "block_0001_0013",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0014",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0015",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0016",
+                "sha256": "558cbaece6446408ffad9e556db7ec712bf5b960a67f53e512be37ee7ceddfa1"
+              },
+              {
+                "id": "block_0001_0017",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0018",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0019",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0020",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0021",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0022",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0023",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0024",
+                "sha256": "3e3fa4b6619d595cc3de738da5a644bb41a43336b32715b09df1b084347366ed"
+              },
+              {
+                "id": "block_0001_0025",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0002",
+                "sha256": "a729250214d689bd0c2775843cd18e3cda4e9a53e7d265e8f34e8c6c7e55d929"
+              },
+              {
+                "id": "block_0002_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0004",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0005",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0006",
+                "sha256": "a2693ce76741bada793b85c7ef07134725433627177a9111c18c6b6f3791f49b"
+              },
+              {
+                "id": "block_0002_0007",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0008",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0009",
+                "sha256": "249d2855756413a57533ce940fa5f0ceeca97e97ebc78e7eb302870f9dafcdef"
+              },
+              {
+                "id": "block_0002_0010",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0011",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0012",
+                "sha256": "4f184456aa3d962a5086861e40b895021dd3168d208244369f38c37503152f91"
+              },
+              {
+                "id": "block_0002_0013",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0014",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0015",
+                "sha256": "74a858a82fd98a002350987360144de2ebda994980f7ca8f68fc6f8ebda701d2"
+              },
+              {
+                "id": "block_0002_0016",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0017",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0018",
+                "sha256": "006e9d62b2c0fcb1128126544e0b8160308afc0e3d70e082026c2eb9339299a8"
+              },
+              {
+                "id": "block_0002_0019",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0020",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0021",
+                "sha256": "f77799314be0bc1ac738f5cef964b528e7885ee9bac4bc5283067b34cffebc89"
+              }
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {
+                "id": "block_0003_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0002",
+                "sha256": "f40b58d6f5a37508bde0f3ce7691eccef8d4f5ec1d3a0fdaf6f4f6e1512e972f"
+              },
+              {
+                "id": "block_0003_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0004",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0005",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0006",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0007",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0008",
+                "sha256": "2b781d4c5c1fdd47cd6db78c1765fdb98d3ce383c82ad0c44ee73a58ae9aa4b8"
+              },
+              {
+                "id": "block_0003_0009",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0010",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0011",
+                "sha256": "7bc5d30e22dccd1ea0e09c3a2a73937e417c05903b8b9cc5cfba648eb2cf2eeb"
+              },
+              {
+                "id": "block_0003_0012",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0013",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0014",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0015",
+                "sha256": "cdc225aa24a40d18fb72314ce0b743d8ba633e85bba283b8736dab627e1bc07c"
+              },
+              {
+                "id": "block_0003_0016",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0017",
+                "sha256": "5d38e8db6ee6a023f2470df23d013194e60f83700e82ba6e099687818a0db6eb"
+              },
+              {
+                "id": "block_0003_0018",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0019",
+                "sha256": "8663db007820d3a488122e8834e5d6958e756c20a70fee3383a2de2eff2f8d37"
+              }
+            ]
+          },
+          {
+            "id": "page_0004",
+            "blocks": [
+              {
+                "id": "block_0004_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0002",
+                "sha256": "53be1d1f73554fc311a4309cc272e010e900d0f690ce577303de88619ce10678"
+              },
+              {
+                "id": "block_0004_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0004",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0005",
+                "sha256": "e452bb337932f030b79a40e7f9bd0c6e97e4535d040ebfd29a211769ad8f9cc7"
+              },
+              {
+                "id": "block_0004_0006",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0007",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0008",
+                "sha256": "c57d022782f0c866f881c0aec426d276e2744738943244ed12688df2b0ba4036"
+              },
+              {
+                "id": "block_0004_0009",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0010",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0011",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0012",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0013",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0014",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0015",
+                "sha256": "3fa977dcfde078b100a016f24a58fc753f93a81f8e1f7a8ee29317c32a76cce7"
+              },
+              {
+                "id": "block_0004_0016",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0017",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0018",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0019",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0020",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0021",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0022",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0004_0023",
+                "sha256": "5245af5e681b99abac4a76f1a41b1c0430bc91f47b808791c0ee2f36fc1526f0"
+              },
+              {
+                "id": "block_0004_0024",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0025",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0004_0026",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}
