@@ -1,0 +1,4116 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__repeticion_y_terminacion__construir_un_proceso_de_recarga",
+  "title": "Construir un proceso y justificar su salida",
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Decidir si una batería necesita recarga"
+        },
+        {
+          "type": "paragraph",
+          "text": "Una estación recibe un número entero que indica la energía inicial de una batería. La batería admite desde cero hasta nueve unidades de energía, incluidos ambos extremos. La estación comprueba el dato antes de suministrar energía. Si recibe un número menor que cero o mayor que nueve, muestra Dato invalido y termina.\n\nPara una energía inicial válida, la meta es llegar a nueve unidades. La estación trabaja por rondas. En cada ronda suministra tres unidades si a la batería todavía le caben tres o más. Si solo le caben una o dos, suministra esa cantidad exacta. En cuanto la batería alcanza nueve unidades, termina la recarga. La estación informa de la energía alcanzada después de cada ronda y al final muestra la energía de la batería y la cantidad de rondas realizadas."
+        },
+        {
+          "type": "heading",
+          "text": "Comprobar el dato antes de recargar"
+        },
+        {
+          "type": "paragraph",
+          "text": "Este primer programa comprueba únicamente si el dato de la batería está dentro del intervalo permitido. Para poder observar la decisión por separado, el ejemplo escribe Dato valido cuando acepta el número. En el programa completo, aceptar el número permitirá pasar a la recarga."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int energia{6};\n\n    if (energia < 0 || energia > 9) {\n        cout << \"Dato invalido\";\n    } else {\n        cout << \"Dato valido\";\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "El if ejecuta su primer bloque cuando la condición da true y el bloque del else cuando da false (Köppe et al., 2023). Aquí energia vale seis. Tanto 6 < 0 como 6 > 9 dan false. El operador || da true si al menos una de las dos comparaciones es verdadera. Con el dato seis, la condición completa da false y la consola escribe Dato valido."
+        },
+        {
+          "type": "heading",
+          "text": "Comprobar una energía inicial negativa"
+        },
+        {
+          "type": "output_prediction",
+          "id": "recarga_comprobar_un_dato_negativo",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int energia{-2};\n\n    if (energia < 0 || energia > 9) {\n        cout << \"Dato invalido\";\n    } else {\n        cout << \"Dato valido\";\n    }\n}\n",
+          "question": "El programa del puzle comprueba el dato menos dos. ¿Qué mensaje aparece en la consola?",
+          "answers": [
+            "Dato invalido"
+          ],
+          "reviewFeedback": "Sustituye energia por menos dos en la comparación con cero. Sigue el bloque que corresponde al resultado de la condición del if.",
+          "explanation": "Con energia igual a menos dos, -2 < 0 da true. Ese valor ya hace verdadera la condición con || y el programa pasa al primer bloque sin evaluar energia > 9. La instrucción cout de ese bloque escribe Dato invalido."
+        },
+        {
+          "type": "heading",
+          "text": "Calcular el aporte de una sola ronda"
+        },
+        {
+          "type": "paragraph",
+          "text": "Una vez aceptada la energía inicial, hay dos cantidades que conviene distinguir. La primera es cuántas unidades faltan para llenar la batería. La segunda es cuántas unidades puede suministrar la estación en esta ronda. En el ejemplo siguiente, la batería empieza con cinco unidades y la estación realiza una sola ronda."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{5};\n    const int faltan{9 - energia};\n    int aporte{3};\n\n    if (faltan < aporte) {\n        aporte = faltan;\n    }\n\n    energia += aporte;\n    cout << \"Aporte=\" << aporte << \";Energia=\" << energia;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Antes de la ronda hay cinco unidades en la batería. La declaración const int faltan{9 - energia}; guarda cuatro, las unidades que faltan para llegar a nueve. La declaración int aporte{3}; prepara el máximo de tres unidades para esta ronda.\n\nLa condición faltan < aporte compara lo que falta con el aporte previsto. Con cinco unidades en la batería, 4 < 3 da false. El programa salta la asignación aporte = faltan; y el aporte conserva el valor tres.\n\nLa instrucción energia += aporte; está después del bloque del if. Suma las tres unidades del aporte a las cinco que ya había. El programa escribe Aporte=3;Energia=8. Después de esta ronda aún falta una unidad para llenar la batería."
+        },
+        {
+          "type": "heading",
+          "text": "Recargar una batería que empieza con siete unidades"
+        },
+        {
+          "type": "output_prediction",
+          "id": "recarga_distinguir_aporte_de_energia",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{7};\n    const int faltan{9 - energia};\n    int aporte{3};\n\n    if (faltan < aporte) {\n        aporte = faltan;\n    }\n\n    energia += aporte;\n    cout << \"Aporte=\" << aporte << \";Energia=\" << energia;\n}\n",
+          "question": "El programa del puzle realiza una sola ronda empezando con siete unidades. ¿Qué renglón muestra la consola? Escribe el aporte de esa ronda y la energía que contiene la batería después de recibirlo, con los rótulos del programa.",
+          "answers": [
+            "Aporte=2;Energia=9"
+          ],
+          "reviewFeedback": "Resta a nueve la energía que ya contiene la batería. Compara esa diferencia con el máximo que puede suministrar la estación en una ronda. Sigue la asignación a aporte antes de sumar el aporte a la energía inicial.",
+          "explanation": "Ya hay siete unidades y faltan dos para llegar a nueve. 2 < 3 da true, por lo que aporte = faltan; reduce de tres a dos las unidades que se suministran en esta ronda. energia += aporte; suma esas dos unidades a las siete iniciales. El aporte es dos y la batería termina con nueve. La consola escribe Aporte=2;Energia=9."
+        },
+        {
+          "type": "heading",
+          "text": "Decidir qué informe corresponde a una batería llena"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "prueba_estado_ya_completo",
+          "question": "La estación recibe nueve como energía inicial. ¿Qué debe hacer el programa completo al recibir ese dato?",
+          "options": [
+            "Registrar una ronda de aporte cero y mostrar el resumen con una ronda.",
+            "Mostrar solo el resumen, con nueve unidades de energía y cero rondas.",
+            "Mostrar el aviso de dato inválido y terminar."
+          ],
+          "correctIndex": 1,
+          "explanation": "Nueve es el máximo permitido, por lo que la estación acepta el dato. En la batería ya hay nueve unidades y faltan cero para llegar a la meta. El programa escribe Estado=9;Rondas=0 sin haber suministrado energía ni emitido ningún renglón de ronda.",
+          "reviewFeedback": [
+            "Comprueba en qué momento se inicia una ronda. Averigua cuánto puede recibir la batería cuando su energía ya coincide con la meta.",
+            "Comprueba por separado si nueve pertenece al intervalo permitido y si todavía queda energía por suministrar.",
+            "Consulta los dos extremos permitidos para la energía inicial. Después de decidir si el dato es válido, decide si hace falta una ronda."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Contar las rondas realizadas"
+        },
+        {
+          "type": "paragraph",
+          "text": "La estación también necesita indicar en qué ronda suministró la energía. La batería del siguiente ejemplo ya contiene dos unidades cuando comienza la recarga. El ejemplo empieza a contar las rondas en ese momento y muestra el primer renglón del informe."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{2};\n    int rondas{};\n    const int aporte{3};\n\n    energia += aporte;\n    ++rondas;\n\n    cout << \"Ronda \" << rondas << \": \" << energia;\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Antes de la ronda, la batería tiene dos unidades y la estación ha realizado cero rondas. energia += aporte; lleva la energía de dos a cinco. ++rondas; lleva el número de rondas de cero a uno. El renglón Ronda 1: 5 identifica la primera ronda y muestra las cinco unidades que contiene la batería al terminarla."
+        },
+        {
+          "type": "heading",
+          "text": "Elegir el dato que identifica cada ronda"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "cantidades_distintas_de_recarga",
+          "question": "Una batería empieza con tres unidades y recibe energía en dos rondas. ¿Qué dato permite numerar los renglones de esas rondas en orden, aunque la batería ya contenga energía al empezar?",
+          "options": [
+            "La energía de la batería después del último aporte.",
+            "El total de unidades de energía suministradas desde el inicio de la recarga.",
+            "Un contador que empieza en cero antes de la recarga y aumenta en uno por cada ronda realizada."
+          ],
+          "correctIndex": 2,
+          "explanation": "La estación cuenta una ronda cada vez que termina de suministrar el aporte previsto para esa ronda. La cantidad suministrada puede ser una, dos o tres unidades. El contador rondas empieza en cero y ++rondas; suma uno al finalizar cada ronda. Por ejemplo, si la batería empieza con tres unidades y recibe tres en cada ronda, al terminar la primera tiene seis unidades y lleva una ronda. Al terminar la segunda tiene nueve unidades y lleva dos rondas. Entre las dos rondas se han suministrado seis unidades.",
+          "reviewFeedback": [
+            "Observa qué representa el cinco del renglón del ejemplo anterior. Piensa si la batería podía tener energía antes de la primera ronda.",
+            "Piensa en una ronda en la que la estación suministra tres unidades. Compara cuántas unidades se han añadido con cuántas rondas se han realizado.",
+            "Sigue el valor que se actualizaría exactamente una vez al acabar cada ronda."
+          ]
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Programar una recarga completa desde una unidad de energía"
+        },
+        {
+          "type": "paragraph",
+          "text": "Escribe el programa completo de la estación. Fija en el código una energía inicial de una unidad. Deja vacío el campo Entrada. La primera decisión del programa debe comprobar si la energía inicial está entre cero y nueve, incluidos los dos extremos. Si el valor queda fuera del intervalo, la única salida es Dato invalido.\n\nSi el valor es válido, empieza con cero rondas realizadas. Antes de cada ronda, comprueba si la energía sigue por debajo de nueve. Calcula cuánto falta para llegar a nueve y suministra como máximo tres unidades, sin superar la meta. Suma el aporte a la energía, cuenta la ronda y escribe el número de ronda seguido de la energía que acaba de alcanzar la batería."
+        },
+        {
+          "type": "paragraph",
+          "text": "Cada renglón de ronda comienza con Ronda, un espacio y el número de ronda, empezando por uno. Después van dos puntos, un espacio y la energía de la batería al terminar esa ronda. Tras la última ronda escribe en un renglón aparte Estado= seguido de la energía final, y ;Rondas= seguido del número de rondas. Con un dato válido que ya esté en la meta, solo se escribe el renglón de resumen."
+        },
+        {
+          "type": "paragraph",
+          "text": "La prueba de este editor empieza con una unidad. La estación suministra tres unidades en la primera ronda y tres en la segunda. La batería llega a siete unidades. En la tercera ronda faltan dos unidades para alcanzar nueve, así que recibe dos. Compara la salida del programa con estos cuatro renglones, en el orden mostrado.\n\nRonda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3\n\nPulsa «Compilar, ejecutar y comprobar». Se admite un salto de línea después del resumen."
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    // Escribe aquí el programa de la estación.\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3",
+                  "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3\n"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "note",
+          "text": "La primera prueba de este editor queda resuelta al obtener el informe de la recarga que empezó con una unidad. En la página siguiente podrás examinar una solución completa y seguir las instrucciones que producen cada renglón."
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Seguir una solución que empieza con una unidad de energía"
+        },
+        {
+          "type": "paragraph",
+          "text": "El programa de referencia fija la energía inicial en uno. El if exterior decide si se admite esa energía. Dentro del else, el while decide si hace falta otra ronda. Localiza las dos escrituras del caso válido. El renglón que empieza por Ronda se escribe dentro del bucle. El resumen que empieza por Estado= se escribe al salir de él."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{1};\n\n    if (energia < 0 || energia > 9) {\n        cout << \"Dato invalido\";\n    } else {\n        int rondas{};\n\n        while (energia < 9) {\n            int aporte{3};\n\n            if (9 - energia < aporte) {\n                aporte = 9 - energia;\n            }\n\n            energia += aporte;\n            ++rondas;\n\n            cout << \"Ronda \" << rondas << \": \" << energia << \"\\n\";\n        }\n\n        cout << \"Estado=\" << energia << \";Rondas=\" << rondas;\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con energía inicial uno, energia < 0 y energia > 9 dan false. La condición energia < 0 || energia > 9 da false, por lo que se ejecuta el else. La declaración int rondas{}; deja en cero el contador antes de comenzar la recarga. Ese contador conserva su valor de una ronda a la siguiente.\n\nLa condición energia < 9 se comprueba antes de cada vuelta (Köppe et al., 2023). Al empezar cada vuelta se ejecuta int aporte{3};. Si faltan menos de tres unidades, aporte = 9 - energia; reduce la carga de esa ronda a la cantidad que falta."
+        },
+        {
+          "type": "heading",
+          "text": "Seguir las tres rondas con energía inicial uno"
+        },
+        {
+          "type": "paragraph",
+          "text": "Primera ronda. Hay una unidad y faltan ocho. El aporte de tres cabe entero. energia += aporte; eleva la energía de uno a cuatro y ++rondas; cambia el contador de cero a uno. La consola escribe Ronda 1: 4.\n\nSegunda ronda. Hay cuatro unidades y faltan cinco. El aporte vuelve a empezar en tres. Después de añadir las tres unidades, hay siete y se han realizado dos rondas. La consola escribe Ronda 2: 7.\n\nTercera ronda. Hay siete unidades y faltan dos para llegar a nueve. La comparación 9 - energia < aporte equivale a 2 < 3 y da true. La asignación aporte = 9 - energia; guarda dos en aporte. La energía pasa de siete a nueve y el contador pasa de dos a tres. La consola escribe Ronda 3: 9.\n\nLa siguiente comprobación es 9 < 9 y da false. El programa sale del while. La instrucción que empieza por cout << \"Estado=\" escribe Estado=9;Rondas=3."
+        },
+        {
+          "type": "heading",
+          "text": "Justificar la terminación para todos los valores admitidos"
+        },
+        {
+          "type": "paragraph",
+          "text": "Para saber por qué termina la recarga con cualquier energía inicial válida, sigue las unidades que faltan. Al principio, 9 - energia es un entero entre cero y nueve. Si ya vale cero, la energía es nueve y el cuerpo del bucle se ejecuta cero veces.\n\nAl entrar en una ronda falta al menos una unidad. Si faltan tres unidades o más, se aportan tres. Si falta una o faltan dos, se aporta exactamente esa cantidad. Por tanto, en cada ronda las unidades pendientes disminuyen al menos en una y nunca pasan por debajo de cero. Desde un número finito de unidades pendientes solo se puede repetir esa reducción un número finito de veces antes de llegar a cero. En ese momento la energía vale nueve y energia < 9 da false."
+        },
+        {
+          "type": "heading",
+          "text": "Seguir dos rondas con un cargador que aporta hasta dos unidades"
+        },
+        {
+          "type": "math_puzzle",
+          "schemaVersion": 1,
+          "id": "cpp_fundamentals__edition_es_1__repeticion_y_terminacion__construir_un_proceso_de_recarga__seguir_dos_rondas",
+          "prompt": "Una segunda estación también debe llenar una batería hasta nueve unidades, pero su cargador suministra como máximo dos unidades por ronda. La batería de esta estación empieza con seis unidades. Completa las dos rondas. En cada fila, anota la energía al empezar, cuántas unidades faltan para llegar a nueve, cuántas se añaden en esa ronda y cuánta energía queda almacenada al terminar. Si faltan menos de dos unidades, el cargador suministra solo las que faltan.",
+          "representations": [],
+          "tools": [],
+          "responses": [
+            {
+              "id": "rondas",
+              "label": "Energía y aporte en cada ronda",
+              "type": "math_multi_input",
+              "layout": "table",
+              "headers": [
+                "Ronda",
+                "Energía al empezar",
+                "Unidades que faltan al empezar",
+                "Aporte de la ronda",
+                "Energía al terminar"
+              ],
+              "rows": [
+                [
+                  "1",
+                  {
+                    "field": "inicio_1"
+                  },
+                  {
+                    "field": "pendientes_1"
+                  },
+                  {
+                    "field": "aporte_1"
+                  },
+                  {
+                    "field": "final_1"
+                  }
+                ],
+                [
+                  "2",
+                  {
+                    "field": "inicio_2"
+                  },
+                  {
+                    "field": "pendientes_2"
+                  },
+                  {
+                    "field": "aporte_2"
+                  },
+                  {
+                    "field": "final_2"
+                  }
+                ]
+              ],
+              "fields": [
+                {
+                  "id": "inicio_1",
+                  "type": "numeric",
+                  "label": "Ronda 1. Energía al empezar",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "pendientes_1",
+                  "type": "numeric",
+                  "label": "Ronda 1. Unidades que faltan al empezar",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "aporte_1",
+                  "type": "numeric",
+                  "label": "Ronda 1. Aporte de la ronda",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "final_1",
+                  "type": "numeric",
+                  "label": "Ronda 1. Energía al terminar",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "inicio_2",
+                  "type": "numeric",
+                  "label": "Ronda 2. Energía al empezar",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "pendientes_2",
+                  "type": "numeric",
+                  "label": "Ronda 2. Unidades que faltan al empezar",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "aporte_2",
+                  "type": "numeric",
+                  "label": "Ronda 2. Aporte de la ronda",
+                  "keyboard": "NUMERIC"
+                },
+                {
+                  "id": "final_2",
+                  "type": "numeric",
+                  "label": "Ronda 2. Energía al terminar",
+                  "keyboard": "NUMERIC"
+                }
+              ],
+              "validator": {
+                "type": "fields",
+                "fields": {
+                  "inicio_1": {
+                    "type": "numeric",
+                    "expected": "6"
+                  },
+                  "pendientes_1": {
+                    "type": "numeric",
+                    "expected": "3"
+                  },
+                  "aporte_1": {
+                    "type": "numeric",
+                    "expected": "2"
+                  },
+                  "final_1": {
+                    "type": "numeric",
+                    "expected": "8"
+                  },
+                  "inicio_2": {
+                    "type": "numeric",
+                    "expected": "8"
+                  },
+                  "pendientes_2": {
+                    "type": "numeric",
+                    "expected": "1"
+                  },
+                  "aporte_2": {
+                    "type": "numeric",
+                    "expected": "1"
+                  },
+                  "final_2": {
+                    "type": "numeric",
+                    "expected": "9"
+                  }
+                }
+              }
+            }
+          ],
+          "feedback": {
+            "incorrect": "Empieza una fila con la energía que ya está almacenada. Resta esa energía de nueve para saber cuánto falta. Si faltan más de dos unidades, añade dos. Si faltan dos o menos, añade las que falten. Usa la energía del final de la primera fila para empezar la segunda.",
+            "correct": "La primera ronda empieza con seis unidades. Faltan tres para llegar a nueve, pero el cargador solo puede añadir dos en una ronda. La energía pasa de seis a ocho. La segunda ronda empieza con ocho unidades. Falta una y el cargador añade esa unidad para llegar a nueve. Al volver a comprobar energia < 9, el resultado es false. La estación ha realizado dos rondas."
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Probar qué ocurre si se aplaza un aporte pequeño"
+        },
+        {
+          "type": "paragraph",
+          "text": "Vuelve a la primera estación, cuyo cargador suministra hasta tres unidades por ronda. Considera ahora una modificación de su regla de recarga. Si quedan menos de tres unidades para llegar a nueve, la propuesta aplaza la carga y asigna cero a aporte. El siguiente programa ejecuta una sola ronda de la propuesta con energía inicial ocho. La versión de referencia, en cambio, aporta la cantidad que falta."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{8};\n    int aporte{3};\n\n    if (9 - energia < aporte) {\n        aporte = 0;\n    }\n\n    energia += aporte;\n    cout << \"Energia despues de una ronda: \" << energia;\n}\n"
+        },
+        {
+          "type": "heading",
+          "text": "Elegir el resultado de la segunda comprobación"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "recarga_avance_al_aplazar_el_aporte",
+          "question": "Imagina que el cuerpo de cada ronda del while (energia < 9) utiliza el cálculo del programa anterior, con aporte = 0; cuando faltan menos de tres unidades. Si la energía inicial es ocho, ¿qué sucede al comprobar por segunda vez la condición del while?",
+          "options": [
+            "La energía llega a nueve. La segunda comprobación es falsa y termina la recarga.",
+            "La energía sigue en ocho. La segunda comprobación es verdadera y la ronda siguiente vuelve a elegir un aporte de cero.",
+            "La energía llega a once. La segunda comprobación es falsa porque se ha superado la meta."
+          ],
+          "correctIndex": 1,
+          "reviewFeedback": [
+            "Localiza el valor que se asigna a aporte en la propuesta después de comprobar cuánto falta.",
+            "Sustituye la energía obtenida tras una ronda en energia < 9 y en el cálculo del aporte de la ronda siguiente.",
+            "El aporte empieza en tres. Comprueba si conserva ese tres hasta la instrucción energia += aporte;."
+          ],
+          "explanation": "Con ocho unidades falta una. En la propuesta, 1 < 3 da true, por lo que aporte = 0; deja el aporte en cero. Al sumar cero, la energía sigue en ocho. La segunda comprobación 8 < 9 da true. La ronda siguiente encuentra exactamente la misma unidad pendiente y vuelve a aportar cero. Por eso la propuesta no puede completar la recarga desde ocho. En la solución de referencia se aporta la unidad pendiente y la energía llega a nueve en una ronda."
+        },
+        {
+          "type": "heading",
+          "text": "Leer la energía inicial del campo Entrada"
+        },
+        {
+          "type": "paragraph",
+          "text": "El editor contiene una versión que empieza siempre con una unidad de energía. Conserva la validación, las rondas y el formato del informe. Cambia el comienzo del programa para que lea un entero del campo Entrada y lo guarde en energia antes de comprobar si el valor está entre cero y nueve.\n\nLa primera prueba usa cero. Comprueba que la estación empieza con cero unidades, añade tres unidades en cada ronda y escribe la energía actualizada. Pulsa «Compilar, ejecutar y comprobar». El salto de línea después del último renglón es opcional.\n\nEntrada\n0\n\nSalida esperada\nRonda 1: 3\nRonda 2: 6\nRonda 3: 9\nEstado=9;Rondas=3"
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{1};\n\n    if (energia < 0 || energia > 9) {\n        cout << \"Dato invalido\";\n    } else {\n        int rondas{};\n\n        while (energia < 9) {\n            int aporte{3};\n\n            if (9 - energia < aporte) {\n                aporte = 9 - energia;\n            }\n\n            energia += aporte;\n            ++rondas;\n\n            cout << \"Ronda \" << rondas << \": \" << energia << \"\\n\";\n        }\n\n        cout << \"Estado=\" << energia << \";Rondas=\" << rondas;\n    }\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "Ronda 1: 3\nRonda 2: 6\nRonda 3: 9\nEstado=9;Rondas=3",
+                  "Ronda 1: 3\nRonda 2: 6\nRonda 3: 9\nEstado=9;Rondas=3\n"
+                ]
+              },
+              {
+                "standardInput": "1",
+                "outputs": [
+                  "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3",
+                  "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3\n"
+                ]
+              },
+              {
+                "standardInput": "8",
+                "outputs": [
+                  "Ronda 1: 9\nEstado=9;Rondas=1",
+                  "Ronda 1: 9\nEstado=9;Rondas=1\n"
+                ]
+              },
+              {
+                "standardInput": "9",
+                "outputs": [
+                  "Estado=9;Rondas=0",
+                  "Estado=9;Rondas=0\n"
+                ]
+              },
+              {
+                "standardInput": "-1",
+                "outputs": [
+                  "Dato invalido",
+                  "Dato invalido\n"
+                ]
+              },
+              {
+                "standardInput": "10",
+                "outputs": [
+                  "Dato invalido",
+                  "Dato invalido\n"
+                ]
+              }
+            ]
+          },
+          "initialStandardInput": "0"
+        },
+        {
+          "type": "heading",
+          "text": "Una solución que usa el dato de Entrada"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{};\n    cin >> energia;\n\n    if (energia < 0 || energia > 9) {\n        cout << \"Dato invalido\";\n    } else {\n        int rondas{};\n\n        while (energia < 9) {\n            int aporte{3};\n\n            if (9 - energia < aporte) {\n                aporte = 9 - energia;\n            }\n\n            energia += aporte;\n            ++rondas;\n\n            cout << \"Ronda \" << rondas << \": \" << energia << \"\\n\";\n        }\n\n        cout << \"Estado=\" << energia << \";Rondas=\" << rondas;\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "La declaración int energia{}; prepara una variable entera. La instrucción cin >> energia; guarda en esa variable el valor del campo Entrada. Con la entrada 0, la condición de rechazo energia < 0 || energia > 9 da false. Se entra en el else y las tres rondas dejan la energía en tres, seis y nueve. El resumen es Estado=9;Rondas=3."
+        },
+        {
+          "type": "heading",
+          "text": "Elegir ensayos que distingan recarga, finalización y rechazo"
+        },
+        {
+          "type": "paragraph",
+          "text": "Para avanzar basta con la primera prueba correcta. Los ensayos siguientes son opcionales. Conserva el programa y cambia solo el entero del campo Entrada. Cada ejecución vuelve a empezar con la energía indicada. Compara los renglones de cada ejecución con la salida esperada de esa misma entrada."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con la entrada 1 hay una unidad más al comienzo que con la entrada 0. Ambos casos necesitan tres rondas. Comprueba que, al empezar con uno, las energías impresas en las dos primeras rondas son cuatro y siete y el último aporte se reduce a dos.\n\nEntrada\n1\n\nSalida esperada\nRonda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3"
+        },
+        {
+          "type": "paragraph",
+          "text": "Con la entrada 8 ya hay ocho unidades y solo falta una. Comprueba que la estación añade esa unidad, registra una sola ronda y llega a nueve.\n\nEntrada\n8\n\nSalida esperada\nRonda 1: 9\nEstado=9;Rondas=1"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara la entrada 9 con la entrada 8. Las dos energías están permitidas. Al empezar con nueve, la estación ya está llena. La primera comprobación del bucle da false. Comprueba que aparece directamente el resumen y que cuenta cero rondas.\n\nEntrada\n9\n\nSalida esperada\nEstado=9;Rondas=0"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara la entrada -1 con la entrada 0. Cero es el mínimo admitido. Menos uno queda por debajo de ese mínimo. Comprueba que el mensaje de dato inválido ocupa toda la salida cuando la energía inicial es negativa.\n\nEntrada\n-1\n\nSalida esperada\nDato invalido"
+        },
+        {
+          "type": "paragraph",
+          "text": "Compara la entrada 10 con la entrada 9. Nueve es una energía válida que ya alcanza la meta. Diez supera el máximo admitido. Comprueba que el programa rechaza diez antes de comenzar el recorrido.\n\nEntrada\n10\n\nSalida esperada\nDato invalido"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "heading",
+          "text": "Predecir el informe al comenzar con dos unidades de energía"
+        },
+        {
+          "type": "output_prediction",
+          "id": "recarga_desde_ocho",
+          "question": "La estación del programa comienza con dos unidades y se recarga hasta nueve. ¿Qué renglones escribe desde la primera ronda hasta el resumen? Escribe cada renglón en su propia línea, con los rótulos que muestra el código.",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{2};\n\n    if (energia < 0 || energia > 9) {\n        cout << \"Dato invalido\";\n    } else {\n        int rondas{};\n\n        while (energia < 9) {\n            int aporte{3};\n\n            if (9 - energia < aporte) {\n                aporte = 9 - energia;\n            }\n\n            energia += aporte;\n            ++rondas;\n\n            cout << \"Ronda \" << rondas << \": \" << energia << \"\\n\";\n        }\n\n        cout << \"Estado=\" << energia << \";Rondas=\" << rondas;\n    }\n}\n",
+          "answers": [
+            "Ronda 1: 5\nRonda 2: 8\nRonda 3: 9\nEstado=9;Rondas=3"
+          ],
+          "explanation": "Primera ronda. Con dos unidades, faltan siete para llegar a nueve. El aporte es tres, la energía pasa de dos a cinco y se escribe Ronda 1: 5.\nSegunda ronda. Con cinco unidades, faltan cuatro. Se añaden tres, la energía pasa de cinco a ocho y se escribe Ronda 2: 8.\nTercera ronda. Con ocho unidades, falta una. El if reduce el aporte a una unidad, la energía llega a nueve y se escribe Ronda 3: 9.\n\nAl comprobar de nuevo energia < 9, la comparación da false. Fuera del bucle, el programa escribe Estado=9;Rondas=3.",
+          "reviewFeedback": "Anota la energía inicial. Antes de cada suma, resta la energía actual de nueve y compara lo que falta con las tres unidades propuestas. Lee el primer cout después de actualizar la energía y el contador. Lee el segundo al salir del bucle."
+        },
+        {
+          "type": "heading",
+          "text": "Examinar una versión que añade tres unidades en todas las rondas"
+        },
+        {
+          "type": "paragraph",
+          "text": "Supón que la estación conserva el objetivo de nueve unidades, pero alguien programa la actualización como energia += 3; en todas las rondas. El siguiente programa muestra esa versión para una energía inicial válida de ocho. Observa cuándo se comprueba el límite y cuándo se escribe la energía."
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    int energia{8};\n    int rondas{};\n\n    while (energia < 9) {\n        energia += 3;\n        ++rondas;\n        cout << \"Ronda \" << rondas << \": \" << energia << '\\n';\n    }\n\n    cout << \"Estado=\" << energia << \";Rondas=\" << rondas;\n}\n"
+        },
+        {
+          "type": "multiple_choice",
+          "id": "ultimo_aporte_no_completo",
+          "question": "En el programa anterior, la estación comprueba energia < 9 antes de sumar tres unidades. Al empezar con ocho unidades, ¿qué sucede con el informe de la primera ronda?",
+          "options": [
+            "El contador aumenta tres veces porque se suman tres unidades de energía.",
+            "El programa escribe una energía superior a las nueve unidades permitidas.",
+            "Se omite la primera ronda porque ocho ya está dentro del intervalo de energías válidas."
+          ],
+          "correctIndex": 1,
+          "explanation": "La condición 8 < 9 da true. Falta una unidad para llegar a nueve. La versión que suma siempre tres lleva la energía de ocho a once. El contador aumenta una vez y la consola muestra Ronda 1: 11. Después, 11 < 9 da false y se escribe Estado=11;Rondas=1. El bucle termina, pero ya ha registrado dos unidades por encima del máximo.",
+          "reviewFeedback": [
+            "Localiza la instrucción que modifica el contador. Sigue sus ejecuciones por separado de la suma que modifica la energía.",
+            "Calcula la energía que usa el primer renglón y compárala con el máximo de la estación.",
+            "Ocho es una energía inicial válida. Evalúa 8 < 9 para decidir si se entra en la primera ronda."
+          ]
+        },
+        {
+          "type": "heading",
+          "text": "Calcular el último aporte cuando la meta sube a diez"
+        },
+        {
+          "type": "paragraph",
+          "text": "Otra estación admite hasta diez unidades. En esta prueba empieza con ocho unidades y cada ronda puede aportar como máximo tres. En el programa del puzle, tanto la condición del bucle como el cálculo de lo que falta consultan meta. Este programa usa un informe breve. Escribe la energía después de cada ronda, un punto y coma y, al terminar, el número de rondas en el mismo renglón."
+        },
+        {
+          "type": "output_prediction",
+          "id": "misma_regla_otra_meta",
+          "question": "¿Qué renglón escribe el programa con energia inicial igual a ocho y meta igual a diez? Sigue el valor de aporte y conserva el punto y coma que imprime el primer cout.",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int meta{10};\n    int energia{8};\n    int rondas{};\n\n    while (energia < meta) {\n        int aporte{3};\n        if (meta - energia < aporte) {\n            aporte = meta - energia;\n        }\n        energia += aporte;\n        ++rondas;\n        cout << energia << \";\";\n    }\n\n    cout << \"Rondas=\" << rondas;\n}\n",
+          "answers": [
+            "10;Rondas=1"
+          ],
+          "explanation": "Con ocho unidades disponibles y meta diez, faltan dos. La comparación meta - energia < aporte equivale a 2 < 3 y da true. El aporte pasa de tres a dos. La suma deja la energía en diez y ++rondas; deja el contador en uno. El primer cout escribe 10;. Al comprobar 10 < 10, el bucle termina. El último cout añade Rondas=1 al mismo renglón. La salida completa es 10;Rondas=1. Con el mismo inicio de ocho, para la meta nueve faltaba una unidad y para la meta diez faltan dos.",
+          "reviewFeedback": "Resta las ocho unidades disponibles de la meta de diez. Compara ese resultado con el aporte inicial de tres y sigue el valor que utiliza energia += aporte;."
+        },
+        {
+          "type": "heading",
+          "text": "Aceptar el nuevo máximo y rechazar el primer valor que lo supera"
+        },
+        {
+          "type": "paragraph",
+          "text": "En el programa del puzle anterior, la energía inicial está fijada en ocho. Ahora la estación con meta diez lee con cin una energía que puede ser válida o inválida. Para probar la validación por separado, el siguiente programa solo debe escribir Dato valido si la energía está entre cero y diez, incluidos ambos extremos, o Dato invalido en cualquier otro caso.\n\nCompara las entradas 10 y 11. La meta sigue siendo diez en ambos ensayos. Con diez se prueba que se acepta el propio máximo. Con once se prueba que se rechaza una energía superior en una unidad al máximo."
+        },
+        {
+          "type": "fill_code",
+          "id": "recarga_rechazar_solo_mas_de_la_meta",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int meta{10};\n    int energia{};\n    cin >> energia;\n\n    if (energia < 0 || energia ___ meta) {\n        cout << \"Dato invalido\";\n    } else {\n        cout << \"Dato valido\";\n    }\n}\n",
+          "answers": [
+            ">"
+          ],
+          "question": "Completa la comparación de energia con meta. Escribe el operador que hace entrar en la rama de dato inválido cuando la energía supera el máximo.",
+          "reviewFeedback": "Prueba el operador que has elegido con la energía exactamente igual a la meta y luego con una unidad más. Comprueba en qué rama se escribe cada mensaje.",
+          "explanation": "La condición completa es energia < 0 || energia > meta. Con la entrada 10, ambas comparaciones dan false y se escribe Dato valido. Con la entrada 11, 11 > 10 da true y se escribe Dato invalido. Con la entrada -1, la primera comparación ya da true y también se escribe Dato invalido."
+        },
+        {
+          "type": "heading",
+          "text": "Situar la validación, la actualización y el resumen en el programa"
+        },
+        {
+          "type": "math_puzzle",
+          "schemaVersion": 1,
+          "id": "cpp_fundamentals__repeticion_y_terminacion__construir_un_proceso_de_recarga__ubicaciones_y_frecuencia_de_las_acciones",
+          "prompt": "Vuelve a la estación cuya meta es nueve y cuyo bucle de recarga es un while. Si la energía inicial está fuera del intervalo de cero a nueve, la estación escribe solo Dato invalido. Para un dato válido registra cada ronda realizada y escribe el resumen final incluso cuando empieza en nueve. Relaciona cada acción con la posición en la que debe ejecutarse. Usa cada destino una vez.",
+          "representations": [],
+          "tools": [],
+          "responses": [
+            {
+              "id": "relaciones",
+              "type": "math_matching_drag",
+              "label": "Une cada acción con el lugar donde debe ejecutarse.",
+              "sources": [
+                {
+                  "id": "comprobar_dominio",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Comprobar si la energía inicial está fuera del intervalo de cero a nueve.",
+                      "mathMode": "text"
+                    }
+                  ],
+                  "label": "Comprobar si la energía inicial está fuera del intervalo de cero a nueve."
+                },
+                {
+                  "id": "avanzar_estado",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Sumar el aporte a la energía y aumentar en uno el contador de rondas.",
+                      "mathMode": "text"
+                    }
+                  ],
+                  "label": "Sumar el aporte a la energía y aumentar en uno el contador de rondas."
+                },
+                {
+                  "id": "publicar_resumen",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Escribir el resumen de la recarga para una energía inicial válida.",
+                      "mathMode": "text"
+                    }
+                  ],
+                  "label": "Escribir el resumen de la recarga para una energía inicial válida."
+                }
+              ],
+              "targets": [
+                {
+                  "id": "dentro_de_cada_ronda",
+                  "label": "Dentro del bucle, después de calcular el aporte de la ronda."
+                },
+                {
+                  "id": "despues_del_bucle_valido",
+                  "label": "Después de la llave que cierra el bucle, dentro de la rama de energía válida."
+                },
+                {
+                  "id": "antes_del_procedimiento",
+                  "label": "Antes de entrar en la rama que prepara y ejecuta las rondas."
+                }
+              ],
+              "validator": {
+                "type": "matching",
+                "expected": {
+                  "comprobar_dominio": "antes_del_procedimiento",
+                  "avanzar_estado": "dentro_de_cada_ronda",
+                  "publicar_resumen": "despues_del_bucle_valido"
+                }
+              }
+            }
+          ],
+          "feedback": {
+            "correct": "La validación se hace una sola vez. Si la energía inicial vale menos uno, se escribe Dato invalido y termina el programa. Con un valor válido, el cuerpo del while suma el aporte y cuenta una ronda cada vez que se ejecuta. Con nueve unidades iniciales, 9 < 9 da false en la primera comprobación. El resumen se escribe una vez al salir del bucle y muestra Estado=9;Rondas=0.",
+            "incorrect": "Sigue primero la entrada -1 y luego la entrada 9. Averigua qué comprobación se necesita en las dos ejecuciones y en cuál se escribe un resumen. Después usa 1 y localiza las acciones que se repiten por cada ronda."
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Reconstruir el programa para una estación que empieza con ocho unidades"
+        },
+        {
+          "type": "paragraph",
+          "text": "Escribe un programa completo en el editor. Fija en el código la energía inicial en ocho y deja vacío el campo Entrada. La estación acepta energías enteras desde cero hasta nueve. Para cualquier valor inicial fuera de ese intervalo, el programa debe escribir únicamente Dato invalido. Para un valor válido, añade en cada ronda tres unidades o, si faltan menos de tres, solo las que faltan. Después de cada aporte escribe el número de ronda y la energía alcanzada. Al terminar escribe la energía final y el número total de rondas.\n\nCon ocho unidades iniciales, falta una para llenar la batería. Estos son los dos renglones que debe mostrar la consola.\n\nRonda 1: 9\nEstado=9;Rondas=1\n\nPulsa «Compilar, ejecutar y comprobar». El salto de línea después del resumen es opcional."
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    // Escribe aquí el programa de recarga.\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "Ronda 1: 9\nEstado=9;Rondas=1",
+                  "Ronda 1: 9\nEstado=9;Rondas=1\n"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Una solución que empieza por calcular cuántas unidades faltan"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int meta{9};\n    int energia{8};\n\n    if (energia < 0 || energia > meta) {\n        cout << \"Dato invalido\";\n    } else {\n        int rondas{};\n\n        while (energia < meta) {\n            int aporte{meta - energia};\n            if (aporte > 3) {\n                aporte = 3;\n            }\n\n            energia += aporte;\n            ++rondas;\n            cout << \"Ronda \" << rondas << \": \" << energia << '\\n';\n        }\n\n        cout << \"Estado=\" << energia << \";Rondas=\" << rondas;\n    }\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "En este programa de referencia, int aporte{meta - energia}; guarda todas las unidades que faltan al empezar la ronda. Si faltan más de tres, aporte = 3; limita la cantidad que se sumará. Si faltan tres o menos, el aporte conserva la diferencia calculada."
+        },
+        {
+          "type": "paragraph",
+          "text": "Con ocho unidades, la validación permite entrar en el else. La primera comprobación del while evalúa 8 < 9. El resultado es true y comienza la ronda. El cálculo 9 - 8 deja uno en aporte. La comparación 1 > 3 da false, así que la suma aumenta la energía de ocho a nueve. El programa cuenta una ronda y escribe Ronda 1: 9. Al volver a comprobar energia < meta, el resultado es false y se escribe Estado=9;Rondas=1."
+        },
+        {
+          "type": "paragraph",
+          "text": "La recarga también termina cuando empieza más lejos de la meta. Por ejemplo, con cinco unidades faltan cuatro. El primer aporte se limita a tres y la energía llega a ocho. Ahora falta una unidad y el segundo aporte es uno. Para cualquier energía válida menor que nueve, el aporte está entre uno y la cantidad que falta. En cada ronda la cantidad pendiente disminuye al menos en una unidad y sigue siendo mayor o igual que cero. Cuando la diferencia llega a cero, la energía ha alcanzado nueve y el bucle termina."
+        }
+      ]
+    }
+  ],
+  "compilerPuzzlesRequired": true,
+  "referenceAfter": [
+    {
+      "activity": "block_0001_0004",
+      "blocks": [
+        "block_0002_0000",
+        "block_0002_0001",
+        "block_0002_0002",
+        "block_0002_0003",
+        "block_0002_0004",
+        "block_0002_0005",
+        "block_0002_0006",
+        "block_0002_0007"
+      ]
+    },
+    {
+      "activity": "block_0002_0017",
+      "blocks": [
+        "block_0002_0018",
+        "block_0002_0019",
+        "block_0002_0020",
+        "block_0002_0021",
+        "block_0002_0022",
+        "block_0002_0023",
+        "block_0002_0024",
+        "block_0002_0025",
+        "block_0002_0026",
+        "block_0002_0027"
+      ]
+    },
+    {
+      "activity": "block_0003_0016",
+      "blocks": [
+        "block_0003_0017",
+        "block_0003_0018",
+        "block_0003_0019",
+        "block_0003_0020",
+        "block_0003_0021"
+      ]
+    }
+  ],
+  "activityAfter": [
+    {
+      "activity": "block_0002_0017",
+      "requires": [
+        "block_0001_0004"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0002_0017",
+      "probes": [
+        {
+          "standardInput": "4",
+          "outputs": [
+            "Ronda 1: 7\nRonda 2: 9\nEstado=9;Rondas=2",
+            "Ronda 1: 7\nRonda 2: 9\nEstado=9;Rondas=2\n"
+          ]
+        },
+        {
+          "standardInput": "5",
+          "outputs": [
+            "Ronda 1: 8\nRonda 2: 9\nEstado=9;Rondas=2",
+            "Ronda 1: 8\nRonda 2: 9\nEstado=9;Rondas=2\n"
+          ]
+        },
+        {
+          "standardInput": "6",
+          "outputs": [
+            "Ronda 1: 9\nEstado=9;Rondas=1",
+            "Ronda 1: 9\nEstado=9;Rondas=1\n"
+          ]
+        },
+        {
+          "standardInput": "7",
+          "outputs": [
+            "Ronda 1: 9\nEstado=9;Rondas=1",
+            "Ronda 1: 9\nEstado=9;Rondas=1\n"
+          ]
+        },
+        {
+          "standardInput": "9",
+          "outputs": [
+            "Estado=9;Rondas=0",
+            "Estado=9;Rondas=0\n"
+          ]
+        },
+        {
+          "standardInput": "-2",
+          "outputs": [
+            "Dato invalido",
+            "Dato invalido\n"
+          ]
+        },
+        {
+          "standardInput": "11",
+          "outputs": [
+            "Dato invalido",
+            "Dato invalido\n"
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerLocalRoleChecks": [
+    {
+      "activity": "block_0001_0004",
+      "roles": [
+        {
+          "id": "energia_inicial",
+          "valueType": "int",
+          "initialValue": 1,
+          "probes": [
+            {
+              "replacement": 5,
+              "outputs": [
+                "Ronda 1: 8\nRonda 2: 9\nEstado=9;Rondas=2",
+                "Ronda 1: 8\nRonda 2: 9\nEstado=9;Rondas=2\n"
+              ]
+            },
+            {
+              "replacement": 9,
+              "outputs": [
+                "Estado=9;Rondas=0",
+                "Estado=9;Rondas=0\n"
+              ]
+            },
+            {
+              "replacement": -1,
+              "outputs": [
+                "Dato invalido",
+                "Dato invalido\n"
+              ]
+            },
+            {
+              "replacement": 10,
+              "outputs": [
+                "Dato invalido",
+                "Dato invalido\n"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0003_0016",
+      "roles": [
+        {
+          "id": "energia_inicial",
+          "valueType": "int",
+          "initialValue": 8,
+          "probes": [
+            {
+              "replacement": 5,
+              "outputs": [
+                "Ronda 1: 8\nRonda 2: 9\nEstado=9;Rondas=2",
+                "Ronda 1: 8\nRonda 2: 9\nEstado=9;Rondas=2\n"
+              ]
+            },
+            {
+              "replacement": 9,
+              "outputs": [
+                "Estado=9;Rondas=0",
+                "Estado=9;Rondas=0\n"
+              ]
+            },
+            {
+              "replacement": -1,
+              "outputs": [
+                "Dato invalido",
+                "Dato invalido\n"
+              ]
+            },
+            {
+              "replacement": 10,
+              "outputs": [
+                "Dato invalido",
+                "Dato invalido\n"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "textSemantics": {
+    "version": 1,
+    "fields": [
+      {
+        "block": "block_0000_0000",
+        "path": "/text",
+        "sourceSha256": "dbb71ee02e5acf1f6bcd063e1f418188ffb3e96f75df811d27ff278370735e95",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0001",
+        "path": "/text",
+        "sourceSha256": "93fa97ad77db4e0dc3e6beb6498553365b002d7f7fdbd3956be3ed1b2a073fe7",
+        "spans": [
+          {
+            "start": 293,
+            "end": 306,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0002",
+        "path": "/text",
+        "sourceSha256": "cc0dd830ee336c8e5af3d4c5f49e1c012b81826c49954fee2e58e7c6d9a0555f",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0003",
+        "path": "/text",
+        "sourceSha256": "3f73daa33d9e9b49edcbd0099f129401ee828acd77619ee8ae6c1578c31a3294",
+        "spans": [
+          {
+            "start": 169,
+            "end": 180,
+            "text": "Dato valido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0005",
+        "path": "/text",
+        "sourceSha256": "4f174d4259314264230e076ea90dfbb5760b17c5f4571210382f3bfe6d289d28",
+        "spans": [
+          {
+            "start": 3,
+            "end": 5,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 54,
+            "end": 58,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 75,
+            "end": 79,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 90,
+            "end": 95,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 96,
+            "end": 116,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          },
+          {
+            "start": 123,
+            "end": 130,
+            "text": "energia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 148,
+            "end": 153,
+            "text": "6 < 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 159,
+            "end": 164,
+            "text": "6 > 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 169,
+            "end": 174,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 188,
+            "end": 190,
+            "text": "||",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 194,
+            "end": 198,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 297,
+            "end": 302,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 324,
+            "end": 335,
+            "text": "Dato valido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0006",
+        "path": "/text",
+        "sourceSha256": "25606829f3d7421b82496af84b66ca155e64f7ac79ee1f2bc4f74e4e85b86129",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0007",
+        "path": "/question",
+        "sourceSha256": "279c4fcc73f5f537dc3f474d9e967de66f364320ea84e6b7b49f4afc5137c909",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0007",
+        "path": "/explanation",
+        "sourceSha256": "d50b07bd822a505d3c58b1037d8651bc3dc90f1e0bfd5506ab77fe767952798d",
+        "spans": [
+          {
+            "start": 4,
+            "end": 11,
+            "text": "energia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 31,
+            "end": 37,
+            "text": "-2 < 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 41,
+            "end": 45,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 92,
+            "end": 94,
+            "text": "||",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 143,
+            "end": 154,
+            "text": "energia > 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 171,
+            "end": 175,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 198,
+            "end": 211,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0007",
+        "path": "/reviewFeedback",
+        "sourceSha256": "d5ef4a369bd8f522ef70bef3888eb7d3842a1ada7b41d3d7904276e68567a76d",
+        "spans": [
+          {
+            "start": 10,
+            "end": 17,
+            "text": "energia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 125,
+            "end": 127,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0008",
+        "path": "/text",
+        "sourceSha256": "6010332311462529195e739e45af60bcc42d341b460103315bac0d763c68538a",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0009",
+        "path": "/text",
+        "sourceSha256": "a16b292d0b9e51f42a7e8400288ca7ab68534759ac28a5552629b720c700a90b",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0011",
+        "path": "/text",
+        "sourceSha256": "b0bc5e5494052e737ab3a2ada0333dba7595c9feee10fd977a9898dcad115585",
+        "spans": [
+          {
+            "start": 67,
+            "end": 97,
+            "text": "const int faltan{9 - energia};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 173,
+            "end": 187,
+            "text": "int aporte{3};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 254,
+            "end": 269,
+            "text": "faltan < aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 349,
+            "end": 354,
+            "text": "4 < 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 358,
+            "end": 363,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 397,
+            "end": 413,
+            "text": "aporte = faltan;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 466,
+            "end": 484,
+            "text": "energia += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 513,
+            "end": 515,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 597,
+            "end": 615,
+            "text": "Aporte=3;Energia=8",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0012",
+        "path": "/text",
+        "sourceSha256": "e797a74496e2a1684643c53bacab30aa5af60500b7cd571b400e4cb9a9d08b2d",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0013",
+        "path": "/question",
+        "sourceSha256": "3e4c42bb0369d79a056ea1ca4389b1eefeafcbc243388ea28e3b5aefdc5f4c93",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0013",
+        "path": "/explanation",
+        "sourceSha256": "11c3fa30f35ac686e272239a323786f06d070914649583b83a413dbc325100da",
+        "spans": [
+          {
+            "start": 56,
+            "end": 61,
+            "text": "2 < 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 65,
+            "end": 69,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 82,
+            "end": 98,
+            "text": "aporte = faltan;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 167,
+            "end": 185,
+            "text": "energia += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 300,
+            "end": 318,
+            "text": "Aporte=2;Energia=9",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0013",
+        "path": "/reviewFeedback",
+        "sourceSha256": "995ed3a9bb3514a838a3b2f64ec1fcc2326d799a24242657ab633d950df045c1",
+        "spans": [
+          {
+            "start": 160,
+            "end": 166,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0014",
+        "path": "/text",
+        "sourceSha256": "d6084d167bf00e7180dc74bd522938294aa85c6f2ce6ec9328ca49230256155b",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/question",
+        "sourceSha256": "93fb9a7fffacd1d211b5ba832a572a97155867be14a56a90d6b924bf8d7fad80",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/explanation",
+        "sourceSha256": "0c8c559bf08de71eaadf62bfc85fc2ffecd8a1a9d3a62b30cd4ec36ee85de221",
+        "spans": [
+          {
+            "start": 162,
+            "end": 179,
+            "text": "Estado=9;Rondas=0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/options/0",
+        "sourceSha256": "18c7df7b2464b76bca2be35d4b214718932d91c0373f2a3a1b2b8eda90470bf1",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/options/1",
+        "sourceSha256": "f403a504b6a86cd13b337014fe8ec55faaad68564125073cf26745f9b8fbbd0f",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/options/2",
+        "sourceSha256": "cd85de45485be9c3645c7d07434d9a597f41192c9fb4e9d05d8555ea811924cb",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/reviewFeedback/0",
+        "sourceSha256": "425b1b6fabe89ff9d696d6a0fee40f09e716724a78c160d6a9736454b1fbfaac",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/reviewFeedback/1",
+        "sourceSha256": "5e9cdc799dcc2bb19101167291087df730e1ae930c92013f246f14ceff92630e",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0015",
+        "path": "/reviewFeedback/2",
+        "sourceSha256": "deb5313b3c525bc1b8d36281d67ccb55320f5d0648a6367b05afea073575150a",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0016",
+        "path": "/text",
+        "sourceSha256": "8b19a01152bb0541e31ded6c051eb2837ee342062d7ec57990029acac5595be1",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0017",
+        "path": "/text",
+        "sourceSha256": "5fe328aae1fe2a57e3be4dfbbe6d30f0077d33c3736215691f6ca66fa7e9808a",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0019",
+        "path": "/text",
+        "sourceSha256": "6dd60ac5ab92c8d4a8c5f4042361e6c646e99a32e2d654307c11190d369ed8ce",
+        "spans": [
+          {
+            "start": 89,
+            "end": 107,
+            "text": "energia += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 141,
+            "end": 150,
+            "text": "++rondas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 203,
+            "end": 213,
+            "text": "Ronda 1: 5",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0020",
+        "path": "/text",
+        "sourceSha256": "94fa744441fa16d5a75b49e6d3432e10b89a84e2722a7812bca6e1669a42ece0",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0021",
+        "path": "/question",
+        "sourceSha256": "d3999d1b5dc185ce94ddb693efcf477b3455c3450b6427a901e90ffd6a066a9c",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0021",
+        "path": "/explanation",
+        "sourceSha256": "a5368722eb60559fda2b2357f173c90f68a3695e9e935ef4075deefb11b4f7b6",
+        "spans": [
+          {
+            "start": 173,
+            "end": 179,
+            "text": "rondas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 198,
+            "end": 207,
+            "text": "++rondas;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0021",
+        "path": "/options/0",
+        "sourceSha256": "0f662e30f59da31a553a519bb36e6fd1514cd2c63e5d74faa1c6259bd2546bd4",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0021",
+        "path": "/options/1",
+        "sourceSha256": "1e13a81bae77e46170735377275b02b883600ab231917d0112efd8da90ae36e6",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0021",
+        "path": "/options/2",
+        "sourceSha256": "c7a13ce6404ccf77d146da2da6550e9fc4725e48dce8a3804a1fb22d3b5a5bf8",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0021",
+        "path": "/reviewFeedback/0",
+        "sourceSha256": "1a822fe77377454510e03ade9e2764820a94501103bc9f9954b3abc4bc5943ed",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0021",
+        "path": "/reviewFeedback/1",
+        "sourceSha256": "1dce60cea46dccefc260d463794bf2b921a5686b0888264a2c12bd9079b149a0",
+        "spans": []
+      },
+      {
+        "block": "block_0000_0021",
+        "path": "/reviewFeedback/2",
+        "sourceSha256": "0ac644f214f987d5984ee34b1ac19b113845127adb302978ccba740bc543f0f6",
+        "spans": []
+      },
+      {
+        "block": "block_0001_0000",
+        "path": "/text",
+        "sourceSha256": "d42faf21f6b313da244591f80a7346c0391cef1310b8fe6bd4c036577a3d884e",
+        "spans": []
+      },
+      {
+        "block": "block_0001_0001",
+        "path": "/text",
+        "sourceSha256": "df7db72635411115f6ebef600c9e06357bb732663fd1bc811bb110664d5e6c46",
+        "spans": [
+          {
+            "start": 308,
+            "end": 321,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0001_0002",
+        "path": "/text",
+        "sourceSha256": "3d491d0cae9e049b2f5088a2df44eaeda4bb3360ebb1f5246bd963488bff4001",
+        "spans": [
+          {
+            "start": 35,
+            "end": 40,
+            "text": "Ronda",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 229,
+            "end": 236,
+            "text": "Estado=",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 268,
+            "end": 276,
+            "text": ";Rondas=",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0001_0003",
+        "path": "/text",
+        "sourceSha256": "f5709efd2ad8ae7390c84c65dce5b5967acf802324488c8cc8ac57164adc6843",
+        "spans": [
+          {
+            "start": 326,
+            "end": 376,
+            "text": "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0001_0005",
+        "path": "/text",
+        "sourceSha256": "01b6b20368bf58d7bbce677ebb0e264c17fabd77f5ccc000077ed169b20da905",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0000",
+        "path": "/text",
+        "sourceSha256": "9ab2d2f3d747f5ffeda23acc8c0630bad223d4fea9c7ff39480dc6b985419d61",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0001",
+        "path": "/text",
+        "sourceSha256": "fb9bbc38435d511904a32b84b50ecc8cb944de396d275b2aafa48ce93e06ecd5",
+        "spans": [
+          {
+            "start": 61,
+            "end": 63,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 117,
+            "end": 121,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 126,
+            "end": 131,
+            "text": "while",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 237,
+            "end": 242,
+            "text": "Ronda",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 299,
+            "end": 306,
+            "text": "Estado=",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0003",
+        "path": "/text",
+        "sourceSha256": "96b673554cdc9c3c7bd7e79f85506ccabd1bc8489ee7ee35b55c4af1c08ce02e",
+        "spans": [
+          {
+            "start": 25,
+            "end": 36,
+            "text": "energia < 0",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 39,
+            "end": 50,
+            "text": "energia > 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 55,
+            "end": 60,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 75,
+            "end": 101,
+            "text": "energia < 0 || energia > 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 105,
+            "end": 110,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 137,
+            "end": 141,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 158,
+            "end": 171,
+            "text": "int rondas{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 301,
+            "end": 312,
+            "text": "energia < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 347,
+            "end": 367,
+            "text": "(Köppe et al., 2023)",
+            "role": "citation",
+            "reading": "natural"
+          },
+          {
+            "start": 403,
+            "end": 417,
+            "text": "int aporte{3};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 453,
+            "end": 474,
+            "text": "aporte = 9 - energia;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0004",
+        "path": "/text",
+        "sourceSha256": "3f27681c2f46a54d7e419fc6a58699e6462e4e44cd915959cfd0da910c8aaa11",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0005",
+        "path": "/text",
+        "sourceSha256": "6421488d4a8051ba98e8bbfd65d961e160b1339bdea296c5e6508fe7c2fedcb4",
+        "spans": [
+          {
+            "start": 76,
+            "end": 94,
+            "text": "energia += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 130,
+            "end": 139,
+            "text": "++rondas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 193,
+            "end": 203,
+            "text": "Ronda 1: 4",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 390,
+            "end": 400,
+            "text": "Ronda 2: 7",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 486,
+            "end": 506,
+            "text": "9 - energia < aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 518,
+            "end": 523,
+            "text": "2 < 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 529,
+            "end": 533,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 549,
+            "end": 570,
+            "text": "aporte = 9 - energia;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 585,
+            "end": 591,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 679,
+            "end": 689,
+            "text": "Ronda 3: 9",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 721,
+            "end": 726,
+            "text": "9 < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 732,
+            "end": 737,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 760,
+            "end": 765,
+            "text": "while",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 798,
+            "end": 815,
+            "text": "cout << \"Estado=\"",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 824,
+            "end": 841,
+            "text": "Estado=9;Rondas=3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0006",
+        "path": "/text",
+        "sourceSha256": "8fd56b781d2095ccae097b9e118955379349f5a23e6f833da9875c31e32014c9",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0007",
+        "path": "/text",
+        "sourceSha256": "ce164cd2eb372fc80c49e7c677bf057e723c72360e7376c55ee35221e8748651",
+        "spans": [
+          {
+            "start": 121,
+            "end": 132,
+            "text": "9 - energia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 691,
+            "end": 702,
+            "text": "energia < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 706,
+            "end": 711,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0008",
+        "path": "/text",
+        "sourceSha256": "33ee74b661c62e77ca234e56acd81dda539a27e9ebdcba88f944b2759de64e59",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/prompt",
+        "sourceSha256": "1765e8d02832cc73c3fd9fd2cb0a8f65384537d37305d71bc1bd472fcdc495ce",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/feedback/correct",
+        "sourceSha256": "367f755b9ba3ee9975e355298f24616225c3a8e7589dfc318adebfc59de988d7",
+        "spans": [
+          {
+            "start": 290,
+            "end": 301,
+            "text": "energia < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 319,
+            "end": 324,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/feedback/incorrect",
+        "sourceSha256": "5cadc9526e9c46b8620dd314487707e9d02284cbfbfbc619d626dd1b2e34f759",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/label",
+        "sourceSha256": "f99454c915b2edb7521c14c3ffb5703a53690cb40a862e77e86e84bce64344c5",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/fields/0/label",
+        "sourceSha256": "cb80e7ffb143c7a0a64096af617e2b709f145c23784ef13a48fe74e6de96f38c",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/fields/1/label",
+        "sourceSha256": "3e6d222a4c8d3722d38f2ce88b28cb9248acfbdeaf911c4298756d9be57fc772",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/fields/2/label",
+        "sourceSha256": "5081ec7e27d8dbb12739ce5c3d3b899ae069aa985a0928fe89b483bd39b1da5a",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/fields/3/label",
+        "sourceSha256": "44e2c4eff4e9f979b0c24cd90cab5d6df6fd1003711e7a8135391a7c8d4f8cb3",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/fields/4/label",
+        "sourceSha256": "d3899d298e12164c857080460ee7b425fca99671c6706621e95d92a866d68971",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/fields/5/label",
+        "sourceSha256": "406973c5b5e6b8dbd751bb7a889b902418acdbca3ad134dd3963f5059ff6c6b8",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/fields/6/label",
+        "sourceSha256": "68d79f3e736d033f328401a7356ff1862f1c709f70dc1819fd3569ef113dddab",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/fields/7/label",
+        "sourceSha256": "f107cc1f3a1ebba789774f49fd9134182a1ec07ed109cedcac79ee1b6e631854",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/headers/0",
+        "sourceSha256": "195cb39f549c4d920b93852e6e8d23c0afac9753b532b3cdbedf45593011c0a0",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/headers/1",
+        "sourceSha256": "b50c9cfce33d127eed7ba199ae49e2cabe7afbcb0d06adcf1aad339ed58cfe4a",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/headers/2",
+        "sourceSha256": "efc1a5dca8e0a01933fcee8f5b88486c1274be113b49bc8688994a008a3b3505",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/headers/3",
+        "sourceSha256": "081bda588195262da510ac89ecc520a4c37a5bed467ec1558aff7a93979a7c16",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/headers/4",
+        "sourceSha256": "9490043b270b849ebb3354a050a1858e4074e60f36bd057eeaf6cb36c5ecb197",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/rows/0/0",
+        "sourceSha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0009",
+        "path": "/responses/0/rows/1/0",
+        "sourceSha256": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0010",
+        "path": "/text",
+        "sourceSha256": "0166d74d53f8d6a3182eba0d9f3f4d8397cf0c8761dd7205ca32fe71bd6f6063",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0011",
+        "path": "/text",
+        "sourceSha256": "45785ad76560ab8143ef15b6dba198f74d0db0d0a62d47bcfc2a21f1d665e9de",
+        "spans": [
+          {
+            "start": 242,
+            "end": 248,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0013",
+        "path": "/text",
+        "sourceSha256": "756767a346949fe7c6bb4a52b86d40ac6c4b06da33ed46d5198544416e23f551",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/question",
+        "sourceSha256": "42ad1f75d94fc286c4e49a153bc1246464e93c05c82328e01990b739a0dc2f8f",
+        "spans": [
+          {
+            "start": 40,
+            "end": 59,
+            "text": "while (energia < 9)",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 106,
+            "end": 117,
+            "text": "aporte = 0;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 245,
+            "end": 250,
+            "text": "while",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/explanation",
+        "sourceSha256": "8d9e426bc4645c1cd593b134b2464225417e1a78241e7fa7b2bae04901612ae7",
+        "spans": [
+          {
+            "start": 46,
+            "end": 51,
+            "text": "1 < 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 55,
+            "end": 59,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 72,
+            "end": 83,
+            "text": "aporte = 0;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 173,
+            "end": 178,
+            "text": "8 < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 182,
+            "end": 186,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/options/0",
+        "sourceSha256": "1686497596e6d7cf9a2115ef1f31bf91c69750b0feeb87d8aa4b1bf4390ed890",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/options/1",
+        "sourceSha256": "012bc9ce5c3a64bea888ec227d16602d8e5eafd005b6fb2eb0f4a86cca419086",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/options/2",
+        "sourceSha256": "a3993a255262b453830646995ed3966dc288386400e3716082024adae9bed990",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/reviewFeedback/0",
+        "sourceSha256": "588bacac653d91a9411778ce7f5aaebfb0004e9ce1a8d1bb915075009fb4d744",
+        "spans": [
+          {
+            "start": 34,
+            "end": 40,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/reviewFeedback/1",
+        "sourceSha256": "767676146d8573c62e79a8655266229a2704dd795558b7b0c79403ee782bf3d4",
+        "spans": [
+          {
+            "start": 48,
+            "end": 59,
+            "text": "energia < 9",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0014",
+        "path": "/reviewFeedback/2",
+        "sourceSha256": "8c33df0b48703cb4c76c74feda96ecbef954ade90097397f0f039e7f5278f15d",
+        "spans": [
+          {
+            "start": 79,
+            "end": 97,
+            "text": "energia += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0015",
+        "path": "/text",
+        "sourceSha256": "1fb9eaa5afc42d718e27336663c093332c45b8db3a867e4bd47aef3cd0603a1a",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0016",
+        "path": "/text",
+        "sourceSha256": "2bcc5bc3951e13b976849ae1178ea0f49b0d76b1174ddc494b37667a467fba5e",
+        "spans": [
+          {
+            "start": 227,
+            "end": 234,
+            "text": "energia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 548,
+            "end": 549,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 567,
+            "end": 617,
+            "text": "Ronda 1: 3\nRonda 2: 6\nRonda 3: 9\nEstado=9;Rondas=3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0018",
+        "path": "/text",
+        "sourceSha256": "fd6bc30ecb13a7a6929602247f858be6d3afcf67f7896957e248bf6413949a8f",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0020",
+        "path": "/text",
+        "sourceSha256": "a41b308290f85ec835b87b2327df7b97e1b33f5f9eb5b7b111e64a1fd95ba0c7",
+        "spans": [
+          {
+            "start": 15,
+            "end": 29,
+            "text": "int energia{};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 74,
+            "end": 89,
+            "text": "cin >> energia;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 156,
+            "end": 157,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 183,
+            "end": 209,
+            "text": "energia < 0 || energia > 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 213,
+            "end": 218,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 235,
+            "end": 239,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 312,
+            "end": 329,
+            "text": "Estado=9;Rondas=3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0021",
+        "path": "/text",
+        "sourceSha256": "7c0b153c77a7fc7efdfb8961bba2b53b96c5dadbf55dcbbcb0d900b4718f49af",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0022",
+        "path": "/text",
+        "sourceSha256": "4600b06eb2f7c88475194c31694fe80e7a99a596f28d1d3cb925ac9bdda7a08a",
+        "spans": []
+      },
+      {
+        "block": "block_0002_0023",
+        "path": "/text",
+        "sourceSha256": "8a2494e9f5fa3c57e2e82059981715df483093c8b45622e07a7d17e2ed8d1cce",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 67,
+            "end": 68,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 253,
+            "end": 254,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 272,
+            "end": 322,
+            "text": "Ronda 1: 4\nRonda 2: 7\nRonda 3: 9\nEstado=9;Rondas=3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0024",
+        "path": "/text",
+        "sourceSha256": "16b3a475b75a4e7aeb88f2b337f752cc9d80d39fdb336d45be66da819b64859c",
+        "spans": [
+          {
+            "start": 15,
+            "end": 16,
+            "text": "8",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 150,
+            "end": 151,
+            "text": "8",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 169,
+            "end": 197,
+            "text": "Ronda 1: 9\nEstado=9;Rondas=1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0025",
+        "path": "/text",
+        "sourceSha256": "50b86a098b994ac94845e58990dba30525ba0806573fee8780b80e664ae9914a",
+        "spans": [
+          {
+            "start": 19,
+            "end": 20,
+            "text": "9",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 36,
+            "end": 37,
+            "text": "8",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 160,
+            "end": 165,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 248,
+            "end": 249,
+            "text": "9",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 267,
+            "end": 284,
+            "text": "Estado=9;Rondas=0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0026",
+        "path": "/text",
+        "sourceSha256": "007e01d3e61f34c2c6db78211aa4ed80bedef09617c4dcfc471dc8b0642053d5",
+        "spans": [
+          {
+            "start": 19,
+            "end": 21,
+            "text": "-1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 37,
+            "end": 38,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 221,
+            "end": 223,
+            "text": "-1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 241,
+            "end": 254,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0002_0027",
+        "path": "/text",
+        "sourceSha256": "b6e4d8471d87cfd48233d2d068ebdd2f89c5fc3964279d0ef7e84e64452e0974",
+        "spans": [
+          {
+            "start": 19,
+            "end": 21,
+            "text": "10",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 37,
+            "end": 38,
+            "text": "9",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 204,
+            "end": 206,
+            "text": "10",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 224,
+            "end": 237,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0000",
+        "path": "/text",
+        "sourceSha256": "69073feffcec84f7df9479d1fa6ae1674682ae49dd2cd5977b55d3d3fac73cec",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0001",
+        "path": "/question",
+        "sourceSha256": "4269fd4df85123b1248b0a4d90f4ec7b3fd3bb5025840d988fcb463d09ffd4be",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0001",
+        "path": "/explanation",
+        "sourceSha256": "991a642584cb07aecfa4b09f74f69b29363738d41d6b6659e6b0292f60dfec09",
+        "spans": [
+          {
+            "start": 130,
+            "end": 140,
+            "text": "Ronda 1: 5",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 253,
+            "end": 263,
+            "text": "Ronda 2: 8",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 313,
+            "end": 315,
+            "text": "if",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 385,
+            "end": 395,
+            "text": "Ronda 3: 9",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 420,
+            "end": 431,
+            "text": "energia < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 451,
+            "end": 456,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 495,
+            "end": 512,
+            "text": "Estado=9;Rondas=3",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0001",
+        "path": "/reviewFeedback",
+        "sourceSha256": "074f5084cd5f0890001a732d038878695ab406abeee6ea6d22755ddbdf46914e",
+        "spans": [
+          {
+            "start": 150,
+            "end": 154,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0002",
+        "path": "/text",
+        "sourceSha256": "d5bdbc5fb8dddf75ba2e5d9c92cf5c74b96e434a62349f76e0abfb9708b75533",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0003",
+        "path": "/text",
+        "sourceSha256": "1ff00e40c3a6ae79eb9768549ee9ecbd67f941992391a7713ac7679a7ea804ee",
+        "spans": [
+          {
+            "start": 106,
+            "end": 119,
+            "text": "energia += 3;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/question",
+        "sourceSha256": "a21530b6968007919ed8288c780b57b48e1405eeec8756151cfc5e9101a22c16",
+        "spans": [
+          {
+            "start": 47,
+            "end": 58,
+            "text": "energia < 9",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/explanation",
+        "sourceSha256": "36041b42aca5e807bc9e874392b9d7fee603d3601e069740bc5f4adb9fa7a0e1",
+        "spans": [
+          {
+            "start": 13,
+            "end": 18,
+            "text": "8 < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 22,
+            "end": 26,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 181,
+            "end": 192,
+            "text": "Ronda 1: 11",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 203,
+            "end": 209,
+            "text": "11 < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 213,
+            "end": 218,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 232,
+            "end": 250,
+            "text": "Estado=11;Rondas=1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/options/0",
+        "sourceSha256": "59e5c605d898d88d338e2c86022f103f6523c0da1755bbf7e7e069826a769963",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/options/1",
+        "sourceSha256": "03b6ccb7a73cc66b751f8557ca23acabd0906ff051b477a28cebdfbf93c89632",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/options/2",
+        "sourceSha256": "52eee0583e2cc5b614b39e8cf39d8ec5f1710e43147e48453a1842580ec2c628",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/reviewFeedback/0",
+        "sourceSha256": "fa1ea2465c8302fbee4130e16e69797c983fa9048333b129152b06512a23c152",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/reviewFeedback/1",
+        "sourceSha256": "4a0775cf1afcc57329edde4789c56e6b9a66bd28598ab8def3e051b1cf341636",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0005",
+        "path": "/reviewFeedback/2",
+        "sourceSha256": "d557530826304ef26a7c6d4c5c64a7257316633984a96049169cc64ddbdd3a36",
+        "spans": [
+          {
+            "start": 43,
+            "end": 48,
+            "text": "8 < 9",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0006",
+        "path": "/text",
+        "sourceSha256": "561acca0d236d8fc8e0a68ff4626289e49f95aac70518c7ec3f2dc93f847c790",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0007",
+        "path": "/text",
+        "sourceSha256": "84aa3738bd9301e993fcf631b5255baa9bf531dc1a3db63b135480ee14ea0e7c",
+        "spans": [
+          {
+            "start": 225,
+            "end": 229,
+            "text": "meta",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/question",
+        "sourceSha256": "110e001ff1d92a16aadda65580650ba0f01c130541a28e5393eba3397f07136a",
+        "spans": [
+          {
+            "start": 37,
+            "end": 44,
+            "text": "energia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 68,
+            "end": 72,
+            "text": "meta",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 105,
+            "end": 111,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 161,
+            "end": 165,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/explanation",
+        "sourceSha256": "ca087e5f169e7b73dc2e68d436b7051feee7324840742c7a426990f8a49435d8",
+        "spans": [
+          {
+            "start": 70,
+            "end": 93,
+            "text": "meta - energia < aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 105,
+            "end": 110,
+            "text": "2 < 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 116,
+            "end": 120,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 186,
+            "end": 195,
+            "text": "++rondas;",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 231,
+            "end": 235,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 244,
+            "end": 247,
+            "text": "10;",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 262,
+            "end": 269,
+            "text": "10 < 10",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 299,
+            "end": 303,
+            "text": "cout",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 310,
+            "end": 318,
+            "text": "Rondas=1",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 359,
+            "end": 370,
+            "text": "10;Rondas=1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0008",
+        "path": "/reviewFeedback",
+        "sourceSha256": "cd679420c93cc8d83c5c000033b06842e56679309801378201d6fcb6674c7028",
+        "spans": [
+          {
+            "start": 137,
+            "end": 155,
+            "text": "energia += aporte;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0009",
+        "path": "/text",
+        "sourceSha256": "0e6ee47eccb3bdfdee6318091991b0226a0a16d65193cbe08cacb36d76cdb8fc",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0010",
+        "path": "/text",
+        "sourceSha256": "5f50602e7e59bf4f0ff715ddcec6c145c9a1753304168bd4bf596952e614ea14",
+        "spans": [
+          {
+            "start": 115,
+            "end": 118,
+            "text": "cin",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 245,
+            "end": 256,
+            "text": "Dato valido",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 323,
+            "end": 336,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 383,
+            "end": 385,
+            "text": "10",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 388,
+            "end": 390,
+            "text": "11",
+            "role": "data",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0011",
+        "path": "/question",
+        "sourceSha256": "c3f3b679a9734005c7f0a5d7d3ae5fd380a2da680d982e60e09a32ce7a03d19a",
+        "spans": [
+          {
+            "start": 27,
+            "end": 34,
+            "text": "energia",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 39,
+            "end": 43,
+            "text": "meta",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0011",
+        "path": "/explanation",
+        "sourceSha256": "b6c9f747312f75a096ed80a593acbc63b61d17b129ee8dcb784def84b1d583be",
+        "spans": [
+          {
+            "start": 25,
+            "end": 54,
+            "text": "energia < 0 || energia > meta",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 71,
+            "end": 73,
+            "text": "10",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 99,
+            "end": 104,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 118,
+            "end": 129,
+            "text": "Dato valido",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 146,
+            "end": 148,
+            "text": "11",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 150,
+            "end": 157,
+            "text": "11 > 10",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 161,
+            "end": 165,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 179,
+            "end": 192,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 209,
+            "end": 211,
+            "text": "-1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 242,
+            "end": 246,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 268,
+            "end": 281,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0011",
+        "path": "/reviewFeedback",
+        "sourceSha256": "cd5b59c3868c93e1c5415c67e896b6bcd6c2757e8effc50a25579284090326de",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0012",
+        "path": "/text",
+        "sourceSha256": "252d99a0a5b0308b41a45fcb3af1bb92af7da9073ab50e9ce38cff03fdff9490",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/prompt",
+        "sourceSha256": "1ba688d1c91400b0752d5484be9c33a7dbdc3fa01af2fa08bcd4e7b129c63d87",
+        "spans": [
+          {
+            "start": 70,
+            "end": 75,
+            "text": "while",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 166,
+            "end": 179,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/feedback/correct",
+        "sourceSha256": "a33cc6cc9c888a4cad376cfa0f5ecca34887612c85ef4bd438059c624a4937dd",
+        "spans": [
+          {
+            "start": 85,
+            "end": 98,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 157,
+            "end": 162,
+            "text": "while",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 252,
+            "end": 257,
+            "text": "9 < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 261,
+            "end": 266,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 354,
+            "end": 371,
+            "text": "Estado=9;Rondas=0",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/feedback/incorrect",
+        "sourceSha256": "439d599580bb71278e4429e5f5316f0da38f6a8e6030268623a02303de02e3ab",
+        "spans": [
+          {
+            "start": 25,
+            "end": 27,
+            "text": "-1",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 47,
+            "end": 48,
+            "text": "9",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 156,
+            "end": 157,
+            "text": "1",
+            "role": "data",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/responses/0/label",
+        "sourceSha256": "d61acde4a3ed2203c2436a7ecdd94142f32cb4fe66c92ee07b7f8c3e801020e6",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/responses/0/sources/0/content/0/text",
+        "sourceSha256": "6af78472037366fb2615e6de78d66cad67cea1197cdcd8f35d24cbd2e971b988",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/responses/0/sources/1/content/0/text",
+        "sourceSha256": "bcb29e6cbfe902926635904863add3c5170dcdcbb30b9105a7037f045158dfc0",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/responses/0/sources/2/content/0/text",
+        "sourceSha256": "c66f80e1f1c9d3715978be76fd6287396a6665bb77244727b7f8d3782e97f7ba",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/responses/0/targets/0/label",
+        "sourceSha256": "aa7b0921754afe5f80983eea0100aff3a6ca61779db983b9c49bdb261c8089ed",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/responses/0/targets/1/label",
+        "sourceSha256": "83457434d293518b07ddf615fb140acd3f22a5821d6998d34c84f66dbbc0717e",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0013",
+        "path": "/responses/0/targets/2/label",
+        "sourceSha256": "e4d8a5a21c75ba361bf55247ea2873278e84fc2c591fdce14fe9a71396286e42",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0014",
+        "path": "/text",
+        "sourceSha256": "4fbb33777843cee57d446ab1d8eb39eba61e00ecf405724c4d44acb583c4e8d4",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0015",
+        "path": "/text",
+        "sourceSha256": "13a9cf4665325f00ddc3f64f7da049f44c66f855024ab8ccb7e973ca57143fb9",
+        "spans": [
+          {
+            "start": 269,
+            "end": 282,
+            "text": "Dato invalido",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 651,
+            "end": 679,
+            "text": "Ronda 1: 9\nEstado=9;Rondas=1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0017",
+        "path": "/text",
+        "sourceSha256": "38611599771a0bcd15969a82cbfa6c6a891712f9525adb1ec8462e2da630ca84",
+        "spans": []
+      },
+      {
+        "block": "block_0003_0019",
+        "path": "/text",
+        "sourceSha256": "125838ab012adb6c9d7766d13e0d44e65f4ff047d35b787e15cf09e87fad794e",
+        "spans": [
+          {
+            "start": 32,
+            "end": 59,
+            "text": "int aporte{meta - energia};",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 141,
+            "end": 152,
+            "text": "aporte = 3;",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0020",
+        "path": "/text",
+        "sourceSha256": "0fd8ca3514d9542b7339760db253f7acf914926d999f5852f89d2dcb58d3340c",
+        "spans": [
+          {
+            "start": 54,
+            "end": 58,
+            "text": "else",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 88,
+            "end": 93,
+            "text": "while",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 101,
+            "end": 106,
+            "text": "8 < 9",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 124,
+            "end": 128,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 161,
+            "end": 166,
+            "text": "9 - 8",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 179,
+            "end": 185,
+            "text": "aporte",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 202,
+            "end": 207,
+            "text": "1 > 3",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 211,
+            "end": 216,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 309,
+            "end": 319,
+            "text": "Ronda 1: 9",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 343,
+            "end": 357,
+            "text": "energia < meta",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 375,
+            "end": 380,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 394,
+            "end": 411,
+            "text": "Estado=9;Rondas=1",
+            "role": "output",
+            "reading": "natural"
+          }
+        ]
+      },
+      {
+        "block": "block_0003_0021",
+        "path": "/text",
+        "sourceSha256": "12056eceba3333982799f47908d3befdafa365d421e920bfd4c73b5390acca79",
+        "spans": []
+      }
+    ],
+    "rootFields": [
+      {
+        "path": "/title",
+        "sourceSha256": "a9c7aedb4d3a72c72c9d22230abdb070bd0718a5538a3c3c4cc5697ba1501b2c",
+        "spans": []
+      }
+    ]
+  },
+  "codeScopePresentations": {
+    "version": 2,
+    "entries": [
+      {
+        "block": "block_0000_0010",
+        "language": "cpp",
+        "root": {
+          "id": "programa",
+          "title": "Qué se ajusta dentro del if y cuándo cambia la energía",
+          "children": [
+            {
+              "id": "cabecera",
+              "source": "/code",
+              "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+              "range": [
+                0,
+                21
+              ]
+            },
+            {
+              "id": "principal",
+              "source": "/code",
+              "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+              "range": [
+                21,
+                34
+              ]
+            },
+            {
+              "id": "declaraciones",
+              "source": "/code",
+              "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+              "range": [
+                34,
+                135
+              ],
+              "children": [
+                {
+                  "id": "explica_inicio",
+                  "role": "text",
+                  "sourceBlock": "block_0000_0011",
+                  "source": "/text",
+                  "sourceSha256": "b0bc5e5494052e737ab3a2ada0333dba7595c9feee10fd977a9898dcad115585",
+                  "range": [
+                    0,
+                    239
+                  ]
+                },
+                {
+                  "id": "condicion",
+                  "source": "/code",
+                  "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+                  "range": [
+                    135,
+                    162
+                  ]
+                },
+                {
+                  "id": "asignacion",
+                  "source": "/code",
+                  "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+                  "range": [
+                    162,
+                    187
+                  ],
+                  "children": [
+                    {
+                      "id": "explica_condicion",
+                      "role": "text",
+                      "sourceBlock": "block_0000_0011",
+                      "source": "/text",
+                      "sourceSha256": "b0bc5e5494052e737ab3a2ada0333dba7595c9feee10fd977a9898dcad115585",
+                      "range": [
+                        241,
+                        449
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "id": "fin_condicion",
+                  "source": "/code",
+                  "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+                  "range": [
+                    187,
+                    194
+                  ]
+                },
+                {
+                  "id": "actualizacion",
+                  "source": "/code",
+                  "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+                  "range": [
+                    194,
+                    217
+                  ]
+                },
+                {
+                  "id": "salida",
+                  "source": "/code",
+                  "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+                  "range": [
+                    217,
+                    276
+                  ]
+                },
+                {
+                  "id": "explica_final",
+                  "role": "text",
+                  "sourceBlock": "block_0000_0011",
+                  "source": "/text",
+                  "sourceSha256": "b0bc5e5494052e737ab3a2ada0333dba7595c9feee10fd977a9898dcad115585",
+                  "range": [
+                    451,
+                    683
+                  ]
+                }
+              ]
+            },
+            {
+              "id": "fin_principal",
+              "source": "/code",
+              "sourceSha256": "a871761b31fee2dde3cbe2e6fcacb760dd729ab3735b2b468c2313a7672b0bb4",
+              "range": [
+                276,
+                278
+              ]
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0002",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0004",
+            "sha256": "b659ba58f0b63bb5adb3cb1d5f4efe59bb4bbdcd05905e644a1ff07015d1f4d6"
+          },
+          {
+            "id": "block_0000_0005",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0006",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0007",
+            "sha256": "d05dd65ddf259e9e27774ee5c4bbf735bccdc1d9d691d8c138285205515badf3"
+          },
+          {
+            "id": "block_0000_0008",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0009",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0010",
+            "sha256": "0e701825e3bf06cee5c05da5801939f247ef254c9194d9d751a54910f63b26b6"
+          },
+          {
+            "id": "block_0000_0011",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0012",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0013",
+            "sha256": "bf939d19614466494ca797df12bc0033bc2990448c66ec097af0a3fef8fb931c"
+          },
+          {
+            "id": "block_0000_0014",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0015",
+            "sha256": "b1858601964f1cf857cb8aeb3e38ab4f213f1f74415ebbf6b556c85bb2174b10"
+          },
+          {
+            "id": "block_0000_0016",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0017",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0018",
+            "sha256": "4de45d111787072bbca24299e7eb6d7be7513f192be5db20320515e53740c64f"
+          },
+          {
+            "id": "block_0000_0019",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0000_0020",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0000_0021",
+            "sha256": "b023726de398bdd60e0446c20186d8d4f47e14aa9b44e807bfc40a31273caa87"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0002",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0001_0004",
+            "sha256": "6a687a7767786c93a63f8913db100555bf67f98c114cfb5da5f0f05b43cfd04c"
+          },
+          {
+            "id": "block_0001_0005",
+            "sha256": "5a25f39deebfacf70f31e9ed31d9496f83df3471d72bfcca57fec1493aee69a1"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0002",
+            "sha256": "64aa826b4c7aaf65c3e0d5f51153cdd189d0c0f9e25eea2ef3faddb53e55b2fc"
+          },
+          {
+            "id": "block_0002_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0004",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0005",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0006",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0007",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0008",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0009",
+            "sha256": "971ead6ea79904cd0518a7f41176d0da5a4a27c4a4083af1f7bccc67bfbe0e59"
+          },
+          {
+            "id": "block_0002_0010",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0011",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0012",
+            "sha256": "22c4a4ddb00d1a428a087c9cb60a2614679ff887a9daeb4a5f36993dd9167e31"
+          },
+          {
+            "id": "block_0002_0013",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0014",
+            "sha256": "259afc269cf2ef758e8ab7cb15b9c6668b7adb83c416e55cf3ee496308edbb9f"
+          },
+          {
+            "id": "block_0002_0015",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0016",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0017",
+            "sha256": "6ebcd61563c9bc5d0fb854763fddef8904571b4843c55cd7547edd41b77fe1b5"
+          },
+          {
+            "id": "block_0002_0018",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0019",
+            "sha256": "e2710e968cef8eaee24f11834409a67aab8eb9ddebe91ca28e463e7bad8d0bdf"
+          },
+          {
+            "id": "block_0002_0020",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0021",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0002_0022",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0023",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0024",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0025",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0026",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0002_0027",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {
+            "id": "block_0003_0000",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0001",
+            "sha256": "9af78e3ed5ba7b0b564817db45faf9652ce5585b108d9b9853e15c1f02375751"
+          },
+          {
+            "id": "block_0003_0002",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0003",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0004",
+            "sha256": "eb8ea9488bcc0bae3542bb916cfbe5c9667552dd1bc2130c0cdaa8ea8e3e179c"
+          },
+          {
+            "id": "block_0003_0005",
+            "sha256": "d4544a5780d1f8079ebf759463fcd47e1eaebda35432a9c54c8e49368a285761"
+          },
+          {
+            "id": "block_0003_0006",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0007",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0008",
+            "sha256": "ed0d3ea206f695f816bea52413a3d30e64a4c26de60e34f41896b053fa73f11c"
+          },
+          {
+            "id": "block_0003_0009",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0010",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0011",
+            "sha256": "978113ecc6e4498cd72a2a3f68baa86abf5bf1356001d07115cd0059951b8626"
+          },
+          {
+            "id": "block_0003_0012",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0013",
+            "sha256": "f3061d16034766ac5ed9a6f62ba2b58316fd67c08cd92b6a7734bb588a27c1c4"
+          },
+          {
+            "id": "block_0003_0014",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0015",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0016",
+            "sha256": "f94dcf13f8dc0aed83983c5eab53173f8dca5f739856c0ea7a7f797514b49d2d"
+          },
+          {
+            "id": "block_0003_0017",
+            "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+          },
+          {
+            "id": "block_0003_0018",
+            "sha256": "24dace5c8efa16090eb0f3e3bae5ca36a48479c8c7638a5b48c451def66b0038"
+          },
+          {
+            "id": "block_0003_0019",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0020",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          },
+          {
+            "id": "block_0003_0021",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001",
+          "block_0000_0002",
+          "block_0000_0003",
+          "block_0000_0004",
+          "block_0000_0005",
+          "block_0000_0006",
+          "block_0000_0007",
+          "block_0000_0008",
+          "block_0000_0009",
+          "block_0000_0010",
+          "block_0000_0011",
+          "block_0000_0012",
+          "block_0000_0013",
+          "block_0000_0014",
+          "block_0000_0015",
+          "block_0000_0016",
+          "block_0000_0017",
+          "block_0000_0018",
+          "block_0000_0019",
+          "block_0000_0020",
+          "block_0000_0021"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001",
+          "block_0001_0002",
+          "block_0001_0003",
+          "block_0001_0004",
+          "block_0001_0005"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000",
+          "block_0002_0001",
+          "block_0002_0002",
+          "block_0002_0003",
+          "block_0002_0004",
+          "block_0002_0005",
+          "block_0002_0006",
+          "block_0002_0007",
+          "block_0002_0008",
+          "block_0002_0009",
+          "block_0002_0010",
+          "block_0002_0011",
+          "block_0002_0012",
+          "block_0002_0013",
+          "block_0002_0014",
+          "block_0002_0015",
+          "block_0002_0016",
+          "block_0002_0017",
+          "block_0002_0018",
+          "block_0002_0019",
+          "block_0002_0020",
+          "block_0002_0021",
+          "block_0002_0022",
+          "block_0002_0023",
+          "block_0002_0024",
+          "block_0002_0025",
+          "block_0002_0026",
+          "block_0002_0027"
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          "block_0003_0000",
+          "block_0003_0001",
+          "block_0003_0002",
+          "block_0003_0003",
+          "block_0003_0004",
+          "block_0003_0005",
+          "block_0003_0006",
+          "block_0003_0007",
+          "block_0003_0008",
+          "block_0003_0009",
+          "block_0003_0010",
+          "block_0003_0011",
+          "block_0003_0012",
+          "block_0003_0013",
+          "block_0003_0014",
+          "block_0003_0015",
+          "block_0003_0016",
+          "block_0003_0017",
+          "block_0003_0018",
+          "block_0003_0019",
+          "block_0003_0020",
+          "block_0003_0021"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "53de3f001a5fb0d709049a4df5b04866c6d2aa709af62d931ca153a501ce3277",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0002",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0004",
+                "sha256": "b659ba58f0b63bb5adb3cb1d5f4efe59bb4bbdcd05905e644a1ff07015d1f4d6"
+              },
+              {
+                "id": "block_0000_0005",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0006",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0007",
+                "sha256": "d05dd65ddf259e9e27774ee5c4bbf735bccdc1d9d691d8c138285205515badf3"
+              },
+              {
+                "id": "block_0000_0008",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0009",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0010",
+                "sha256": "0e701825e3bf06cee5c05da5801939f247ef254c9194d9d751a54910f63b26b6"
+              },
+              {
+                "id": "block_0000_0011",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0012",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0013",
+                "sha256": "bf939d19614466494ca797df12bc0033bc2990448c66ec097af0a3fef8fb931c"
+              },
+              {
+                "id": "block_0000_0014",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0015",
+                "sha256": "b1858601964f1cf857cb8aeb3e38ab4f213f1f74415ebbf6b556c85bb2174b10"
+              },
+              {
+                "id": "block_0000_0016",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0017",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0018",
+                "sha256": "4de45d111787072bbca24299e7eb6d7be7513f192be5db20320515e53740c64f"
+              },
+              {
+                "id": "block_0000_0019",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0000_0020",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0000_0021",
+                "sha256": "b023726de398bdd60e0446c20186d8d4f47e14aa9b44e807bfc40a31273caa87"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0002",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0001_0004",
+                "sha256": "6a687a7767786c93a63f8913db100555bf67f98c114cfb5da5f0f05b43cfd04c"
+              },
+              {
+                "id": "block_0001_0005",
+                "sha256": "5a25f39deebfacf70f31e9ed31d9496f83df3471d72bfcca57fec1493aee69a1"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0002",
+                "sha256": "64aa826b4c7aaf65c3e0d5f51153cdd189d0c0f9e25eea2ef3faddb53e55b2fc"
+              },
+              {
+                "id": "block_0002_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0004",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0005",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0006",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0007",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0008",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0009",
+                "sha256": "971ead6ea79904cd0518a7f41176d0da5a4a27c4a4083af1f7bccc67bfbe0e59"
+              },
+              {
+                "id": "block_0002_0010",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0011",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0012",
+                "sha256": "22c4a4ddb00d1a428a087c9cb60a2614679ff887a9daeb4a5f36993dd9167e31"
+              },
+              {
+                "id": "block_0002_0013",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0014",
+                "sha256": "259afc269cf2ef758e8ab7cb15b9c6668b7adb83c416e55cf3ee496308edbb9f"
+              },
+              {
+                "id": "block_0002_0015",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0016",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0017",
+                "sha256": "6ebcd61563c9bc5d0fb854763fddef8904571b4843c55cd7547edd41b77fe1b5"
+              },
+              {
+                "id": "block_0002_0018",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0019",
+                "sha256": "e2710e968cef8eaee24f11834409a67aab8eb9ddebe91ca28e463e7bad8d0bdf"
+              },
+              {
+                "id": "block_0002_0020",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0021",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0002_0022",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0023",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0024",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0025",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0026",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0002_0027",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {
+                "id": "block_0003_0000",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0001",
+                "sha256": "9af78e3ed5ba7b0b564817db45faf9652ce5585b108d9b9853e15c1f02375751"
+              },
+              {
+                "id": "block_0003_0002",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0003",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0004",
+                "sha256": "eb8ea9488bcc0bae3542bb916cfbe5c9667552dd1bc2130c0cdaa8ea8e3e179c"
+              },
+              {
+                "id": "block_0003_0005",
+                "sha256": "d4544a5780d1f8079ebf759463fcd47e1eaebda35432a9c54c8e49368a285761"
+              },
+              {
+                "id": "block_0003_0006",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0007",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0008",
+                "sha256": "ed0d3ea206f695f816bea52413a3d30e64a4c26de60e34f41896b053fa73f11c"
+              },
+              {
+                "id": "block_0003_0009",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0010",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0011",
+                "sha256": "978113ecc6e4498cd72a2a3f68baa86abf5bf1356001d07115cd0059951b8626"
+              },
+              {
+                "id": "block_0003_0012",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0013",
+                "sha256": "f3061d16034766ac5ed9a6f62ba2b58316fd67c08cd92b6a7734bb588a27c1c4"
+              },
+              {
+                "id": "block_0003_0014",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0015",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0016",
+                "sha256": "f94dcf13f8dc0aed83983c5eab53173f8dca5f739856c0ea7a7f797514b49d2d"
+              },
+              {
+                "id": "block_0003_0017",
+                "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"
+              },
+              {
+                "id": "block_0003_0018",
+                "sha256": "24dace5c8efa16090eb0f3e3bae5ca36a48479c8c7638a5b48c451def66b0038"
+              },
+              {
+                "id": "block_0003_0019",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0020",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              },
+              {
+                "id": "block_0003_0021",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}
