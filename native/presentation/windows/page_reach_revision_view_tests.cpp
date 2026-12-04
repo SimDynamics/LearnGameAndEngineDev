@@ -1,4 +1,7 @@
 #include "presentation/windows/lesson_view.hpp"
+#include "presentation/windows/catalog_view.hpp"
+#include "presentation/windows/ui_language.hpp"
+#include "platform/windows/catalog_loader.hpp"
 #include "presentation/windows/rich_text.hpp"
 #include "platform/windows/android_import.hpp"
 #include "platform/windows/compiler_completion.hpp"
@@ -11,6 +14,8 @@
 #include <ole2.h>
 #include <richedit.h>
 #include <winrt/base.h>
+#include <winrt/Windows.Data.Json.h>
+#include <winrt/Windows.Foundation.Collections.h>
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
@@ -627,6 +632,242 @@ void u3l6_finish_revision(const std::filesystem::path& profile_root,const std::f
     reading_only_finish_revision(profile_root,fixtures);
 }
 
+constexpr std::string_view recovery_lesson_id =
+    "cpp_fundamentals__edition_es_1__expresiones_y_decisiones__construir_decisiones_desde_un_problema";
+const CatalogLocation recovery_unit{"es", "programming", "cpp_fundamentals",
+    "cpp_fundamentals__edition_es_1__expresiones_y_decisiones"};
+
+CatalogEntry recovery_entry(const std::filesystem::path& content) {
+    const auto entry = windows::active_catalog_lesson(content, recovery_unit, recovery_lesson_id);
+    require(entry && entry->number == 8, "The recovery fixture does not publish U3L8 at its original catalog location");
+    return *entry;
+}
+
+void open_recovery_from_catalog(HiddenView& reader, const std::filesystem::path& content,
+        std::size_t completed_pages) {
+    const auto entry = recovery_entry(content);
+    const auto catalog = create_catalog_view(reader.host, reader.environment, content,
+        [&](const std::filesystem::path& path) {
+            require(path == entry.asset, "The U3L8 catalog action opened a different lesson");
+            reader.lesson = windows::load_lesson(path);
+            reader.open();
+        });
+    MoveWindow(catalog, 0, 0, 1100, 850, TRUE);
+    navigate_catalog(catalog, recovery_unit);
+    const auto list = GetDlgItem(catalog, 4105);
+    const auto row = static_cast<WPARAM>(entry.number - 1);
+    const auto length = SendMessageW(list, LB_GETTEXTLEN, row, 0);
+    require(list && length != LB_ERR, "Cannot read the U3L8 lesson card");
+    std::wstring caption(static_cast<std::size_t>(length) + 1, L'\0');
+    require(SendMessageW(list, LB_GETTEXT, row, reinterpret_cast<LPARAM>(caption.data())) != LB_ERR,
+        "Cannot read U3L8 catalog progress");
+    // An empty hosted profile uses the Windows interface language, even
+    // though the selected course content is Spanish.
+    const auto ui = interface_language(state::StateStore(reader.environment.paths.root).load());
+    const auto suffix = ui == "fr" ? L" sur 6 pages terminées" :
+        (ui == "en" ? L" of 6 pages completed" : L" de 6 páginas completadas");
+    require(caption.find(std::to_wstring(completed_pages) + suffix) != std::wstring::npos,
+        "The U3L8 card lost the historical completed-page count: " + winrt::to_string(caption.c_str()));
+    require(SendMessageW(list, LB_SETCURSEL, row, 0) == static_cast<LRESULT>(row),
+        "Cannot select the indexed U3L8 lesson");
+    SendMessageW(list, WM_KEYDOWN, VK_RETURN, 1);
+    pump();
+    DestroyWindow(catalog);
+    require(reader.view && lesson_page_state(reader.view).lesson_id == recovery_lesson_id,
+        "Activating the actual catalog card did not open the recovered lesson");
+}
+
+state::StateData complete_recovery_source(const std::filesystem::path& root, const Lesson& published) {
+    HiddenView reader(root, L"code-recovery-source", published);
+    reader.seed();
+    {
+        state::StateStore store(reader.environment.paths.root);
+        auto data = store.load();
+        constexpr std::string_view other_course_lesson =
+            "cpp_language_memory_oop__almacenamiento_dinamico_y_propiedad__crear_y_liberar_arrays_dinamicos";
+        state::set_saved_page(data, other_course_lesson, 2);
+        data.preferences["learning_progress"]["lesson_" + std::string(other_course_lesson) + "_started"] = true;
+        store.save(data);
+    }
+    reader.open();
+    std::size_t ordinary_solved = 0, compilers_solved = 0;
+    for (std::size_t page = 0; page < reader.lesson.pages.size(); ++page) {
+        require(reader.page() == page, "The published U3L8 reader skipped a page");
+        const auto& blocks = reader.lesson.pages[page].blocks;
+        for (std::size_t i = 0; i < blocks.size(); ++i) {
+            const auto& block = blocks[i];
+            if (ordinary(block.type)) {
+                reader.solve_ordinary(i, ordinary_solved == 0);
+                ++ordinary_solved;
+            } else if (block.type == BlockType::cpp_compiler) {
+                const auto ref = stable_block_position(reader.lesson, page == 2 ? "block_0002_0006" : "block_0005_0010");
+                require((page == 2 || page == 5) && ref && ref->page == page &&
+                        blocks[ref->block].type == BlockType::code,
+                    "A U3L8 editor lost its authentic reference solution");
+                reader.run_compiler(i, blocks[ref->block].code);
+                ++compilers_solved;
+            }
+        }
+        if (page + 1 < reader.lesson.pages.size()) reader.go(page + 1);
+    }
+    require(ordinary_solved == 11 && compilers_solved == 2, "The published U3L8 prerequisites changed");
+    require_finish_action(reader, true);
+    // Leave an unsubmitted draft after earning its own completion. Both the
+    // distinct draft and the original receipt must survive manifest recovery.
+    const auto editor = stable_block_position(reader.lesson, "block_0005_0002");
+    require(editor && editor->page == 5, "Cannot locate the final U3L8 editor");
+    const auto& block = reader.lesson.pages[5].blocks[editor->block];
+    const std::string draft = block.initial_code + "// Borrador guardado de la prueba.\n";
+    reader.replace(reader.control(editor->block, 10), draft);
+    reader.go(4);
+    const auto result = reader.saved();
+    require(state::get_draft(result, draft_key("programming", reader.lesson, block)).source == draft &&
+            windows::compiler_puzzle_completed(result, reader.lesson, block) && completed(result, reader.lesson) &&
+            state::all_pages_reached(result, reader.lesson) && state::current_page(result, reader.lesson) == 4,
+        "The source profile needs six completed pages, both a distinct draft and an earned receipt, and page five selected");
+    reader.close();
+    return result;
+}
+
+std::string initial_additions(const Lesson& lesson) {
+    state::StateData fresh;
+    state::prepare_lesson_state(fresh, lesson);
+    return state::string_value(fresh, "learning_progress", "lesson_" + lesson.id + "_state_additions_v2_es");
+}
+
+void check_recovery_preservation(const state::StateData& original, const state::StateData& current, const Lesson& lesson) {
+    preserve_history(original, current, lesson);
+    const auto key = "lesson_" + lesson.id + "_state_additions_v2_es";
+    require(state::string_value(original, "learning_progress", key) == state::string_value(current, "learning_progress", key) &&
+            coverage(original, lesson, "pages") == coverage(current, lesson, "pages") &&
+            coverage(original, lesson, "blocks") == coverage(current, lesson, "blocks") && completed(current, lesson),
+        "Recovering U3L8 rewrote its saved manifest, page/block coverage or achievement");
+}
+
+void run_recovered_profile(const std::filesystem::path& root, const std::filesystem::path& content,
+        const Lesson& repaired, const Lesson& metadata, const state::StateData& historical,
+        std::wstring_view variant) {
+    for (const auto* model : {&repaired, &metadata}) {
+        auto copy = state::decode(state::encode(historical));
+        state::prepare_lesson_state(copy, *model);
+        require(copy == historical, "Inspecting a valid U3L8 manifest changed persisted student data");
+    }
+    const auto entry = recovery_entry(content);
+    const auto progress = windows::catalog_entry_progress(content, recovery_unit, entry, historical);
+    require(progress.completed == 6 && progress.total == 6 && !progress.pending_validation,
+        "The recovered catalog cannot calculate all six completed U3L8 pages");
+    HiddenView reader(root, variant, repaired);
+    restore_native_profile(reader, historical);
+    open_recovery_from_catalog(reader, content, 6);
+    const std::vector<std::size_t> all_pages{0, 1, 2, 3, 4, 5};
+    require(reader.page() == 4 && lesson_options_snapshot(reader.view).available_pages == all_pages,
+        "Opening the recovered lesson lost page five or one of the six prior visits");
+    for (const auto page : all_pages) reader.go(page);
+    require(lesson_options_snapshot(reader.view).finish_enabled, "The recovered achievements no longer admit Finalizar");
+    reader.close();
+
+    state::StateStore disk(reader.environment.paths.root);
+    const auto advanced = disk.load();
+    require(state::current_page(advanced, reader.lesson) == 5, "The recovered reader did not save the new sixth-page bookmark");
+    check_recovery_preservation(historical, advanced, reader.lesson);
+    open_recovery_from_catalog(reader, content, 6);
+    require(reader.page() == 5 && lesson_options_snapshot(reader.view).available_pages == all_pages &&
+            lesson_options_snapshot(reader.view).finish_enabled, "Reopening from the catalog lost the new bookmark or completion");
+    check_recovery_preservation(historical, reader.saved(), reader.lesson);
+    reader.close();
+}
+
+void reading_code_recovery(const std::filesystem::path& fixtures) {
+    const std::filesystem::path root(L"C:/LGAED-QA");
+    const auto published = windows::load_lesson(recovery_entry(fixtures / "published").asset);
+    const auto original = windows::load_lesson(recovery_entry(fixtures / "original").asset);
+    const auto fixed_root = fixtures / "repaired";
+    const auto fixed_entry = recovery_entry(fixed_root);
+    const auto repaired = windows::load_lesson(fixed_entry.asset);
+    const auto metadata = windows::load_lesson_progress_metadata(fixed_entry.asset);
+    require(published.id == original.id && original.id == repaired.id && metadata.id == repaired.id &&
+            repaired.pages.size() == 6 && published.state_layout.additions.size() == 43,
+        "The recovered course edition lost the authentic U3L8 owner, six pages or 43 additions");
+
+    const auto current_manifest = initial_additions(published), old_manifest = initial_additions(original);
+    require(current_manifest != old_manifest && initial_additions(repaired) == old_manifest,
+        "The repaired active code does not use the independently reconstructed manifest");
+    const auto key = "lesson_" + repaired.id + "_state_additions_v2_es";
+    const auto published_state = complete_recovery_source(root, published);
+    require(state::string_value(published_state, "learning_progress", key) == current_manifest,
+        "The real Windows traversal failed to retain the published manifest");
+    auto original_state = published_state;
+    original_state.preferences["learning_progress"][key] = old_manifest;
+
+    const auto rejected = [](auto action, std::string_view message,
+            std::string_view reason = "Cambio la propiedad de una actividad nueva") {
+        try {
+            action();
+        } catch (const std::exception& error) {
+            require(std::string_view(error.what()).find(reason) != std::string_view::npos,
+                std::string("Unexpected failure during recovery QA: ") + error.what());
+            return;
+        }
+        throw std::runtime_error(std::string(message));
+    };
+    // Mutate only the supplied proof in the exact physical asset. Every
+    // other JSON byte, including its many unrelated historical proofs, stays
+    // intact. The same invalid evidence must fail both loading paths.
+    const auto valid_bytes = read(fixed_entry.asset);
+    const auto proof = valid_bytes.find("\"readingCodeRecoveries\"");
+    const auto published_block = valid_bytes.find("\"publishedBlock\"", proof);
+    const auto instruction = valid_bytes.find("return 0;", published_block);
+    require(proof != std::string::npos && published_block != std::string::npos &&
+            instruction != std::string::npos, "Cannot locate the physical U3L8 recovery evidence");
+    auto wrong_proof = valid_bytes;
+    wrong_proof.replace(instruction, sizeof("return 0;") - 1, "return 1;");
+    rejected([&] { (void)windows::parse_lesson_json(wrong_proof, "es"); },
+        "The full loader accepted altered historical code", "both exact versions of the reading example");
+    rejected([&] { (void)windows::parse_lesson_progress_metadata(wrong_proof, "es"); },
+        "The progress loader accepted altered historical code", "both exact versions of the reading example");
+    const auto published_entry = recovery_entry(fixtures / "published");
+    const auto baseline = windows::catalog_entry_progress(fixtures / "published", recovery_unit, published_entry, published_state);
+    require(baseline.completed == 6, "The published catalog should accept its own completed profile");
+    rejected([&] { (void)windows::catalog_entry_progress(fixtures / "published", recovery_unit, published_entry, original_state); },
+        "The unmodified catalog failed to reproduce the historical manifest conflict");
+    run_recovered_profile(root, fixed_root, repaired, metadata, original_state, L"code-recovery-original");
+    run_recovered_profile(root, fixed_root, repaired, metadata, published_state, L"code-recovery-published");
+
+    // Each negative keeps every response and receipt from the earned profile.
+    // Reject a mix of generations, a changed storage coordinate, or a forged
+    // unrelated digest even when the other 42 identities match.
+    using namespace winrt::Windows::Data::Json;
+    for (int mutation = 0; mutation < 3; ++mutation) {
+        auto corrupt = JsonArray::Parse(winrt::to_hstring(old_manifest));
+        require(corrupt.Size() == 43, "The negative fixtures require the full U3L8 addition registry");
+        if (mutation == 0) {
+            const auto published_rows = JsonArray::Parse(winrt::to_hstring(current_manifest));
+            corrupt.SetAt(35, published_rows.GetAt(35));
+        } else if (mutation == 1) {
+            corrupt.GetAt(37).GetArray().SetAt(3, JsonValue::CreateNumberValue(99));
+        } else {
+            corrupt.GetAt(0).GetArray().SetAt(1, JsonValue::CreateStringValue(std::wstring(64, L'0')));
+        }
+        auto bad = original_state;
+        bad.preferences["learning_progress"][key] = winrt::to_string(corrupt.Stringify());
+        for (const auto* model : {&repaired, &metadata}) {
+            const auto snapshot = bad;
+            rejected([&] { state::prepare_lesson_state(bad, *model); }, "A corrupt U3L8 manifest was accepted");
+            require(bad == snapshot, "Rejected manifest recovery partially changed progress");
+        }
+        rejected([&] { (void)windows::catalog_entry_progress(fixed_root, recovery_unit, fixed_entry, bad); },
+            "The catalog credited a mixed or forged manifest");
+    }
+    HiddenView empty(root, L"code-recovery-fresh", repaired);
+    open_recovery_from_catalog(empty, fixed_root, 0);
+    require(empty.page() == 0 && !lesson_page_state(empty.view).can_next &&
+            !navigate_lesson_view(empty.view, 5) && !completed(empty.saved(), empty.lesson),
+        "A fresh profile gained historical pages or lesson completion");
+    empty.close();
+    std::cout << "PASS U3L8 code-reading recovery: both saved manifests, catalog card, six reached pages, "
+        "real MSVC receipts and draft, forward navigation and disk reopen; fresh and corrupt profiles checked\n";
+}
+
 std::string xml(std::string_view value) {
     std::string result;
     for(const char ch:value)switch(ch) {
@@ -666,6 +907,11 @@ int main(int argc,char** argv) {
     INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_STANDARD_CLASSES};InitCommonControlsEx(&controls);
     int outcome=0;
     try {
+        if (argc == 3 && std::string_view(argv[1]) == "--code-reading-recovery") {
+            reading_code_recovery(std::filesystem::path(argv[2]));
+            OleUninitialize();
+            return 0;
+        }
         require(argc==2,"Expected the pinned U3L5 navigation fixture directory");
         const std::filesystem::path directory(argv[1]);
         const auto before_json=read(directory/"before.json"),after_json=read(directory/"after.json"),

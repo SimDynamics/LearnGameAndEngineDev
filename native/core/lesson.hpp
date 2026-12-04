@@ -524,6 +524,9 @@ struct StateLayout {
     std::vector<StatePositionalReadingPage> positional_reading_pages;
     // Computed by the loader; ordinary state preparation does not reparse JSON.
     bool has_editorial_returns = false;
+    // Complete, loader-authenticated alternative to the recovered addition
+    // manifest. Keys are immutable addition ordinals, not display positions.
+    std::map<std::size_t, std::string> published_reading_code_signatures;
 };
 struct Lesson {
     std::string id, title, locale, raw_json;

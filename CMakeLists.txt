@@ -1055,14 +1055,38 @@ function(lgaed_add_page_reach_revision_tests)
         COMMENT "Authenticating U3L5 navigation and U3L6 completion after additive reading revisions"
         VERBATIM)
     add_custom_target(lgaed_page_reach_revision_fixture DEPENDS ${_page_reach_files})
+    set(_recovery_dir "${CMAKE_CURRENT_BINARY_DIR}/u3l8")
+    set(_recovery_lesson "es/programming/cpp_fundamentals/edition_es_1__expresiones_y_decisiones/lesson_construir_decisiones_desde_un_problema.json")
+    set(_recovery_files)
+    foreach(_variant IN ITEMS published original repaired)
+        list(APPEND _recovery_files "${_recovery_dir}/${_variant}/${_recovery_lesson}")
+    endforeach()
+    add_custom_command(OUTPUT ${_recovery_files}
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/scripts/curriculum/reading_code_recovery_fixture.py"
+            --output-dir "${_recovery_dir}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/scripts/curriculum/reading_code_recovery_fixture.py"
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/reading_code_recovery.py"
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/stable_state_layout.py"
+            "${CMAKE_SOURCE_DIR}/native/core/reading_code_recovery_approvals.inc"
+        COMMENT "Reconstructing and authenticating the two U3L8 reading-code manifests"
+        VERBATIM)
+    add_custom_target(lgaed_reading_code_recovery_fixture DEPENDS ${_recovery_files})
     add_executable(lgaed_page_reach_revision_view_tests
-        native/presentation/windows/page_reach_revision_view_tests.cpp)
+        native/presentation/windows/page_reach_revision_view_tests.cpp
+        native/presentation/windows/catalog_view.cpp)
     target_link_libraries(lgaed_page_reach_revision_view_tests PRIVATE lgaed_curricular_windows)
     add_dependencies(lgaed_page_reach_revision_view_tests
-        lgaed_page_reach_revision_fixture lgaed_cpp_tool_host)
+        lgaed_page_reach_revision_fixture lgaed_reading_code_recovery_fixture lgaed_cpp_tool_host)
     add_test(NAME native.lesson_page_reach_revision
         COMMAND lgaed_page_reach_revision_view_tests "${_page_reach_dir}")
     set_tests_properties(native.lesson_page_reach_revision PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
+    add_test(NAME native.reading_code_recovery_authoring
+        COMMAND "${Python3_EXECUTABLE}" -B -m unittest -v test_reading_code_recovery)
+    set_tests_properties(native.reading_code_recovery_authoring PROPERTIES TIMEOUT 120
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}/scripts/curriculum")
+    add_test(NAME native.reading_code_recovery_reader
+        COMMAND lgaed_page_reach_revision_view_tests --code-reading-recovery "${_recovery_dir}")
+    set_tests_properties(native.reading_code_recovery_reader PROPERTIES TIMEOUT 360 RUN_SERIAL TRUE)
 endfunction()
 
 # Preserve native window geometry across application sessions and keep the

@@ -36,6 +36,9 @@ on:
       - scripts/curriculum/cotizaciones_continuity_fixture.py
       - scripts/curriculum/first_hint_revision_fixture.py
       - scripts/curriculum/page_reach_revision_fixture.py
+      - scripts/curriculum/reading_code_recovery.py
+      - scripts/curriculum/reading_code_recovery_fixture.py
+      - scripts/curriculum/test_reading_code_recovery.py
       - scripts/curriculum/test_retired_state_layout.py
       - scripts/curriculum/code_scope_presentations.py
       - scripts/curriculum/test_code_scope_presentations.py
@@ -131,7 +134,7 @@ jobs:
         run: python -B -m unittest discover -s scripts/curriculum -p test_simulation.py -v
 
   build:
-    name: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-math-ordering:') && 'Verify text-card ordering with original Win32 controls and the real shared evaluator' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-activity-fullscreen:') && 'Verify activity double-click expansion and preserved text and graph zoom' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-window-placement:') && 'Verify saved window position, monitor and fullscreen restoration' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-page-reach:') && 'Verify U3L5 navigation after heading additions and preserved activity gestures' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-first-hints:') && 'Verify current U3L5 first-hint native reader and historical choices' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-cotizaciones-continuity:') && 'Verify real U2 Cotizaciones continuity and EOF project' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-reader-revision-regressions:') && 'Verify seven reader revision regressions with real Windows playback' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope:') && 'Verify nested code scopes and authentic publication retirement chains' || github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-reader-revision:') || startsWith(github.event.head_commit.message, 'qa-native-headers:')) && 'Verify automatic reading order after a live content edit' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-native-catalog-u1:') && 'Verify the complete native catalog and four U1 editor regressions' || 'Compile original readers and verify catalog, choice revisions and project history' }}
+    name: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-math-ordering:') && 'Verify text-card ordering with original Win32 controls and the real shared evaluator' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-activity-fullscreen:') && 'Verify activity double-click expansion and preserved text and graph zoom' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-window-placement:') && 'Verify saved window position, monitor and fullscreen restoration' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-page-reach:') && 'Verify U3 navigation, reading-code recovery and preserved activity gestures' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-first-hints:') && 'Verify current U3L5 first-hint native reader and historical choices' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-cotizaciones-continuity:') && 'Verify real U2 Cotizaciones continuity and EOF project' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-reader-revision-regressions:') && 'Verify seven reader revision regressions with real Windows playback' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-code-scope:') && 'Verify nested code scopes and authentic publication retirement chains' || github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-reader-revision:') || startsWith(github.event.head_commit.message, 'qa-native-headers:')) && 'Verify automatic reading order after a live content edit' || github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-native-catalog-u1:') && 'Verify the complete native catalog and four U1 editor regressions' || 'Compile original readers and verify catalog, choice revisions and project history' }}
     # Archived-reader and Python-only history checks have dedicated jobs.
     # Paired output-label revisions run the original Win32 prediction controls
     # and authoring/state checks in the focused course-edition runtime job.
@@ -287,7 +290,7 @@ jobs:
             out/qa/window-placement-ci/window-placement-results.log
             out/qa/window-placement-ci/CTestTestfile.cmake
             out/qa/window-placement-ci/Testing/Temporary/*.log
-      - name: Preserve U3L5 navigation, import and activity gesture evidence
+      - name: Preserve U3 navigation, recovery and activity gesture evidence
         if: always() && env.LGAED_NATIVE_QA_SUITE == 'PageReachRevision'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

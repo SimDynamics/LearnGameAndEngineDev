@@ -253,6 +253,7 @@ $qaSuiteConfig = switch ($Suite) {
                 'lgaed_lesson_view_tests', 'lgaed_math_puzzle_view_tests')
             Results = 'page-reach-revision'
             Tests = @('native.lesson_page_reach', 'native.lesson_page_reach_revision',
+                'native.reading_code_recovery_authoring', 'native.reading_code_recovery_reader',
                 'native.activity_fullscreen', 'native.math_activity_fullscreen')
         }
     }
@@ -833,6 +834,8 @@ if ($Suite -eq 'ReaderBuild') {
         'native.rich_text_hit_geometry',
         'native.lesson_page_reach',
         'native.lesson_page_reach_revision',
+        'native.reading_code_recovery_authoring',
+        'native.reading_code_recovery_reader',
         'native.window_placement',
         'native.window_frame',
         'native.window_fullscreen',
@@ -891,7 +894,7 @@ if ($Suite -eq 'CotizacionesContinuity') {
 } elseif ($Suite -eq 'WindowPlacement') {
     $qaFocusedRegistration = @('-R', '^native\.window_(placement|frame|fullscreen)$')
 } elseif ($Suite -eq 'PageReachRevision') {
-    $qaFocusedRegistration = @('-R', '^native\.(lesson_page_reach(_revision)?|activity_fullscreen|math_activity_fullscreen)$')
+    $qaFocusedRegistration = @('-R', '^native\.(lesson_page_reach(_revision)?|reading_code_recovery_(authoring|reader)|activity_fullscreen|math_activity_fullscreen)$')
 } elseif ($Suite -eq 'FirstHintRevision') {
     $qaFocusedRegistration = @('-R', '^native\.general_choice_editorial(_reader)?$')
 }

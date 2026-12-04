@@ -570,11 +570,16 @@ void check_coverage(const curriculum::StateLayout& layout, const std::vector<std
     for (const auto& id : pages) if (!page_ids.contains(id)) throw std::runtime_error("Pagina guardada ajena a esta familia.");
     for (const auto& id : blocks) if (!block_ids.contains(id)) throw std::runtime_error("Bloque guardado ajeno a esta familia.");
 }
-JsonArray addition_records(const curriculum::StateLayout& layout) {
+JsonArray addition_records(const curriculum::StateLayout& layout, bool use_published_code = false) {
     JsonArray result;
     for (const auto& addition : layout.additions) {
+        std::string_view signature = addition.sha256;
+        if (use_published_code) {
+            const auto found = layout.published_reading_code_signatures.find(result.Size());
+            if (found != layout.published_reading_code_signatures.end()) signature = found->second;
+        }
         JsonArray row; row.Append(JsonValue::CreateStringValue(wide(addition.id)));
-        row.Append(JsonValue::CreateStringValue(wide(addition.sha256)));
+        row.Append(JsonValue::CreateStringValue(wide(signature)));
         row.Append(JsonValue::CreateNumberValue(static_cast<double>(addition.storage.page)));
         row.Append(JsonValue::CreateNumberValue(static_cast<double>(addition.storage.block)));
         row.Append(JsonValue::CreateStringValue(wide(addition.progress_page))); result.Append(row);
@@ -900,11 +905,22 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
         if (layout.version == 2) {
             const auto raw = string_value(data, "learning_progress", additions_key);
             if (raw.empty()) throw std::runtime_error("Faltan las identidades de actividades nuevas.");
-            const auto previous = JsonArray::Parse(wide(raw)); const auto current = addition_records(layout);
+            const auto previous = JsonArray::Parse(wide(raw));
+            auto current = addition_records(layout);
             if (previous.Size() > current.Size()) throw std::runtime_error("Cambieron las actividades nuevas.");
-            for (std::uint32_t index = 0; index < previous.Size(); ++index)
-                if (previous.GetAt(index).Stringify() != current.GetAt(index).Stringify())
+            const auto matches_prefix = [&](const JsonArray& manifest) {
+                for (std::uint32_t index = 0; index < previous.Size(); ++index)
+                    if (previous.GetAt(index).Stringify() != manifest.GetAt(index).Stringify()) return false;
+                return true;
+            };
+            if (!matches_prefix(current)) {
+                if (layout.published_reading_code_signatures.empty())
                     throw std::runtime_error("Cambio la propiedad de una actividad nueva.");
+                // Compare the whole prefix against one real publication. A
+                // mixture of valid individual rows is not a valid manifest.
+                current = addition_records(layout, true);
+                if (!matches_prefix(current)) throw std::runtime_error("Cambio la propiedad de una actividad nueva.");
+            }
             if (previous.Size() != current.Size()) data.preferences["learning_progress"][additions_key] = utf8(current.Stringify());
         }
         if (retirement_update) data.preferences["learning_progress"][retirement_key(lesson)] = *retirement_update;

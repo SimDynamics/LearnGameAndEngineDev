@@ -1676,6 +1676,30 @@ traducciones. Los pasos de captura visual y escucha siguen correspondiendo a
 la revisión durante el estudio, sin atribuir a esas comprobaciones un resultado
 que no se haya observado.
 
+## Recuperación de firmas en ejemplos de lectura
+
+Una edición de un bloque `code` de lectura puede haber dejado dos manifiestos
+de altas en perfiles distintos. Para recuperar la versión anterior, conserva
+el ID, el ordinal de la adición, la dirección `storage` y el grupo
+`progressPage`. En el bloque activo coloca el código histórico recuperado y
+en la adición su firma histórica. Declara en `stateLayout.readingCodeRecoveries`
+la lista ordenada de registros con `id` y `publishedBlock`. Este último es el
+objeto completo que figuraba en la publicación inmediatamente anterior.
+
+La herramienta contrasta los dos bloques completos con las firmas revisadas de
+`native/core/reading_code_recovery_approvals.inc`. En la publicación de
+recuperación solo admite cambios acreditados por ese lote y en revisiones
+posteriores conserva la prueba. Windows reconoce el manifiesto histórico o el
+publicado como un todo, y comprueba cada propietario, dirección y grupo al
+abrir el catálogo y la lección.
+
+Para reproducir U3L8, ejecuta
+`python -B scripts/curriculum/reading_code_recovery_fixture.py --output-dir RUTA_QA`.
+Las carpetas `published`, `original` y `repaired` contienen la publicación de
+Git, la reconstrucción cotejada con las firmas guardadas y la candidata con su
+procedencia, respectivamente. Antes de publicar, valida la candidata contra el
+SHA publicado de la lección con las comprobaciones del procedimiento v2.
+
 ## Procedimiento v2 para Work
 
 Usar el SHA publicado verificado, no un commit que ya contenga el mapa que se

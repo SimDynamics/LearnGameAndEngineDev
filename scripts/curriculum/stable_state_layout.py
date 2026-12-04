@@ -19,6 +19,7 @@ import sys
 
 import identifier_rename_compat as identifier_rename
 import output_label_revision as output_label
+import reading_code_recovery
 from importlib import util as import_util
 
 _semantics_spec = import_util.spec_from_file_location("lgaed_text_semantics", Path(__file__).with_name("text_semantics.py"))
@@ -53,7 +54,7 @@ class LayoutError(ValueError):
 
 LOCALES = frozenset({"es", "en", "fr"})
 V2_FIELDS = {"version", "locale", "origin", "current", "family", "additions", "editorial"}
-V2_OPTIONAL_FIELDS = frozenset({"retired", "retirementHistory", "orderRefinements", "choiceRevisions", "compilerRevisions", "sourceFormatRevisions", "mathTextRevisions", "compilerCaseOrderRevisions", "compilerCaseRevisions", "identifierRenameRevisions", "mathMatchingTextRevisions", "outputLabelRevisions"})
+V2_OPTIONAL_FIELDS = frozenset({"retired", "retirementHistory", "orderRefinements", "choiceRevisions", "compilerRevisions", "sourceFormatRevisions", "mathTextRevisions", "compilerCaseOrderRevisions", "compilerCaseRevisions", "identifierRenameRevisions", "mathMatchingTextRevisions", "outputLabelRevisions", reading_code_recovery.FIELD})
 RETIRABLE_TYPES = frozenset({"heading", "paragraph", "note", "code", "cpp_compiler", "image", "simulation", "concept_diagram"})
 PRESENTATION_FIELDS = frozenset({"referenceAfter", "activityAfter"})
 VISUAL_PRESENTATION_FIELDS = frozenset({"orderVisualSeparators", code_scope_presentations.ROOT_FIELD})
@@ -2986,6 +2987,7 @@ def _validate_v2(document: dict) -> dict[tuple[int, int], tuple[int, int]]:
     require(type(revisions) is list and len(revisions) <= 100_000,
             "Malformed source format history")
     active_blocks = _blocks(document)
+    reading_code_recovery.validate(document, active_blocks, fingerprint, require)
     # A source-format archive survives its owner's retirement. Its exact final
     # presentation lives in retired; the original source and editorial chain
     # keep their existing immutable identity. Validate these references before
@@ -8933,6 +8935,19 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
     validate(current)
     baseline = prepare(previous)
     old_meta, meta = baseline["stateLayout"], current["stateLayout"]
+    recovery = reading_code_recovery.FIELD
+    if recovery in old_meta:
+        require(recovery in meta and identifier_rename.same_json_value_and_types(
+                    old_meta[recovery], meta[recovery]),
+                "A published reading-code recovery cannot be removed or replaced")
+    elif recovery in meta:
+        # The two endpoint blocks and storage owners passed validate(current).
+        # Rebuild the predecessor and compare the entire real publication. Keep
+        # the ordinary v2 checks below, including ordered mathematical payloads.
+        current = reading_code_recovery.published_projection(current, fingerprint)
+        require(identifier_rename.same_json_value_and_types(previous, current),
+                "A reading-code recovery must reproduce its complete previous publication")
+        meta = current["stateLayout"]
     require(meta["origin"] == old_meta["origin"], "The immutable origin was changed; do not reset the baseline")
     old_v2 = old_meta["version"] == 2
     if old_v2:
@@ -9897,6 +9912,9 @@ def align_for_previous_validation(previous: dict, current: dict) -> dict:
         return deepcopy(current)
     old = prepare(previous)
     blocks = _all_blocks(current)
+    if reading_code_recovery.FIELD not in old["stateLayout"]:
+        for record in current["stateLayout"].get(reading_code_recovery.FIELD, []):
+            blocks[record["id"]] = record["publishedBlock"]
     old_refinements = _order_refinements(old)
     blocks = {identity: _historical_order_contract(current, identity, block)
               if identity not in old_refinements else block for identity, block in blocks.items()}

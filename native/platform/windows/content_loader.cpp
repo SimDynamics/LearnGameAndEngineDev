@@ -3032,6 +3032,62 @@ JsonObject compiler_case_projection(const JsonObject& source,
 std::map<std::string,TextSemantics> read_case_order_semantics(
     const JsonObject&,const JsonArray&,const std::string&);
 
+// A repair may recognize the other side of a published addition manifest
+// only when the complete, independently reviewed set of code snapshots is
+// present. IDs, storage and progress ownership remain those of the addition.
+struct ReadingCodeRecoveryApproval {
+    std::string_view lesson, locale;
+    std::size_t ordinal;
+    std::string_view id;
+    std::size_t storage_page, storage_block;
+    std::string_view progress_page, published_sha, recovered_sha;
+};
+constexpr ReadingCodeRecoveryApproval reading_code_recovery_approvals[] = {
+#define LGAED_READING_CODE_RECOVERY(...) {__VA_ARGS__},
+#include "core/reading_code_recovery_approvals.inc"
+#undef LGAED_READING_CODE_RECOVERY
+};
+
+void read_reading_code_recoveries(StateLayout& layout, std::string_view lesson_id,
+        const JsonObject& metadata, const std::set<std::string>& current_blocks,
+        const std::map<std::string, JsonObject>& blocks, std::string_view document_source) {
+    const auto records = array(metadata, "readingCodeRecoveries");
+    require(layout.version == 2 && records.Size() > 0, "Empty or unsupported reading-code recovery");
+    const OriginalJson source(document_source);
+    const auto original_layout = source.member(source.root(), "stateLayout");
+    // Windows.Data.Json materializes objects as maps. Reject duplicate keys
+    // in the proof before authenticating those materialized snapshots.
+    (void)source.ordered_frame(source.member(original_layout, "readingCodeRecoveries"));
+
+    unsigned index = 0;
+    for (const auto& approval : reading_code_recovery_approvals) {
+        if (approval.lesson != lesson_id || approval.locale != layout.locale) continue;
+        require(index < records.Size() && approval.ordinal < layout.additions.size(),
+            "The reading-code recovery batch or its original additions are incomplete");
+        const auto record = records.GetObjectAt(index++);
+        allowed_keys(record, {"id", "publishedBlock"}, true);
+        const auto id = text(record, "id");
+        const auto& addition = layout.additions[approval.ordinal];
+        require(id == approval.id && current_blocks.contains(id) && addition.id == id &&
+                addition.storage.page == approval.storage_page && addition.storage.block == approval.storage_block &&
+                addition.progress_page == approval.progress_page && addition.sha256 == approval.recovered_sha,
+            "Reading-code recovery changed an addition owner, address or recovered signature");
+
+        const auto active = blocks.at(id);
+        const auto published = record.GetNamedObject(L"publishedBlock");
+        require(text(active, "type") == "code" && text(published, "type") == "code" &&
+                fingerprint(published) == approval.published_sha && fingerprint(active) == approval.recovered_sha &&
+                text(published, "code") != text(active, "code"),
+            "Reading-code recovery must provide both exact versions of the reading example");
+        auto restored = JsonObject::Parse(published.Stringify());
+        restored.Insert(L"code", active.GetNamedValue(L"code"));
+        require(fingerprint(restored) == approval.recovered_sha,
+            "Reading-code recovery may only change the source text");
+        layout.published_reading_code_signatures.emplace(approval.ordinal, approval.published_sha);
+    }
+    require(index == records.Size(), "Unknown, reordered or extra reading-code recovery record");
+}
+
 StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std::string_view locale, std::string_view lesson_id,const JsonObject& root,std::string_view document_source) {
     StateLayout result;
     result.raw_json = utf8(metadata.Stringify());
@@ -3039,7 +3095,7 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
     require(result.version == 1 || result.version == 2, "Unsupported state layout version");
     if (result.version == 1) allowed_keys(metadata, {"version", "origin", "current"}, true);
     else {
-        allowed_keys(metadata, {"version", "locale", "origin", "current", "family", "additions", "editorial", "retired", "retirementHistory", "orderRefinements", "choiceRevisions", "compilerRevisions", "compilerCaseOrderRevisions", "compilerCaseRevisions", "sourceFormatRevisions", "mathTextRevisions", "identifierRenameRevisions", "mathMatchingTextRevisions", "outputLabelRevisions"});
+        allowed_keys(metadata, {"version", "locale", "origin", "current", "family", "additions", "editorial", "retired", "retirementHistory", "orderRefinements", "choiceRevisions", "compilerRevisions", "compilerCaseOrderRevisions", "compilerCaseRevisions", "sourceFormatRevisions", "mathTextRevisions", "identifierRenameRevisions", "mathMatchingTextRevisions", "outputLabelRevisions", "readingCodeRecoveries"});
         for (const auto field : {L"version",L"locale",L"origin",L"current",L"family",L"additions",L"editorial"})
             require(metadata.HasKey(field),"Incomplete state-layout contract");
     }
@@ -3962,6 +4018,10 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
                 return_actual_blocks.emplace(result.current[p].blocks[b],blocks.GetObjectAt(static_cast<unsigned>(b)));}
         for(const auto& retired:result.retired)return_actual_blocks.emplace(retired.id,JsonObject::Parse(key(retired.raw_json)));
     };
+    if (metadata.HasKey(L"readingCodeRecoveries")) {
+        collect_actual();
+        read_reading_code_recoveries(result, lesson_id, metadata, current_blocks, return_actual_blocks, document_source);
+    }
     if (result.version == 2) {
         JsonArray prefix;const auto revisions=array(metadata,"editorial");
         require(revisions.Size()<=100000,"Too many editorial proofs");
