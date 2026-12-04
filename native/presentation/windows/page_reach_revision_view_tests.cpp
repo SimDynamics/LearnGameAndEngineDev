@@ -721,7 +721,9 @@ state::StateData complete_recovery_source(const std::filesystem::path& root, con
     reader.replace(reader.control(editor->block, 10), draft);
     reader.go(4);
     const auto result = reader.saved();
-    require(state::get_draft(result, draft_key("programming", reader.lesson, block)).source == draft &&
+    const auto saved_draft = state::get_draft(result, draft_key("programming", reader.lesson, block),
+        block.initial_code, block.standard_input.value_or(""));
+    require(saved_draft.has_saved && saved_draft.source == draft &&
             windows::compiler_puzzle_completed(result, reader.lesson, block) && completed(result, reader.lesson) &&
             state::all_pages_reached(result, reader.lesson) && state::current_page(result, reader.lesson) == 4,
         "The source profile needs six completed pages, both a distinct draft and an earned receipt, and page five selected");

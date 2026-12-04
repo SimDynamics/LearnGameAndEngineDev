@@ -31,11 +31,12 @@ add_library(lgaed_curricular_windows STATIC
     "${_lgaed_curricular_root}/native/presentation/windows/editing_bar.cpp"
     "${_lgaed_curricular_root}/native/presentation/windows/code_gutter.cpp"
     "${_lgaed_curricular_root}/native/presentation/windows/code_editor.cpp")
-# LessonView is shared by the app and standalone QA builds. Its Debug
-# translation unit exceeds the classic COFF section limit on MSVC (C1128).
-# Use extended object sections for this source only, not student programs.
+# The lesson view and its Win32 interaction tests can exceed the classic
+# COFF section limit in MSVC Debug builds.
 if(MSVC)
-    set_property(SOURCE "${_lgaed_curricular_root}/native/presentation/windows/lesson_view.cpp"
+    set_property(SOURCE
+        "${_lgaed_curricular_root}/native/presentation/windows/lesson_view.cpp"
+        "${_lgaed_curricular_root}/native/presentation/windows/lesson_view_tests.cpp"
         APPEND PROPERTY COMPILE_OPTIONS /bigobj)
 endif()
 target_link_libraries(lgaed_curricular_windows PUBLIC
