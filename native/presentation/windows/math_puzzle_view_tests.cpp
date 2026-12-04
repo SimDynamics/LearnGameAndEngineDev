@@ -555,12 +555,35 @@ void ordering_events_contract_tests(HWND host) {
     }
     {
         MathPuzzleView reopened(host,matching_raw,"es",matching_saved);reopened.layout(0,0,650);
-        require(reopened.answers_json()==matching_saved,"Reopening reinterpreted an existing numbered matching answer");
-        auto wrong=JsonObject::Parse(winrt::to_hstring(matching_saved));auto answer=wrong.GetNamedObject(L"sucesos");
-        require(answer.GetNamedString(L"type")==L"matching"&&!answer.HasKey(L"ids"),"Numbered matching was silently migrated to ordering");
-        auto pairs=answer.GetNamedObject(L"pairs");pairs.SetNamedValue(L"entrada",JsonValue::CreateStringValue(L"paso_2"));pairs.SetNamedValue(L"primero",JsonValue::CreateStringValue(L"paso_1"));
-        const auto result=JsonObject::Parse(winrt::to_hstring(worker.validate_math(matching_raw,winrt::to_string(wrong.Stringify()),"es")));
-        require(result.GetNamedBoolean(L"evaluable")&&!result.GetNamedBoolean(L"correct"),"The real worker credited swapped numbered matching positions");
+        const auto reopened_json = reopened.answers_json();
+        auto responses = JsonObject::Parse(winrt::to_hstring(reopened_json));
+        require(responses.Size() == 1 && responses.HasKey(L"sucesos"),
+            "Reopening changed the numbered matching response ID");
+        const auto answer = responses.GetNamedObject(L"sucesos");
+        require(answer.GetNamedString(L"type") == L"matching" && !answer.HasKey(L"ids"),
+            "Numbered matching was silently migrated to ordering");
+
+        // Restoring matches visits cards in their authored order. Each source
+        // must retain its destination regardless of the order of the JSON keys.
+        auto pairs = answer.GetNamedObject(L"pairs");
+        require(pairs.Size() == expected.size(), "Reopening changed the number of assigned positions");
+        for (std::size_t index = 0; index < expected.size(); ++index) {
+            const auto source = winrt::to_hstring(expected[index]);
+            const auto position = winrt::to_hstring("paso_" + std::to_string(index + 1));
+            require(pairs.GetNamedString(source, L"") == position,
+                "Reopening lost a numbered matching pair or changed its destination");
+        }
+        const auto restored_result = JsonObject::Parse(winrt::to_hstring(
+            worker.validate_math(matching_raw, reopened_json, "es")));
+        require(restored_result.GetNamedBoolean(L"evaluable") && restored_result.GetNamedBoolean(L"correct"),
+            "The real worker rejected the restored numbered positions");
+
+        pairs.SetNamedValue(L"primero", JsonValue::CreateStringValue(L"paso_3"));
+        pairs.SetNamedValue(L"segundo", JsonValue::CreateStringValue(L"paso_2"));
+        const auto swapped_result = JsonObject::Parse(winrt::to_hstring(
+            worker.validate_math(matching_raw, winrt::to_string(responses.Stringify()), "es")));
+        require(swapped_result.GetNamedBoolean(L"evaluable") && !swapped_result.GetNamedBoolean(L"correct"),
+            "The real worker credited the swapped iterations in the restored numbered positions");
     }
     ordering_events_reader_tests(raw,worker,labels);
     std::cout<<"PASS four prose cards: real worker accepts only 1 of 24 orders, rejects invalid IDs, and preserves Win32 drag/click drafts and numbered matching on component reopen\n";
