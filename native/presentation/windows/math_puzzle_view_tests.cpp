@@ -1,4 +1,7 @@
 #include "presentation/windows/math_puzzle_view.hpp"
+#include "presentation/windows/lesson_view.hpp"
+#include "platform/windows/content_loader.hpp"
+#include "platform/windows/environment.hpp"
 #include "presentation/windows/internal_surface_test_support.hpp"
 #include "presentation/windows/rich_text.hpp"
 #include "presentation/windows/native_math_text.hpp"
@@ -11,6 +14,7 @@
 #include "native_build_config.hpp"
 
 #include <commctrl.h>
+#include <ole2.h>
 #include <richedit.h>
 #include <richole.h>
 #include <oleacc.h>
@@ -19,6 +23,7 @@
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
@@ -104,6 +109,461 @@ std::vector<COLORREF> painted_points(HWND window,const std::vector<POINT>& point
     SendMessageW(window,WM_PRINTCLIENT,reinterpret_cast<WPARAM>(buffer),PRF_CLIENT);
     std::vector<COLORREF> result;for(const auto point:points)result.push_back(GetPixel(buffer,point.x,point.y));
     SelectObject(buffer,previous);DeleteObject(bitmap);DeleteDC(buffer);return result;
+}
+// Hidden native-reader QA uses a new Codex/qa instance and its real StateStore.
+// It never opens a personal Work/Codex profile or seeds a completed response.
+void ordering_pump() {
+    MSG message{};
+    while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE)){
+        if(message.message==WM_QUIT)continue;
+        TranslateMessage(&message);DispatchMessageW(&message);
+    }
+}
+template<class Predicate> void ordering_wait_for(Predicate predicate,const char* message) {
+    const auto deadline=GetTickCount64()+30000;
+    do{
+        ordering_pump();if(predicate())return;
+        MsgWaitForMultipleObjects(0,nullptr,FALSE,5,QS_ALLINPUT);
+    }while(GetTickCount64()<deadline);
+    throw std::runtime_error(message);
+}
+HWND ordering_control(HWND parent,int id) {
+    for(const auto item:descendants(parent))if(GetDlgCtrlID(item)==id)return item;
+    return nullptr;
+}
+struct OrderingReaderSession {
+    lgaed::WindowsEnvironment environment;
+    lgaed::curriculum::Lesson lesson;
+    Host host;
+    HWND view=nullptr;
+    std::atomic<unsigned> validations{0};
+    unsigned feedback_events=0;
+    lgaed::windows::NarrationWorker& worker;
+
+    OrderingReaderSession(lgaed::curriculum::Lesson source,lgaed::windows::NarrationWorker& actual_worker)
+        :environment(lgaed::resolve_windows_environment({lgaed::ProfileId::Codex,
+            L"math-ordering-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false})),
+         lesson(std::move(source)),worker(actual_worker) {
+        require(environment.options.qa_instance&&lgaed::is_valid_qa_instance(*environment.options.qa_instance)&&
+            environment.paths.root.parent_path().filename()==L"qa"&&environment.paths.root.parent_path().parent_path().filename()==L"Codex"&&
+            environment.paths.root.filename()==*environment.options.qa_instance,
+            "Ordering reader QA resolved outside its new isolated Codex/qa profile");
+        lgaed::state::require_safe_path(environment.paths.root);
+        require(!std::filesystem::exists(environment.paths.root),"Ordering reader QA refuses an existing profile");
+        std::filesystem::create_directories(environment.paths.root.parent_path());
+        require(std::filesystem::create_directory(environment.paths.root),"Another process reserved the ordering QA profile");
+        lgaed::initialize_profile_directories(environment.paths);
+        lgaed::state::StateData initial;lgaed::state::prepare_lesson_state(initial,lesson);
+        lgaed::state::save_current_page(initial,lesson,0);
+        initial.preferences["native_windows"]["ui_language"]=std::string("es");
+        initial.preferences["native_windows"]["content_language"]=std::string("es");
+        lgaed::state::StateStore store(environment.paths.root);(void)store.load();store.save(initial);
+        require(host.window!=nullptr,"Cannot create the hidden ordering-reader host");
+        open();
+    }
+    ~OrderingReaderSession() {
+        if(view){(void)flush_lesson_view(view);DestroyWindow(view);}
+    }
+    void open() {
+        require(!view,"The isolated ordering reader is already mounted");
+        LessonViewHooks hooks;
+        hooks.validate_math=[this](std::string_view block,std::string_view answers,std::string_view language,std::stop_token stop){
+            auto result=worker.validate_math(block,answers,language,stop);++validations;return result;
+        };
+        hooks.feedback_changed=[this](HWND,std::size_t,bool){++feedback_events;};
+        view=create_lesson_view(host.window,environment,lesson,std::move(hooks));
+        require(view!=nullptr,"Cannot mount the actual Windows ordering reader");
+        MoveWindow(view,0,0,1100,850,TRUE);ordering_pump();
+        require(!IsWindowVisible(host.window),"Ordering reader QA must not take over the user's desktop");
+    }
+    void close() {
+        if(!view)return;
+        require(flush_lesson_view(view),"Cannot flush the ordering reader's isolated state");
+        DestroyWindow(view);view=nullptr;ordering_pump();
+    }
+    lgaed::state::StateData saved()const{return read_lesson_state(view);}
+};
+void ordering_events_reader_tests(const std::string& raw,lgaed::windows::NarrationWorker& worker,
+    const std::map<std::string,std::string>& labels) {
+    struct OleScope {
+        OleScope(){require(SUCCEEDED(OleInitialize(nullptr)),"Cannot initialize OLE for the actual ordering reader");}
+        ~OleScope(){OleUninitialize();}
+    } ole;
+    INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};InitCommonControlsEx(&common);
+    reader_theme::prepare_fonts();
+    // A one-page QA lesson reproduces the U4L8 activity without compiler
+    // prerequisites, lesson migration, imported profiles or synthetic credit.
+    const auto fixture=lgaed::windows::parse_lesson_json(std::string(
+        R"({"id":"qa__math_ordering__u4l8_events","title":"QA de los sucesos del reparto de etiquetas","pages":[{"blocks":[)")+
+        raw+R"(]}]})","es");
+    require(fixture.pages.size()==1&&fixture.pages.front().blocks.size()==1&&
+        fixture.pages.front().blocks.front().type==lgaed::curriculum::BlockType::math_puzzle,
+        "The ordering-reader fixture is not its one isolated mathematical activity");
+    const std::vector<std::string> expected{"entrada","primero","segundo","salida"};
+    const std::vector<std::string> incorrect{"entrada","segundo","primero","salida"};
+    const std::string wrong_answers=R"({"sucesos":{"type":"order","ids":["entrada","segundo","primero","salida"]}})";
+    const std::string right_answers=R"({"sucesos":{"type":"order","ids":["entrada","primero","segundo","salida"]}})";
+    const auto wrong_reply=JsonObject::Parse(winrt::to_hstring(worker.validate_math(raw,wrong_answers,"es")));
+    const auto right_reply=JsonObject::Parse(winrt::to_hstring(worker.validate_math(raw,right_answers,"es")));
+    require(wrong_reply.GetNamedBoolean(L"evaluable")&&!wrong_reply.GetNamedBoolean(L"correct")&&
+        right_reply.GetNamedBoolean(L"evaluable")&&right_reply.GetNamedBoolean(L"correct"),
+        "The real evaluator did not distinguish the swapped U4L8 iterations from chronological order");
+    const auto wrong_feedback=winrt::to_string(wrong_reply.GetNamedString(L"feedback"));
+    const auto success=winrt::to_string(right_reply.GetNamedString(L"feedback"));
+    const auto authored_feedback=JsonObject::Parse(winrt::to_hstring(raw)).GetNamedObject(L"feedback");
+    require(wrong_feedback.find(winrt::to_string(authored_feedback.GetNamedString(L"incorrect")))!=std::string::npos&&
+        success.find(winrt::to_string(authored_feedback.GetNamedString(L"correct")))!=std::string::npos,
+        "The actual evaluator lost U4L8's exact review guidance or explanation");
+    OrderingReaderSession mounted(fixture,worker);
+    const auto& block=mounted.lesson.pages.front().blocks.front();
+    const auto stored_order=[](const lgaed::state::Response& saved){
+        const auto response=JsonObject::Parse(winrt::to_hstring(saved.raw_json)).GetNamedObject(L"responses").GetNamedObject(L"sucesos");
+        require(response.GetNamedString(L"type")==L"order","The reader persisted another answer family for ordering");
+        std::vector<std::string> ids;for(const auto& value:response.GetNamedArray(L"ids"))ids.push_back(winrt::to_string(value.GetString()));return ids;
+    };
+    const auto card=[&](const std::string& id){
+        const auto regions=lesson_reading_regions(mounted.view);
+        const auto found=std::ranges::find_if(regions,[&](const auto& region){return region.key.ends_with("sucesos/item/"+id);});
+        require(found!=regions.end()&&found->target&&found->source_text==labels.at(id)&&edit_text(found->target)==labels.at(id),
+            "The actual reader lost a U4L8 ordering card, its complete visible phrase or its reading source");
+        return found->target;
+    };
+    const auto shown_order=[&]{
+        std::vector<std::pair<LONG,std::string>> rows;
+        for(const auto& id:expected){RECT bounds{};require(GetWindowRect(card(id),&bounds)!=FALSE,"A reader ordering card has no native bounds");rows.emplace_back(bounds.top,id);}
+        std::sort(rows.begin(),rows.end());std::vector<std::string> ids;for(const auto& row:rows)ids.push_back(row.second);return ids;
+    };
+    const auto feedback_is=[&](const std::string& text,bool correct){
+        const auto control=ordering_control(mounted.view,1004);
+        if(!control||edit_text(control)!=text)return false;
+        const auto regions=lesson_reading_regions(mounted.view);
+        return std::ranges::any_of(regions,[&](const auto& region){return region.feedback&&region.block_index==0&&region.correct==correct&&region.source_text==text;});
+    };
+    const auto submit=[&]{
+        const auto button=ordering_control(mounted.view,1003);
+        require(button&&IsWindowEnabled(button),"The actual ordering Check button is absent or disabled");
+        SendMessageW(button,BM_CLICK,0,0);
+    };
+    require(!lgaed::state::get_response(mounted.saved(),mounted.lesson,block)&&mounted.validations==0&&mounted.feedback_events==0,
+        "Opening the empty ordering reader invented an answer, evaluation or feedback");
+    for(const auto& id:incorrect){click_card(card(id));ordering_pump();}
+    require(shown_order()==incorrect,"The reader's real card clicks did not swap the two U4L8 iterations");
+    submit();
+    ordering_wait_for([&]{
+        const auto saved=lgaed::state::get_response(mounted.saved(),mounted.lesson,block);
+        return saved&&!saved->correct&&lgaed::state::response_reviewed(*saved,block)&&stored_order(*saved)==incorrect&&feedback_is(wrong_feedback,false);
+    },"The Windows reader did not reject the swapped iterations with their exact review feedback");
+    require(mounted.validations>=1&&mounted.feedback_events==1,"The rejected reader answer did not pass through its actual worker and feedback callback");
+
+    // The tap cursor has finished; correct the two adjacent iterations by an
+    // actual drag, preserving the already placed reading and final report.
+    const auto source=card("primero"),destination=card("segundo");
+    RECT target{};require(GetWindowRect(destination,&target)!=FALSE,"Cannot locate the iteration to correct");
+    const auto began=GetTickCount64();SendMessageW(source,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(4,4));
+    const auto capture=GetCapture();require(capture==GetParent(source),"The reader did not capture the actual iteration card");
+    while(GetTickCount64()-began<20)Sleep(1);
+    POINT drop{(target.left+target.right)/2,(target.top+target.bottom)/2};ScreenToClient(capture,&drop);
+    SendMessageW(capture,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(drop.x,drop.y));SendMessageW(capture,WM_LBUTTONUP,0,MAKELPARAM(drop.x,drop.y));ordering_pump();
+    require(!GetCapture()&&shown_order()==expected,"Dragging the two U4L8 iterations did not correct their real reader order");
+    submit();
+    ordering_wait_for([&]{
+        const auto saved=lgaed::state::get_response(mounted.saved(),mounted.lesson,block);
+        return saved&&saved->correct&&stored_order(*saved)==expected&&feedback_is(success,true);
+    },"Correcting the real reader cards did not save the accepted order and exact U4L8 explanation");
+    require(mounted.validations>=2&&mounted.feedback_events==2,"The corrected reader answer bypassed the real worker or its feedback callback");
+    const auto accepted=lgaed::state::get_response(mounted.saved(),mounted.lesson,block);
+    require(accepted.has_value(),"The current successful ordering answer is absent");
+    const auto accepted_raw=accepted->raw_json;
+    require(JsonObject::Parse(winrt::to_hstring(accepted_raw)).GetNamedString(L"contentFingerprint")==right_reply.GetNamedString(L"contentFingerprint"),
+        "The reader saved another content fingerprint for the actually evaluated order");
+    mounted.close();
+    lgaed::state::StateStore store(mounted.environment.paths.root);
+    const auto physical=store.load();const auto persisted=lgaed::state::get_response(physical,mounted.lesson,block);
+    require(persisted&&persisted->correct&&persisted->raw_json==accepted_raw&&stored_order(*persisted)==expected,
+        "Closing the reader failed to persist the exact successful ordering response on disk");
+    const auto validations_before=mounted.validations.load(),events_before=mounted.feedback_events;
+    mounted.open();
+    ordering_wait_for([&]{
+        const auto saved=lgaed::state::get_response(mounted.saved(),mounted.lesson,block);
+        return mounted.validations>validations_before&&!lesson_page_state(mounted.view).narration_verification_pending&&
+            saved&&saved->correct&&saved->raw_json==accepted_raw&&feedback_is(success,true);
+    },"Reopening the Windows reader did not reevaluate its disk response and restore the exact explanation");
+    require(shown_order()==expected&&mounted.feedback_events==events_before,
+        "Reader reopen changed the saved card order or emitted a fresh feedback submission");
+    require(!IsWindowEnabled(ordering_control(mounted.view,1003)),"Reopening an accepted order left its Check button editable");
+    mounted.close();
+    std::cout<<"PASS U4L8 ordering in the actual Windows reader: swapped-iteration rejection, drag correction, exact feedback, disk StateStore and silent reevaluated reopen in one isolated QA lesson\n";
+}
+void ordering_events_contract_tests(HWND host) {
+    // Exact published U4L8 card texts/IDs and matching contract from 44ec3350.
+    // The ordering variant is confined to this QA fixture and its private lesson.
+    const std::string matching_raw=R"({
+    "type": "math_puzzle",
+    "schemaVersion": 1,
+    "id": "cpp_fundamentals__edition_es_1__repeticion_y_terminacion__justificar_terminacion_y_elegir_bucle__ordenar_el_reparto_de_etiquetas",
+    "prompt": "El taller recibe la entrada 11. Reconstruye la ejecución completa. Asigna cada suceso a su posición, desde la primera hasta la cuarta.",
+    "representations": [],
+    "tools": [],
+    "responses": [
+        {
+            "id": "sucesos",
+            "type": "math_matching_drag",
+            "label": "Coloca cada suceso en la posición que ocupa en esta ejecución.",
+            "validator": {
+                "type": "matching",
+                "expected": {
+                    "entrada": "paso_1",
+                    "primero": "paso_2",
+                    "segundo": "paso_3",
+                    "salida": "paso_4"
+                }
+            },
+            "sources": [
+                {
+                    "id": "segundo",
+                    "label": "La condición permite formar el paquete que deja tres etiquetas sueltas.",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "La condición permite formar el paquete que deja tres etiquetas sueltas.",
+                            "mathMode": "text"
+                        }
+                    ]
+                },
+                {
+                    "id": "salida",
+                    "label": "La condición es falsa. El programa escribe el informe final.",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "La condición es falsa. El programa escribe el informe final.",
+                            "mathMode": "text"
+                        }
+                    ]
+                },
+                {
+                    "id": "primero",
+                    "label": "La condición permite formar el paquete que deja siete etiquetas sueltas.",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "La condición permite formar el paquete que deja siete etiquetas sueltas.",
+                            "mathMode": "text"
+                        }
+                    ]
+                },
+                {
+                    "id": "entrada",
+                    "label": "La lectura deja once etiquetas sueltas. El contador de paquetes empieza en cero.",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "La lectura deja once etiquetas sueltas. El contador de paquetes empieza en cero.",
+                            "mathMode": "text"
+                        }
+                    ]
+                }
+            ],
+            "targets": [
+                {
+                    "id": "paso_1",
+                    "label": "Posición 1"
+                },
+                {
+                    "id": "paso_2",
+                    "label": "Posición 2"
+                },
+                {
+                    "id": "paso_3",
+                    "label": "Posición 3"
+                },
+                {
+                    "id": "paso_4",
+                    "label": "Posición 4"
+                }
+            ]
+        }
+    ],
+    "feedback": {
+        "incorrect": "Localiza primero la lectura. Después de cada paquete, resta cuatro a la cantidad que había antes de formarlo. Sitúa la escritura del informe en el momento en que la condición del bucle da falso.",
+        "correct": "Con once etiquetas, 11 >= 4 da true. Se forma el primer paquete y quedan siete etiquetas. Como 7 >= 4 también da true, se forma el segundo paquete y quedan tres etiquetas. La comprobación 3 >= 4 da false. La salida es Paquetes: 2, etiquetas sueltas: 3."
+    }
+})";
+    auto ordered=JsonObject::Parse(winrt::to_hstring(matching_raw));
+    ordered.SetNamedValue(L"id",JsonValue::CreateStringValue(L"native_ordering_u4l8_events_qa"));
+    ordered.SetNamedValue(L"prompt",JsonValue::CreateStringValue(L"El taller recibe la entrada 11. Reconstruye la ejecución completa. Ordena las tarjetas desde el primer suceso hasta el último."));
+    auto ordering_response=ordered.GetNamedArray(L"responses").GetObjectAt(0);
+    ordering_response.SetNamedValue(L"type",JsonValue::CreateStringValue(L"math_ordering_drag"));
+    ordering_response.SetNamedValue(L"label",JsonValue::CreateStringValue(L"Ordena los sucesos de esta ejecución."));
+    ordering_response.SetNamedValue(L"items",ordering_response.GetNamedArray(L"sources"));ordering_response.Remove(L"sources");ordering_response.Remove(L"targets");
+    ordering_response.SetNamedValue(L"initialOrder",JsonArray::Parse(LR"(["segundo","salida","primero","entrada"])"));
+    ordering_response.SetNamedValue(L"validator",JsonObject::Parse(LR"({"type":"order","expected":["entrada","primero","segundo","salida"]})"));
+    const auto raw=winrt::to_string(ordered.Stringify());
+    // An independent oracle, separate from both validator.expected and card-bank order.
+    const std::vector<std::string> expected{"entrada","primero","segundo","salida"};
+    const std::vector<std::string> initial{"segundo","salida","primero","entrada"};
+    const std::map<std::string,std::string> labels{
+        {"segundo","La condición permite formar el paquete que deja tres etiquetas sueltas."},
+        {"salida","La condición es falsa. El programa escribe el informe final."},
+        {"primero","La condición permite formar el paquete que deja siete etiquetas sueltas."},
+        {"entrada","La lectura deja once etiquetas sueltas. El contador de paquetes empieza en cero."} };
+    const auto order_answer=[](const std::vector<std::string>& ids) {
+        JsonArray values;for(const auto& id:ids)values.Append(JsonValue::CreateStringValue(winrt::to_hstring(id)));
+        JsonObject answer;answer.SetNamedValue(L"type",JsonValue::CreateStringValue(L"order"));answer.SetNamedValue(L"ids",values);
+        JsonObject responses;responses.SetNamedValue(L"sucesos",answer);return winrt::to_string(responses.Stringify());
+    };
+    const auto answer_order=[](const MathPuzzleView& view) {
+        const auto answer=JsonObject::Parse(winrt::to_hstring(view.answers_json())).GetNamedObject(L"sucesos");
+        require(answer.GetNamedString(L"type")==L"order","Prose ordering changed its saved answer family");
+        std::vector<std::string> ids;for(const auto& value:answer.GetNamedArray(L"ids"))ids.push_back(winrt::to_string(value.GetString()));return ids;
+    };
+    lgaed::windows::NarrationWorker worker(std::filesystem::path(lgaed::build::source_root)/"out/narration/runtime.json");
+    const auto visible=JsonObject::Parse(winrt::to_hstring(worker.describe_math(raw,"es")));
+    const auto descriptions=visible.GetNamedArray(L"responses");
+    require(descriptions.Size()==1,"The real worker omitted the prose ordering response");
+    const auto description=descriptions.GetObjectAt(0),config=description.GetNamedObject(L"config");
+    require(description.GetNamedString(L"id")==L"sucesos"&&description.GetNamedString(L"type")==L"math_ordering_drag"&&
+        !config.HasKey(L"validator")&&!config.HasKey(L"expected")&&!visible.HasKey(L"feedback"),
+        "The real worker changed ordering identity or exposed its solution in the public description");
+    const auto items=config.GetNamedArray(L"items"),authored_initial=config.GetNamedArray(L"initialOrder");
+    require(items.Size()==4&&authored_initial.Size()==4,"The real worker lost a prose card or its authored initial position");
+    for(std::uint32_t index=0;index<4;++index)require(
+        winrt::to_string(items.GetObjectAt(index).GetNamedString(L"id"))==initial[index]&&
+        winrt::to_string(items.GetObjectAt(index).GetNamedString(L"label"))==labels.at(initial[index])&&
+        winrt::to_string(authored_initial.GetStringAt(index))==initial[index],
+        "The public ordering description altered a prose card or its initial position");
+
+    std::string fingerprint;
+    const auto evaluate=[&](std::string_view responses) {
+        const auto result=JsonObject::Parse(winrt::to_hstring(worker.validate_math(raw,responses,"es")));
+        const auto current=winrt::to_string(result.GetNamedString(L"contentFingerprint"));
+        require(!current.empty(),"The real ordering evaluator omitted its content fingerprint");
+        if(fingerprint.empty())fingerprint=current;
+        require(current==fingerprint,"Changing an ordering answer changed its curricular content fingerprint");
+        const auto results=result.GetNamedArray(L"results");
+        require(results.Size()==1&&results.GetObjectAt(0).GetNamedString(L"id")==L"sucesos"&&
+            results.GetObjectAt(0).GetNamedBoolean(L"correct")==result.GetNamedBoolean(L"correct")&&
+            results.GetObjectAt(0).GetNamedBoolean(L"evaluable")==result.GetNamedBoolean(L"evaluable"),
+            "The real evaluator did not attribute its ordering result to the submitted response");
+        return result;
+    };
+    auto permutation=expected;std::sort(permutation.begin(),permutation.end());
+    unsigned checked=0,accepted=0;
+    do {
+        const auto result=evaluate(order_answer(permutation));
+        require(result.GetNamedBoolean(L"evaluable"),"A complete four-card permutation was not evaluable");
+        require(result.GetNamedBoolean(L"correct")==(permutation==expected),"The real evaluator accepted the wrong prose order or rejected the correct one");
+        ++checked;if(result.GetNamedBoolean(L"correct"))++accepted;
+    }while(std::next_permutation(permutation.begin(),permutation.end()));
+    require(checked==24&&accepted==1,"The ordering QA did not evaluate all 24 permutations with exactly one accepted answer");
+    const std::vector<std::vector<std::string>> invalid_orders{
+        {},{"entrada","primero","segundo"},{"entrada","primero","segundo","segundo"},
+        {"entrada","primero","segundo","unknown"},{"entrada","primero","segundo","salida","entrada"}};
+    for(const auto& ids:invalid_orders){
+        const auto result=evaluate(order_answer(ids));
+        require(!result.GetNamedBoolean(L"correct")&&!result.GetNamedBoolean(L"evaluable"),
+            "An incomplete, duplicated, unknown or extra prose card received an evaluable answer");
+    }
+    for(const auto response:{"{}",R"({"sucesos":{"type":"matching","pairs":{}}})"}){
+        const auto result=evaluate(response);
+        require(!result.GetNamedBoolean(L"correct")&&!result.GetNamedBoolean(L"evaluable"),
+            "A missing ordering answer or a different answer family received credit");
+    }
+
+    std::string dragged_saved,tap_saved,solved_saved;
+    {
+        MathPuzzleView view(host,raw,"es","");view.layout(0,0,650);
+        require(answer_order(view)==initial,"The Win32 cards ignored their authored initial card-bank order");
+        std::map<std::string,HWND> cards;
+        for(std::size_t index=0;index<expected.size();++index){
+            const auto card=region_target(view,"sucesos/item/"+expected[index]);
+            require(card&&edit_text(card)==labels.at(expected[index]),"A prose ordering card was missing or changed its visible text");
+            cards.emplace(expected[index],card);
+        }
+        const auto source=cards.at("salida"),destination=cards.at("entrada");
+        RECT target{};require(GetWindowRect(destination,&target)!=FALSE,"Cannot locate the actual destination card");
+        const auto began=GetTickCount64();SendMessageW(source,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(4,4));
+        const auto capture=GetCapture();require(capture==GetParent(source),"A prose label did not capture its whole ordering card for dragging");
+        while(GetTickCount64()-began<20)Sleep(1);
+        POINT drop{(target.left+target.right)/2,(target.top+target.bottom)/2};ScreenToClient(capture,&drop);
+        SendMessageW(capture,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(drop.x,drop.y));SendMessageW(capture,WM_LBUTTONUP,0,MAKELPARAM(drop.x,drop.y));
+        require(answer_order(view)==std::vector<std::string>{"segundo","primero","entrada","salida"}&&!GetCapture(),
+            "Dragging through the actual captured card failed to reorder the four prose events");
+        for(std::size_t index=0;index<expected.size();++index)require(
+            region_target(view,"sucesos/item/"+expected[index])==cards.at(expected[index])&&edit_text(cards.at(expected[index]))==labels.at(expected[index]),
+            "Dragging replaced an original prose card or altered its text");
+        dragged_saved=view.answers_json();
+        require(!evaluate(dragged_saved).GetNamedBoolean(L"correct"),"A wrong drag order received credit from the real evaluator");
+    }
+    {
+        MathPuzzleView reopened(host,raw,"es",dragged_saved);reopened.layout(0,0,650);
+        require(reopened.answers_json()==dragged_saved,"Reopening rewrote the saved drag answer");
+        click_card(region_target(reopened,"sucesos/item/entrada"));
+        require(answer_order(reopened)==std::vector<std::string>{"entrada","segundo","primero","salida"},"A prose-card click did not place it at the first tap position");
+        tap_saved=reopened.answers_json();
+    }
+    {
+        MathPuzzleView resumed(host,raw,"es",tap_saved);resumed.layout(0,0,650);
+        require(resumed.answers_json()==tap_saved,"Reopening lost the saved order or the next tap position");
+        click_card(region_target(resumed,"sucesos/item/primero"));
+        require(answer_order(resumed)==expected,"Resuming the tap draft placed the next card at the wrong position");
+        const auto before=resumed.answers_json(),identity=resumed.answer_identity_json();
+        resumed.set_enabled(false);click_card(region_target(resumed,"sucesos/item/salida"));
+        require(resumed.answers_json()==before,"A frozen prose card changed the accepted order");
+        resumed.set_enabled(true);
+        const auto card=region_target(resumed,"sucesos/item/salida");
+        SendMessageW(card,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(4,4));
+        SendMessageW(card,WM_MOUSEWHEEL,MAKEWPARAM(0,static_cast<WORD>(-WHEEL_DELTA)),0);
+        SendMessageW(card,WM_LBUTTONUP,0,MAKELPARAM(4,4));
+        require(resumed.answers_json()==before&&!GetCapture(),"Scrolling executed a pending prose-card tap");
+        click_card(region_target(resumed,"sucesos/item/segundo"));click_card(region_target(resumed,"sucesos/item/salida"));
+        require(resumed.answer_identity_json()==identity,"Finishing the tap cursor changed an unchanged ordered answer");
+        solved_saved=resumed.answers_json();
+        require(evaluate(solved_saved).GetNamedBoolean(L"correct"),"The real worker rejected the order completed through Win32 clicks");
+    }
+    {
+        MathPuzzleView reopened(host,raw,"es",solved_saved);reopened.layout(0,0,650);
+        require(reopened.answers_json()==solved_saved&&evaluate(reopened.answers_json()).GetNamedBoolean(L"correct"),
+            "Reopening a completed prose order lost its exact answer or its real evaluation");
+        reopened.reset();require(answer_order(reopened)==initial&&!evaluate(reopened.answers_json()).GetNamedBoolean(L"correct"),
+            "Resetting an ordering fixture retained its solved answer or changed its authored initial order");
+    }
+    for(const bool empty_initial:{false,true}){
+        auto fallback=JsonObject::Parse(winrt::to_hstring(raw));auto response=fallback.GetNamedArray(L"responses").GetObjectAt(0);
+        if(empty_initial)response.SetNamedValue(L"initialOrder",JsonArray{});else response.Remove(L"initialOrder");
+        const auto fallback_raw=winrt::to_string(fallback.Stringify());
+        MathPuzzleView view(host,fallback_raw,"es","");view.layout(0,0,650);
+        require(answer_order(view)==initial,"Absent or empty initialOrder did not use the authored item order");
+        const auto result=JsonObject::Parse(winrt::to_hstring(worker.validate_math(fallback_raw,view.answers_json(),"es")));
+        require(result.GetNamedBoolean(L"evaluable")&&!result.GetNamedBoolean(L"correct"),"The real worker did not evaluate the unsolved native default item order");
+    }
+
+    // The existing numbered-position alternative keeps its matching answer
+    // contract; admitting ordering must not reinterpret those saved pairs.
+    std::string matching_saved;
+    {
+        MathPuzzleView view(host,matching_raw,"es","");view.layout(0,0,650);
+        for(std::size_t index=0;index<expected.size();++index){
+            const auto source=region_target(view,"sucesos/source/"+expected[index]);
+            const auto destination=region_target(view,"sucesos/target/paso_"+std::to_string(index+1));
+            require(source&&destination,"A numbered matching position or source card disappeared");
+            click_card(source);click_card(destination);
+        }
+        matching_saved=view.answers_json();
+        const auto result=JsonObject::Parse(winrt::to_hstring(worker.validate_math(matching_raw,matching_saved,"es")));
+        require(result.GetNamedBoolean(L"evaluable")&&result.GetNamedBoolean(L"correct"),"Admitting direct ordering broke the existing numbered matching interaction");
+    }
+    {
+        MathPuzzleView reopened(host,matching_raw,"es",matching_saved);reopened.layout(0,0,650);
+        require(reopened.answers_json()==matching_saved,"Reopening reinterpreted an existing numbered matching answer");
+        auto wrong=JsonObject::Parse(winrt::to_hstring(matching_saved));auto answer=wrong.GetNamedObject(L"sucesos");
+        require(answer.GetNamedString(L"type")==L"matching"&&!answer.HasKey(L"ids"),"Numbered matching was silently migrated to ordering");
+        auto pairs=answer.GetNamedObject(L"pairs");pairs.SetNamedValue(L"entrada",JsonValue::CreateStringValue(L"paso_2"));pairs.SetNamedValue(L"primero",JsonValue::CreateStringValue(L"paso_1"));
+        const auto result=JsonObject::Parse(winrt::to_hstring(worker.validate_math(matching_raw,winrt::to_string(wrong.Stringify()),"es")));
+        require(result.GetNamedBoolean(L"evaluable")&&!result.GetNamedBoolean(L"correct"),"The real worker credited swapped numbered matching positions");
+    }
+    ordering_events_reader_tests(raw,worker,labels);
+    std::cout<<"PASS four prose cards: real worker accepts only 1 of 24 orders, rejects invalid IDs, and preserves Win32 drag/click drafts and numbered matching on component reopen\n";
 }
 void android_control_parity_tests(HWND host){
     {
@@ -922,7 +1382,9 @@ int main(int argc,char** argv) {
     std::cout << std::unitbuf;
     try {
         lgaed::windows::ensure_winrt_apartment(); INITCOMMONCONTROLSEX common{sizeof(common),ICC_BAR_CLASSES}; InitCommonControlsEx(&common); Host host;
-        require(host.window != nullptr,"Cannot create isolated QA host"); tom_probe(host.window);
+        require(host.window != nullptr,"Cannot create isolated QA host");
+        if(argc>1&&std::string_view(argv[1])=="--ordering"){ordering_events_contract_tests(host.window);return 0;}
+        tom_probe(host.window);
         if(argc>1&&std::string_view(argv[1])=="--locale-technical"){mathematical_labels_keep_their_content_locale(host.window);return 0;}
         canvas_viewport_tests(host.window);
         if(argc>1&&std::string_view(argv[1])=="--internal-viewport")return 0;
@@ -933,6 +1395,7 @@ int main(int argc,char** argv) {
         }
         structured_input_tests(host.window);
         android_control_parity_tests(host.window);
+        ordering_events_contract_tests(host.window);
         mathematical_input_hint_tests(host.window);
         mathematical_input_ink_tests(host.window);
         calculator_field_tests(host.window);

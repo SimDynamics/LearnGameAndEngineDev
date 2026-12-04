@@ -604,7 +604,7 @@ def without_review_feedback(block):
 
 
 def validate_math_puzzle_contract(block, where):
-    """Check the shared composition used in C++; Android remains the math evaluator.
+    """Check the shared composition evaluated by the native Windows worker.
 
     Only explicitly checked response families are accepted in this course.
     Additional families require extending this checker and their own native QA;
@@ -652,6 +652,8 @@ def validate_math_puzzle_contract(block, where):
         validate_math_tolerance(validator, where)
         if kind in ("math_multiple_choice_single", "math_multiple_choice_multi"):
             validate_math_choice_contract(response, where)
+        elif kind == "math_ordering_drag":
+            validate_math_ordering_contract(response, where)
         elif kind == "math_matching_drag":
             sources = math_item_ids(response.get("sources"), where, "sources")
             targets = math_item_ids(response.get("targets"), where, "targets")
@@ -706,6 +708,29 @@ def validate_math_puzzle_contract(block, where):
                         require(isinstance(answer, str) and answer in choices, where, "respuesta dropdown no existe")
         else:
             require(False, where, f"tipo de respuesta matemática no comprobado: {kind}")
+
+
+def validate_math_ordering_contract(response, where):
+    """Keep P08 card identities and authored permutations exact.
+
+    Native ordering uses the item order when initialOrder is absent or empty.
+    An explicit nonempty order must name every card once, rather than relying
+    on the UI to repair an incomplete list or filter unknown identities.
+    """
+    item_ids = math_item_ids(response.get("items"), where, "items")
+
+    def complete_order(values):
+        return (isinstance(values, list) and bool(values)
+                and all(isinstance(value, str) and bool(value.strip()) for value in values)
+                and len(values) == len(item_ids) and set(values) == item_ids)
+
+    validator = response["validator"]
+    require(validator.get("type") == "order" and complete_order(validator.get("expected")),
+            where, "orden requiere todos los IDs de items exactamente una vez")
+    if "initialOrder" in response:
+        initial = response["initialOrder"]
+        require(isinstance(initial, list) and (not initial or complete_order(initial)),
+                where, "initialOrder requiere una lista vacía o todos los IDs de items una vez")
 
 
 def validate_math_choice_contract(response, where):
