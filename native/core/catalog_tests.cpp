@@ -367,6 +367,9 @@ void invalid_scoped_coverage_cannot_partially_reset_student_progress() {
     const auto answer = "exercise_" + first + "_page_0_block_1";
     const auto valid_read = "lesson_" + first + "_read_pages_v2_es";
     const auto invalid_read = "lesson_" + second + "_read_blocks_v2_fr";
+    const auto unmapped = "lesson_" + second + "_unmapped_read_blocks_v2_es";
+    const auto other_unmapped = "lesson_qa_other__unit__first_unmapped_read_blocks_v2_es";
+    progress[other_unmapped] = std::vector<std::string>{"outside"};
     progress[completion] = true;
     progress["lesson_" + second + "_started"] = true;
     progress[answer] = std::string("answered");
@@ -392,16 +395,25 @@ void invalid_scoped_coverage_cannot_partially_reset_student_progress() {
         std::vector<std::string>{"block_0000"};
     data.preferences["learning_progress"]["lesson_qa_other__unit__first_read_pages_v2_es"] =
         std::int64_t{99};
+    progress[unmapped] = std::int64_t{2};
+    const auto invalid_unmapped = data;
+    rejects([&] { (void)curriculum::reset_catalog_progress(data,scope); },
+        "A malformed unmapped reading archive was accepted during reset");
+    check(data == invalid_unmapped,"Checking an unmapped reading archive partially reset the course");
+    progress[unmapped] = std::vector<std::string>{"older_reading"};
+
     const auto corrected = data;
     const auto count = curriculum::reset_catalog_progress(data,scope);
-    check(count == 8 && !state::find(data,"learning_progress",completion) &&
+    check(count == 9 && !state::find(data,"learning_progress",completion) &&
         !state::find(data,"learning_progress","lesson_" + second + "_started") &&
         !state::find(data,"learning_progress",answer) &&
         !state::find(data,"learning_progress","unit_" + scope.units.front() + "_completed") &&
         !state::find(data,"learning_progress","course_" + scope.courses.front() + "_completed") &&
         !state::find(data,"native_windows","scroll/" + first + "/reader") &&
         std::get<std::vector<std::string>>(*state::find(data,"learning_progress",valid_read)).empty() &&
-        std::get<std::vector<std::string>>(*state::find(data,"learning_progress",invalid_read)).empty(),
+        std::get<std::vector<std::string>>(*state::find(data,"learning_progress",invalid_read)).empty() &&
+        std::get<std::vector<std::string>>(*state::find(data,"learning_progress",unmapped)).empty() &&
+        progress.at(other_unmapped) == corrected.preferences.at("learning_progress").at(other_unmapped),
         "An accepted scoped reset kept stale learning data or discarded its empty coverage slots");
     for (const auto& [domain,records] : corrected.preferences)
         for (const auto& [key,value] : records)

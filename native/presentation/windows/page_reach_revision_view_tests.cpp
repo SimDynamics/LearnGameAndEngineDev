@@ -643,38 +643,144 @@ CatalogEntry recovery_entry(const std::filesystem::path& content) {
     return *entry;
 }
 
-void open_recovery_from_catalog(HiddenView& reader, const std::filesystem::path& content,
-        std::size_t completed_pages) {
-    const auto entry = recovery_entry(content);
+void open_lesson_card(HiddenView& reader, const std::filesystem::path& content,
+        const CatalogLocation& unit, const CatalogEntry& entry, const CatalogProgress& expected) {
     const auto catalog = create_catalog_view(reader.host, reader.environment, content,
         [&](const std::filesystem::path& path) {
-            require(path == entry.asset, "The U3L8 catalog action opened a different lesson");
-            reader.lesson = windows::load_lesson(path);
+            require(path == entry.asset, "The catalog action opened a different lesson");
+            reader.lesson = windows::load_published_lesson(content, path, entry.asset_locale);
             reader.open();
         });
     MoveWindow(catalog, 0, 0, 1100, 850, TRUE);
-    navigate_catalog(catalog, recovery_unit);
+    navigate_catalog(catalog, unit);
     const auto list = GetDlgItem(catalog, 4105);
     const auto row = static_cast<WPARAM>(entry.number - 1);
     const auto length = SendMessageW(list, LB_GETTEXTLEN, row, 0);
-    require(list && length != LB_ERR, "Cannot read the U3L8 lesson card");
+    require(list && length != LB_ERR, "Cannot read the published lesson card");
     std::wstring caption(static_cast<std::size_t>(length) + 1, L'\0');
     require(SendMessageW(list, LB_GETTEXT, row, reinterpret_cast<LPARAM>(caption.data())) != LB_ERR,
-        "Cannot read U3L8 catalog progress");
+        "Cannot read published catalog progress");
     // An empty hosted profile uses the Windows interface language, even
     // though the selected course content is Spanish.
     const auto ui = interface_language(state::StateStore(reader.environment.paths.root).load());
-    const auto suffix = ui == "fr" ? L" sur 6 pages terminées" :
-        (ui == "en" ? L" of 6 pages completed" : L" de 6 páginas completadas");
-    require(caption.find(std::to_wstring(completed_pages) + suffix) != std::wstring::npos,
-        "The U3L8 card lost the historical completed-page count: " + winrt::to_string(caption.c_str()));
+    const auto separator = ui == "fr" ? L" sur " : (ui == "en" ? L" of " : L" de ");
+    const bool single = expected.total == 1;
+    const auto noun = ui == "fr" ? (single ? L" page terminée" : L" pages terminées") :
+        (ui == "en" ? (single ? L" page completed" : L" pages completed") :
+                      (single ? L" página completada" : L" páginas completadas"));
+    const auto metric = std::to_wstring(expected.completed) + separator + std::to_wstring(expected.total) + noun;
+    require(caption.find(metric) != std::wstring::npos,
+        "The lesson card lost its completed-page count: " + winrt::to_string(caption.c_str()));
     require(SendMessageW(list, LB_SETCURSEL, row, 0) == static_cast<LRESULT>(row),
-        "Cannot select the indexed U3L8 lesson");
+        "Cannot select the indexed lesson");
     SendMessageW(list, WM_KEYDOWN, VK_RETURN, 1);
     pump();
     DestroyWindow(catalog);
-    require(reader.view && lesson_page_state(reader.view).lesson_id == recovery_lesson_id,
+    require(reader.view && lesson_page_state(reader.view).lesson_id == entry.id,
         "Activating the actual catalog card did not open the recovered lesson");
+}
+
+void open_recovery_from_catalog(HiddenView& reader, const std::filesystem::path& content,
+        std::size_t completed_pages) {
+    open_lesson_card(reader, content, recovery_unit, recovery_entry(content), {completed_pages, 6});
+}
+
+void reopen_published_lesson(const std::filesystem::path& archive, const std::filesystem::path& content) {
+    const auto previous = windows::parse_lesson_json(read(archive), "es");
+    const std::string retired_table = "u4l2_tabla_de_paneles";
+    const auto table = stable_block_position(previous, retired_table);
+    require(table && table->page > 0, "The archived table is missing from its published page");
+    HiddenView reader(L"C:/LGAED-QA", L"catalog-reopen", previous);
+    reader.seed();
+    reader.open();
+    const Block* answered = nullptr;
+    for (std::size_t page = 0; page < table->page; ++page) {
+        const auto& blocks = previous.pages.at(page).blocks;
+        for (std::size_t i = 0; i < blocks.size(); ++i) {
+            if (!ordinary(blocks[i].type)) continue;
+            reader.solve_ordinary(i, false);
+            if (!answered) answered = &blocks[i];
+        }
+        reader.go(page + 1);
+    }
+    const auto historical = reader.saved();
+    require(answered && covered(historical, previous, retired_table),
+        "The published predecessor did not save a learner answer and the now retired table");
+    const auto receipt = state::get_response(historical, previous, *answered);
+    require(receipt && receipt->correct, "The archived lesson did not persist its actual answer");
+    reader.close();
+
+    // Follow publication identities, so changing a title, table, or ordinal cannot select another card.
+    const CatalogLocation saved{"es", "programming", "cpp_fundamentals",
+        "cpp_fundamentals__edition_es_1__repeticion_y_terminacion", previous.id};
+    const auto destination = windows::authored_lesson_destination(content, saved, historical).value_or(saved);
+    const auto unit = windows::recover_catalog_location(content, catalog_parent(destination));
+    const auto entry = windows::active_catalog_lesson(content, unit, destination.lesson);
+    require(entry.has_value(), "The catalog did not resolve the saved active lesson");
+    const auto current = windows::load_published_lesson(content, entry->asset, entry->asset_locale);
+    const auto new_block = std::ranges::find_if(current.state_layout.additions, [&](const auto& addition) {
+        const auto& prior = previous.state_layout.additions;
+        return std::ranges::none_of(prior, [&](const auto& older) { return older.id == addition.id; }) &&
+            stable_block_position(current, addition.id).has_value();
+    });
+    require(new_block != current.state_layout.additions.end(), "The active publication has no new live block");
+    const std::string unknown = "qa_unmapped_historical_reading";
+    const auto base = "lesson_" + previous.id;
+    const auto archived_key = base + "_unmapped_read_blocks_v2_es";
+    const auto check_archive = [&](const state::StateData& data) {
+        const auto* value = state::find(data, "learning_progress", archived_key);
+        const auto* ids = value ? std::get_if<std::vector<std::string>>(value) : nullptr;
+        require(ids && std::ranges::count(*ids, unknown) == 1 && std::ranges::count(*ids, new_block->id) == 1,
+            "Unmapped reading evidence was discarded or duplicated across opens");
+    };
+    {
+        // Emulate orphaned read IDs in a real old profile. The addition manifest,
+        // answers, page visits and historical retirement receipts remain authentic.
+        state::StateStore store(reader.environment.paths.root);
+        auto mixed = store.load();
+        auto& blocks = std::get<std::vector<std::string>>(
+            mixed.preferences.at("learning_progress").at(base + "_read_blocks_v2_es"));
+        blocks.push_back(unknown);
+        blocks.push_back(new_block->id);
+        auto projected = mixed;
+        state::prepare_lesson_state(projected, current);
+        check_archive(projected);
+        require(covered(projected, current, retired_table) && !covered(projected, current, unknown) &&
+                !covered(projected, current, new_block->id),
+            "Before the page opened, projection removed authentic reading or credited an unproven block");
+        auto foreign = mixed;
+        auto& manifest = foreign.preferences.at("learning_progress").at(base + "_state_additions_v2_es");
+        using namespace winrt::Windows::Data::Json;
+        auto rows = JsonArray::Parse(winrt::to_hstring(std::get<std::string>(manifest)));
+        rows.GetAt(0).GetArray().SetAt(1, JsonValue::CreateStringValue(std::wstring(64, L'0')));
+        manifest = winrt::to_string(rows.Stringify());
+        const auto before_rejection = foreign;
+        bool rejected = false;
+        try { state::prepare_lesson_state(foreign, current); }
+        catch (const std::exception&) { rejected = true; }
+        require(rejected && foreign == before_rejection, "A foreign addition manifest was accepted or partially migrated");
+        store.save(mixed);
+    }
+    for (unsigned reopening = 0; reopening < 2; ++reopening) {
+        state::StateStore store(reader.environment.paths.root);
+        const auto before = store.load();
+        const auto progress = windows::catalog_entry_progress(content, unit, *entry, before);
+        require(progress.total == current.pages.size() && progress.total > 0 && progress.completed > 0,
+            "The catalog cannot measure the active lesson with historical reading evidence");
+        require(store.load() == before, "Calculating the lesson card rewrote the saved profile");
+        open_lesson_card(reader, content, unit, *entry, progress);
+        require(lesson_page_state(reader.view).page_id == previous.pages.at(table->page).stable_id,
+            "Opening the active lesson lost the saved page containing the retired table");
+        const auto persisted = reader.saved();
+        check_archive(persisted);
+        const auto restored = state::get_response(persisted, previous, *answered);
+        require(restored && restored->correct && restored->answer == receipt->answer &&
+                restored->selected == receipt->selected && restored->raw_json == receipt->raw_json,
+            "Reopening the lesson changed a previously earned answer");
+        reader.close();
+    }
+    std::cout << "PASS published catalog: retired table read in the previous lesson; "
+                 "card progress, Enter, saved page and answer on two opens.\n";
 }
 
 state::StateData complete_recovery_source(const std::filesystem::path& root, const Lesson& published) {
@@ -909,6 +1015,11 @@ int main(int argc,char** argv) {
     INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_STANDARD_CLASSES};InitCommonControlsEx(&controls);
     int outcome=0;
     try {
+        if (argc == 4 && std::string_view(argv[1]) == "--catalog-lesson-reopen") {
+            reopen_published_lesson(std::filesystem::path(argv[2]), std::filesystem::path(argv[3]));
+            OleUninitialize();
+            return 0;
+        }
         if (argc == 3 && std::string_view(argv[1]) == "--code-reading-recovery") {
             reading_code_recovery(std::filesystem::path(argv[2]));
             OleUninitialize();

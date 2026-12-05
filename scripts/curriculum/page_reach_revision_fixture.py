@@ -19,6 +19,10 @@ ASSET = ("app/src/main/assets/content/es/programming/cpp_fundamentals/"
          "edition_es_1__expresiones_y_decisiones/lesson_combinar_condiciones.json")
 FINISH_COMMIT = "656fb8bdf8e65799638e46983b71000f2d465e71"
 FINISH_ASSET = ASSET.replace("lesson_combinar_condiciones.json", "lesson_validez_y_cortocircuito.json")
+LOOP_PREVIOUS_COMMIT = "fd6a0e629ed045c3e60cdce37cc30ec5c3878124"
+LOOP_PREVIOUS_ASSET = ("app/src/main/assets/content/es/programming/cpp_fundamentals/"
+                       "edition_es_1__repeticion_y_terminacion/lesson_for_y_limites_del_recorrido.json")
+LOOP_PREVIOUS_BLOB = "5293e3e352aace1b4efe431ab7f75e7e2fd496d2"
 FINISH_BLOB = "19cdc50b2bd9915e48a89996e9b3bc281936b09a"
 COURSE_ASSET = "app/src/main/assets/content/es/programming/cpp_fundamentals/course_cpp_fundamentals.json"
 UNIT_ASSET = (FINISH_ASSET.rsplit("/", 1)[0] + "/unit_edition_es_1__expresiones_y_decisiones.json")
@@ -239,6 +243,8 @@ def main():
         json.dumps(after, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
     (args.output_dir / "headings.json").write_text(
         json.dumps(headings, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n")
+    (args.output_dir / "u4l2-before.json").write_bytes(
+        pinned_bytes(LOOP_PREVIOUS_COMMIT, LOOP_PREVIOUS_ASSET, LOOP_PREVIOUS_BLOB))
     (args.output_dir / "u3l6-before.json").write_bytes(finish_raw)
     for asset, blob, name in FINISH_INDEXES:
         (args.output_dir / name).write_bytes(pinned_bytes(FINISH_COMMIT, asset, blob))

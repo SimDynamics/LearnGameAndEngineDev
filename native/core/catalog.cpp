@@ -399,18 +399,23 @@ std::size_t reset_catalog_progress(state::StateData& data,const CatalogScope& sc
     // response, page frontier, native bookmark or coverage from the state.
     // A corrupt historical receipt must reject the entire scoped reset,
     // rather than leaving the first lessons partially erased.
+    std::set<std::string> reading_keys;
+    for (const auto& id : scope.lessons) {
+        const auto base = "lesson_" + id;
+        for (const auto suffix : {"v1", "v2_es", "v2_en", "v2_fr"}) {
+            reading_keys.insert(base + "_read_pages_" + suffix);
+            reading_keys.insert(base + "_read_blocks_" + suffix);
+            if (std::string_view(suffix) != "v1")
+                reading_keys.insert(base + "_unmapped_read_blocks_" + suffix);
+        }
+    }
     if (const auto found = data.preferences.find("learning_progress");
             found != data.preferences.end()) {
-        const auto& values = found->second;
-        for (const auto& id : scope.lessons) {
-            const auto base = "lesson_" + id;
-            for (const auto suffix : {"v1", "v2_es", "v2_en", "v2_fr"})
-                for (const auto field : {"_read_pages_", "_read_blocks_"}) {
-                    const auto coverage = values.find(base + field + suffix);
-                    if (coverage != values.end() &&
-                            !std::holds_alternative<std::vector<std::string>>(coverage->second))
-                        throw std::runtime_error("Cobertura de lectura no válida; no se reinicia el estado.");
-                }
+        for (const auto& key : reading_keys) {
+            const auto coverage = found->second.find(key);
+            if (coverage != found->second.end() &&
+                    !std::holds_alternative<std::vector<std::string>>(coverage->second))
+                throw std::runtime_error("Cobertura de lectura no válida; no se reinicia el estado.");
         }
     }
     // The old course_<id>_completed flag belongs to the retired edition.
@@ -440,6 +445,10 @@ std::size_t reset_catalog_progress(state::StateData& data,const CatalogScope& sc
         for (auto item = values.begin(); item != values.end();) {
             const auto& key = item->first; bool matches = false;
             if (domain == "learning_progress") {
+                if (reading_keys.contains(key)) {
+                    auto& coverage = std::get<std::vector<std::string>>(item->second);
+                    if (!coverage.empty()) { coverage.clear(); ++erased; }
+                }
                 auto response_key=std::string_view(key);
                 if(response_key.starts_with("published-answer/v1/")) {
                     response_key.remove_prefix(std::string_view("published-answer/v1/").size());
@@ -469,12 +478,6 @@ std::size_t reset_catalog_progress(state::StateData& data,const CatalogScope& sc
                     if (key == base + "_page" || key == base + "_started" || key == base + "_completed") matches = true;
                     for (const auto locale : {"es","en","fr"})
                         if (key == base + "_reached_page_v1_" + locale) matches = true;
-                    for (const auto suffix : {"v1","v2_es","v2_en","v2_fr"})
-                        if (key == base + "_read_pages_" + suffix || key == base + "_read_blocks_" + suffix) {
-                            auto* coverage = std::get_if<std::vector<std::string>>(&item->second);
-                            if (!coverage) throw std::runtime_error("Cobertura de lectura no válida; no se reinicia el estado.");
-                            if (!coverage->empty()) { coverage->clear(); ++erased; }
-                        }
                     const auto prefix = "exercise_" + id;
                     if (!response_key.starts_with(prefix)) continue;
                     auto tail = response_key.substr(prefix.size());

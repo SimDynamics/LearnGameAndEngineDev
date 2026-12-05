@@ -1046,6 +1046,7 @@ function(lgaed_add_page_reach_revision_tests)
         "${_page_reach_dir}/u3l6-before.json" "${_page_reach_dir}/u3l6-headings-23.json"
         "${_page_reach_dir}/u3l6-heading-6.json" "${_page_reach_dir}/u3l6-course.json"
         "${_page_reach_dir}/u3l6-unit.json"
+        "${_page_reach_dir}/u4l2-before.json"
         "${_page_reach_dir}/finish-theory-before.json" "${_page_reach_dir}/finish-theory-after.json")
     add_custom_command(OUTPUT ${_page_reach_files}
         COMMAND "${Python3_EXECUTABLE}" -B
@@ -1083,6 +1084,10 @@ function(lgaed_add_page_reach_revision_tests)
     add_test(NAME native.lesson_page_reach_revision
         COMMAND lgaed_page_reach_revision_view_tests "${_page_reach_dir}")
     set_tests_properties(native.lesson_page_reach_revision PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
+    add_test(NAME native.catalog_lesson_reopen
+        COMMAND lgaed_page_reach_revision_view_tests --catalog-lesson-reopen
+            "${_page_reach_dir}/u4l2-before.json" "${CMAKE_SOURCE_DIR}/app/src/main/assets/content")
+    set_tests_properties(native.catalog_lesson_reopen PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
     add_test(NAME native.reading_code_recovery_authoring
         COMMAND "${Python3_EXECUTABLE}" -B -m unittest -v test_reading_code_recovery)
     set_tests_properties(native.reading_code_recovery_authoring PROPERTIES TIMEOUT 120

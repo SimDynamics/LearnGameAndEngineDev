@@ -682,13 +682,24 @@ std::string lineage_of(const std::vector<curriculum::StatePage>& pages) {
     }
     return sha256(frame);
 }
-void check_coverage(const curriculum::StateLayout& layout, const std::vector<std::string>& pages,
-                    const std::vector<std::string>& blocks) {
+struct SavedBlockCoverage {
+    std::vector<std::string> known, unmapped;
+};
+SavedBlockCoverage classify_read_coverage(const curriculum::StateLayout& layout,
+        const std::vector<std::string>& pages, const std::vector<std::string>& blocks,
+        std::size_t saved_additions) {
     std::set<std::string> page_ids, block_ids;
     for (const auto& page : layout.origin) { page_ids.insert(page.id); for (const auto& id : page.blocks) block_ids.insert(id); }
-    for (const auto& addition : layout.additions) block_ids.insert(addition.id);
+    // A read receipt can only refer to the edition that issued it. A new
+    // addition with the same name must still start unread.
+    for (std::size_t i = 0; i < saved_additions; ++i) block_ids.insert(layout.additions.at(i).id);
     for (const auto& id : pages) if (!page_ids.contains(id)) throw std::runtime_error("Pagina guardada ajena a esta familia.");
-    for (const auto& id : blocks) if (!block_ids.contains(id)) throw std::runtime_error("Bloque guardado ajeno a esta familia.");
+    SavedBlockCoverage result;
+    for (const auto& id : blocks) {
+        if (block_ids.contains(id)) result.known.push_back(id);
+        else result.unmapped.push_back(id);
+    }
+    return result;
 }
 JsonArray addition_records(const curriculum::StateLayout& layout, bool use_published_code = false) {
     JsonArray result;
@@ -1017,11 +1028,11 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
     const auto pin_key = base + "_state_lineage_" + suffix;
     const auto pages_key = base + "_read_pages_" + suffix;
     const auto blocks_key = base + "_read_blocks_" + suffix;
+    const auto unmapped_key = base + "_unmapped_read_blocks_" + suffix;
     const auto additions_key = base + "_state_additions_v2_" + layout.locale;
     const auto pin = string_value(data, "learning_progress", pin_key);
     if (find(data, "learning_progress", pin_key)) {
         if (pin != layout.lineage) throw std::runtime_error("Las identidades originales del progreso cambiaron.");
-        check_coverage(layout, set_value(data, pages_key), set_value(data, blocks_key));
         if (layout.version == 2) {
             const auto raw = string_value(data, "learning_progress", additions_key);
             if (raw.empty()) throw std::runtime_error("Faltan las identidades de actividades nuevas.");
@@ -1041,7 +1052,23 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
                 current = addition_records(layout, true);
                 if (!matches_prefix(current)) throw std::runtime_error("Cambio la propiedad de una actividad nueva.");
             }
-            if (previous.Size() != current.Size()) data.preferences["learning_progress"][additions_key] = utf8(current.Stringify());
+            auto coverage = classify_read_coverage(layout, set_value(data, pages_key),
+                set_value(data, blocks_key), previous.Size());
+            auto archive = find(data, "learning_progress", unmapped_key)
+                ? set_value(data, unmapped_key) : std::vector<std::string>{};
+            const auto manifest = previous.Size() != current.Size()
+                ? std::optional{utf8(current.Stringify())} : std::nullopt;
+            auto& prefs = data.preferences["learning_progress"];
+            if (!coverage.unmapped.empty()) {
+                std::set<std::string> archived(archive.begin(), archive.end());
+                for (const auto& id : coverage.unmapped)
+                    if (archived.insert(id).second) archive.push_back(id);
+                prefs[unmapped_key] = std::move(archive);
+                prefs[blocks_key] = std::move(coverage.known);
+            }
+            if (manifest) prefs[additions_key] = *manifest;
+        } else if (!classify_read_coverage(layout, set_value(data, pages_key), set_value(data, blocks_key), 0).unmapped.empty()) {
+            throw std::runtime_error("Bloque guardado ajeno a esta familia.");
         }
         if (retirement_update) data.preferences["learning_progress"][retirement_key(lesson)] = *retirement_update;
         if (retirement_history_update) data.preferences["learning_progress"][retirement_history_key(lesson)] = *retirement_history_update;
@@ -1056,7 +1083,7 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
         return;
     }
     if (find(data, "learning_progress", pages_key) || find(data, "learning_progress", blocks_key) ||
-        (layout.version == 2 && (find(data, "learning_progress", additions_key) ||
+        (layout.version == 2 && (find(data, "learning_progress", additions_key) || find(data,"learning_progress",unmapped_key) ||
                                find(data,"learning_progress",retirement_key(lesson)) ||
                                find(data,"learning_progress",retirement_history_key(lesson)) ||
                                find(data,"learning_progress",order_refinement_key(lesson)) ||
@@ -1068,7 +1095,7 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
                                find(data,"learning_progress",compile_check_key(lesson)) ||
                                find(data,"learning_progress",editorial_returns_key(lesson)))))
         throw std::runtime_error("Migracion de estado incompleta; no se reemplaza el progreso.");
-    std::vector<std::string> pages, blocks;
+    std::vector<std::string> pages, blocks, unmapped;
     const bool started = bool_value(data, base + "_started");
     const bool adopt = layout.version == 2 && has_old_pin && old_pin == layout.legacy_lineage;
     auto reached = legacy_page_frontier(data,lesson,!adopt);
@@ -1081,16 +1108,18 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
     }
     if (adopt) {
         const auto previous_pages=set_value(data,base+"_read_pages_v1"),previous_blocks=set_value(data,base+"_read_blocks_v1");
-        check_coverage(layout,previous_pages,previous_blocks);
+        auto coverage = classify_read_coverage(layout, previous_pages, previous_blocks, 0);
+        unmapped = std::move(coverage.unmapped);
         // Union the preserved legacy arrival prefix with actual mapped visits;
         // adopting v2 cannot discard a later page merely because review moved
         // the current bookmark backwards before the migration.
         for(const auto& id:previous_pages)if(std::find(pages.begin(),pages.end(),id)==pages.end())pages.push_back(id);
-        for(const auto& id:previous_blocks)if(std::find(blocks.begin(),blocks.end(),id)==blocks.end())blocks.push_back(id);
+        for(const auto& id:coverage.known)if(std::find(blocks.begin(),blocks.end(),id)==blocks.end())blocks.push_back(id);
     }
     auto& prefs = data.preferences["learning_progress"];
     prefs[pin_key] = layout.lineage; prefs[pages_key] = pages; prefs[blocks_key] = blocks;
     if (layout.version == 2) {
+        if (!unmapped.empty()) prefs[unmapped_key]=std::move(unmapped);
         prefs[additions_key] = utf8(addition_records(layout).Stringify());
         if (adopt) prefs[base + "_state_v1_owner_locale"] = lesson.locale;
     }

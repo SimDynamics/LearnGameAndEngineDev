@@ -106,6 +106,17 @@ void historical_visit_with_pending_blocks(int version){
     check(reopened==data&&can_reach_page(reopened,revised,2)&&!can_reach_page(reopened,revised,1),
         "Sparse historical access changed across reopen/import");
 }
+void append_reading(curriculum::Lesson& model,std::size_t page,const std::string& identity) {
+    curriculum::Block block;
+    block.type=curriculum::BlockType::paragraph;
+    block.stable_id=identity;
+    block.address.page=page;
+    block.address.block=model.pages[page].blocks.size();
+    model.pages[page].blocks.push_back(block);
+    model.state_layout.current[page].blocks.push_back(identity);
+    model.state_layout.additions.push_back({identity,std::string(64,'c'),
+        {block.address.page,block.address.block},model.pages[page].stable_id});
+}
 void multiple_reading_additions(){
     const auto original=lesson(true,2,6);StateData data;prepare_lesson_state(data,original);
     data.preferences["opaque"]["keep"]=std::string(" \tprevious\r\n");
@@ -115,14 +126,7 @@ void multiple_reading_additions(){
     const auto pages_key=base+"_read_pages_v2_es",blocks_key=base+"_read_blocks_v2_es";
     const auto old_pages=*find(historical,"learning_progress",pages_key);
     const auto old_blocks=*find(historical,"learning_progress",blocks_key);
-    const auto append=[](curriculum::Lesson& model,std::size_t page,const std::string& identity){
-        curriculum::Block block;block.type=curriculum::BlockType::paragraph;block.stable_id=identity;
-        block.address.page=page;block.address.block=model.pages[page].blocks.size();
-        model.pages[page].blocks.push_back(block);model.state_layout.current[page].blocks.push_back(identity);
-        model.state_layout.additions.push_back({identity,std::string(64,'c'),
-            {block.address.page,block.address.block},model.pages[page].stable_id});
-    };
-    auto revised=original;append(revised,1,"new_reading_page_2");append(revised,4,"new_reading_page_5");
+    auto revised=original;append_reading(revised,1,"new_reading_page_2");append_reading(revised,4,"new_reading_page_5");
     prepare_lesson_state(data,revised);
     const auto verify=[&](const StateData& candidate){
         const auto before=candidate;
@@ -147,7 +151,7 @@ void multiple_reading_additions(){
         auto restored=decode(encode(import_previous?historical:data));prepare_lesson_state(restored,revised);
         verify(restored);check(restored==data,"Reopen/import changed the preserved sixth-page profile");
     }
-    auto bookmarked_revision=revised;append(bookmarked_revision,5,"new_reading_at_bookmark");
+    auto bookmarked_revision=revised;append_reading(bookmarked_revision,5,"new_reading_at_bookmark");
     auto bookmarked=data;prepare_lesson_state(bookmarked,bookmarked_revision);const auto bookmark_before=bookmarked;
     check(page_reachability(bookmarked,bookmarked_revision).visited[5]
         &&!page_reachability(bookmarked,bookmarked_revision).reached[5]
@@ -304,6 +308,63 @@ void v1_adoption_and_locale(){
     const auto previous_languages=languages;prepare_lesson_state(languages,translated);unchanged(previous_languages,languages);
     check(all_pages_reached(languages,translated),"A proven foreign v1 pin suppressed the translated family's historical prefix");
 }
+void recover_unmapped_reading_coverage() {
+    auto original=lesson(true);
+    append_reading(original,0,"published_paragraph");
+    auto revised=original;
+    append_reading(revised,1,"next_paragraph");
+
+    StateData profile;
+    prepare_lesson_state(profile,original);
+    save_current_page(profile,original,0);
+    save_current_page(profile,original,1);
+    profile.preferences["opaque"]["draft"]=std::string("draft retained");
+    const auto base="lesson_"+original.id;
+    const auto blocks_key=base+"_read_blocks_v2_es";
+    const auto unmapped_key=base+"_unmapped_read_blocks_v2_es";
+    const auto& first=original.pages[0].blocks.front().stable_id;
+    const auto& second=original.pages[1].blocks.front().stable_id;
+    const std::vector<std::string> compatible{second,"published_paragraph",first};
+    profile.preferences["learning_progress"][blocks_key]=compatible;
+    auto expected=profile;
+    prepare_lesson_state(expected,revised);
+
+    // The old receipt mentions both an unavailable text and a name that
+    // Work assigned to a new paragraph after this receipt was written.
+    auto mixed=profile;
+    mixed.preferences["learning_progress"][blocks_key]=std::vector<std::string>{
+        second,"unavailable_text","published_paragraph","next_paragraph",first};
+    auto recovered=mixed;
+    prepare_lesson_state(recovered,revised);
+    const auto& archived=std::get<std::vector<std::string>>(
+        recovered.preferences.at("learning_progress").at(unmapped_key));
+    check(archived.size()==2 && std::ranges::find(archived,"unavailable_text")!=archived.end() &&
+        std::ranges::find(archived,"next_paragraph")!=archived.end(),
+        "Recovery lost an unmapped reading receipt");
+    expected.preferences["learning_progress"][unmapped_key]=archived;
+    check(recovered==expected,"Recovering unmapped reading altered compatible work, order or the bookmark");
+    const auto reach=page_reachability(recovered,revised);
+    check(reach.visited[1]&&!reach.reached[1]&&current_page(recovered,revised)==1,
+        "An old reading receipt credited a new paragraph or revoked the previous visit");
+    auto reopened=decode(encode(recovered));
+    prepare_lesson_state(reopened,revised);
+    check(reopened==recovered,"Reopening duplicated or restored an unmapped receipt");
+    check(mark_page_reached(reopened,revised,1)&&page_reachability(reopened,revised).reached[1],
+        "Visiting the revised page could not earn its new reading");
+
+    const auto refusal=[&](const std::string& key,Value invalid){
+        auto data=mixed;
+        data.preferences["learning_progress"][base+key]=std::move(invalid);
+        const auto before=data;
+        rejects([&]{prepare_lesson_state(data,revised);});
+        check(data==before,"Refusing incompatible saved ownership partially changed the student's data");
+    };
+    refusal("_state_lineage_v2_es",std::string("another_lineage"));
+    refusal("_read_pages_v2_es",std::vector<std::string>{"unknown_page"});
+    refusal("_read_blocks_v2_es",std::int64_t{7});
+    refusal("_unmapped_read_blocks_v2_es",true);
+    refusal("_state_additions_v2_es",std::string(R"([["foreign_row"]])"));
+}
 void malformed_and_no_invented_learning(){
     const auto legacy=lesson();const auto base="lesson_"+legacy.id;const auto frontier=base+"_reached_page_v1_es";
     for(const auto& bad:std::vector<Value>{std::string("2"),std::int64_t{-1},std::int64_t{3},true}){
@@ -330,6 +391,6 @@ void malformed_and_no_invented_learning(){
 int main()try{
     sequence(false);sequence(true,1);sequence(true);legacy_migration();mapped_holes_and_new_content();
     historical_visit_with_pending_blocks(1);historical_visit_with_pending_blocks(2);multiple_reading_additions();
-    headings_behind_partial_arrival();v1_adoption_and_locale();malformed_and_no_invented_learning();
+    headings_behind_partial_arrival();v1_adoption_and_locale();recover_unmapped_reading_coverage();malformed_and_no_invented_learning();
     std::cout<<"PASS reached-page sequence, historical review with pending reading, six-page additions/bookmark/reopen/import, partial-frontier heading additions without borrowed coverage, v1/v2/legacy adoption, reorder, locale and state roundtrip; no UI/audio or student data.\n";return 0;
 }catch(const std::exception& error){std::cerr<<"FAIL page reach: "<<error.what()<<'\n';return 1;}
