@@ -784,6 +784,98 @@ void reopen_published_lesson(const std::filesystem::path& archive, const std::fi
         reader.close();
         check_recovery(store.load(), "Profile on disk after closing without edits, open " + pass);
     }
+    // Reproduce the exact 71-row manifest from the student's Work diagnostic,
+    // over a genuine historical learner profile. The provisional local
+    // heading is not in the published JSON or in Git history.
+    {
+        using namespace winrt::Windows::Data::Json;
+        constexpr unsigned collision = 70;
+        const std::string previous_id = "u4l2_salida_segun_el_ultimo_panel";
+        const std::string replacement_id = "u4l2_comparacion_de_paneles";
+        const auto manifest_key = base + "_state_additions_v2_es";
+        const auto reads_key = base + "_read_blocks_v2_es";
+        auto expected = historical;
+        state::prepare_lesson_state(expected, current);
+        const auto accepted_manifest = state::string_value(expected, "learning_progress", manifest_key);
+        const auto rows = JsonArray::Parse(winrt::to_hstring(accepted_manifest));
+        require(rows.Size() > collision &&
+                rows.GetArrayAt(collision).GetStringAt(0) == winrt::to_hstring(replacement_id),
+            "The historical replacement contract is absent from the current lesson");
+        JsonArray old_rows;
+        for (unsigned i = 0; i <= collision; ++i) old_rows.Append(rows.GetAt(i));
+        auto old_row = JsonArray::Parse(rows.GetAt(collision).Stringify());
+        old_row.SetAt(0, JsonValue::CreateStringValue(winrt::to_hstring(previous_id)));
+        old_row.SetAt(1, JsonValue::CreateStringValue(L"a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a"));
+        old_rows.SetAt(collision, old_row);
+        auto conflicting = historical;
+        auto& prefs = conflicting.preferences.at("learning_progress");
+        prefs[manifest_key] = winrt::to_string(old_rows.Stringify());
+        auto& read_ids = std::get<std::vector<std::string>>(prefs.at(reads_key));
+        read_ids.push_back(previous_id);
+        // Even a stray receipt naming the new ID is not proof that the
+        // locally authored predecessor actually contained that new block.
+        read_ids.push_back(replacement_id);
+        auto& expected_prefs = expected.preferences.at("learning_progress");
+        if (!expected_prefs.contains(archived_key))
+            expected_prefs[archived_key] = std::vector<std::string>{};
+        auto& expected_archive = std::get<std::vector<std::string>>(expected_prefs.at(archived_key));
+        for (const auto& id : {previous_id, replacement_id})
+            if (std::ranges::find(expected_archive, id) == expected_archive.end()) expected_archive.push_back(id);
+        const auto metadata = windows::load_lesson_progress_metadata(entry->asset, entry->asset_locale);
+        for (const auto* model : {&current, &metadata}) {
+            auto projected = state::decode(state::encode(conflicting));
+            state::prepare_lesson_state(projected, *model);
+            require(projected == expected && !covered(projected, *model, replacement_id),
+                "Replacing the provisional heading lost unrelated state or granted the new table reading credit");
+            state::prepare_lesson_state(projected, *model);
+            require(projected == expected, "A second preparation changed the recovered profile");
+            // Independently alter the old ID, digest, both coordinates,
+            // progress owner, or any earlier row. None is an approved repair.
+            for (unsigned mutation = 0; mutation < 6; ++mutation) {
+                auto invalid_rows = JsonArray::Parse(winrt::to_hstring(
+                    state::string_value(conflicting, "learning_progress", manifest_key)));
+                auto row = invalid_rows.GetArrayAt(mutation == 5 ? 0 : collision);
+                switch (mutation) {
+                    case 0: row.SetAt(0, JsonValue::CreateStringValue(L"qa_foreign_heading")); break;
+                    case 1: row.SetAt(1, JsonValue::CreateStringValue(std::wstring(64, L'0'))); break;
+                    case 2: row.SetAt(2, JsonValue::CreateNumberValue(99)); break;
+                    case 3: row.SetAt(3, JsonValue::CreateNumberValue(99)); break;
+                    case 4: row.SetAt(4, JsonValue::CreateStringValue(L"page_0001")); break;
+                    case 5: row.SetAt(1, JsonValue::CreateStringValue(std::wstring(64, L'0'))); break;
+                }
+                auto invalid = conflicting;
+                invalid.preferences.at("learning_progress")[manifest_key] = winrt::to_string(invalid_rows.Stringify());
+                const auto snapshot = invalid;
+                bool rejected = false;
+                try { state::prepare_lesson_state(invalid, *model); }
+                catch (const std::exception& error) {
+                    rejected = std::string_view(error.what()).find("Cambio la propiedad de una actividad nueva") != std::string_view::npos;
+                }
+                require(rejected && invalid == snapshot, "An unapproved replacement was accepted or mutated state");
+            }
+        }
+        HiddenView recovered(L"C:/LGAED-QA", L"local-reading-replacement", current);
+        restore_native_profile(recovered, conflicting);
+        state::StateStore disk(recovered.environment.paths.root);
+        for (unsigned reopening = 0; reopening < 2; ++reopening) {
+            const auto before = disk.load();
+            const auto progress = windows::catalog_entry_progress(content, unit, *entry, before);
+            require(disk.load() == before && progress.total == current.pages.size() && progress.completed > 0,
+                "The catalog cannot project the approved local reading replacement without modifying the file");
+            open_lesson_card(recovered, content, unit, *entry, progress);
+            require(lesson_page_state(recovered.view).page_id == previous.pages.at(table->page).stable_id,
+                "Recovering the local replacement lost the previously selected page");
+            recovered.close();
+            const auto after = disk.load();
+            require(state::string_value(after, "learning_progress", manifest_key) == accepted_manifest,
+                "Closing without edits failed to save the accepted same-length manifest");
+            preserve_history(expected, after, current, true);
+            require(!covered(after, current, previous_id),
+                "The superseded local heading became active reading evidence");
+        }
+        std::cout << "PASS U4L2 local heading replacement: exact reported conflict, six rejected mutations, "
+                     "metadata and full loader, preserved state and two catalog reopens.\n";
+    }
     HiddenView untouched(L"C:/LGAED-QA", L"catalog-untouched", current);
     state::StateStore unused_profile(untouched.environment.paths.root);
     auto navigation = unused_profile.load();

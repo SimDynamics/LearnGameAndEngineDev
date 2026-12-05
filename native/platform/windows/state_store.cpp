@@ -701,6 +701,15 @@ SavedBlockCoverage classify_read_coverage(const curriculum::StateLayout& layout,
     }
     return result;
 }
+JsonArray addition_record(std::string_view id, std::string_view signature, std::size_t page,
+        std::size_t block, std::string_view progress_page) {
+    JsonArray row; row.Append(JsonValue::CreateStringValue(wide(id)));
+    row.Append(JsonValue::CreateStringValue(wide(signature)));
+    row.Append(JsonValue::CreateNumberValue(static_cast<double>(page)));
+    row.Append(JsonValue::CreateNumberValue(static_cast<double>(block)));
+    row.Append(JsonValue::CreateStringValue(wide(progress_page)));
+    return row;
+}
 JsonArray addition_records(const curriculum::StateLayout& layout, bool use_published_code = false) {
     JsonArray result;
     for (const auto& addition : layout.additions) {
@@ -709,14 +718,58 @@ JsonArray addition_records(const curriculum::StateLayout& layout, bool use_publi
             const auto found = layout.published_reading_code_signatures.find(result.Size());
             if (found != layout.published_reading_code_signatures.end()) signature = found->second;
         }
-        JsonArray row; row.Append(JsonValue::CreateStringValue(wide(addition.id)));
-        row.Append(JsonValue::CreateStringValue(wide(signature)));
-        row.Append(JsonValue::CreateNumberValue(static_cast<double>(addition.storage.page)));
-        row.Append(JsonValue::CreateNumberValue(static_cast<double>(addition.storage.block)));
-        row.Append(JsonValue::CreateStringValue(wide(addition.progress_page))); result.Append(row);
+        result.Append(addition_record(addition.id, signature, addition.storage.page,
+            addition.storage.block, addition.progress_page));
     }
     return result;
 }
+
+// A student may open Work while an addition is still being authored locally.
+// Recover a reviewed reading-only replacement at the end of that saved manifest,
+// not arbitrary ID/digest changes. Each approval binds both complete rows and
+// the original lesson/locale. Addition response namespaces already include the
+// stable ID; never transfer the old ID's reading evidence to the new one.
+struct ReadingAdditionReplacement {
+    std::string_view lesson, locale, previous_id, previous_sha, current_id, current_sha, progress_page;
+    std::uint32_t ordinal;
+    std::size_t page, block;
+};
+constexpr ReadingAdditionReplacement reading_addition_replacements[] = {
+    // Exact discrepancy reported by the Work diagnostic: a provisional heading
+    // (its text-independent heading contract) occupied the slot of the new table.
+    // This is recovery of a local authoring version, not a claim that it was
+    // ever committed to Git. The first 70 rows must still match independently.
+    {"cpp_fundamentals__edition_es_1__repeticion_y_terminacion__for_y_limites_del_recorrido",
+     "es", "u4l2_salida_segun_el_ultimo_panel",
+     "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+     "u4l2_comparacion_de_paneles",
+     "26ecb46d1a716a5919f94c05b1e13195af2aa54435d8066cf7552776eb5fb1db",
+     "page_0002", 70, 13, 0}
+};
+std::optional<std::uint32_t> compatible_reading_replacement_prefix(
+        const curriculum::Lesson& lesson, const JsonArray& previous, const JsonArray& current) {
+    for (const auto& approval : reading_addition_replacements) {
+        const auto index = approval.ordinal;
+        if (lesson.id != approval.lesson || lesson.locale != approval.locale ||
+                previous.Size() != index + 1 || current.Size() <= index ||
+                lesson.state_layout.signatures.contains(std::string(approval.previous_id))) continue;
+        const auto old_row = addition_record(approval.previous_id, approval.previous_sha,
+            approval.page, approval.block, approval.progress_page);
+        const auto new_row = addition_record(approval.current_id, approval.current_sha,
+            approval.page, approval.block, approval.progress_page);
+        if (previous.GetAt(index).Stringify() != old_row.Stringify() ||
+                current.GetAt(index).Stringify() != new_row.Stringify()) continue;
+        bool prefix_matches = true;
+        for (std::uint32_t i = 0; i < index; ++i) {
+            if (previous.GetAt(i).Stringify() != current.GetAt(i).Stringify()) {
+                prefix_matches = false; break;
+            }
+        }
+        if (prefix_matches) return index;
+    }
+    return std::nullopt;
+}
+
 JsonArray retirement_records(const curriculum::StateLayout& layout) {
     JsonArray result;
     for (const auto& retired : layout.retired) {
@@ -1044,19 +1097,29 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
                     if (previous.GetAt(index).Stringify() != manifest.GetAt(index).Stringify()) return false;
                 return true;
             };
+            std::size_t compatible_count = previous.Size();
+            bool replaced_reading_addition = false;
             if (!matches_prefix(current)) {
-                if (layout.published_reading_code_signatures.empty())
-                    throw std::runtime_error("Cambio la propiedad de una actividad nueva.");
                 // Compare the whole prefix against one real publication. A
                 // mixture of valid individual rows is not a valid manifest.
-                current = addition_records(layout, true);
-                if (!matches_prefix(current)) throw std::runtime_error("Cambio la propiedad de una actividad nueva.");
+                const auto published = addition_records(layout, true);
+                if (!layout.published_reading_code_signatures.empty() && matches_prefix(published)) {
+                    current = published;
+                } else if (const auto prefix = compatible_reading_replacement_prefix(lesson, previous, current)) {
+                    compatible_count = *prefix;
+                    replaced_reading_addition = true;
+                } else {
+                    throw std::runtime_error("Cambio la propiedad de una actividad nueva.");
+                }
             }
             auto coverage = classify_read_coverage(layout, set_value(data, pages_key),
-                set_value(data, blocks_key), previous.Size());
+                set_value(data, blocks_key), compatible_count);
             auto archive = find(data, "learning_progress", unmapped_key)
                 ? set_value(data, unmapped_key) : std::vector<std::string>{};
-            const auto manifest = previous.Size() != current.Size()
+            // A reviewed replacement must persist even when the row count
+            // is unchanged. Its previous read ID (if any) is archived above;
+            // the replacement and later additions have not yet been read.
+            const auto manifest = replaced_reading_addition || previous.Size() != current.Size()
                 ? std::optional{utf8(current.Stringify())} : std::nullopt;
             auto& prefs = data.preferences["learning_progress"];
             if (!coverage.unmapped.empty()) {
