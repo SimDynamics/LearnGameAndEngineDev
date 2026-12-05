@@ -19,6 +19,7 @@ struct SimulationCallbacks {
     std::function<void()> layout_changed;
     std::function<std::optional<LRESULT>(HWND,UINT,WPARAM,LPARAM)> passive_gesture;
 };
+enum class StepCardReadingScript { current, with_console_output, with_labels };
 struct SimulationReadingRegion {
     std::string key,source_text;
     HWND target = nullptr;
@@ -26,6 +27,8 @@ struct SimulationReadingRegion {
     // Native UTF-16 intervals whose concatenation is the spoken source.
     // An empty list uses the full control.
     std::vector<std::pair<std::size_t,std::size_t>> spoken_ranges{};
+    bool read_as_text=false;
+    std::optional<curriculum::TextSemantics> text_semantics{};
 };
 
 // The native view selects immutable states calculated by the core model.
@@ -51,8 +54,9 @@ public:
     [[nodiscard]] std::optional<RECT> frequency_card_bounds_in_canvas(
         std::size_t group_index) const;
     void reset();
-    // Rebuild the former full card script only to identify saved bookmarks.
-    [[nodiscard]] std::vector<SimulationReadingRegion> reading_regions(bool previous_step_card=false) const;
+    // Older card scripts are used only to identify saved bookmarks.
+    [[nodiscard]] std::vector<SimulationReadingRegion> reading_regions(
+        StepCardReadingScript script=StepCardReadingScript::current) const;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

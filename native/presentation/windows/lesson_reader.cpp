@@ -46,6 +46,7 @@ constexpr wchar_t bar_class[]=L"LearnGameAndEngineDev.ReaderBar";
 constexpr UINT tick_timer=901;
 constexpr UINT layout_message=WM_APP+0x172;
 constexpr UINT content_reload_message=WM_APP+0x173;
+constexpr UINT current_step_card_message=WM_APP+0x174;
 constexpr int button_base=6500;
 constexpr int bar_width=344,bar_height=56;
 bool promoted_pointer_mouse(){
@@ -107,7 +108,7 @@ struct LessonReader::Impl {
         std::size_t first, last, heard;
     };
     std::vector<StepGroup> step_groups;
-    std::optional<LessonReadingStep> step_target, reopened_step, deferred_step;
+    std::optional<LessonReadingStep> step_target, reopened_step, deferred_step, manual_step;
     std::string step_prompt;
     bool manually_paused=true;
     bool awaiting_verified_plan=false;
@@ -173,9 +174,17 @@ struct LessonReader::Impl {
     }
     void save(bool ended=false){if(key.empty()||owner.empty()||!has_plan||verification_pending())return;
         if(player.allocated())position.milliseconds=static_cast<std::int64_t>(std::llround(player.position()));position.finished=ended;
-        mutate([&](state::StateData& preferences){auto history=narration::read_history(preferences);history=narration::checkpoint(std::move(history),key,owner,position);attach_semantic_proof(history);narration::write_history(preferences,history);});
+        mutate([&](state::StateData& preferences){
+            auto history=narration::read_history(preferences);
+            if(history.active_key==key&&history.active_owner==owner)remember_completed_frames(preferences);
+            history=narration::checkpoint(std::move(history),key,owner,position);
+            attach_semantic_proof(history);narration::write_history(preferences,history);
+        });
         if(ended)owner.clear();}
-    void acquire(){if(key.empty()||parts.empty()||verification_pending())return;owner=guid();mutate([&](state::StateData& preferences){auto history=narration::begin(narration::read_history(preferences),key,owner,position,{},resume_page_id);attach_semantic_proof(history);narration::write_history(preferences,history);});}
+    void acquire(){if(key.empty()||parts.empty()||verification_pending())return;owner=guid();mutate([&](state::StateData& preferences){
+        auto history=narration::begin(narration::read_history(preferences),key,owner,position,{},resume_page_id);
+        remember_completed_frames(preferences);attach_semantic_proof(history);narration::write_history(preferences,history);
+    });}
     void prioritize(std::size_t index){if(priority.exchange(index)!=index)generation_changed.notify_all();}
     void cancel_generation(){if(generation.joinable()){generation.request_stop();generation_changed.notify_all();generation.join();}}
     void cancel_playback_verification(){
@@ -620,6 +629,43 @@ struct LessonReader::Impl {
         const auto n=state::integer_value(preferences,"lesson_narration_steps",step.card_key+"/"+step.source_digest);
         return n>=0&&static_cast<std::size_t>(n)<=step.count?static_cast<std::size_t>(n):0;
     }
+    static void remember_completed_frame(state::StateData& preferences,const LessonReadingStep& step){
+        auto& entries=preferences.preferences["lesson_narration_steps"];
+        const auto key=step.card_key+"/"+step.source_digest+"/resume-frame";
+        if(step.index+1==step.count)entries.erase(key);
+        else entries[key]=static_cast<std::int64_t>(step.index);
+    }
+    void remember_completed_frames(state::StateData& preferences)const{
+        for(const auto& group:step_groups)
+            if(group.heard==group.step.count)remember_completed_frame(preferences,group.step);
+    }
+    static std::size_t resume_step(const state::StateData& preferences,const LessonReadingStep& step,std::size_t heard){
+        if(heard<step.count)return heard;
+        const auto saved=state::integer_value(preferences,"lesson_narration_steps",
+            step.card_key+"/"+step.source_digest+"/resume-frame",-1);
+        return saved>=0&&static_cast<std::size_t>(saved)<step.count?static_cast<std::size_t>(saved):step.count-1;
+    }
+    static std::size_t record_heard_step(state::StateData& preferences,const LessonReadingStep& step){
+        auto prefix=heard_steps(preferences,step);
+        if(step.index<prefix)return prefix;
+        const auto key=step.card_key+"/"+step.source_digest;
+        const auto individual=key+"/heard/";
+        auto& entries=preferences.preferences["lesson_narration_steps"];
+        if(step.index>prefix){
+            entries[individual+std::to_string(step.index)]=true;
+            return prefix;
+        }
+        while(++prefix<step.count){
+            const auto recorded=entries.find(individual+std::to_string(prefix));
+            if(recorded==entries.end())break;
+            const auto completed=std::get_if<bool>(&recorded->second);
+            if(!completed||!*completed)break;
+            entries.erase(recorded);
+        }
+        entries[key]=static_cast<std::int64_t>(prefix);
+        if(prefix==step.count)remember_completed_frame(preferences,step);
+        return prefix;
+    }
     void bind_steps(const state::StateData& preferences) {
         step_groups.clear();
         for(std::size_t i=0;i<parts.size();++i){
@@ -651,19 +697,24 @@ struct LessonReader::Impl {
     // Keep a user-requested manual step change in the reader's new asynchronous
     // plan, including rapid changes before the first replacement plan arrives.
     void follow_step_change(const std::vector<LessonReadingRegion>& next) {
-        const auto from=step_target?step_target:
-            has_plan&&!parts.empty()?parts[current()].region.reading_step:std::nullopt;
-        if(!from)return;
+        std::string_view inspected;
         for(const auto& region:next){
             const auto& step=region.reading_step;
-            if(!step||step->card_key!=from->card_key||step->source_digest!=from->source_digest)continue;
-            if(step->index!=from->index){
-                deferred_step.reset();
-                step_target=*step;
-                if(!step_prompt.empty()&&!manually_paused)wanted=true;
-                step_prompt.clear();
-            }
-            break;
+            if(!step||step->card_key==inspected)continue;
+            inspected=step->card_key;
+            // Reader-directed recovery already identifies its destination.
+            // A newly mounted card or an ordinary layout update is not a click.
+            if(step_target==step)continue;
+            const auto previous=std::ranges::find_if(regions,[&](const auto& before){
+                return before.reading_step&&before.reading_step->card_key==step->card_key&&
+                    before.reading_step->source_digest==step->source_digest;
+            });
+            if(previous==regions.end()||previous->reading_step->index==step->index)continue;
+            deferred_step.reset();
+            manual_step=step_target=*step;
+            if(!step_prompt.empty()&&!manually_paused)wanted=true;
+            step_prompt.clear();
+            return;
         }
     }
     void restore_visible_steps(std::vector<LessonReadingRegion>& next) {
@@ -675,9 +726,9 @@ struct LessonReader::Impl {
             if(!step||!restored.insert(step->card_key).second)continue;
             const auto heard=heard_steps(prefs,*step);
             if(!heard)continue;
-            // A finished page bookmark belongs to the plan for the final frame.
-            // A paused, incomplete card resumes on the first outstanding frame.
-            const auto frame=std::min(heard,step->count-1);
+            // A bookmark after a completed card belongs to the script for
+            // its displayed frame, even when an earlier step closed the last gap.
+            const auto frame=resume_step(prefs,*step,heard);
             if(frame!=step->index&&show_lesson_reading_step(view,step->card_key,frame)){
                 changed=true;
                 if(heard<step->count&&!reopened_step){reopened_step=*step;reopened_step->index=frame;}
@@ -700,7 +751,7 @@ struct LessonReader::Impl {
         }
         auto displayed_regions=lesson_reading_regions(view);
         if(next_page!=page_id||revised_source){
-            step_target.reset();reopened_step.reset();deferred_step.reset();step_prompt.clear();
+            step_target.reset();reopened_step.reset();deferred_step.reset();manual_step.reset();step_prompt.clear();
             if(enabled&&std::ranges::any_of(displayed_regions,[](const auto& r){return r.reading_step.has_value();}))
                 restore_visible_steps(displayed_regions);
         }else follow_step_change(displayed_regions);
@@ -775,10 +826,13 @@ struct LessonReader::Impl {
             [](const auto& region){return region.silent_code;})?displayed_regions:std::vector<LessonReadingRegion>{};
         // A live step change already carries its current-policy position.
         // Reconstruct older labels only when restoring persisted state.
-        const auto previous_step_card_snapshot=has_bookmark&&previous_key.empty()&&std::ranges::any_of(snapshot,
-            [](const auto& region){return region.reading_step.has_value();})
-            ?previous_step_card_lesson_reading_regions(view):std::vector<LessonReadingRegion>{};
-        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_snapshot,retired_archives,editorial_archives,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
+        std::vector<LessonReadingArchive> previous_step_card_scripts;
+        if(has_bookmark&&previous_key.empty()&&std::ranges::any_of(snapshot,
+            [](const auto& region){return region.reading_step.has_value();})){
+            previous_step_card_scripts.push_back({current_page,previous_step_card_output_lesson_reading_regions(view)});
+            previous_step_card_scripts.push_back({current_page,previous_step_card_lesson_reading_regions(view)});
+        }
+        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
             try{auto page_priority=backend->current_page_lease(stop);
                 std::optional<windows::NarrationPagePlan> canonical;
                 if(!source.raw_json.empty())canonical=backend->page_plan(source.raw_json,source.page,lang,selected_voice,selected_ui,stop,
@@ -890,8 +944,7 @@ struct LessonReader::Impl {
                             const auto occurrence=occurrences[sentence.prepared]++;prefix.push_back({origin,std::move(sentence),{},occurrence});}
                         auto old=prefix;old.insert(old.end(),planned.begin(),planned.end());add_legacy(std::move(old),current_page);
                     }
-                    std::vector<LessonReadingArchive> prior_scripts;
-                    prior_scripts.push_back({current_page,previous_step_card_snapshot});
+                    auto prior_scripts=previous_step_card_scripts;
                     prior_scripts.push_back({current_page,pre_caption_snapshot});prior_scripts.push_back({current_page,legacy_snapshot});
                     prior_scripts.push_back({current_page,previous_scope_snapshot});
                     prior_scripts.insert(prior_scripts.end(),retired_archives.begin(),retired_archives.end());
@@ -901,7 +954,7 @@ struct LessonReader::Impl {
                     if(prior_snapshot.empty())continue;
                     const bool old_programming=prior.page_identity!=current_page||prior_snapshot.size()!=snapshot.size()||!std::ranges::equal(prior_snapshot,snapshot,[](const auto& a,const auto& b){return reading_gate::same_script_region(a,b);});
                     if(old_programming&&!prior_snapshot.empty()){
-                        const bool previous_step_card=prior_index==0;
+                        const bool previous_step_card=prior_index<previous_step_card_scripts.size();
                         std::vector<Part> old;
                         for(const auto& region:prior_snapshot){
                             const auto current=std::ranges::find_if(snapshot,[&](const auto& item){return reading_gate::same_script_region(item,region);});
@@ -1019,7 +1072,34 @@ struct LessonReader::Impl {
                     position=revision_position(legacy.parts,*legacy_saved);restored_bookmark=!position.finished;
                 }else{
                 const auto old_at=static_cast<std::size_t>(legacy_saved->segment);bool found_position=false,preserve_recording=false;
-                if(!legacy.parts[old_at].region.retired_successor.empty()){
+                const auto& old_region=legacy.parts[old_at].region;
+                if(old_region.reading_step&&(old_region.key.ends_with("/output")||old_region.key.ends_with("/output-label"))){
+                    // Console text was the last spoken field in a normal frame. A
+                    // pause there belongs to this frame even if prose follows it.
+                    const auto explanation=std::ranges::find_if(parts,[&](const auto& part){
+                        return part.region.reading_step==old_region.reading_step&&part.region.key.ends_with("/explanation");
+                    });
+                    if(explanation!=parts.end()){
+                        const bool complete=legacy_saved->finished&&parts.back().region.key==explanation->region.key&&
+                            heard_steps(preferences,*old_region.reading_step)==old_region.reading_step->count;
+                        position.segment=complete?static_cast<std::int64_t>(parts.size()-1):explanation-parts.begin();
+                        position.milliseconds=0;position.finished=complete;position.heard_prefix.reset();
+                        found_position=true;
+                    }
+                }
+                if(!found_position&&old_region.reading_step){
+                    // An existing state field can acquire a new spoken form.
+                    // Keep its exact owner even when several variables changed together.
+                    const auto changed_field=std::ranges::find_if(parts,[&](const auto& part){
+                        return part.region.reading_step==old_region.reading_step&&part.region.key==old_region.key&&
+                            (part.region.math_mode!=old_region.math_mode||part.region.source_text!=old_region.source_text);
+                    });
+                    if(changed_field!=parts.end()){
+                        position.segment=changed_field-parts.begin();position.milliseconds=0;
+                        position.finished=false;position.heard_prefix.reset();found_position=true;
+                    }
+                }
+                if(!found_position&&!old_region.retired_successor.empty()){
                     const auto& successor=legacy.parts[old_at].region.retired_successor;
                     const auto active=std::ranges::find_if(parts,[&](const auto& part){return part.region.anchor.starts_with(successor);});
                     if(active!=parts.end()){position.segment=active-parts.begin();position.milliseconds=0;position.finished=false;found_position=true;}
@@ -1190,6 +1270,16 @@ struct LessonReader::Impl {
         }
         }paint_progress();update_buttons();}
     std::size_t current()const{return parts.empty()?0:std::min(static_cast<std::size_t>(std::max<std::int64_t>(0,position.segment)),parts.size()-1);}
+    std::string current_step_card()const{
+        if(!enabled||finished||!error.empty())return {};
+        if(has_plan&&!parts.empty()){
+            const auto& step=parts[current()].region.reading_step;
+            return step?step->card_key:std::string{};
+        }
+        // A step change replaces the script asynchronously. Its known
+        // destination still owns Enter while the new frame is being planned.
+        return planning&&step_target&&!feedback_target?step_target->card_key:std::string{};
+    }
     static std::int64_t duration_microseconds(const Part& part){
         if(!part.audio||!std::isfinite(part.audio->duration_ms)||part.audio->duration_ms<=0
             ||part.audio->duration_ms>=static_cast<double>(std::numeric_limits<std::int64_t>::max())/1000.)return 0;
@@ -1318,12 +1408,12 @@ struct LessonReader::Impl {
             if(current()<group.first||current()>group.last)continue;
             const bool deferred=deferred_step&&deferred_step->card_key==group.step.card_key&&
                                 deferred_step->source_digest==group.step.source_digest;
-            if(!deferred&&group.step.index<=group.heard)continue;
+            if(!deferred&&(group.step.index<=group.heard||manual_step==group.step))continue;
             const auto target=deferred?deferred_step->index:group.heard;
             deferred_step.reset();
             if(target==group.step.index)break;
-            // A learner may click through the card freely while the reader is
-            // paused. On playback, return to the first step that still needs hearing.
+            // Restore a late bookmark to the outstanding step. An explicit
+            // selection may be heard independently of that saved prefix.
             if(show_lesson_reading_step(view,group.step.card_key,target)){
                 step_target=group.step;step_target->index=target;
                 changed();return;
@@ -1367,25 +1457,23 @@ struct LessonReader::Impl {
         const auto found=std::ranges::find(step_groups,at,&StepGroup::last);
         if(found==step_groups.end()||found->heard==found->step.count)return false;
         const auto& step=found->step;
-        if(step.index==found->heard){
+        if(step.index>=found->heard){
             for(auto i=found->first;i<=at;++i)if(!part_fully_heard(i)){
                 // Seeking across some or all of a sentence is not hearing it.
                 select_step_part(i);bind_preview_certificate();save(false);return true;
             }
             std::size_t saved{};
             mutate([&](state::StateData& prefs){
-                const auto heard=heard_steps(prefs,step);
-                if(heard==step.index)
-                    prefs.preferences["lesson_narration_steps"][step.card_key+"/"+step.source_digest]=
-                        static_cast<std::int64_t>(heard+1);
-                saved=heard_steps(prefs,step);
+                saved=record_heard_step(prefs,step);
             });
             found->heard=saved;
         }
         if(found->heard==step.count)return false;
         wanted=false;
-        step_prompt=tr("Pulsa Siguiente","Press Next","Appuyez sur Suivant")+" · "+
-            tr("Paso ","Step ","Étape ")+std::to_string(step.index+2)+
+        const bool last=step.index+1==step.count;
+        step_prompt=(last?tr("Vuelve al paso ","Return to step ","Revenez à l’étape "):
+            tr("Pulsa Siguiente","Press Next","Appuyez sur Suivant")+" · "+tr("Paso ","Step ","Étape "))+
+            std::to_string(last?found->heard+1:step.index+2)+
             tr(" de "," of "," sur ")+std::to_string(step.count);
         save(false);return true;
     }
@@ -1467,7 +1555,7 @@ struct LessonReader::Impl {
         restored_bookmark=false;resume_needs_replay=false;explicit_resume_requested=false;bind_preview_certificate();
         if(!parts[current()].region.feedback)constrain_required_exercise_bookmark();
         if(owner.empty())acquire();save();paint_progress();play_current();update_buttons();}
-    void restart(){if(!has_plan)return;step_prompt.clear();step_target.reset();deferred_step.reset();release_player();listened.clear();listened_recordings.clear();answer_priority.reset();previous_priority.reset();previous_feedback_departure.reset();position={};refresh_feedback_admissions();
+    void restart(){if(!has_plan)return;step_prompt.clear();step_target.reset();deferred_step.reset();manual_step.reset();release_player();listened.clear();listened_recordings.clear();answer_priority.reset();previous_priority.reset();previous_feedback_departure.reset();position={};refresh_feedback_admissions();
         restored_bookmark=false;resume_needs_replay=false;explicit_resume_requested=false;bind_preview_certificate();
         finished=false;wanted=true;manually_paused=false;waiting_gate=false;acquire();save();paint_progress();play_current();update_buttons();}
     void feedback(std::size_t block,bool correct){
@@ -1559,6 +1647,9 @@ struct LessonReader::Impl {
         case WM_SIZE:case WM_DPICHANGED_AFTERPARENT:self->layout();return 0;
         case layout_message:if(lp)self->place(*reinterpret_cast<const RECT*>(lp));return 0;
         case content_reload_message:self->prepare_content_reload();return 0;
+        case current_step_card_message:
+            if(lp)*reinterpret_cast<std::string*>(lp)=self->current_step_card();
+            return 0;
         case WM_TIMER:if(wp==tick_timer)self->tick();return 0;
         case WM_ERASEBKGND:return 1;
         case WM_PAINT:self->paint();return 0;
@@ -1594,6 +1685,11 @@ struct LessonReader::Impl {
 };
 void layout_lesson_reader_bar(HWND bar,const RECT& available){if(IsWindow(bar))SendMessageW(bar,layout_message,0,reinterpret_cast<LPARAM>(&available));}
 void prepare_lesson_reader_content_reload(HWND bar){if(IsWindow(bar))SendMessageW(bar,content_reload_message,0,0);}
+std::string current_lesson_reader_step_card(HWND bar){
+    std::string key;
+    if(IsWindow(bar))SendMessageW(bar,current_step_card_message,0,reinterpret_cast<LPARAM>(&key));
+    return key;
+}
 LessonReader::LessonReader(HWND view,const WindowsEnvironment& env,std::shared_ptr<windows::NarrationWorker> worker,std::function<void()> settings):impl_(std::make_unique<Impl>(view,env,std::move(worker),std::move(settings))){impl_->initialize();}
 LessonReader::~LessonReader()=default;
 void LessonReader::content_changed(){impl_->changed();}

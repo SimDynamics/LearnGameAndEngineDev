@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <string>
 
 namespace lgaed::presentation {
 // Layouts the compact floating controls inside client coordinates. A manually
@@ -15,6 +16,9 @@ void layout_lesson_reader_bar(HWND bar,const RECT& available);
 // releases their highlights before a validated source revision rebuilds them.
 // The authenticated old script remains available for bookmark migration.
 void prepare_lesson_reader_content_reload(HWND bar);
+// The step card at the reader cursor, including a pause or a pending frame
+// change. An empty key leaves Enter with the other lesson controls.
+[[nodiscard]] std::string current_lesson_reader_step_card(HWND bar);
 struct LessonReaderSegmentSnapshot {
     std::string region,source,spoken;
     HWND target = nullptr;

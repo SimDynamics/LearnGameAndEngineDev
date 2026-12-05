@@ -93,10 +93,66 @@ int preview_loop_lesson(){
     if(IsWindow(host.value))DestroyWindow(host.value);
     FreeLibrary(edits);OleUninitialize();return result<0?1:0;
 }
+void step_card_enter(HWND host,const WindowsEnvironment& environment,const curriculum::Block& card) {
+    const auto lesson=windows::parse_lesson_json(std::string(R"({"id":"qa_step_card_enter","title":"Recorrido","pages":[{"blocks":[)")+
+        card.raw_json+R"(,{"type":"cpp_compiler","initialCode":"int main() { return 0; }"}]},{"blocks":[{"type":"paragraph","text":"Página siguiente."}]}]})","es");
+    Window page{create_lesson_view(host,environment,lesson)};
+    check(page.value,"Cannot open the mixed keyboard lesson");
+    MoveWindow(page.value,0,0,980,720,TRUE);pump();
+    const auto row=descendant(page.value,1600),simulation=GetParent(row);
+    const auto label=GetDlgItem(simulation,106),previous=GetDlgItem(simulation,111),
+        restart=GetDlgItem(simulation,113),editor=descendant(page.value,1110);
+    check(row&&label&&previous&&restart&&editor&&lesson_page_state(page.value).can_next,
+        "The fixture needs a step card, an editor and an already accessible following page");
+    const auto counter=[&](int step){
+        check(lesson_page_state(page.value).index==0&&
+            edit_text(label)=="Paso "+std::to_string(step)+" de 15","Enter selected another step or left the page");
+    };
+    const auto press=[&](HWND control){
+        SetFocus(control);
+        check(GetFocus()==control,"Cannot focus the actual step card control");
+        const auto dispatch=[&](UINT kind,LPARAM flags){
+            MSG message{GetFocus(),kind,VK_RETURN,flags};
+            if(!dispatch_lesson_enter(message)&&!IsDialogMessageW(host,&message)){
+                TranslateMessage(&message);DispatchMessageW(&message);
+            }
+            pump();
+        };
+        dispatch(WM_KEYDOWN,1);
+        dispatch(WM_KEYDOWN,(LPARAM{1}<<30)|1);
+        dispatch(WM_KEYUP,(LPARAM{3}<<30)|1);
+    };
+    counter(1);
+    press(row);counter(2);
+    press(row);counter(3);
+    press(previous);counter(2);
+    press(restart);counter(1);
+    for(int step=2;step<=15;++step){press(row);counter(step);}
+    press(row);counter(15);
+    check(!IsWindowEnabled(GetDlgItem(simulation,112)),"The final card offered a sixteenth step");
+
+    SetFocus(editor);
+    check(GetFocus()==editor,"Cannot focus the C++ editor beside the finished step card");
+    const auto before=edit_text(editor);
+    SendMessageW(editor,EM_SETSEL,static_cast<WPARAM>(-1),-1);
+    MSG enter{editor,WM_KEYDOWN,VK_RETURN,1};
+    check(!dispatch_lesson_enter(enter),"The step card stole the editor's newline");
+    SendMessageW(editor,WM_KEYDOWN,VK_RETURN,1);
+    SendMessageW(editor,WM_CHAR,L'\r',1);
+    SendMessageW(editor,WM_KEYUP,VK_RETURN,(LPARAM{3}<<30)|1);pump();
+    check(edit_text(editor)==before+'\n',"Enter did not insert exactly one newline in the C++ editor");
+    counter(15);
+}
 void visual_loop_lesson(HWND host,const WindowsEnvironment& environment,const std::filesystem::path& example,
                         const std::filesystem::path& captures) {
     const auto lesson=windows::load_lesson(example,"es");
     const auto metadata=windows::load_lesson_progress_metadata(example,"es");
+    const auto& blocks=lesson.pages.at(0).blocks;
+    const auto card=std::ranges::find_if(blocks,[](const auto& block){
+        return block.simulation&&block.simulation->view==curriculum::SimulationViewMode::stepCard;
+    });
+    check(card!=blocks.end(),"The published keyboard example has no step card");
+    step_card_enter(host,environment,*card);
     Window page{create_lesson_view(host,environment,lesson)};
     check(page.value,"Cannot open the published five-resource lesson");
     MoveWindow(page.value,0,0,1040,860,TRUE);pump();

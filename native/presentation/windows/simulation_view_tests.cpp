@@ -6936,7 +6936,7 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
         if(step.condition)expected.emplace_back(prefix+"condition",step.condition->expression+
             (step.condition->result?" → true":" → false"));
         expected.emplace_back(prefix+"explanation",step.explanation);
-        if(!step.output.empty())expected.emplace_back(prefix+"output",step.output);
+        check(text(view,output_id)==step.output,"A silent console lost its displayed accumulated output");
         std::vector<std::pair<std::string,std::string>> spoken;
         for(const auto& region:view.reading_regions()){
             if(region.key.starts_with("execution/"))spoken.emplace_back(region.key,region.source_text);
@@ -6951,7 +6951,12 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
             }
             check(mapped==wide(value),"Variable highlights did not select exactly the name, value and change");
         }
-        check(spoken==expected,"Step narration repeated a caption, skipped a value or read another frame");
+        check(spoken==expected,"Step narration repeated a caption or console, skipped a value or read another frame");
+        const auto old=view.reading_regions(StepCardReadingScript::with_console_output);
+        const auto old_output=std::ranges::find(old,prefix+"output",&SimulationReadingRegion::key);
+        check(step.output.empty()?old_output==old.end():
+            old_output!=old.end()&&old_output->source_text==step.output,
+            "The preceding script lost its exact historical console output");
     }
     check(view.go_to_step(0),"Cannot restore the first loop step");
     active(0);check(text(view,step_id)=="Paso 1 de 15"&&text(view,output_id).empty(),"Wrong first card");

@@ -115,17 +115,26 @@ StepCardVariableText step_card_variable_text(const SimulationVariableChange& var
     append(counter?"Contador ":"Variable ",false);
     append(variable.name,true);
     append("\n",current);
+    const auto value_byte=row.reading.source_text.size();
+    const auto value_start=wide(row.reading.source_text).size();
     row.value_range.cpMin=static_cast<LONG>(native_end);
     const auto value=current?(variable.after->empty()?std::string("“”"):*variable.after):std::string("—");
     append(value,current);
     row.value_range.cpMax=static_cast<LONG>(native_end);
+    auto& speech=row.reading.text_semantics.emplace();
     if(current){
+        auto spoken_value=row.reading.source_text.substr(value_byte);
+        if(!spoken_value.empty()){
+            const auto end=value_start+wide(spoken_value).size();
+            speech.spans.push_back({value_start,end,std::move(spoken_value),SemanticRole::data,SemanticReading::technical});
+        }
         append("\nValor actual",false);
         if(variable.before&&variable.before!=variable.after){
             const auto previous=variable.before->empty()?std::string("“”"):*variable.before;
             append("\n"+previous+" → "+value,true);
         }
     }else append("\nFuera de alcance",true);
+    speech.source=row.reading.source_text;
     return row;
 }
 // stable_sort keeps equal items in source order. Reconstruct the source
@@ -2586,7 +2595,7 @@ struct SimulationView::Impl {
             FillRect(dc,&box.cursor,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
         }
     }
-    std::vector<SimulationReadingRegion> regions(bool previous_step_card)const {
+    std::vector<SimulationReadingRegion> regions(StepCardReadingScript script)const {
         std::vector<SimulationReadingRegion> result;
         const auto add=[&](int id,std::string key){const auto text=visible_text.find(id);if(text!=visible_text.end()&&!text->second.empty()&&
             (GetWindowLongPtrW(item(id),GWL_STYLE)&WS_VISIBLE))result.push_back({std::move(key),text->second,item(id),id==variables_id&&!spec.execution});};
@@ -2602,7 +2611,7 @@ struct SimulationView::Impl {
                 const auto& execution=*spec.execution;
                 const auto& step=execution.steps[position];
                 const auto prefix="execution/"+std::to_string(position)+"/";
-                if(previous_step_card){
+                if(script==StepCardReadingScript::with_labels){
                     add(step_id,prefix+"step");
                     const auto& fragment=step_fragment(step);
                     const auto at=static_cast<int>(&fragment-execution.fragments.data());
@@ -2610,13 +2619,19 @@ struct SimulationView::Impl {
                         item(card_fragment_first_id+at),true});
                     for(std::size_t i=0;i<step.variables.size();++i)add(card_variable_id(i),prefix+"variable/"+step.variables[i].name);
                 }else{
-                    for(const auto& variable:card_variable_regions)
-                        if(GetWindowLongPtrW(variable.target,GWL_STYLE)&WS_VISIBLE)result.push_back(variable);
+                    for(const auto& variable:card_variable_regions){
+                        if(!(GetWindowLongPtrW(variable.target,GWL_STYLE)&WS_VISIBLE))continue;
+                        result.push_back(variable);
+                        // Adjacent names and values are fields, not a product.
+                        result.back().read_as_text=script==StepCardReadingScript::current;
+                        if(script!=StepCardReadingScript::current)result.back().text_semantics.reset();
+                    }
                 }
                 if(step.condition)result.push_back({prefix+"condition",visible_text.at(condition_id),item(condition_id),true});
                 add(explanation_id,prefix+"explanation");
-                if(previous_step_card)add(output_label_id,prefix+"output-label");
-                add(output_id,prefix+"output");add(error_id,prefix+"error");
+                if(script==StepCardReadingScript::with_labels)add(output_label_id,prefix+"output-label");
+                if(script!=StepCardReadingScript::current)add(output_id,prefix+"output");
+                add(error_id,prefix+"error");
                 return result;
             }
             if(spec.view==SimulationViewMode::table){
@@ -3119,5 +3134,5 @@ std::optional<RECT> SimulationView::frequency_card_bounds_in_canvas(
     return impl_->frequency_bounds_in_canvas(group_index);
 }
 void SimulationView::reset(){impl_->go(0);}
-std::vector<SimulationReadingRegion> SimulationView::reading_regions(bool previous_step_card)const{return impl_->regions(previous_step_card);}
+std::vector<SimulationReadingRegion> SimulationView::reading_regions(StepCardReadingScript script)const{return impl_->regions(script);}
 } // namespace lgaed::presentation

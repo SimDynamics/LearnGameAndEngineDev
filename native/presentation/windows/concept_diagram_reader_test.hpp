@@ -283,11 +283,11 @@ void verify_annotated_header(HWND editor, HWND page, const curriculum::Simulatio
 void verify_step_card(HWND editor, HWND page, const curriculum::SimulationSpec& card) {
     const auto& trace = *card.execution;
     const auto regions = lesson_reading_regions(page);
-    const auto active_row = std::ranges::find_if(regions, [](const auto& region) {
-        return region.block_index == 3 && region.passive_label && region.key.ends_with("/simulation/execution/0/fragment");
+    const auto explanation = std::ranges::find_if(regions, [](const auto& region) {
+        return region.block_index == 3 && region.key.ends_with("/simulation/execution/0/explanation");
     });
-    check(active_row != regions.end(), "The lesson did not expose its passive first instruction");
-    const auto simulation = GetParent(active_row->target);
+    check(explanation != regions.end(), "The lesson did not expose the first step's explanation");
+    const auto simulation = GetParent(explanation->target);
     const auto next = GetDlgItem(simulation,112);
     check(next != nullptr, "The mounted step card has no Next control");
     for (std::size_t step = 0; step < trace.steps.size(); ++step) {

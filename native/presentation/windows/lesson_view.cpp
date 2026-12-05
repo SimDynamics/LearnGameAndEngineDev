@@ -101,6 +101,7 @@ constexpr UINT enter_key_message=WM_APP+188;
 constexpr UINT navigation_key_message=WM_APP+192;
 constexpr UINT show_reading_step_message=WM_APP+193;
 constexpr WPARAM previous_step_card_script=6;
+constexpr WPARAM previous_step_card_output_script=7;
 struct AttemptsState { int available=8, maximum=8; double progress=1; bool premium=false; };
 struct LessonSourceStamp {
     std::filesystem::file_time_type written;
@@ -916,7 +917,8 @@ struct LessonView {
         }
         return false;
     }
-    std::vector<LessonReadingRegion> reading_regions(int script_version=0,bool previous_step_card=false) const {
+    std::vector<LessonReadingRegion> reading_regions(int script_version=0,
+            StepCardReadingScript card_script=StepCardReadingScript::current) const {
         const bool legacy_programming=script_version==1;
         std::vector<LessonReadingRegion> result;
         if (import_open || deferred_entry.waiting() || !pane) return result;
@@ -956,7 +958,7 @@ struct LessonView {
             if(current.type==BlockType::simulation) {
                 if(!vm.simulation)continue;
                 const auto card_key=simulation_reading_key(index);
-                for(const auto& region:vm.simulation->reading_regions(previous_step_card||script_version!=0)) {
+                for(const auto& region:vm.simulation->reading_regions(script_version==0?card_script:StepCardReadingScript::with_labels)) {
                     const auto before=result.size();
                     add(index,region.target,region.source_text);
                     if(result.size()==before)continue;
@@ -968,6 +970,8 @@ struct LessonView {
                     result.back().anchor=result.back().key;
                     result.back().passive_label=region.passive_label;
                     result.back().spoken_ranges=region.spoken_ranges;
+                    if(region.read_as_text)result.back().math_mode="text";
+                    if(region.text_semantics)result.back().text_semantics=region.text_semantics;
                     if(title||description)if(const auto field=current.text_semantics.find(title?"/title":"/description");
                         field!=current.text_semantics.end()&&field->second.source==region.source_text)
                         result.back().text_semantics=field->second;
@@ -1023,6 +1027,8 @@ struct LessonView {
             if(script_version==0&&current.type==BlockType::cpp_compiler)
                 add(index,find_item(control_id(index,40)),compiler_history_text(index));
         }
+        if(card_script!=StepCardReadingScript::current)
+            std::erase_if(result,[](const auto& region){return region.silent_code;});
         return result;
     }
 
@@ -4430,20 +4436,75 @@ struct LessonView {
         }
         return true;
     }
+    bool enter_background(HWND target) const {
+        if(!target||target==window||target==GetAncestor(window,GA_ROOT))return true;
+        if(!IsChild(window,target))return false;
+        wchar_t name[96]{};GetClassNameW(target,name,96);
+        return std::wstring_view(name)==pane_class||_wcsicmp(name,L"STATIC")==0||
+            (_wcsnicmp(name,L"RichEdit",8)==0&&(GetWindowLongPtrW(target,GWL_STYLE)&ES_READONLY));
+    }
+    bool in_pane_viewport(HWND target) const {
+        if(!target||!IsWindowVisible(target))return false;
+        RECT viewport{},bounds{},intersection{};
+        GetWindowRect(pane,&viewport);GetWindowRect(target,&bounds);
+        return IntersectRect(&intersection,&viewport,&bounds)!=FALSE;
+    }
+    SimulationView* background_step_card() const {
+        if(selected_puzzle){
+            const auto check=find_item(control_id(*selected_puzzle,3));
+            if(IsWindowEnabled(check)&&in_pane_viewport(check))return nullptr;
+        }
+        // The narrated card is unambiguous even when two cards share the viewport.
+        // Without a reader, use the only visible card that offers a next step.
+        const auto reading=current_lesson_reader_step_card(reader_bar);
+        SimulationView* visible=nullptr;
+        bool multiple=false;
+        for(std::size_t i=0;i<controls.size();++i){
+            const auto& card=controls[i].simulation;
+            if(!card||(fullscreen_block&&*fullscreen_block!=i)||
+                    block(i).simulation->view!=curriculum::SimulationViewMode::stepCard)continue;
+            if(!reading.empty()&&reading==simulation_reading_key(i))return card.get();
+            if(in_pane_viewport(card->window())){
+                multiple=visible!=nullptr;
+                visible=card.get();
+            }
+        }
+        if(!visible||multiple||visible->step_index()+1>=visible->step_count())return nullptr;
+        for(std::size_t i=0;i<controls.size();++i)if(exercise(block(i).type)){
+            const auto check=find_item(control_id(i,3));
+            if(IsWindowEnabled(check)&&in_pane_viewport(check))return nullptr;
+        }
+        return visible;
+    }
     bool enter_key(const MSG& message){
         if(import_open)return false;
-        // The event belongs to the child control even if another window took
-        // focus before a queued key is dispatched. Never turn it into Next page.
-        for(const auto& vm:controls)if(vm.simulation&&
-            (message.hwnd==vm.simulation->window()||IsChild(vm.simulation->window(),message.hwnd)))return false;
         if(message.message==WM_KEYUP){const bool handled=enter_held;enter_held=false;return handled;}
         if(message.message!=WM_KEYDOWN)return false;
         if(enter_held&&(message.lParam&(LPARAM{1}<<30)))return true;
         const auto focused=GetFocus();
+        const auto advance_card=[&](SimulationView& card){
+            if(!(message.lParam&(LPARAM{1}<<30))){
+                enter_held=true;
+                (void)card.go_to_step(card.step_index()+1);
+            }
+            return true;
+        };
+        // Respect the destination of a queued key first. Explicitly focused
+        // buttons still perform their own action, including Previous and Reset.
+        for(const auto target:{message.hwnd,focused}){
+            if(!target)continue;
+            for(std::size_t i=0;i<controls.size();++i){
+                const auto& card=controls[i].simulation;
+                if(!card||(target!=card->window()&&!IsChild(card->window(),target)))continue;
+                if(block(i).simulation->view!=curriculum::SimulationViewMode::stepCard||
+                        (target!=card->window()&&!enter_background(target))||
+                        (target!=message.hwnd&&!enter_background(message.hwnd)))return false;
+                return advance_card(*card);
+            }
+        }
         std::optional<std::size_t> focused_block;
         bool editor_owns=false;
         for(std::size_t i=0;focused&&i<controls.size();++i){const auto& vm=controls[i];
-            if(vm.simulation&&(focused==vm.simulation->window()||IsChild(vm.simulation->window(),focused)))return false;
             if(vm.project&&((focused==vm.project->window()||IsChild(vm.project->window(),focused))
                 ||(vm.project->configuration_window()&&(focused==vm.project->configuration_window()||IsChild(vm.project->configuration_window(),focused)))))return false;
             if(focused==vm.source||focused==vm.input){focused_block=i;editor_owns=true;break;}
@@ -4458,6 +4519,9 @@ struct LessonView {
             &&(IsWindowVisible(check)||fullscreen_block==i)&&IsWindowEnabled(check)&&exercise(block(i).type);};
         if(editor_owns)return false;
         if(fullscreen_block&&block(*fullscreen_block).type==BlockType::cpp_compiler)return false;
+        if((!focused_block||!exercise(block(*focused_block).type))&&
+                enter_background(message.hwnd)&&enter_background(focused))
+            if(auto* card=background_step_card())return advance_card(*card);
         // Windows key-repeat and UP belong to the initial DOWN even if checking
         // disables its answer field or re-creates the next page's controls.
         if(message.lParam&(LPARAM{1}<<30))return true;
@@ -5676,7 +5740,9 @@ LRESULT CALLBACK view_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             if(lparam){
                 if(wparam==5)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->editorial_reading_archives();
                 else if(wparam==4)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->retired_reading_archives();
-                else if(wparam==previous_step_card_script)*reinterpret_cast<std::vector<LessonReadingRegion>*>(lparam)=view->reading_regions(0,true);
+                else if(wparam==previous_step_card_script||wparam==previous_step_card_output_script)
+                    *reinterpret_cast<std::vector<LessonReadingRegion>*>(lparam)=view->reading_regions(0,
+                        wparam==previous_step_card_script?StepCardReadingScript::with_labels:StepCardReadingScript::with_console_output);
                 else *reinterpret_cast<std::vector<LessonReadingRegion>*>(lparam)=wparam==3?view->retired_reading_regions():view->reading_regions(static_cast<int>(wparam));
             }return 1;
         case lesson_view_hooks_message:
@@ -5838,7 +5904,7 @@ bool dispatch_lesson_enter(MSG& message){
     // A solved native control can relinquish focus to the app window when it
     // becomes disabled. The same visible lesson still owns the next Enter.
     const auto root=GetAncestor(message.hwnd,GA_ROOT);HWND lesson=nullptr;
-    if(root)EnumChildWindows(root,[](HWND child,LPARAM result)->BOOL{wchar_t name[96]{};GetClassNameW(child,name,96);
+    if(root==message.hwnd&&root&&IsWindowEnabled(root))EnumChildWindows(root,[](HWND child,LPARAM result)->BOOL{wchar_t name[96]{};GetClassNameW(child,name,96);
         if(IsWindowVisible(child)&&std::wstring_view(name)==view_class){*reinterpret_cast<HWND*>(result)=child;return FALSE;}return TRUE;},reinterpret_cast<LPARAM>(&lesson));
     return lesson&&SendMessageW(lesson,enter_key_message,0,reinterpret_cast<LPARAM>(&message))!=0;
 }
@@ -5852,7 +5918,11 @@ std::vector<LessonReadingRegion> lesson_reading_regions(HWND window) {
 std::vector<LessonReadingRegion> previous_step_card_lesson_reading_regions(HWND window){
     std::vector<LessonReadingRegion> result;
     if(window)SendMessageW(window,lesson_reading_regions_message,previous_step_card_script,reinterpret_cast<LPARAM>(&result));
-    std::erase_if(result,[](const auto& region){return region.silent_code;});
+    return result;
+}
+std::vector<LessonReadingRegion> previous_step_card_output_lesson_reading_regions(HWND window){
+    std::vector<LessonReadingRegion> result;
+    if(window)SendMessageW(window,lesson_reading_regions_message,previous_step_card_output_script,reinterpret_cast<LPARAM>(&result));
     return result;
 }
 std::vector<LessonReadingRegion> pre_caption_lesson_reading_regions(HWND window){
