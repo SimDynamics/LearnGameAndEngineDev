@@ -4781,7 +4781,11 @@ Block read_block(const JsonObject& value,std::string_view original,
         "math_slider_interaction","math_matching_drag","math_coordinate_graph_builder","math_geometry_builder","math_rigid_angle_copy","math_segment_transport"};
     require(types.contains(type) || mathematics.contains(type), "Unsupported block type: " + type);
     result.type = mathematics.contains(type) ? BlockType::math_puzzle : types.at(type);
-    if(result.type==BlockType::simulation)result.simulation=read_simulation(value);
+    if(result.type==BlockType::simulation) {
+        result.simulation=read_simulation(value);
+        if(result.simulation->view==SimulationViewMode::stepCard)
+            result.reading_step_digest=fingerprint(value.GetNamedValue(L"simulation"));
+    }
     if(result.type==BlockType::concept_diagram)result.concept_diagram=read_concept_diagram(value,original);
     if(result.type==BlockType::image){
         allowed_keys(value,{"type","id","imageId","src","alt","caption"});

@@ -99,6 +99,7 @@ constexpr int fullscreen_palette_id=118;
 constexpr UINT attempts_state_message=WM_APP+187;
 constexpr UINT enter_key_message=WM_APP+188;
 constexpr UINT navigation_key_message=WM_APP+192;
+constexpr UINT show_reading_step_message=WM_APP+193;
 struct AttemptsState { int available=8, maximum=8; double progress=1; bool premium=false; };
 struct LessonSourceStamp {
     std::filesystem::file_time_type written;
@@ -903,6 +904,17 @@ struct LessonView {
             region.math_mode=winrt::to_string(raw.GetNamedString(L"mathMode",L"auto"));
         }
     }
+    std::string simulation_reading_key(std::size_t index) const {
+        return lesson.id+'/'+lesson.locale+'/'+lesson.pages[page].stable_id+'/'+block(index).stable_id+"/simulation";
+    }
+    bool show_reading_step(std::string_view card_key,std::size_t step) {
+        for(std::size_t index=0;index<controls.size();++index){
+            auto& vm=controls[index];
+            if(vm.simulation&&!block(index).reading_step_digest.empty()&&simulation_reading_key(index)==card_key)
+                return vm.simulation->go_to_step(step,false);
+        }
+        return false;
+    }
     std::vector<LessonReadingRegion> reading_regions(int script_version=0) const {
         const bool legacy_programming=script_version==1;
         std::vector<LessonReadingRegion> result;
@@ -941,13 +953,17 @@ struct LessonView {
             const auto& current = block(index); const auto& vm = controls[index];
             if (!vm.rendered || vm.locked) continue;
             if(current.type==BlockType::simulation) {
-                if(vm.simulation)for(const auto& region:vm.simulation->reading_regions()) {
+                if(!vm.simulation)continue;
+                const auto card_key=simulation_reading_key(index);
+                for(const auto& region:vm.simulation->reading_regions()) {
                     const auto before=result.size();
                     add(index,region.target,region.source_text);
                     if(result.size()==before)continue;
-                    const auto prefix=lesson.id+'/'+lesson.locale+'/'+lesson.pages[page].stable_id+'/'+current.stable_id;
                     const bool title=region.key=="title",description=region.key=="description";
-                    result.back().key=prefix+"/simulation/"+region.key;
+                    result.back().key=card_key+'/'+region.key;
+                    if(script_version==0&&!current.reading_step_digest.empty()&&!title&&!description)
+                        result.back().reading_step=LessonReadingStep{card_key,vm.simulation->step_index(),
+                            vm.simulation->step_count(),current.reading_step_digest};
                     result.back().anchor=result.back().key;
                     result.back().passive_label=region.passive_label;
                     if(title||description)if(const auto field=current.text_semantics.find(title?"/title":"/description");
@@ -2762,6 +2778,7 @@ struct LessonView {
         const auto protected_data = [](state::StateData value) {
             value.preferences.erase("lesson_narration_settings");
             value.preferences.erase("lesson_narration_resume_bounded_v1");
+            value.preferences.erase("lesson_narration_steps");
             value.preferences.erase("learning_flow_settings");
             if (auto domain = value.preferences.find("keyboard_shortcut_settings"); domain != value.preferences.end()) {
                 domain->second.erase("cpp_shortcuts");
@@ -5651,6 +5668,8 @@ LRESULT CALLBACK view_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             if(lparam)*reinterpret_cast<LessonOptionsSnapshot*>(lparam)=view->options_snapshot();return 1;
         case lesson_options_action_message:return view->invoke_option(static_cast<LessonOptionAction>(wparam));
         case lesson_page_navigate_message: return !view->import_open && view->change_page(static_cast<std::size_t>(wparam));
+        case show_reading_step_message:
+            return lparam && view->show_reading_step(*reinterpret_cast<const std::string_view*>(lparam),wparam);
         case lesson_reading_regions_message:
             if(lparam){
                 if(wparam==5)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->editorial_reading_archives();
@@ -5819,6 +5838,9 @@ bool dispatch_lesson_enter(MSG& message){
     if(root)EnumChildWindows(root,[](HWND child,LPARAM result)->BOOL{wchar_t name[96]{};GetClassNameW(child,name,96);
         if(IsWindowVisible(child)&&std::wstring_view(name)==view_class){*reinterpret_cast<HWND*>(result)=child;return FALSE;}return TRUE;},reinterpret_cast<LPARAM>(&lesson));
     return lesson&&SendMessageW(lesson,enter_key_message,0,reinterpret_cast<LPARAM>(&message))!=0;
+}
+bool show_lesson_reading_step(HWND window,std::string_view card_key,std::size_t step) {
+    return IsWindow(window)&&SendMessageW(window,show_reading_step_message,step,reinterpret_cast<LPARAM>(&card_key))!=0;
 }
 std::vector<LessonReadingRegion> lesson_reading_regions(HWND window) {
     std::vector<LessonReadingRegion> result;

@@ -345,7 +345,8 @@ $qaSuiteConfig = switch ($Suite) {
                 'native.code_scope_reader',
                 'native.concept_diagram_authoring',
                 'native.concept_diagram_narration',
-                'native.concept_diagram_reader'
+                'native.concept_diagram_reader',
+                'native.step_card_reading'
             )
         }
     }

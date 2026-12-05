@@ -8,8 +8,10 @@
 #include <functional>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <stop_token>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace lgaed::curriculum { struct Lesson; }
@@ -43,6 +45,14 @@ struct LessonOptionsSnapshot {
     bool finish_visible = false,finish_enabled = false;
 };
 enum class LessonOptionAction { import_android_state,page_top,page_bottom,finish };
+// Every spoken field of a visible simulation step shares this identity. The
+// source digest prevents a revised simulation from inheriting another trace.
+struct LessonReadingStep {
+    std::string card_key;
+    std::size_t index = 0, count = 0;
+    std::string source_digest;
+    bool operator==(const LessonReadingStep&) const = default;
+};
 struct LessonReadingRegion {
     std::string key, source_text;
     HWND target = nullptr;
@@ -65,6 +75,7 @@ struct LessonReadingRegion {
     // Code-scope program lines are visual sources, not narration stops.
     // Prose mentions of instructions keep their authored reading semantics.
     bool silent_code = false;
+    std::optional<LessonReadingStep> reading_step;
 };
 struct LessonReadingArchive {
     std::string page_identity;
@@ -127,6 +138,9 @@ inline constexpr UINT lesson_options_action_message = WM_APP + 190;
 [[nodiscard]] bool dispatch_lesson_navigation(HWND lesson,const MSG& message);
 void cancel_lesson_navigation(HWND lesson);
 [[nodiscard]] std::vector<LessonReadingRegion> lesson_reading_regions(HWND window);
+// Restore the frame before rebuilding the narration script. The reader owns
+// that refresh; ordinary simulation navigation still notifies its listeners.
+[[nodiscard]] bool show_lesson_reading_step(HWND window,std::string_view card_key,std::size_t step);
 // Reconstructs only the previous Windows script for exact bookmark migration.
 // These regions are never used for playback or visual shading.
 [[nodiscard]] std::vector<LessonReadingRegion> legacy_lesson_reading_regions(HWND window);

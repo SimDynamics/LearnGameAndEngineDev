@@ -409,6 +409,8 @@ struct Block {
     std::optional<CppInputCheck> input_check;
     // Authored semantic roles select student locals without prescribing names.
     std::optional<CppLocalRoleCheck> local_role_check;
+    // Canonical fingerprint of a validated step card used to restore narrated progress.
+    std::string reading_step_digest;
 };
 // Both templates come from the authenticated loader. Admit a saved pre-format
 // source without rewriting its bytes or relaxing the permitted repair.

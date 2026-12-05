@@ -351,9 +351,10 @@ void visual(HWND parent,HWND editor,const curriculum::Block& block,const std::fi
                 const auto& chart=*block.concept_diagram;
                 const auto label=field(chart.node_fields(0).front().key);
                 SendMessageW(GetParent(label),WM_THEMECHANGED,0,0);
-                verify_cpp_ink(editor,label,8,"i"); // only the identifier in “Contador i” is code
+                constexpr auto identifier = static_cast<LONG>(std::wstring_view(L"Contador ").size());
+                verify_cpp_ink(editor,label,identifier,"i");
                 if(!reader_theme::palette(label).high_contrast)
-                    check(color(label,0)!=color(label,8),"A marked identifier recolored the surrounding phase label");
+                    check(color(label,0)!=color(label,identifier),"A marked identifier recolored the surrounding phase label");
                 for(std::size_t n=0;n<chart.nodes.size();++n){
                     if(!chart.nodes[n].value.empty())
                         verify_cpp_ink(editor,field(chart.node_fields(n)[1].key),0,chart.nodes[n].value);

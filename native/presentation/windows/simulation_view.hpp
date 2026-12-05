@@ -38,7 +38,7 @@ public:
     void set_text_scale(int percentage);
     [[nodiscard]] std::size_t step_index() const;
     [[nodiscard]] std::size_t step_count() const;
-    [[nodiscard]] bool go_to_step(std::size_t index);
+    [[nodiscard]] bool go_to_step(std::size_t index,bool notify_change=true);
     // Current array-cell geometry; read-only for native hit tests.
     [[nodiscard]] std::optional<RECT> cell_bounds_in_canvas(std::size_t index) const;
     // Currently visible histogram card for the ORIGINAL group index (not

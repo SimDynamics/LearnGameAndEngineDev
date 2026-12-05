@@ -34,7 +34,7 @@ struct LessonReaderSnapshot {
     std::size_t index = 0;
     std::int64_t offset = 0,heard_through = 0;
     double rate = 1,playback_rate = 0;
-    std::string error,key;
+    std::string error,key,status_text;
     std::string page_audio_revision;
     bool page_audio_complete = false;
     unsigned foreground_synthesis_threads = 0;

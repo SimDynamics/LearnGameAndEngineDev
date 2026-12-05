@@ -26,4 +26,6 @@ function(lgaed_add_concept_diagram_tests)
         COMMAND lgaed_lesson_reader_tests --concept-diagram "${_diagram_fixture}"
             "${CMAKE_CURRENT_BINARY_DIR}/code-scope-captures/concept-diagram")
     set_tests_properties(native.concept_diagram_reader PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME native.step_card_reading COMMAND lgaed_lesson_reader_tests --step-card-reading)
+    set_tests_properties(native.step_card_reading PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
 endfunction()

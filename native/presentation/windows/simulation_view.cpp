@@ -1370,9 +1370,9 @@ struct SimulationView::Impl {
         InvalidateRect(canvas,nullptr,FALSE);InvalidateRect(item(variables_id),nullptr,FALSE);
         InvalidateRect(frequencies,nullptr,FALSE);
     }
-    void publish() {
+    void publish(bool notify_change=true) {
         if(initializing)return;const auto life=alive;const auto layout=callbacks.layout_changed,changed=callbacks.changed;
-        if(layout)layout();if(*life&&changed)changed();
+        if(layout)layout();if(*life&&notify_change&&changed)changed();
     }
     // A changed/layout observer is external code. A failure in it does not
     // invalidate an already updated frame; it must not trigger a model rollback.
@@ -1436,7 +1436,7 @@ struct SimulationView::Impl {
         else if(card.bottom>viewport.bottom)
             scroll_frequencies(frequency_scroll+card.bottom-viewport.bottom);
     }
-    bool go(std::size_t next,bool reveal_decision=false) {
+    bool go(std::size_t next,bool reveal_decision=false,bool notify_change=true) {
         if(next>=count())return false;
         ++interaction_epoch;
         if(next==position){
@@ -1512,7 +1512,7 @@ struct SimulationView::Impl {
                 previous_navigation_error=old_error;
             report_native_error("No se pudo cambiar el paso. ",failure.what());
             navigation_error=error;
-            try{publish();}catch(...){
+            try{publish(notify_change);}catch(...){
                 OutputDebugStringW(L"No se pudo notificar el fallo de navegación.\n");
             }
             return false;
@@ -1521,7 +1521,7 @@ struct SimulationView::Impl {
         // must not roll back this step (or a successful nested step). Both
         // changed and layout_changed callbacks can run arbitrary client code.
         const auto life=alive;
-        try{publish();}
+        try{publish(notify_change);}
         catch(const std::exception& failure){
             if(*life)report_committed_notification_failure(
                 "No se pudo notificar el cambio de paso. ",failure.what());
@@ -3068,7 +3068,7 @@ void SimulationView::set_text_scale(int percentage) {
 }
 std::size_t SimulationView::step_index()const{return impl_->position;}
 std::size_t SimulationView::step_count()const{return impl_->count();}
-bool SimulationView::go_to_step(std::size_t index){return impl_->go(index);}
+bool SimulationView::go_to_step(std::size_t index,bool notify_change){return impl_->go(index,false,notify_change);}
 std::optional<RECT> SimulationView::cell_bounds_in_canvas(std::size_t index) const {
     if(index>=impl_->cell_rects.size())return std::nullopt;
     return impl_->cell_rects[index];
