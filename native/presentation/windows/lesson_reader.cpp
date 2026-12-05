@@ -709,8 +709,12 @@ struct LessonReader::Impl {
         auto next_regions=displayed_regions;
         std::erase_if(next_regions,[](const auto& region){return region.silent_code;});
         std::string next_signature=next_page;
-        for(const auto& region:next_regions)next_signature+='\0'+region.key+'\0'+region.source_text
-            +'\0'+region.reading_context+'\0'+region.math_mode+semantic_signature(region.text_semantics);
+        for(const auto& region:next_regions){
+            next_signature+='\0'+region.key+'\0'+region.source_text
+                +'\0'+region.reading_context+'\0'+region.math_mode+semantic_signature(region.text_semantics);
+            for(const auto& [first,last]:region.spoken_ranges)
+                next_signature+='\0'+std::to_string(first)+','+std::to_string(last);
+        }
         if(next_signature==signature){
             if(awaiting_verified_plan&&!verification_pending()){
                 signature.clear();changed();return;
@@ -743,11 +747,11 @@ struct LessonReader::Impl {
         if(!same_page){wanted=false;previous_part.clear();previous_key.clear();previously_heard.clear();previous_positions.clear();previous_feedback_admissions.clear();previous_feedback_departure.reset();previous_priority.reset();previous_offset=0;feedback_target.reset();listened.clear();listened_recordings.clear();shades.clear();shaded_ends.clear();shaded_part.clear();shaded_offset=0;}
         cancel_generation();++epoch;signature=next_signature;page_id=next_page;resume_page_id=page.narration_page_identity.empty()?next_page:page.narration_page_identity;regions=next_regions;parts.clear();key.clear();owner.clear();position={};finished=false;waiting_gate=false;has_plan=false;error.clear();planning=false;
         restored_bookmark=false;resume_needs_replay=false;explicit_resume_requested=pending_explicit_resume;canonical_plan.reset();page_audio_complete=false;foreground_synthesis_threads=0;awaiting_verified_plan=false;
-        std::erase_if(shades,[&](const auto& item){return std::ranges::none_of(regions,[&](const auto& region){return item.first==region.key&&item.second->matches(region.target,region.source_text)
+        std::erase_if(shades,[&](const auto& item){return std::ranges::none_of(regions,[&](const auto& region){return item.first==region.key&&item.second->matches(region.target,region.source_text,region.spoken_ranges)
                 &&!(feedback_target&&region.feedback&&region.block_index==*feedback_target);});});
         std::erase_if(shaded_ends,[&](const auto& item){return !shades.contains(item.first);});
         for(const auto& region:regions)if(!region.passive_label&&!shades.contains(region.key)){
-            auto shade=std::make_unique<ReadingShade>(region.target,region.source_text);shade->read_through(0);
+            auto shade=std::make_unique<ReadingShade>(region.target,region.source_text,region.spoken_ranges);shade->read_through(0);
             shades.emplace(region.key,std::move(shade));shaded_ends[region.key]=0;
         }
         configure();if(!enabled){for(auto& [id,shade]:shades)shade->restore();return;}
@@ -769,7 +773,12 @@ struct LessonReader::Impl {
         // This private plan never produces audio or listening credit for code.
         const auto previous_scope_snapshot=has_bookmark&&std::ranges::any_of(displayed_regions,
             [](const auto& region){return region.silent_code;})?displayed_regions:std::vector<LessonReadingRegion>{};
-        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,retired_archives,editorial_archives,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
+        // A live step change already carries its current-policy position.
+        // Reconstruct older labels only when restoring persisted state.
+        const auto previous_step_card_snapshot=has_bookmark&&previous_key.empty()&&std::ranges::any_of(snapshot,
+            [](const auto& region){return region.reading_step.has_value();})
+            ?previous_step_card_lesson_reading_regions(view):std::vector<LessonReadingRegion>{};
+        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_snapshot,retired_archives,editorial_archives,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
             try{auto page_priority=backend->current_page_lease(stop);
                 std::optional<windows::NarrationPagePlan> canonical;
                 if(!source.raw_json.empty())canonical=backend->page_plan(source.raw_json,source.page,lang,selected_voice,selected_ui,stop,
@@ -882,6 +891,7 @@ struct LessonReader::Impl {
                         auto old=prefix;old.insert(old.end(),planned.begin(),planned.end());add_legacy(std::move(old),current_page);
                     }
                     std::vector<LessonReadingArchive> prior_scripts;
+                    prior_scripts.push_back({current_page,previous_step_card_snapshot});
                     prior_scripts.push_back({current_page,pre_caption_snapshot});prior_scripts.push_back({current_page,legacy_snapshot});
                     prior_scripts.push_back({current_page,previous_scope_snapshot});
                     prior_scripts.insert(prior_scripts.end(),retired_archives.begin(),retired_archives.end());
@@ -891,12 +901,20 @@ struct LessonReader::Impl {
                     if(prior_snapshot.empty())continue;
                     const bool old_programming=prior.page_identity!=current_page||prior_snapshot.size()!=snapshot.size()||!std::ranges::equal(prior_snapshot,snapshot,[](const auto& a,const auto& b){return reading_gate::same_script_region(a,b);});
                     if(old_programming&&!prior_snapshot.empty()){
+                        const bool previous_step_card=prior_index==0;
                         std::vector<Part> old;
                         for(const auto& region:prior_snapshot){
                             const auto current=std::ranges::find_if(snapshot,[&](const auto& item){return reading_gate::same_script_region(item,region);});
                             if(current!=snapshot.end()){for(const auto& part:planned)if(part.region.key==region.key)old.push_back(part);}
-                            else{std::map<std::string,std::size_t> occurrences;for(auto sentence:backend->plan(region.source_text,lang,stop,region.reading_context,region.math_mode,windows::NarrationOutputDataPolicy::current,region.text_semantics)){
+                            else{std::map<std::string,std::size_t> occurrences;for(auto sentence:backend->plan(region.source_text,lang,stop,region.reading_context,region.math_mode,windows::NarrationOutputDataPolicy::current,region.text_semantics,
+                                windows::NarrationSemanticPolicy::current,false,previous_step_card?std::string_view(selected_voice):std::string_view{})){
                                 const auto occurrence=occurrences[sentence.prepared]++;old.push_back({region,std::move(sentence),{},occurrence});}}
+                        }
+                        if(previous_step_card){
+                            // Restore the exact preceding policy, including positional lessons.
+                            // A removed heading resumes just after its last surviving predecessor.
+                            register_legacy(std::move(old),current_page,false,false,{},false);
+                            continue;
                         }
                         add_legacy(old,prior.page_identity,prior_index>=first_editorial,prior.revised_regions,prior.positional_page_identity,false,false,prior.bibliography_only);if(!prefix.empty()){auto with_title=prefix;with_title.insert(with_title.end(),old.begin(),old.end());add_legacy(std::move(with_title),prior.page_identity,prior_index>=first_editorial,prior.revised_regions,prior.positional_page_identity,false,false,prior.bibliography_only);}
                     }

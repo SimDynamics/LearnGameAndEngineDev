@@ -89,6 +89,45 @@ std::string normalized_rich_edit_lines(std::string_view text) {
     }
     return result;
 }
+struct StepCardVariableText {
+    std::string display;
+    SimulationReadingRegion reading;
+    CHARRANGE value_range{};
+};
+StepCardVariableText step_card_variable_text(const SimulationVariableChange& variable,bool counter) {
+    StepCardVariableText row;
+    std::size_t native_end=0;
+    // Build the accessible display and the exact projection heard by the reader
+    // together. A value can itself contain newlines, arrows or a caption word.
+    const auto append=[&](std::string_view piece,bool spoken){
+        auto visible=normalized_rich_edit_lines(piece);
+        if(row.display.ends_with('\r')&&piece.starts_with('\n'))visible.erase(0,1);
+        row.display+=piece;
+        const auto first=native_end;
+        native_end+=wide(visible).size();
+        if(!spoken||first==native_end)return;
+        row.reading.source_text+=visible;
+        auto& ranges=row.reading.spoken_ranges;
+        if(!ranges.empty()&&ranges.back().second==first)ranges.back().second=native_end;
+        else ranges.emplace_back(first,native_end);
+    };
+    const bool current=variable.after.has_value();
+    append(counter?"Contador ":"Variable ",false);
+    append(variable.name,true);
+    append("\n",current);
+    row.value_range.cpMin=static_cast<LONG>(native_end);
+    const auto value=current?(variable.after->empty()?std::string("“”"):*variable.after):std::string("—");
+    append(value,current);
+    row.value_range.cpMax=static_cast<LONG>(native_end);
+    if(current){
+        append("\nValor actual",false);
+        if(variable.before&&variable.before!=variable.after){
+            const auto previous=variable.before->empty()?std::string("“”"):*variable.before;
+            append("\n"+previous+" → "+value,true);
+        }
+    }else append("\nFuera de alcance",true);
+    return row;
+}
 // stable_sort keeps equal items in source order. Reconstruct the source
 // position of each sorted cell without touching the validated trace or
 // inventing a new authored value. A nonempty result means sorting moved data.
@@ -193,6 +232,7 @@ struct SimulationView::Impl {
     std::vector<std::array<std::string,table_headers.size()>> execution_table;
     std::optional<bool> table_stacked;
     std::vector<std::pair<std::size_t,std::size_t>> card_fragment_ranges;
+    std::vector<SimulationReadingRegion> card_variable_regions;
     std::unique_ptr<ExecutionVisualView> execution_visual;
     struct CardGeometry {
         RECT outer{},progress{},listing{},active{},console{},cursor{};
@@ -909,25 +949,20 @@ struct SimulationView::Impl {
         visible_text[condition_id]=execution_condition(step);
         SetWindowTextW(item(condition_id),wide(visible_text.at(condition_id)).c_str());
         accessible(item(condition_id),visible_text.at(condition_id));
+        card_variable_regions.clear();
         for(std::size_t i=0;item(card_variable_id(i));++i){
             const auto id=card_variable_id(i);
             if(i>=step.variables.size()){ShowWindow(item(id),SW_HIDE);visible_text.erase(id);continue;}
             const auto& variable=step.variables[i];
-            auto label=(variable.name==execution.counter?"Contador ":"Variable ")+variable.name;
-            const auto value=variable.after?(*variable.after==""?std::string("“”"):*variable.after):std::string("—");
-            auto detail=variable.after?"Valor actual":std::string("Fuera de alcance");
-            if(variable.after&&variable.before&&variable.before!=variable.after){
-                const auto previous=variable.before->empty()?std::string("“”"):*variable.before;
-                detail+="\n"+previous+" → "+value;
-            }
-            const auto body=label+"\n"+value+"\n"+detail;
-            set_label(id,body,RichTextRole::body,nullptr,true);
+            auto row=step_card_variable_text(variable,variable.name==execution.counter);
+            set_label(id,row.display,RichTextRole::body,nullptr,true);
             tint(id,c.card,c.muted);
-            const auto offset=static_cast<LONG>(wide(label).size()+1);
-            const auto count=static_cast<LONG>(wide(normalized_rich_edit_lines(value)).size());
-            step_card::text_style(item(id),{offset,offset+count},c.blue,rich_text_height()*2,true);
+            step_card::text_style(item(id),row.value_range,c.blue,rich_text_height()*2,true);
             set_rich_text_paragraph_layout(item(id),true);
-            accessible(item(id),body);
+            accessible(item(id),row.display);
+            row.reading.key="execution/"+std::to_string(position)+"/variable/"+variable.name;
+            row.reading.target=item(id);
+            card_variable_regions.push_back(std::move(row.reading));
         }
         set_label(output_label_id,"Salida acumulada en la consola");
         set_label(output_id,step.output,RichTextRole::body,nullptr,true);
@@ -2551,7 +2586,7 @@ struct SimulationView::Impl {
             FillRect(dc,&box.cursor,static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
         }
     }
-    std::vector<SimulationReadingRegion> regions()const {
+    std::vector<SimulationReadingRegion> regions(bool previous_step_card)const {
         std::vector<SimulationReadingRegion> result;
         const auto add=[&](int id,std::string key){const auto text=visible_text.find(id);if(text!=visible_text.end()&&!text->second.empty()&&
             (GetWindowLongPtrW(item(id),GWL_STYLE)&WS_VISIBLE))result.push_back({std::move(key),text->second,item(id),id==variables_id&&!spec.execution});};
@@ -2567,15 +2602,21 @@ struct SimulationView::Impl {
                 const auto& execution=*spec.execution;
                 const auto& step=execution.steps[position];
                 const auto prefix="execution/"+std::to_string(position)+"/";
-                add(step_id,prefix+"step");
-                const auto& fragment=step_fragment(step);
-                const auto at=static_cast<int>(&fragment-execution.fragments.data());
-                result.push_back({prefix+"fragment","Activo · "+fragment.label+" · "+fragment.text,
-                    item(card_fragment_first_id+at),true});
-                for(std::size_t i=0;i<step.variables.size();++i)add(card_variable_id(i),prefix+"variable/"+step.variables[i].name);
+                if(previous_step_card){
+                    add(step_id,prefix+"step");
+                    const auto& fragment=step_fragment(step);
+                    const auto at=static_cast<int>(&fragment-execution.fragments.data());
+                    result.push_back({prefix+"fragment","Activo · "+fragment.label+" · "+fragment.text,
+                        item(card_fragment_first_id+at),true});
+                    for(std::size_t i=0;i<step.variables.size();++i)add(card_variable_id(i),prefix+"variable/"+step.variables[i].name);
+                }else{
+                    for(const auto& variable:card_variable_regions)
+                        if(GetWindowLongPtrW(variable.target,GWL_STYLE)&WS_VISIBLE)result.push_back(variable);
+                }
                 if(step.condition)result.push_back({prefix+"condition",visible_text.at(condition_id),item(condition_id),true});
                 add(explanation_id,prefix+"explanation");
-                add(output_label_id,prefix+"output-label");add(output_id,prefix+"output");add(error_id,prefix+"error");
+                if(previous_step_card)add(output_label_id,prefix+"output-label");
+                add(output_id,prefix+"output");add(error_id,prefix+"error");
                 return result;
             }
             if(spec.view==SimulationViewMode::table){
@@ -3078,5 +3119,5 @@ std::optional<RECT> SimulationView::frequency_card_bounds_in_canvas(
     return impl_->frequency_bounds_in_canvas(group_index);
 }
 void SimulationView::reset(){impl_->go(0);}
-std::vector<SimulationReadingRegion> SimulationView::reading_regions()const{return impl_->regions();}
+std::vector<SimulationReadingRegion> SimulationView::reading_regions(bool previous_step_card)const{return impl_->regions(previous_step_card);}
 } // namespace lgaed::presentation

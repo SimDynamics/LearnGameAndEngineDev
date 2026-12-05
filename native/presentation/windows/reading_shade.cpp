@@ -74,10 +74,34 @@ void color(HWND edit,ITextDocument* document,long start,long end,COLORREF color,
         if(SUCCEEDED(document->Range(start,end,&range))&&range){const auto queried=range->GetFont(&font);range->Release();
             if(SUCCEEDED(queried)&&font){const auto result=font->SetForeColor(automatic?tomAutoColor:static_cast<long>(color));font->Release();if(SUCCEEDED(result))return;}}}
     CHARRANGE selection{start,end};SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&selection));CHARFORMAT2W format{};format.cbSize=sizeof(format);format.dwMask=CFM_COLOR;format.dwEffects=automatic?CFE_AUTOCOLOR:0;format.crTextColor=color;SendMessageW(edit,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&format));}
+// Indices in the speech source include both units of CRLF. RichEdit stores
+// one CR for a paragraph break. Verify the exact visible slices before
+// changing any ink, including when labels contain the same values as speech.
+bool map_spoken_ranges(std::wstring_view source,std::wstring_view displayed,
+        const ReadingShade::Ranges& ranges,std::vector<std::size_t>& offsets){
+    std::size_t cursor=0,previous_end=0;
+    for(const auto& [first,last]:ranges){
+        if(first<previous_end||first>=last||last>displayed.size())return false;
+        for(auto at=first;at<last;++at){
+            if(cursor==source.size())return false;
+            offsets[cursor]=at;
+            if(source[cursor]==L'\r'&&cursor+1<source.size()&&source[cursor+1]==L'\n')
+                offsets[++cursor]=at;
+            const auto unit=source[cursor++];
+            if((unit==L'\n'?L'\r':unit)!=displayed[at])return false;
+        }
+        previous_end=last;
+    }
+    offsets.back()=previous_end;
+    return cursor==source.size();
 }
-ReadingShade::ReadingShade(HWND window,std::string source):window_(window),source_(wide(source)){
+}
+ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges)
+    :window_(window),source_(wide(source)),spoken_ranges_(std::move(spoken_ranges)){
     if(!IsWindow(window_))return;displayed_=native_text(window_);map_.resize(source_.size()+1);
-    if(const auto mathematical=native_math_text_mapping(window_,source)){
+    if(!spoken_ranges_.empty()){
+        if(!map_spoken_ranges(source_,displayed_,spoken_ranges_,map_))return;
+    }else if(const auto mathematical=native_math_text_mapping(window_,source)){
         map_=mathematical->source_to_native;
         if(map_.size()!=source_.size()+1||!std::ranges::is_sorted(map_)||map_.back()!=displayed_.size())return;
     }else{
@@ -103,7 +127,14 @@ ReadingShade::ReadingShade(HWND window,std::string source):window_(window),sourc
         previous_end=last;
     }
     Transaction transaction(window_);
+    auto range=spoken_ranges_.begin();
     for(long at=0;at<static_cast<long>(displayed_.size());++at){OriginalInk ink;
+        if(!spoken_ranges_.empty()){
+            const auto offset=static_cast<std::size_t>(at);
+            while(range!=spoken_ranges_.end()&&offset>=range->second)++range;
+            if(range==spoken_ranges_.end())break;
+            if(offset<range->first)continue;
+        }
         // Reading a TOM range is allowed on readonly text and leaves the UI
         // selection untouched, including while changing narration segments.
         if(!original_ink(transaction.document,at,ink)){
@@ -111,7 +142,7 @@ ReadingShade::ReadingShade(HWND window,std::string source):window_(window),sourc
             ink.automatic=(format.dwEffects&CFE_AUTOCOLOR)!=0;ink.color=ink.automatic?0:format.crTextColor;
             ink.automatic_background=(format.dwEffects&CFE_AUTOBACKCOLOR)!=0;ink.background=ink.automatic_background?0:format.crBackColor;
         }
-        if(!ink_.empty()&&ink_.back().color==ink.color&&ink_.back().automatic==ink.automatic&&ink_.back().background==ink.background&&
+        if(!ink_.empty()&&ink_.back().end==at&&ink_.back().color==ink.color&&ink_.back().automatic==ink.automatic&&ink_.back().background==ink.background&&
             ink_.back().automatic_background==ink.automatic_background)ink_.back().end=at+1;
         else ink_.push_back({at,at+1,ink.color,ink.background,ink.automatic,ink.automatic_background});}
     surface_=reader_theme::background(window_);semantic_surface_=surface_;
@@ -121,7 +152,10 @@ ReadingShade::ReadingShade(HWND window,std::string source):window_(window),sourc
     valid_=true;
 }
 ReadingShade::~ReadingShade(){restore();}
-bool ReadingShade::matches(HWND window,std::string_view source)const{return valid_&&window==window_&&IsWindow(window_)&&wide(source)==source_&&native_text(window_)==displayed_&&rich_text_reference_ranges(window_)==references_;}
+bool ReadingShade::matches(HWND window,std::string_view source,const Ranges& spoken_ranges)const{
+    return valid_&&window==window_&&IsWindow(window_)&&wide(source)==source_&&spoken_ranges==spoken_ranges_&&
+        native_text(window_)==displayed_&&rich_text_reference_ranges(window_)==references_;
+}
 void ReadingShade::read_through(std::size_t source){
     if(!valid_||!IsWindow(window_)||native_text(window_)!=displayed_||rich_text_reference_ranges(window_)!=references_)return;const auto boundary=static_cast<long>(map_[std::min(source,map_.size()-1)]);if(boundary==boundary_)return;
     Transaction transaction(window_,true);

@@ -17,7 +17,9 @@ curriculum::Lesson lesson_with_card() {
 
 void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
     const auto lesson=lesson_with_card();
-    Fixture f(backend,false,true,true,"es",lesson,false,0,true);
+    Fixture f(backend,false,true,true,"es",lesson,false,0,true,true,{},[](state::StateData& data){
+        data.preferences["native_windows"]["ui_language"]=std::string("es");
+    });
     update_lesson_preferences(f.view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=3.;});
     f.reader->settings_changed();
     check(f.snapshot().rate==3.,"The fixture did not use the learner's playback speed");
@@ -69,8 +71,9 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
                 check(s.segments[i].region.find(key)==std::string::npos,"Skipped a spoken region at the end of the step");
             return true;
         },"reader waits for the next loop step after "+std::to_string(index+1),180000);
-        check(f.snapshot().status_text.find("Siguiente")!=std::string::npos,
-            "The reader did not direct the learner to Siguiente");
+        const auto status=f.snapshot().status_text;
+        check(status.find("Pulsa Siguiente")!=std::string::npos,
+            "Missing Spanish Next guidance after step "+std::to_string(index+1)+": "+status);
     };
 
     // Browsing forward while silent must never earn listening credit.
@@ -105,6 +108,61 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
     f.reader->toggle();
     for(std::size_t index=2;index<15;++index) {
         playing_step(index);
+        if(index==5){
+            // The first five receipts were earned by the real player above.
+            // Recreate the preceding reader's exact sixth-step script and park
+            // its persisted cursor inside the formerly spoken active row.
+            f.reader->pause();
+            f.ready();
+            const auto current=f.snapshot();
+            const auto page=lesson_page_state(f.view);
+            const auto old=previous_step_card_lesson_reading_regions(f.view);
+            std::vector<windows::NarrationSegment> script;
+            std::optional<std::size_t> fragment;
+            const auto regions=lesson_reading_regions(f.view);
+            const auto owner=std::ranges::find_if(regions,[](const auto& region){
+                return region.reading_step&&region.reading_step->index==5;
+            });
+            check(owner!=regions.end(),"Missing current sixth-step owner");
+            const auto receipt=owner->reading_step->card_key+"/"+owner->reading_step->source_digest;
+            for(const auto& region:old){
+                const auto sentences=backend->plan(region.source_text,"es",{},region.reading_context,
+                    region.math_mode,windows::NarrationOutputDataPolicy::current,region.text_semantics,
+                    windows::NarrationSemanticPolicy::current,false,"ef_dora");
+                if(region.key.ends_with("/simulation/execution/5/fragment")){
+                    check(!sentences.empty()&&region.source_text.starts_with("Activo"),
+                        "The historical sixth-step script has no active row");
+                    fragment=script.size();
+                }
+                script.insert(script.end(),sentences.begin(),sentences.end());
+            }
+            const auto old_key=backend->identity(page.narration_page_identity,"es","ef_dora",script);
+            check(fragment.has_value()&&old_key!=current.key&&
+                state::integer_value(read_lesson_state(f.view),"lesson_narration_steps",receipt)==5,
+                "The old active-row bookmark or its five earned steps could not be reconstructed");
+            f.reader.reset();
+            update_lesson_preferences(f.view,[&](state::StateData& data){
+                const narration::Position paused{static_cast<std::int64_t>(*fragment),321,
+                    static_cast<std::int64_t>(*fragment),false};
+                const auto history=narration::begin({},old_key,"qa-old-reader",paused,{},page.narration_page_identity);
+                narration::write_history(data,history);
+            });
+            reopen();
+            const auto restored=f.snapshot();
+            const auto first=std::ranges::find_if(restored.segments,[](const auto& part){
+                return part.region.find("/simulation/execution/5/")!=std::string::npos;
+            });
+            check(first!=restored.segments.end()&&first->region.ends_with("/variable/i")&&
+                restored.index==static_cast<std::size_t>(first-restored.segments.begin())&&restored.offset==0&&
+                !restored.finished&&state::integer_value(read_lesson_state(f.view),"lesson_narration_steps",receipt)==5,
+                "An old active-row bookmark lost the next spoken variable or changed the five earned steps");
+            const auto history=narration::read_history(read_lesson_state(f.view));
+            check(std::ranges::any_of(history.entries,[&](const auto& entry){return entry.key==restored.key;})&&
+                std::ranges::none_of(history.entries,[&](const auto& entry){return entry.key==old_key;}),
+                "The old active-row history did not migrate to the current script");
+            f.reader->toggle();
+            playing_step(index);
+        }
         if(index+1<15) {
             waiting_after(index);
             next();

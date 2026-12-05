@@ -3,11 +3,13 @@
 #include "core/simulation.hpp"
 #include "core/text_semantics.hpp"
 #include <windows.h>
+#include <cstddef>
 #include <functional>
 #include <map>
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace lgaed::presentation {
@@ -21,6 +23,9 @@ struct SimulationReadingRegion {
     std::string key,source_text;
     HWND target = nullptr;
     bool passive_label = false;
+    // Native UTF-16 intervals whose concatenation is the spoken source.
+    // An empty list uses the full control.
+    std::vector<std::pair<std::size_t,std::size_t>> spoken_ranges{};
 };
 
 // The native view selects immutable states calculated by the core model.
@@ -46,7 +51,8 @@ public:
     [[nodiscard]] std::optional<RECT> frequency_card_bounds_in_canvas(
         std::size_t group_index) const;
     void reset();
-    [[nodiscard]] std::vector<SimulationReadingRegion> reading_regions() const;
+    // Rebuild the former full card script only to identify saved bookmarks.
+    [[nodiscard]] std::vector<SimulationReadingRegion> reading_regions(bool previous_step_card=false) const;
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

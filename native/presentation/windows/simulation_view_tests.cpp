@@ -6918,10 +6918,42 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
     };
     const auto active=[&](int idx){
         for(int i=0;i<5;++i)check(text(view,1600+i).starts_with(i==idx?"→":"–"),"A step card has a missing or duplicate active arrow");
-        const auto regions=view.reading_regions();check(std::ranges::any_of(regions,[&](const auto& item){
-            return item.key=="execution/"+std::to_string(view.step_index())+"/fragment"&&item.source_text.starts_with("Activo");}),
-            "The active card fragment has no verbal indication");
+        check(name(GetDlgItem(view.window(),1600+idx)).starts_with("Activo"),
+            "The active row lost its accessible name");
     };
+    for(std::size_t index=0;index<trace.steps.size();++index){
+        if(index)check(view.go_to_step(index),"Cannot select a loop step for narration QA");
+        const auto& step=trace.steps[index];
+        const auto& variable=step.variables.front();
+        const auto prefix="execution/"+std::to_string(index)+"/";
+        const auto visible_number="Paso "+std::to_string(index+1)+" de 15";
+        check(text(view,step_id)==visible_number&&text(view,109)=="Salida acumulada en la consola",
+            "A silent caption disappeared from the step card");
+        auto value=variable.name+"\n"+variable.after.value_or("Fuera de alcance");
+        if(variable.before&&variable.after&&variable.before!=variable.after)
+            value+="\n"+*variable.before+" → "+*variable.after;
+        std::vector<std::pair<std::string,std::string>> expected{{prefix+"variable/"+variable.name,value}};
+        if(step.condition)expected.emplace_back(prefix+"condition",step.condition->expression+
+            (step.condition->result?" → true":" → false"));
+        expected.emplace_back(prefix+"explanation",step.explanation);
+        if(!step.output.empty())expected.emplace_back(prefix+"output",step.output);
+        std::vector<std::pair<std::string,std::string>> spoken;
+        for(const auto& region:view.reading_regions()){
+            if(region.key.starts_with("execution/"))spoken.emplace_back(region.key,region.source_text);
+            if(region.key!=prefix+"variable/"+variable.name)continue;
+            const auto displayed=wide(edit_text(region.target));
+            std::wstring mapped;
+            std::size_t end=0;
+            for(const auto& [first,last]:region.spoken_ranges){
+                check(end<=first&&first<last&&last<=displayed.size(),"Invalid variable highlight range");
+                mapped+=displayed.substr(first,last-first);
+                end=last;
+            }
+            check(mapped==wide(value),"Variable highlights did not select exactly the name, value and change");
+        }
+        check(spoken==expected,"Step narration repeated a caption, skipped a value or read another frame");
+    }
+    check(view.go_to_step(0),"Cannot restore the first loop step");
     active(0);check(text(view,step_id)=="Paso 1 de 15"&&text(view,output_id).empty(),"Wrong first card");
     save("step-card-01.bmp");click(view,next_id);active(1);
     check(text(view,134)=="0 < 4 → true"&&std::ranges::any_of(view.reading_regions(),[](const auto& region){

@@ -12,6 +12,7 @@
 #include <stop_token>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace lgaed::curriculum { struct Lesson; }
@@ -76,6 +77,8 @@ struct LessonReadingRegion {
     // Prose mentions of instructions keep their authored reading semantics.
     bool silent_code = false;
     std::optional<LessonReadingStep> reading_step;
+    // UTF-16 ranges in the control that correspond to this region’s spoken source.
+    std::vector<std::pair<std::size_t,std::size_t>> spoken_ranges;
 };
 struct LessonReadingArchive {
     std::string page_identity;
@@ -138,6 +141,8 @@ inline constexpr UINT lesson_options_action_message = WM_APP + 190;
 [[nodiscard]] bool dispatch_lesson_navigation(HWND lesson,const MSG& message);
 void cancel_lesson_navigation(HWND lesson);
 [[nodiscard]] std::vector<LessonReadingRegion> lesson_reading_regions(HWND window);
+// Rebuild the earlier card labels only to recognize bookmarks saved on them.
+[[nodiscard]] std::vector<LessonReadingRegion> previous_step_card_lesson_reading_regions(HWND window);
 // Restore the frame before rebuilding the narration script. The reader owns
 // that refresh; ordinary simulation navigation still notifies its listeners.
 [[nodiscard]] bool show_lesson_reading_step(HWND window,std::string_view card_key,std::size_t step);

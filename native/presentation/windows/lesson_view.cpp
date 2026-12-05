@@ -100,6 +100,7 @@ constexpr UINT attempts_state_message=WM_APP+187;
 constexpr UINT enter_key_message=WM_APP+188;
 constexpr UINT navigation_key_message=WM_APP+192;
 constexpr UINT show_reading_step_message=WM_APP+193;
+constexpr WPARAM previous_step_card_script=6;
 struct AttemptsState { int available=8, maximum=8; double progress=1; bool premium=false; };
 struct LessonSourceStamp {
     std::filesystem::file_time_type written;
@@ -915,7 +916,7 @@ struct LessonView {
         }
         return false;
     }
-    std::vector<LessonReadingRegion> reading_regions(int script_version=0) const {
+    std::vector<LessonReadingRegion> reading_regions(int script_version=0,bool previous_step_card=false) const {
         const bool legacy_programming=script_version==1;
         std::vector<LessonReadingRegion> result;
         if (import_open || deferred_entry.waiting() || !pane) return result;
@@ -955,7 +956,7 @@ struct LessonView {
             if(current.type==BlockType::simulation) {
                 if(!vm.simulation)continue;
                 const auto card_key=simulation_reading_key(index);
-                for(const auto& region:vm.simulation->reading_regions()) {
+                for(const auto& region:vm.simulation->reading_regions(previous_step_card||script_version!=0)) {
                     const auto before=result.size();
                     add(index,region.target,region.source_text);
                     if(result.size()==before)continue;
@@ -966,6 +967,7 @@ struct LessonView {
                             vm.simulation->step_count(),current.reading_step_digest};
                     result.back().anchor=result.back().key;
                     result.back().passive_label=region.passive_label;
+                    result.back().spoken_ranges=region.spoken_ranges;
                     if(title||description)if(const auto field=current.text_semantics.find(title?"/title":"/description");
                         field!=current.text_semantics.end()&&field->second.source==region.source_text)
                         result.back().text_semantics=field->second;
@@ -5674,6 +5676,7 @@ LRESULT CALLBACK view_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             if(lparam){
                 if(wparam==5)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->editorial_reading_archives();
                 else if(wparam==4)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->retired_reading_archives();
+                else if(wparam==previous_step_card_script)*reinterpret_cast<std::vector<LessonReadingRegion>*>(lparam)=view->reading_regions(0,true);
                 else *reinterpret_cast<std::vector<LessonReadingRegion>*>(lparam)=wparam==3?view->retired_reading_regions():view->reading_regions(static_cast<int>(wparam));
             }return 1;
         case lesson_view_hooks_message:
@@ -5845,6 +5848,12 @@ bool show_lesson_reading_step(HWND window,std::string_view card_key,std::size_t 
 std::vector<LessonReadingRegion> lesson_reading_regions(HWND window) {
     std::vector<LessonReadingRegion> result;
     if (window) SendMessageW(window,lesson_reading_regions_message,0,reinterpret_cast<LPARAM>(&result)); return result;
+}
+std::vector<LessonReadingRegion> previous_step_card_lesson_reading_regions(HWND window){
+    std::vector<LessonReadingRegion> result;
+    if(window)SendMessageW(window,lesson_reading_regions_message,previous_step_card_script,reinterpret_cast<LPARAM>(&result));
+    std::erase_if(result,[](const auto& region){return region.silent_code;});
+    return result;
 }
 std::vector<LessonReadingRegion> pre_caption_lesson_reading_regions(HWND window){
     std::vector<LessonReadingRegion> result;
