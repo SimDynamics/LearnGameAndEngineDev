@@ -44,6 +44,9 @@ void put_draft(StateData&, std::string_view draft_key, const Draft&);
 // Validate immutable Android family ownership before reading positional state.
 // Metadata is seeded once and old keys remain untouched, exactly as on Android.
 void prepare_lesson_state(StateData&, const curriculum::Lesson&);
+// Returns the prepared copy after validating the saved responses and drafts.
+[[nodiscard]] StateData prepare_validated_lesson_state(const StateData&, const curriculum::Lesson&,
+                                                       std::string_view route_id);
 // Read-only compatibility check. Never turns a partial/incorrect answer into a submission.
 void validate_lesson_state(const StateData&, const curriculum::Lesson&,
                            std::string_view route_id = "programming");

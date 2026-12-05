@@ -727,11 +727,20 @@ void reopen_published_lesson(const std::filesystem::path& archive, const std::fi
     const std::string unknown = "qa_unmapped_historical_reading";
     const auto base = "lesson_" + previous.id;
     const auto archived_key = base + "_unmapped_read_blocks_v2_es";
-    const auto check_archive = [&](const state::StateData& data) {
+    const auto historic_reads = coverage(historical, previous, "blocks");
+    const auto check_recovery = [&](const state::StateData& data, const std::string& phase) {
         const auto* value = state::find(data, "learning_progress", archived_key);
         const auto* ids = value ? std::get_if<std::vector<std::string>>(value) : nullptr;
         require(ids && std::ranges::count(*ids, unknown) == 1 && std::ranges::count(*ids, new_block->id) == 1,
-            "Unmapped reading evidence was discarded or duplicated across opens");
+            phase + ": missing or duplicate unmapped reading evidence");
+        const auto active = coverage(data, current, "blocks");
+        require(std::ranges::find(active, unknown) == active.end(), phase + ": foreign block received reading credit");
+        for (const auto& id : historic_reads)
+            require(std::ranges::find(active, id) != active.end(), phase + ": lost historical reading of " + id);
+        const auto restored = state::get_response(data, previous, *answered);
+        require(restored && restored->correct && restored->answer == receipt->answer &&
+                restored->selected == receipt->selected && restored->raw_json == receipt->raw_json,
+            phase + ": changed a previously earned answer");
     };
     {
         // Emulate orphaned read IDs in a real old profile. The addition manifest,
@@ -744,10 +753,9 @@ void reopen_published_lesson(const std::filesystem::path& archive, const std::fi
         blocks.push_back(new_block->id);
         auto projected = mixed;
         state::prepare_lesson_state(projected, current);
-        check_archive(projected);
-        require(covered(projected, current, retired_table) && !covered(projected, current, unknown) &&
-                !covered(projected, current, new_block->id),
-            "Before the page opened, projection removed authentic reading or credited an unproven block");
+        check_recovery(projected, "State preparation before opening the catalog");
+        require(!covered(projected, current, new_block->id),
+            "The catalog projection credited the new block before the student visited it");
         auto foreign = mixed;
         auto& manifest = foreign.preferences.at("learning_progress").at(base + "_state_additions_v2_es");
         using namespace winrt::Windows::Data::Json;
@@ -771,14 +779,22 @@ void reopen_published_lesson(const std::filesystem::path& archive, const std::fi
         open_lesson_card(reader, content, unit, *entry, progress);
         require(lesson_page_state(reader.view).page_id == previous.pages.at(table->page).stable_id,
             "Opening the active lesson lost the saved page containing the retired table");
-        const auto persisted = reader.saved();
-        check_archive(persisted);
-        const auto restored = state::get_response(persisted, previous, *answered);
-        require(restored && restored->correct && restored->answer == receipt->answer &&
-                restored->selected == receipt->selected && restored->raw_json == receipt->raw_json,
-            "Reopening the lesson changed a previously earned answer");
+        const auto pass = std::to_string(reopening + 1);
+        check_recovery(read_lesson_state(reader.view), "Mounted lesson, open " + pass);
         reader.close();
+        check_recovery(store.load(), "Profile on disk after closing without edits, open " + pass);
     }
+    HiddenView untouched(L"C:/LGAED-QA", L"catalog-untouched", current);
+    state::StateStore unused_profile(untouched.environment.paths.root);
+    auto navigation = unused_profile.load();
+    navigation.preferences["native_windows"]["navigation/lesson"] = current.id;
+    require(state::can_import_android_profile(navigation), "The untouched QA profile must be eligible for import");
+    unused_profile.save(navigation);
+    untouched.open();
+    untouched.close();
+    const auto after = unused_profile.load();
+    require(after == navigation && state::can_import_android_profile(after),
+        "Opening and closing a first lesson without edits changed an importable profile");
     std::cout << "PASS published catalog: retired table read in the previous lesson; "
                  "card progress, Enter, saved page and answer on two opens.\n";
 }

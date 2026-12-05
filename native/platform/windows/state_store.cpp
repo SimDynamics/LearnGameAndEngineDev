@@ -1190,7 +1190,7 @@ void prepare_lesson_state(StateData& data,const curriculum::Lesson& lesson) {
     for(const auto& block:lesson.retired_blocks)if(block.compile_check)windows::validate_compiler_puzzle_state(staged,lesson,block);
     data=std::move(staged);
 }
-void validate_lesson_state(const StateData& data, const curriculum::Lesson& lesson, std::string_view route_id) try {
+StateData prepare_validated_lesson_state(const StateData& data, const curriculum::Lesson& lesson, std::string_view route_id) try {
     auto metadata = data;
     prepare_lesson_state(metadata, lesson);
     (void)current_page(metadata, lesson);
@@ -1255,8 +1255,12 @@ void validate_lesson_state(const StateData& data, const curriculum::Lesson& less
         if (response->correct && !correct)
             throw std::runtime_error("Una respuesta marcada correcta no es compatible con el contrato de esta actividad; sus datos no se han reemplazado.");
     }
+    return metadata;
 } catch (const winrt::hresult_error&) {
     throw std::runtime_error("La respuesta guardada contiene huecos o tipos incompatibles; sus datos se conservan.");
+}
+void validate_lesson_state(const StateData& data, const curriculum::Lesson& lesson, std::string_view route_id) {
+    (void)prepare_validated_lesson_state(data, lesson, route_id);
 }
 void save_current_page(StateData& data, const curriculum::Lesson& lesson, std::size_t page) {
     prepare_lesson_state(data, lesson);

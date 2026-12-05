@@ -444,7 +444,7 @@ struct LessonView {
 
     LessonView(const WindowsEnvironment& env, curriculum::Lesson model)
         : environment(env), lesson(std::move(model)),
-          store(env.paths.root), data(store.load()) {
+          store(env.paths.root) {
         // A resource path can also belong to a deliberately prepared in-memory
         // model. Watch the file from this point; opening is not a file edit.
         if(!lesson.source_path.empty())try {
@@ -453,23 +453,30 @@ struct LessonView {
             const auto digest=state::sha256(state::read_bytes(source));
             if(source_stamp()==stamp){content_source_stamp=stamp;content_source_digest=digest;}
         } catch(const std::exception&) {content_source_unavailable=true;}
-        const bool no_student_state = state::can_import_android_profile(data);
         for (const auto& component : lesson.source_path)
             if (component == L"math_physics") { route = "math_physics"; break; }
         if(!lesson.catalog_domain.empty())route=lesson.catalog_domain;
         curriculum::validate_reference_relationships(lesson);
         curriculum::validate_activity_relationships(lesson);
-        state::validate_lesson_state(data, lesson,route);
-        state::prepare_lesson_state(data, lesson);
+        restore_saved_entry();
+        rich_module = LoadLibraryW(L"Msftedit.dll");
+        if (!rich_module) throw std::runtime_error("Windows Rich Edit is unavailable");
+    }
+    void restore_saved_entry() {
+        const auto saved = store.load();
+        data = state::prepare_validated_lesson_state(saved, lesson, route);
         begin_entry(state::current_page(data, lesson));
-        if (no_student_state) {
+        if (state::can_import_android_profile(saved)) {
             // Initial UI bookkeeping is not a student edit. Closing an untouched
             // first page must not make an otherwise empty profile unimportable.
             state::save_current_page(data, lesson, page);
             data.preferences["native_windows"][scroll_key()] = std::int64_t{0};
+            dirty = false;
+        } else {
+            // A recovered receipt needs saving even when the bookmark, scroll
+            // position and editor selection already match the displayed page.
+            dirty = data != saved;
         }
-        rich_module = LoadLibraryW(L"Msftedit.dll");
-        if (!rich_module) throw std::runtime_error("Windows Rich Edit is unavailable");
     }
     ~LessonView() {
         editing_bar.reset();
@@ -2396,6 +2403,7 @@ struct LessonView {
         },[this] { if (ready) resize(); });
         if(editing_bar)editing_bar->set_shortcuts(parse_state_shortcuts(data));
         render_page(); ready = true; resize();
+        if (dirty) mark_dirty();
         if(!laboratory()) {
             SetTimer(window,attempts_timer,1000,nullptr);
             if(!lesson.source_path.empty())SetTimer(window,content_source_timer,1000,nullptr);
@@ -2687,15 +2695,13 @@ struct LessonView {
         if(candidate.id!=lesson.id||candidate.locale!=lesson.locale||candidate.course_edition!=lesson.course_edition||
             candidate.state_layout.version!=lesson.state_layout.version||candidate.state_layout.lineage!=lesson.state_layout.lineage)
             throw std::runtime_error("La revisión no pertenece a la lección y edición abiertas.");
-        auto prepared=data;
-        state::validate_lesson_state(prepared,candidate,route);state::prepare_lesson_state(prepared,candidate);
+        state::validate_lesson_state(data,candidate,route);
         // Save the old reader's actual pause and clear its shades while their
         // original HWNDs still exist. This can update data, so prepare it again.
         if(hooks.before_page_change)hooks.before_page_change(window);
         prepare_lesson_reader_content_reload(reader_bar);
         flush_selection();
-        prepared=data;
-        state::validate_lesson_state(prepared,candidate,route);state::prepare_lesson_state(prepared,candidate);
+        auto prepared=state::prepare_validated_lesson_state(data,candidate,route);
         capture_reload_editors();
         const auto focus=reload_control_identity(GetFocus());
         const auto old_page=page;
@@ -2770,7 +2776,7 @@ struct LessonView {
     }
     void flush() {
         KillTimer(window, save_timer);
-        if(deferred_entry.waiting())return;
+        if(import_open || deferred_entry.waiting())return;
         if (!dirty) return;
         capture_page();
         // Historical groups retain ownership; opted-in compiler objectives use
@@ -5433,8 +5439,8 @@ struct LessonView {
             state::validate_lesson_state(import_preview->data, lesson,route);
             state::commit_android_import(*import_preview, environment.paths.root);
             cancel_restore();deferred_entry.cancel();verified_math.clear();rejected_math.clear();math_answer_generations.clear();
-            data = store.load(); state::prepare_lesson_state(data, lesson);
-            begin_entry(state::current_page(data, lesson)); dirty = false; import_done = true;
+            restore_saved_entry();
+            import_done = true;
             import_preview.reset();
             SendMessageW(import_path, EM_SETREADONLY, TRUE, 0);
             for (auto item : {import_browse, import_review, import_commit}) EnableWindow(item, FALSE);
@@ -5455,7 +5461,10 @@ struct LessonView {
             DestroyWindow(*item); *item = nullptr;
         }
         EnableWindow(menu,TRUE);
-        if (import_done) { scroll = 0; render_page();verify_saved_math(); }
+        if (import_done) {
+            scroll = 0; render_page(); verify_saved_math();
+            if (dirty) mark_dirty();
+        }
         else update_navigation();
         ShowWindow(pane, SW_SHOW); SetFocus(menu);
         if (reader_bar && IsWindow(reader_bar)) ShowWindow(reader_bar,SW_SHOWNOACTIVATE);
