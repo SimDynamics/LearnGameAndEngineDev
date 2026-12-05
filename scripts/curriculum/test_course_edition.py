@@ -85,7 +85,7 @@ class CourseEditionAuthoringTest(unittest.TestCase):
                 path = root / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(raw)
-            with mock.patch.object(edition, "_paths_at", return_value=set(before)), \
+            with mock.patch.object(edition, "published_content_paths", return_value=set(before)), \
                     mock.patch.object(edition, "_git_bytes", side_effect=lambda _, __, path: before[path]):
                 result = edition.check_repository(root, "0" * 40)
             actual = {path.relative_to(root).as_posix(): path.read_bytes()
@@ -280,7 +280,7 @@ class CourseEditionAuthoringTest(unittest.TestCase):
             alias = root / f"{CONTENT}/es/programming/{COURSE.upper()}"
             alias.mkdir(parents=True)
             self.assertFalse(any(alias.iterdir()))
-            with mock.patch.object(edition, "_paths_at", return_value=set(before)), \
+            with mock.patch.object(edition, "published_content_paths", return_value=set(before)), \
                     mock.patch.object(edition, "_git_bytes",
                                       side_effect=lambda _, __, path: before[path]):
                 with self.assertRaisesRegex(edition.CourseEditionError,
@@ -477,7 +477,7 @@ class CourseEditionAuthoringTest(unittest.TestCase):
                 with self.subTest(method=method), \
                         mock.patch.object(Path, method, autospec=True,
                                           side_effect=pretend_alias), \
-                        mock.patch.object(edition, "_paths_at",
+                        mock.patch.object(edition, "published_content_paths",
                                           return_value=set(baseline)), \
                         mock.patch.object(edition, "_git_bytes",
                                           side_effect=lambda _, __, p: baseline[p]):
@@ -518,7 +518,7 @@ class CourseEditionAuthoringTest(unittest.TestCase):
                     source.symlink_to(original.name, target_is_directory=kind == "unit-folder")
                 except (OSError, NotImplementedError) as exc:
                     self.skipTest(f"OS cannot create symbolic links: {exc}")
-                with mock.patch.object(edition, "_paths_at", return_value=set(before)), \
+                with mock.patch.object(edition, "published_content_paths", return_value=set(before)), \
                         mock.patch.object(edition, "_git_bytes", side_effect=lambda _, __, path: before[path]):
                     with self.assertRaisesRegex(edition.CourseEditionError, SYMLINK_REJECTION):
                         edition.check_repository(root, "0" * 40)
@@ -557,7 +557,7 @@ class CourseEditionAuthoringTest(unittest.TestCase):
                 with self.subTest(kind=kind), \
                         mock.patch.object(Path, "is_symlink", autospec=True,
                                           side_effect=flagged), \
-                        mock.patch.object(edition, "_paths_at", return_value=set(before)), \
+                        mock.patch.object(edition, "published_content_paths", return_value=set(before)), \
                         mock.patch.object(edition, "_git_bytes",
                                           side_effect=lambda _, __, name: before[name]):
                     with self.assertRaisesRegex(edition.CourseEditionError, SYMLINK_REJECTION):
@@ -679,7 +679,7 @@ class CourseEditionAuthoringTest(unittest.TestCase):
             def git(command, **_):
                 return SimpleNamespace(returncode=0, stderr="",
                                        stdout=str(root) + "\n" if "--show-toplevel" in command else "0" * 40 + "\n")
-            with mock.patch.object(edition, "_paths_at", return_value=set(prior)), \
+            with mock.patch.object(edition, "published_content_paths", return_value=set(prior)), \
                     mock.patch.object(edition, "_git_bytes", side_effect=lambda _, __, path: prior[path]), \
                     mock.patch.object(edition.subprocess, "run", side_effect=git):
                 prepared = edition.prepare_from_repository(root / lesson_path, "0" * 40, locale="es")
@@ -714,7 +714,7 @@ class CourseEditionAuthoringTest(unittest.TestCase):
                     stdout=str(root) + "\n" if "--show-toplevel" in command else "0" * 40 + "\n")
             before = {path.relative_to(root).as_posix(): path.read_bytes()
                       for path in root.rglob("*.json")}
-            with mock.patch.object(edition, "_paths_at", return_value=set(previous)), \
+            with mock.patch.object(edition, "published_content_paths", return_value=set(previous)), \
                     mock.patch.object(edition, "_git_bytes",
                                       side_effect=lambda _, __, path: previous[path]), \
                     mock.patch.object(edition.subprocess, "run", side_effect=git):

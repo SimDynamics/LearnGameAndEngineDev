@@ -79,11 +79,12 @@ class MultiCourseStateDiagnosticsTest(unittest.TestCase):
                          self.paths[0].relative_to(self.root).as_posix())
         issue = result["issues"][0]
         self.assertEqual(issue["exception"], "JSONDecodeError")
-        self.assertIn(f"{self.paths[0]}, línea 1, columna 2", issue["message"])
+        resolved_path = self.paths[0].resolve()
+        self.assertIn(f"{resolved_path}, línea 1, columna 2", issue["message"])
         self.paths[0].write_bytes(b"\xff")
         issue = diagnostic.inspect(self.root, ("cpp_fundamentals",))["issues"][0]
         self.assertEqual(issue["exception"], "UnicodeDecodeError")
-        self.assertIn(str(self.paths[0]), issue["message"])
+        self.assertIn(str(resolved_path), issue["message"])
         result = diagnostic.inspect(self.root / "missing", ("programming_practice_tools",))
         self.assertEqual(result["errors"], 1)
         self.assertEqual(result["checked"], 0)
