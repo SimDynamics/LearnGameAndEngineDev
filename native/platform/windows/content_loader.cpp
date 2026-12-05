@@ -1,6 +1,7 @@
 #include "platform/windows/content_loader.hpp"
 #include "platform/windows/bibliography_revision.hpp"
 #include "core/code_format_compat.hpp"
+#include "core/exact_json_decimal.hpp"
 #include "core/identifier_rename_compat.hpp"
 #include "core/output_label_compat.hpp"
 #include "core/cmake_selective_recovery.hpp"
@@ -200,21 +201,15 @@ const std::array<ReviewedMathLabel,2>& reviewed_math_labels(){
             "100+1;",5}
     }};return values;
 }
-const ReviewedMathLabel* reviewed_math_label(const JsonObject& block){
+std::string original_fingerprint(std::string_view source);
+const ReviewedMathLabel* reviewed_math_label(const JsonObject& block,std::string_view source={}){
     if(text(block,"type")!="math_puzzle")return nullptr;
     const auto puzzle=optional_text(block,"id");
-    for(const auto& spec:reviewed_math_labels())if(puzzle==spec.puzzle&&fingerprint(block)==spec.after)return &spec;
+    for(const auto& spec:reviewed_math_labels())if(puzzle==spec.puzzle&&
+            (source.empty()?fingerprint(block):original_fingerprint(source))==spec.after)return &spec;
     return nullptr;
 }
-void reject_unmapped_reviewed_math(const JsonArray& pages) {
-    for (const auto& page : pages) for (const auto& item : array(page.GetObject(),"blocks")) {
-        const auto block = item.GetObject();
-        // Unmapped math may contain exact fractional/large source numbers;
-        // avoid applying the integer-only state-layout digest to those puzzles.
-        require(reviewed_math_label(block)==nullptr,
-            "The reviewed mathematical label requires its published v2 identity and proof");
-    }
-}
+
 struct ReviewedCompileCheck {
     std::string_view lesson, identity, diagnostic, source_sha256, payload_sha256;
     bool project=false;
@@ -1393,6 +1388,25 @@ public:
         }
         return result;
     }
+    // Preserve the legacy state-layout frame for integer-only documents while
+    // consuming each mathematical number from the original UTF-8 token.
+    [[nodiscard]] std::string exact_fingerprint(Slice item,std::optional<Slice> omitted={}) const {
+        std::string frame;
+        const auto excluded=omitted?std::span<const Slice>(&*omitted,1):std::span<const Slice>();
+        canonical_source(item,frame,excluded,0);
+        return sha256(frame);
+    }
+    [[nodiscard]] std::string fingerprint_without(Slice item,const JsonObject& object,
+            std::initializer_list<std::string_view> fields) const {
+        std::vector<Slice> excluded;
+        for(const auto field:fields)if(object.HasKey(key(field)))excluded.push_back(member(item,field));
+        std::string frame;canonical_source(item,frame,excluded,0);return sha256(frame);
+    }
+    [[nodiscard]] std::vector<std::vector<Slice>> page_blocks(Slice document) const {
+        std::vector<std::vector<Slice>> result;
+        for(const auto page:elements(member(document,"pages")))result.push_back(elements(member(page,"blocks")));
+        return result;
+    }
     // Preserve evaluation object order and exact numeric tokens. Decoded
     // strings and insignificant whitespace may differ; only the explicit
     // root prompt slice is excluded from this protected contract.
@@ -1402,6 +1416,38 @@ public:
     }
 private:
     std::string_view source_;
+    void canonical_source(Slice item,std::string& output,std::span<const Slice> omitted,unsigned depth) const {
+        require(depth<=64,"JSON nesting too deep");
+        auto cursor=item.begin;
+        const auto token=text(item);
+        const char first=token.front();
+        if(first=='{'){
+            ++cursor;space(cursor);
+            std::map<std::wstring,Slice> fields;
+            while(source_.at(cursor)!='}'){
+                const auto end=string_end(cursor);
+                const auto name=JsonValue::Parse(key(source_.substr(cursor,end-cursor))).GetString();
+                cursor=end;space(cursor);require(source_.at(cursor++)==':',"Expected original JSON property");space(cursor);
+                const Slice field{cursor,value(cursor)};
+                require(fields.emplace(std::wstring(name),field).second,"Duplicate JSON property in state fingerprint");
+                cursor=field.end;space(cursor);if(source_.at(cursor)=='}')break;
+                require(source_.at(cursor++)==',',"Expected original JSON property separator");space(cursor);
+            }
+            output+='{';
+            for(const auto& [name,field]:fields){
+                if(std::ranges::find(omitted,field.begin,&Slice::begin)!=omitted.end())continue;
+                canonical(JsonValue::CreateStringValue(winrt::hstring(name)),output);
+                canonical_source(field,output,omitted,depth+1);
+            }
+            output+='}';
+        }else if(first=='['){
+            output+='[';
+            for(const auto field:elements(item))canonical_source(field,output,omitted,depth+1);
+            output+=']';
+        }else if(first=='-'||(first>='0'&&first<='9')){
+            output+='n';output+=canonical_json_decimal(token);output+=';';
+        }else canonical(JsonValue::Parse(key(token)),output);
+    }
     std::string ordered_string(std::size_t& cursor,std::string& output) const {
         const auto end=string_end(cursor);
         const auto parsed=JsonValue::Parse(key(source_.substr(cursor,end-cursor))).GetString();
@@ -1473,19 +1519,65 @@ private:
         return cursor;
     }
 };
-void require_layout_json_numbers(const JsonObject& root,std::string_view source) {
-    if(!root.HasKey(L"compilerLocalRoleChecks")) {
-        require_integer_json_numbers(source);
-        return;
-    }
-    // Role values have their own bounded int/double contract and binary64
-    // receipt frame. They do not participate in historical block/layout
-    // fingerprints. Keep the original lexical guard everywhere else and use
-    // the exact authored root slice, including its duplicate-key protection.
+std::string original_fingerprint(std::string_view source) {
     const OriginalJson original(source);
-    const auto roles=original.member(original.root(),"compilerLocalRoleChecks");
-    require_integer_json_numbers(source.substr(0,roles.begin));
-    require_integer_json_numbers(source.substr(roles.end));
+    return original.exact_fingerprint(original.root());
+}
+void reject_unmapped_reviewed_math(const JsonArray& pages,std::string_view source) {
+    const OriginalJson original(source);
+    const auto slices=original.page_blocks(original.root());
+    for(unsigned p=0;p<pages.Size();++p){
+        const auto blocks=array(pages.GetObjectAt(p),"blocks");
+        for(unsigned b=0;b<blocks.Size();++b)
+            require(!reviewed_math_label(blocks.GetObjectAt(b),original.text(slices.at(p).at(b))),
+                "The reviewed mathematical label requires its published v2 identity and proof");
+    }
+}
+bool math_block_type(std::string_view type) {
+    static const std::set<std::string_view> mathematics{"math_puzzle","math_multiple_choice_single","math_multiple_choice_multi","math_numeric_input",
+        "math_multi_input","math_expression_input","math_structured_answer","math_equation_fill_blanks","math_ordering_drag","math_number_line",
+        "math_slider_interaction","math_matching_drag","math_coordinate_graph_builder","math_geometry_builder","math_rigid_angle_copy","math_segment_transport"};
+    return mathematics.contains(type);
+}
+void require_layout_json_numbers(const JsonObject& root,std::string_view source) {
+    const OriginalJson original(source);
+    std::vector<OriginalJson::Slice> exempt;
+    const auto collect_visible=[&](const JsonObject& document,OriginalJson::Slice slice){
+        if(document.HasKey(L"compilerLocalRoleChecks"))exempt.push_back(original.member(slice,"compilerLocalRoleChecks"));
+        const auto pages=array(document,"pages");
+        const auto blocks=original.page_blocks(slice);
+        for(unsigned p=0;p<pages.Size();++p){
+            const auto values=array(pages.GetObjectAt(p),"blocks");
+            for(unsigned b=0;b<values.Size();++b)
+                if(math_block_type(text(values.GetObjectAt(b),"type")))exempt.push_back(blocks.at(p).at(b));
+        }
+    };
+    const auto collect=[&](const JsonObject& document,OriginalJson::Slice slice){
+        collect_visible(document,slice);
+        if(document.HasKey(L"courseEditionSource")){
+            const auto proof=document.GetNamedObject(L"courseEditionSource");
+            collect_visible(proof.GetNamedObject(L"document"),
+                original.member(original.member(slice,"courseEditionSource"),"document"));
+        }
+    };
+    const auto current=original.root();
+    collect(root,current);
+    const auto layout=root.GetNamedObject(L"stateLayout");
+    if(layout.HasKey(L"publicationHistory")){
+        const auto journal=array(layout,"publicationHistory");
+        const auto rows=original.elements(original.member(original.member(current,"stateLayout"),"publicationHistory"));
+        for(unsigned i=0;i<journal.Size();++i)
+            collect(journal.GetObjectAt(i).GetNamedObject(L"source"),original.member(rows.at(i),"source"));
+    }
+    // The remaining structural indices, simulation data and legacy proof
+    // contracts retain the original lexical guard.
+    std::ranges::sort(exempt,{},&OriginalJson::Slice::begin);
+    std::size_t cursor=0;
+    for(const auto part:exempt){
+        require_integer_json_numbers(source.substr(cursor,part.begin-cursor));
+        cursor=part.end;
+    }
+    require_integer_json_numbers(source.substr(cursor));
 }
 std::optional<CourseEdition> read_course_edition(
         const JsonObject& root, std::string_view locale, std::string_view source) {
@@ -1881,8 +1973,8 @@ void require_math_prompt_contract(std::string_view current,std::string_view prev
     // A snapshot can precede one of the two already published label reviews.
     // Only that exact full before/after pair may omit its reviewed label too;
     // arbitrary historical labels remain part of the ordered contract.
-    if(historical)if(const auto reviewed=reviewed_math_label(JsonObject::Parse(key(previous)));
-            reviewed&&fingerprint(JsonObject::Parse(key(current)))==reviewed->before){
+    if(historical)if(const auto reviewed=reviewed_math_label(before,previous);
+            reviewed&&live.exact_fingerprint(live_root)==reviewed->before){
         const auto label=[&](const OriginalJson& source,OriginalJson::Slice root){
             const auto response=source.elements(source.member(root,"responses")).at(0);
             const auto item=source.elements(source.member(response,"sources")).at(reviewed->source_index);
@@ -3227,19 +3319,19 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
         }
         require(redirects.Size()==removed,"A redirect must name precisely one retired curricular identity");
     };
-    const auto payloads=[](const JsonObject& source,const std::vector<StatePage>& plans){
-        const auto content=array(source,"pages");
+    const auto payloads=[&](OriginalJson::Slice source,const std::vector<StatePage>& plans){
+        const auto content=original.page_blocks(source);
+        require(content.size()==plans.size(),"Malformed revision page count");
         std::map<std::string,std::string> hashes;
         for(std::size_t p=0;p<plans.size();++p){
-            const auto page=content.GetObjectAt(static_cast<unsigned>(p));
-            const auto blocks=array(page,"blocks");require(blocks.Size()==plans[p].blocks.size(),"Malformed revision page");
-            for(unsigned b=0;b<blocks.Size();++b)
-                hashes.emplace(plans[p].blocks[b],fingerprint(blocks.GetAt(b)));
+            const auto& blocks=content.at(p);require(blocks.size()==plans[p].blocks.size(),"Malformed revision page");
+            for(std::size_t b=0;b<blocks.size();++b)
+                hashes.emplace(plans[p].blocks[b],original.exact_fingerprint(blocks[b]));
         }
         return hashes;
     };
-    const auto speech_inputs=[&](const JsonObject& source,const std::vector<StatePage>& plans){
-        auto hashes=payloads(source,plans);
+    const auto speech_inputs=[&](const JsonObject& source,OriginalJson::Slice slice,const std::vector<StatePage>& plans){
+        auto hashes=payloads(slice,plans);
         if(source.HasKey(L"textSemantics"))for(const auto& entry:array(source.GetNamedObject(L"textSemantics"),"fields")){
             const auto field=entry.GetObject();
             if(field.HasKey(L"block"))if(auto mark=hashes.find(text(field,"block"));mark!=hashes.end())
@@ -3247,12 +3339,15 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
         }
         return hashes;
     };
-    const auto initial_payloads=payloads(first,result.current);
+    const auto initial_payloads=payloads(source_slice,result.current);
     for(unsigned epoch=0;epoch<history.Size();++epoch){
         const auto edge=history.GetObjectAt(epoch);
         allowed_keys(edge,{"source","pageSuccessors","blockSuccessors"},true);
         const auto before=edge.GetNamedObject(L"source");
         const auto next=epoch+1<history.Size()?history.GetObjectAt(epoch+1).GetNamedObject(L"source"):root;
+        const auto before_slice=original.member(epochs.at(epoch),"source");
+        const auto next_slice=epoch+1<history.Size()?original.member(epochs.at(epoch+1),"source"):original.root();
+        const auto next_blocks=original.page_blocks(next_slice);
         const auto previous_layout=before.GetNamedObject(L"stateLayout"),next_layout=next.GetNamedObject(L"stateLayout");
         require(!previous_layout.HasKey(L"publicationHistory")&&text(before,"id")==lesson_id&&text(next,"id")==lesson_id
                 &&before.HasKey(L"courseEdition")==next.HasKey(L"courseEdition")
@@ -3266,7 +3361,8 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
             old_pages.insert(page.id);
             old_blocks.insert(page.blocks.begin(),page.blocks.end());
         }
-        std::map<std::string,std::pair<std::string,JsonObject>> added;
+        struct NewBlock {std::string page; JsonObject block; OriginalJson::Slice source;};
+        std::map<std::string,NewBlock> added;
         for(std::size_t p=0;p<next_pages.size();++p){
             const auto& page=next_pages[p];
             new_pages.insert(page.id);
@@ -3281,7 +3377,7 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
                 new_blocks.insert(id);
                 if(!old_blocks.contains(id)){
                     require(block_ids.insert(id).second,"Cannot reuse a retired block");
-                    added.emplace(id,std::make_pair(page.id,values.GetObjectAt(static_cast<unsigned>(b))));
+                    added.emplace(id,NewBlock{page.id,values.GetObjectAt(static_cast<unsigned>(b)),next_blocks.at(p).at(b)});
                 }
             }
         }
@@ -3297,8 +3393,11 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
             StateAddition a;
             a.id=text(entry,"id");a.progress_page=text(entry,"progressPage");a.sha256=text(entry,"sha256");
             const auto found=added.find(a.id);
-            require(found!=added.end()&&a.progress_page==found->second.first&&a.sha256==state_fingerprint(found->second.second),
-                "New publication slot belongs to a different block");
+            require(found!=added.end()&&a.progress_page==found->second.page,"Invalid page for a new publication slot");
+            const auto& entry_block=found->second.block;
+            const auto digest=math_block_type(text(entry_block,"type"))&&!reviewed_math_label(entry_block,original.text(found->second.source))?
+                original.exact_fingerprint(found->second.source):state_fingerprint(entry_block);
+            require(a.sha256==digest,"New publication slot belongs to a different block");
             const auto slot=entry.GetNamedObject(L"storage");
             allowed_keys(slot,{"page","block"},true);
             a.storage={integer(slot.GetNamedValue(L"page")),integer(slot.GetNamedValue(L"block"),100000)};
@@ -3308,21 +3407,21 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
         }
         PublicationReadingEpoch reading;
         // A chronological pin identifies this before/after pair and its redirects.
-        auto next_source=JsonObject::Parse(next.Stringify());
-        const auto naked_layout=next_source.GetNamedObject(L"stateLayout");
-        if(naked_layout.HasKey(L"publicationHistory"))naked_layout.Remove(L"publicationHistory");
-        reading.digest=sha256(fingerprint(edge)+fingerprint(next_source));
+        std::optional<OriginalJson::Slice> journal;
+        if(next_layout.HasKey(L"publicationHistory"))
+            journal=original.member(original.member(next_slice,"stateLayout"),"publicationHistory");
+        reading.digest=sha256(original.exact_fingerprint(epochs.at(epoch))+original.exact_fingerprint(next_slice,journal));
         reading.previous_pages=result.current;reading.pages=next_pages;
-        const auto old_ink=speech_inputs(before,result.current),new_ink=speech_inputs(next,next_pages);
+        const auto old_ink=speech_inputs(before,before_slice,result.current),new_ink=speech_inputs(next,next_slice,next_pages);
         for(const auto& [id,ink]:new_ink)if(const auto old=old_ink.find(id);old!=old_ink.end()&&ink!=old->second)
             reading.changed_blocks.push_back(id);
         result.publication_epochs.push_back(std::move(reading));
         result.current=std::move(next_pages);
     }
-    for(const auto& [id,hash]:payloads(root,result.current))
+    for(const auto& [id,hash]:payloads(original.root(),result.current))
         if(const auto old=initial_payloads.find(id);old!=initial_payloads.end()&&old->second!=hash)
             result.revised_payloads.insert(id);
-    result.raw_json=utf8(metadata.Stringify());
+    result.raw_json=original.text(meta_slice);
     return result;
 }
 
@@ -4510,13 +4609,17 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
     for(const auto& [id,reviewed]:revised_compiler_references)
         require(editorial_edges[id].contains({std::string(reviewed->reference_before),std::string(reviewed->reference_after)}),
             "An expanded reference needs its exact first published editorial edge");
+    const auto original_blocks=original_document.page_blocks(original_document.root());
     for (std::size_t p = 0; p < result.current.size(); ++p) {
         const auto blocks = array(pages.GetAt(static_cast<unsigned>(p)).GetObject(), "blocks");
         require(blocks.Size() == result.current[p].blocks.size(), "State map block count differs");
         for (std::size_t b = 0; b < result.current[p].blocks.size(); ++b) {
             const auto id = result.current[p].blocks[b]; const auto block = blocks.GetAt(static_cast<unsigned>(b)).GetObject();
             const auto projected=protected_source(id,block);
-            if (const auto reviewed=reviewed_math_label(projected)) {
+            const auto raw_block=original_document.text(original_blocks.at(p).at(b));
+            const bool projected_math=math_text_originals.contains(id)||math_matching_text_originals.contains(id);
+            const auto reviewed_label=reviewed_math_label(projected,projected_math?std::string_view():raw_block);
+            if (const auto reviewed=reviewed_label) {
                 require(result.version == 2 && locale == "es" && lesson_id == reviewed->lesson && id == reviewed->identity,
                     "The reviewed mathematical label belongs to its original Spanish activity");
                 if(math_text_originals.contains(id))
@@ -4559,7 +4662,9 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
                     general->second.back().GetNamedObject(L"block"),projected);
             const auto normalized_choice=general!=general_choice_revisions.end()?
                 general_choice_projection(projected,general->second,false,false,array(metadata,"editorial")):projected;
-            const auto digest=state_fingerprint(normalized_choice);
+            const bool exact_math=math_block_type(text(block,"type"))&&!reviewed_label&&!projected_math;
+            const auto digest=exact_math?original_document.exact_fingerprint(original_blocks.at(p).at(b)):
+                state_fingerprint(normalized_choice);
             validate_choice_pair(projected,reviewed_choice_owner(lesson_id,id));
             if(projected.HasKey(L"compileCheck")) {
                 const auto spec=reviewed_compile_check(text(projected.GetNamedObject(L"compileCheck"),"diagnostic"));
@@ -4579,7 +4684,7 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
                 revised_choices.contains(id)?std::string(revised_choices.at(id)->after_payload):
                 refined_order_signatures.contains(id) ? refined_order_signatures.at(id) : result.signatures.at(id);
             require(digest == expected, "State-bearing block changed without a compatible map");
-            if (editorial.contains(id)) require(fingerprint(block) == editorial.at(id), "Stale editorial fingerprint");
+            if (editorial.contains(id)) require(original_document.exact_fingerprint(original_blocks.at(p).at(b)) == editorial.at(id), "Stale editorial fingerprint");
         }
     }
     for (const auto& retired : result.retired)
@@ -4943,11 +5048,8 @@ Block read_block(const JsonObject& value,std::string_view original,
         {"multiple_choice", BlockType::multiple_choice}, {"output_prediction", BlockType::output_prediction}, {"fill_code", BlockType::fill_code},
         {"order_code", BlockType::order_code}, {"cpp_compiler", BlockType::cpp_compiler},
         {"inline_fill_code",BlockType::inline_fill_code}, {"drag_fill_code",BlockType::drag_fill_code}, {"image",BlockType::image}, {"simulation",BlockType::simulation}, {"concept_diagram",BlockType::concept_diagram}};
-    const std::set<std::string> mathematics{"math_puzzle","math_multiple_choice_single","math_multiple_choice_multi","math_numeric_input",
-        "math_multi_input","math_expression_input","math_structured_answer","math_equation_fill_blanks","math_ordering_drag","math_number_line",
-        "math_slider_interaction","math_matching_drag","math_coordinate_graph_builder","math_geometry_builder","math_rigid_angle_copy","math_segment_transport"};
-    require(types.contains(type) || mathematics.contains(type), "Unsupported block type: " + type);
-    result.type = mathematics.contains(type) ? BlockType::math_puzzle : types.at(type);
+    require(types.contains(type) || math_block_type(type), "Unsupported block type: " + type);
+    result.type = math_block_type(type) ? BlockType::math_puzzle : types.at(type);
     if(result.type==BlockType::simulation) {
         result.simulation=read_simulation(value);
         if(result.simulation->view==SimulationViewMode::stepCard)
@@ -5837,7 +5939,7 @@ void resolve_addresses(Lesson& lesson) {
                 block.math_evaluation_raw_json=matching->second->raw_json;
             }
             apply_reviewed_order_equivalences(lesson,block);
-            if(block.type==BlockType::math_puzzle)if(const auto reviewed=reviewed_math_label(JsonObject::Parse(key(math_evaluation_source(block))))){
+            if(block.type==BlockType::math_puzzle)if(const auto reviewed=reviewed_math_label(JsonObject::Parse(key(math_evaluation_source(block))),math_evaluation_source(block))){
                 require(layout.version==2&&lesson.locale=="es"&&lesson.id==reviewed->lesson&&block.stable_id==reviewed->identity,
                     "A mathematical reading revision belongs to its authenticated Spanish activity");
                 const auto prior=JsonObject::Parse(key(math_evaluation_source(block)));
@@ -9180,25 +9282,23 @@ Lesson read_course_edition_source_copy(const JsonObject& root,std::string_view s
     require(path==content+"programming/"+relative||path==content+"math_physics/"+relative,
         "A course-edition source path differs from its exact course, language or owner");
     const auto digest=text(proof,"sourceDocumentSha256");
-    require(valid_hash(digest)&&digest==fingerprint(document),
+    const auto document_slice=original.member(proof_slice,"document");
+    require(valid_hash(digest)&&digest==original.exact_fingerprint(document_slice),
         "A course-edition source differs from its complete document fingerprint");
 
     // Validate the exact original slice through the unchanged ordinary loader.
     // Stringify would lose lexical evidence such as fractional JSON indices.
     // An embedded checksum binds the copy; publication separately verifies this
     // document against its retained Git resource, not against its own claim.
-    auto result=parse_lesson_json(original.text(original.member(proof_slice,"document")),expected_locale);
+    auto result=parse_lesson_json(original.text(document_slice),expected_locale);
     require(result.id==source_id&&result.state_layout.version==2&&
             result.state_layout.locale==edition->locale&&!result.course_edition&&
             !result.course_edition_source,
         "A course-edition source requires its ordinary authenticated legacy v2 lesson");
-    auto copied=JsonObject::Parse(root.Stringify());
-    auto baseline=JsonObject::Parse(document.Stringify());
-    for(const auto name:{L"id",L"courseEdition",L"courseEditionSource",L"stateLayout"}) {
-        if(copied.HasKey(name))copied.Remove(name);
-        if(baseline.HasKey(name))baseline.Remove(name);
-    }
-    require(fingerprint(copied)==fingerprint(baseline),
+    const auto excluded={std::string_view("id"),std::string_view("courseEdition"),
+        std::string_view("courseEditionSource"),std::string_view("stateLayout")};
+    require(original.fingerprint_without(original.root(),root,excluded)==
+            original.fingerprint_without(document_slice,document,excluded),
         "courseEditionSource v1 requires an exact content copy; later revisions need their own supported provenance");
     require(root.HasKey(L"stateLayout"),"A copied course-edition lesson requires its fresh state layout");
     require_layout_json_numbers(root,source);
@@ -9207,6 +9307,7 @@ Lesson read_course_edition_source_copy(const JsonObject& root,std::string_view s
     // signature belongs to the newly delivered publication. No original
     // addition, revision, retirement or compatibility history is transplanted.
     const auto pages=array(root,"pages");
+    const auto copied_blocks=original.page_blocks(original.root());
     JsonArray origin,current;
     for(unsigned p=0;p<pages.Size();++p) {
         const auto& labels=result.state_layout.current.at(p);
@@ -9216,7 +9317,7 @@ Lesson read_course_edition_source_copy(const JsonObject& root,std::string_view s
         for(unsigned b=0;b<blocks.Size();++b) {
             JsonObject entry;
             entry.Insert(L"id",JsonValue::CreateStringValue(key(labels.blocks[b])));
-            entry.Insert(L"sha256",JsonValue::CreateStringValue(key(fingerprint(blocks.GetAt(b).GetObject()))));
+            entry.Insert(L"sha256",JsonValue::CreateStringValue(key(original.exact_fingerprint(copied_blocks.at(p).at(b)))));
             origin_blocks.Append(entry);
             current_blocks.Append(JsonValue::CreateStringValue(key(labels.blocks[b])));
         }
@@ -9227,11 +9328,8 @@ Lesson read_course_edition_source_copy(const JsonObject& root,std::string_view s
         current_page.Insert(L"blocks",current_blocks);
         origin.Append(origin_page);current.Append(current_page);
     }
-    auto delivered=JsonObject::Parse(root.Stringify());
-    delivered.Remove(L"stateLayout");
-    if(delivered.HasKey(L"textSemantics"))delivered.Remove(L"textSemantics");
     JsonObject family,member,expected;
-    const auto family_digest=fingerprint(delivered);
+    const auto family_digest=original.fingerprint_without(original.root(),root,{"stateLayout","textSemantics"});
     member.Insert(L"sha256",JsonValue::CreateStringValue(key(family_digest)));
     member.Insert(L"origin",origin);family.Insert(key(edition->locale),member);
     expected.Insert(L"version",JsonValue::CreateNumberValue(2));
@@ -9287,9 +9385,10 @@ bool same_assessment(const Lesson& lesson,const Block& a,const Block& b) {
         return fingerprint(JsonObject::Parse(key(a.raw_json)))==fingerprint(JsonObject::Parse(key(b.raw_json)))&&
             (!has_compiler_objective(a)||reference_objective_frame(lesson,a)==reference_objective_frame(lesson,b));
     }
-    if(a.type==BlockType::math_puzzle&&a.type==b.type)
-        return fingerprint(JsonObject::Parse(key(math_evaluation_source(a))))==
-               fingerprint(JsonObject::Parse(key(math_evaluation_source(b))));
+    if(a.type==BlockType::math_puzzle&&a.type==b.type){
+        const OriginalJson before(math_evaluation_source(a)),after(math_evaluation_source(b));
+        return before.ordered_frame(before.root())==after.ordered_frame(after.root());
+    }
     return a.type==b.type && a.choice_revision.has_value()==b.choice_revision.has_value() &&
         a.order_refinement.has_value()==b.order_refinement.has_value() && a.options==b.options && a.correct_index==b.correct_index &&
         a.answers==b.answers && a.answer_comparison==b.answer_comparison &&
@@ -9370,7 +9469,7 @@ curriculum::Lesson parse_lesson_json(std::string_view source, std::string_view e
         if (root.HasKey(L"stateLayout")) {
             require_layout_json_numbers(root,source);
             lesson.state_layout = read_layout(root.GetNamedObject(L"stateLayout"), pages, expected_locale, lesson.id,root,source);
-        } else {reject_unmapped_reviewed_math(pages);reject_unmapped_reviewed_choices(pages);reject_unmapped_compiler_revisions(pages);}
+        } else {reject_unmapped_reviewed_math(pages,source);reject_unmapped_reviewed_choices(pages);reject_unmapped_compiler_revisions(pages);}
         bind_course_edition(lesson);
         read_relationships(root,lesson);
         const OriginalJson original(source);
@@ -9460,7 +9559,7 @@ curriculum::Lesson parse_lesson_progress_metadata(std::string_view source, std::
         if (root.HasKey(L"stateLayout")) {
             require_layout_json_numbers(root,source);
             lesson.state_layout = read_layout(root.GetNamedObject(L"stateLayout"),pages,expected_locale,lesson.id,root,source);
-        } else {reject_unmapped_reviewed_math(pages);reject_unmapped_reviewed_choices(pages);reject_unmapped_compiler_revisions(pages);}
+        } else {reject_unmapped_reviewed_math(pages,source);reject_unmapped_reviewed_choices(pages);reject_unmapped_compiler_revisions(pages);}
         bind_course_edition(lesson);
         read_relationships(root,lesson);
         // Every explicit curricular compiler objective participates in linear

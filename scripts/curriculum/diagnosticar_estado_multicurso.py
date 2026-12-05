@@ -45,10 +45,15 @@ def inspect(root: Path, courses: tuple[str, ...] = COURSES) -> dict:
                 layout.validate(document)
             except (ValueError, TypeError, KeyError, IndexError, UnicodeError, OSError) as error:
                 record["errors"] += 1
+                # load() adds the source path to decode errors. Keep the original
+                # exception type in the report and the contextual message for authors.
+                reported_error = error
+                if isinstance(error, layout.LayoutError) and isinstance(error.__cause__, (json.JSONDecodeError, UnicodeError)):
+                    reported_error = error.__cause__
                 report["issues"].append({
                     "course": course, "path": relative,
                     "category": "state-layout-or-text-semantics",
-                    "exception": type(error).__name__,
+                    "exception": type(reported_error).__name__,
                     "message": str(error),
                 })
         report["courses"].append(record)

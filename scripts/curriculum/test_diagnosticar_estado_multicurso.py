@@ -64,6 +64,7 @@ class MultiCourseStateDiagnosticsTest(unittest.TestCase):
         self.assertEqual([x["course"] for x in result["issues"]],
                          list(diagnostic.COURSES))
         for issue in result["issues"]:
+            self.assertEqual(issue["exception"], "LayoutError")
             self.assertIn("This locale must keep its own historical origin", issue["message"])
             self.assertIn("p1 b1", issue["message"])
             self.assertIn("family.es.origin=", issue["message"])
@@ -76,7 +77,13 @@ class MultiCourseStateDiagnosticsTest(unittest.TestCase):
         self.assertEqual(result["checked"], 2)
         self.assertEqual(result["issues"][0]["path"],
                          self.paths[0].relative_to(self.root).as_posix())
-        self.assertIn("JSON", result["issues"][0]["exception"].upper())
+        issue = result["issues"][0]
+        self.assertEqual(issue["exception"], "JSONDecodeError")
+        self.assertIn(f"{self.paths[0]}, línea 1, columna 2", issue["message"])
+        self.paths[0].write_bytes(b"\xff")
+        issue = diagnostic.inspect(self.root, ("cpp_fundamentals",))["issues"][0]
+        self.assertEqual(issue["exception"], "UnicodeDecodeError")
+        self.assertIn(str(self.paths[0]), issue["message"])
         result = diagnostic.inspect(self.root / "missing", ("programming_practice_tools",))
         self.assertEqual(result["errors"], 1)
         self.assertEqual(result["checked"], 0)

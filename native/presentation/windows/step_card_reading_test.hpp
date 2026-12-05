@@ -103,6 +103,20 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
     };
     verify(false,0);
     f.ready();f.reader->set_qa_playback_muted(true);
+    const auto& first=cells.front();
+    const auto first_end=wide(first.source).size();
+    const auto caption_end=first_end-wide(first.value).size();
+    std::size_t timed=0,caption_words=0,partial_words=0;
+    for(const auto& part:f.snapshot().segments)if(part.target==first.target){
+        for(const auto& word:part.timings){
+            ++timed;
+            if(part.start+word.end<=caption_end)++caption_words;
+            if(part.start+word.start>=caption_end&&part.start+word.end<first_end)++partial_words;
+        }
+    }
+    check(caption_words&&partial_words,"Missing actual word boundaries in "+first.source+
+        " (timings="+std::to_string(timed)+", caption="+std::to_string(caption_words)+
+        ", visible partial words="+std::to_string(partial_words)+")");
     const auto partial=[&](const LessonReaderSnapshot& s){
         const auto& cell=cells.front();
         std::size_t end=0;

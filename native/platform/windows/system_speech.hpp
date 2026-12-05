@@ -6,6 +6,7 @@
 namespace lgaed::windows {
 struct SystemVoice { std::string id,name,language; };
 [[nodiscard]] std::vector<SystemVoice> system_voices();
+[[nodiscard]] std::string system_speech_pcm_key(std::string_view language,const SystemVoice& voice,std::string_view spoken);
 [[nodiscard]] bool system_voice_matches(std::string_view voice_language,std::string_view requested_language);
 // A separate system-voice cache. SAPI produces the actual WAV and word events;
 // this adapter never substitutes Kokoro or approximates word durations. New

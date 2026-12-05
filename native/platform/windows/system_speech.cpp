@@ -188,6 +188,9 @@ std::vector<NarrationTiming> project(const NarrationSegment& segment,std::string
     return result;
 }
 }
+std::string system_speech_pcm_key(std::string_view language,const SystemVoice& voice,std::string_view spoken){
+    return state::sha256(pcm_framing(normalized(language),voice,spoken));
+}
 bool system_voice_matches(std::string_view voice,std::string_view request) {
     const auto actual = normalized(voice), wanted = normalized(request);
     return !wanted.empty() && (actual == wanted || (wanted.find('-') == wanted.npos && actual.starts_with(wanted + '-')));
@@ -247,8 +250,8 @@ NarrationAudio synthesize_system_speech_impl(const NarrationSegment& segment,std
     cancelled(stop);const auto requested_language=normalized(language);
     const auto old_key=state::sha256(legacy_framing(segment,requested_language,*found,spoken));
     require(segment.cache_namespace.empty()||(segment.cache_namespace.size()==64&&std::ranges::all_of(segment.cache_namespace,[](char c){return (c>='0'&&c<='9')||(c>='a'&&c<='f');})),"Invalid narration page cache namespace");
-    const auto pcm_key=state::sha256(pcm_framing(requested_language,*found,spoken));
-    const auto key=segment.cache_namespace.empty()?pcm_key:state::sha256(std::string("windows-page-pcm-v1\0",20)+segment.cache_namespace+'\0'+pcm_key);
+    const auto pcm_key=system_speech_pcm_key(requested_language,*found,spoken);
+    const auto key=scoped_narration_pcm_key(segment.cache_namespace,pcm_key);
     require(output_directory.is_absolute(),"La caché de voz debe pertenecer a una ruta privada absoluta.");
     const auto root = output_directory / "windows_tts"; const auto final = root / key; state::require_safe_path(final);
     // Never migrate, rewrite or discard an existing v1 recording. Its exact

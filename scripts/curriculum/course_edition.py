@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from importlib import util
-import json
+import exact_math_json
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 import subprocess
@@ -350,7 +350,7 @@ def _parse(text):
             require(key not in result, "Duplicate JSON key")
             result[key] = value
         return result
-    return json.loads(text, object_pairs_hook=pairs,
+    return exact_math_json.loads(text, object_pairs_hook=pairs,
                       parse_constant=lambda _: (_ for _ in ()).throw(CourseEditionError("Non-finite number")))
 
 
@@ -366,7 +366,8 @@ def _git_bytes(repository, commit, relative):
     return result.stdout
 
 
-def _paths_at(repository, commit):
+def published_content_paths(repository, commit):
+    """Return every tracked content path at the exact published commit."""
     result = subprocess.run(["git", "ls-tree", "-r", "--name-only", "-z", commit,
                              "--", CONTENT_DIRECTORY], cwd=repository,
                             capture_output=True, text=True, encoding="utf-8")
@@ -390,7 +391,7 @@ def authenticate_source_publication(repository, commit, document, *, previous_pa
         require(target.as_posix() == target_path and len(target_parts) == 5
                 and target_parts[:3] == source_parts[:3],
                 "A copied edition source and destination must share their exact locale, category and course")
-    paths = _paths_at(repository, commit) if previous_paths is None else previous_paths
+    paths = published_content_paths(repository, commit) if previous_paths is None else previous_paths
     require(relative in paths, "courseEditionSource must name an already published legacy resource")
     published = _git_bytes(repository, commit, relative)
     original = _parse(published.decode("utf-8-sig"))
@@ -494,11 +495,12 @@ def _reject_windows_case_aliases(paths):
                     + previous + " / " + prefix)
 
 
-def check_repository(repository, commit, *, documents=None, manifest_locales=()):
+def check_repository(repository, commit, *, documents=None, manifest_locales=(), previous_paths=None):
     """Publication gate for index boundaries; ordinary state guards still run separately."""
     repository = Path(repository).resolve()
     content = repository / CONTENT_DIRECTORY
-    previous_paths = _paths_at(repository, commit)
+    if previous_paths is None:
+        previous_paths = published_content_paths(repository, commit)
     current_courses = {path.relative_to(repository).as_posix(): _load(path)
                        for path in content.glob("*/*/*/course_*.json")}
     previous_courses = {}
@@ -651,7 +653,7 @@ def prepare_from_repository(source, base_ref, *, locale=None):
     require(len(parts) == 5 and parts[0] in LOCALES and parts[-1].startswith("lesson_")
             and parts[-1].endswith(".json"), "Prepare requires an edition lesson asset")
     require(locale is None or locale == parts[0], "--locale must match the edition resource")
-    previous_paths = _paths_at(repository, commit)
+    previous_paths = published_content_paths(repository, commit)
     require(relative not in previous_paths, "A published edition source must use ordinary authenticated revisions")
     course_relative = f"{CONTENT_DIRECTORY}/{parts[0]}/{parts[1]}/{parts[2]}/course_{parts[2]}.json"
     course = _load(_edition_file(repository, course_relative, "authoring course index"))

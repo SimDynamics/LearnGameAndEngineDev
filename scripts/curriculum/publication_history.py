@@ -4,6 +4,7 @@ Each edge keeps the previous document, without recursively copying the journal.
 Page and block successor maps describe resumptions. They never share response slots.
 """
 from copy import deepcopy
+import exact_math_json
 import re
 
 FIELD = "publicationHistory"
@@ -121,9 +122,10 @@ def validate(document, validate_baseline, state_fingerprint):
 def transition(previous,current):
     history = current["stateLayout"][FIELD]
     old = previous["stateLayout"].get(FIELD,[])
-    if current == previous:
+    if exact_math_json.same_publication(current, previous):
         return
-    require(len(history)>len(old) and history[:len(old)] == old and history[len(old)]["source"] == published(previous),
+    require(len(history)>len(old) and exact_math_json.same_publication(history[:len(old)], old)
+            and exact_math_json.same_publication(history[len(old)]["source"], published(previous)),
             "La revisión debe derivar de la publicación exacta y conservar sus revisiones previas")
 
 

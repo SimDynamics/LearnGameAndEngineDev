@@ -20,6 +20,7 @@ import sys
 import identifier_rename_compat as identifier_rename
 import output_label_revision as output_label
 import reading_code_recovery
+import exact_math_json
 import publication_history
 import catalog_layout
 from importlib import util as import_util
@@ -93,7 +94,7 @@ def fingerprint(value: object) -> str:
             token("t" if node else "f")
         elif type(node) is str:
             string(node)
-        elif type(node) in (int, float, Decimal):
+        elif type(node) in (int, float) or isinstance(node, Decimal):
             number = Decimal(str(node))
             require(number.is_finite(), "A JSON number must be finite")
             # No context-dependent Decimal.normalize rounding of long integers.
@@ -950,7 +951,7 @@ def _math_ordered_json(value: object) -> str:
     """Keep mathematical insertion order and numeric types, unlike a state SHA."""
     try:
         fingerprint(value)  # Also enforces finite numbers, Unicode and depth.
-        return json.dumps(value, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        return exact_math_json.dumps(value)
     except (TypeError, ValueError, RecursionError) as exc:
         raise LayoutError("Invalid ordered mathematical JSON source") from exc
 
@@ -966,7 +967,7 @@ def _math_prompt_original(item: dict) -> dict:
         def runtime_numbers(node: object) -> None:
             # Windows v2 currently requires integer JSON tokens in its exact
             # content adapter. An embedded string must not bypass that guard.
-            require(type(node) is not float,
+            require(not isinstance(node, (float, Decimal)),
                     "Decimal JSON values require an exact decimal content adapter")
             if type(node) is int:
                 require(abs(node) <= 9_007_199_254_740_991,
@@ -9802,7 +9803,7 @@ def validate_transition(previous: dict, current: dict) -> None:
         # Android's existing MathPuzzleState hashes JSONObject.toString(), whose
         # insertion order matters. Keep that legacy fingerprint intact as well
         # as the order-independent state-map digest; do not rewrite saved states.
-        return {identity: json.dumps(block, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        return {identity: exact_math_json.dumps(block)
                 for page, record in zip(document["pages"], document["stateLayout"]["current"])
                 for identity, block in zip(record["blocks"], page.get("blocks", []))
                 if str(block.get("type", "")).startswith("math_")}
@@ -10150,7 +10151,7 @@ def parse_json(text: str):
             require(k not in result, f"Duplicate JSON key: {k!r}")
             result[k] = v
         return result
-    return json.loads(text, object_pairs_hook=pairs,
+    return exact_math_json.loads(text, object_pairs_hook=pairs,
                       parse_constant=lambda _: (_ for _ in ()).throw(LayoutError("Non-finite number")))
 
 
@@ -10188,13 +10189,13 @@ def _git_document(repository: Path, commit: str, relative: str) -> dict:
     return parse_json(result.stdout.lstrip("\ufeff"))
 
 
-def _lesson_paths_at(repository: Path, commit: str) -> set[str]:
-    result = subprocess.run(["git", "ls-tree", "-r", "--name-only", "-z", commit,
-                             "--", CONTENT_DIRECTORY], cwd=repository,
-                            capture_output=True, text=True, encoding="utf-8")
-    require(result.returncode == 0, "Cannot list baseline lessons: " + result.stderr.strip())
-    return {path for path in result.stdout.split("\0")
+def _lesson_paths(paths: set[str]) -> set[str]:
+    return {path for path in paths
             if PurePosixPath(path).name.startswith("lesson_") and path.endswith(".json")}
+
+
+def _lesson_paths_at(repository: Path, commit: str) -> set[str]:
+    return _lesson_paths(course_edition.published_content_paths(repository, commit))
 
 
 def _mapped_paths_at(repository: Path, commit: str) -> set[str]:
@@ -10315,22 +10316,21 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
     if base_ref is None:
         if (repository / ".git").exists():
             head = resolve_base_commit(repository, "HEAD")
-            published_catalogs = subprocess.run(["git","ls-tree","-r","--name-only",head,"--",CONTENT_DIRECTORY],
-                                               cwd=repository,check=True,capture_output=True,text=True).stdout.splitlines()
-            require(not any(path.endswith("/catalogLayout.json") for path in published_catalogs),
+            published_paths = course_edition.published_content_paths(repository, head)
+            require(not any(path.endswith("/catalogLayout.json") for path in published_paths),
                     "Un catálogo publicado requiere --base-ref incluso si se retira su manifiesto")
             require(not any("stateLayout" in _git_document(repository, head, path)
                             for path in _mapped_paths_at(repository, head)),
                     "Published stateLayout metadata requires --base-ref even when it was removed locally")
         return {"base_commit": None, "mapped_lessons": 0, "families": 0}
     commit = resolve_base_commit(repository, base_ref)
+    published_paths = course_edition.published_content_paths(repository, commit)
     for locale in LOCALES - catalogs.keys():
-        previous_manifest = f"{CONTENT_DIRECTORY}/{locale}/catalogLayout.json"
-        present = subprocess.run(["git","ls-tree","--name-only",commit,"--",previous_manifest], cwd=repository,
-                                 check=True,capture_output=True,text=True).stdout.strip()
-        require(not present,"Falta el manifiesto curricular publicado: "+previous_manifest)
-    edition_report = course_edition.check_repository(repository, commit, documents=documents, manifest_locales=catalogs)
-    prior_paths = _lesson_paths_at(repository, commit)
+        manifest = f"{CONTENT_DIRECTORY}/{locale}/catalogLayout.json"
+        require(manifest not in published_paths, "Falta el manifiesto curricular publicado: " + manifest)
+    edition_report = course_edition.check_repository(repository, commit, documents=documents,
+                                                     manifest_locales=catalogs, previous_paths=published_paths)
+    prior_paths = _lesson_paths(published_paths)
     prior_mapped = {}
     for path in _mapped_paths_at(repository, commit):
         previous = _git_document(repository, commit, path)
@@ -10341,9 +10341,7 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
     for locale, active in catalogs.items():
         prefix = CONTENT_DIRECTORY + "/" + locale + "/"
         manifest = prefix+"catalogLayout.json"
-        listing = subprocess.run(["git","ls-tree","--name-only",commit,"--",manifest],
-                                 cwd=repository,check=True,capture_output=True,text=True).stdout.strip()
-        prior_catalog = _git_document(repository,commit,manifest) if listing else None
+        prior_catalog = _git_document(repository, commit, manifest) if manifest in published_paths else None
         current_catalog = load(repository/manifest)
         old_paths = {p for p in prior_paths if p.startswith(prefix)}
         if prior_catalog is not None:
@@ -10537,8 +10535,9 @@ def main() -> None:
                     and args.identity is None and not editorial_returns,
                     "A new edition cannot claim a previous lesson, reorder or editorial migration")
             result = course_edition.prepare_from_repository(args.source, args.base_ref, locale=args.locale)
+            serialized = exact_math_json.dumps(result, indent=2)
             with args.output.open("x", encoding="utf-8", newline="\n") as out:
-                json.dump(result, out, ensure_ascii=False, indent=2, allow_nan=False)
+                out.write(serialized)
                 out.write("\n")
             print("Prepared a new edition source without changing the authored asset or student data. "
                   "Publish its course index, unit indices and complete lessons atomically; "
@@ -10662,8 +10661,9 @@ def main() -> None:
         require(args.output is not None, "Use --output with a NEW path")
         validate_transition(previous, result)
         # Exclusive creation keeps unrelated local edits intact.
+        serialized = exact_math_json.dumps(result, indent=2)
         with args.output.open("x", encoding="utf-8", newline="\n") as out:
-            json.dump(result, out, ensure_ascii=False, indent=2, allow_nan=False)
+            out.write(serialized)
             out.write("\n")
         print("Prepared without changing the source; verify every shipped translation before publishing.")
     except (LayoutError, OSError, ValueError, KeyError, TypeError) as exc:

@@ -32,6 +32,7 @@ struct NarrationSegment {
     // that two different prepared payloads share a recording.
     std::string recording_key;
 };
+[[nodiscard]] std::string scoped_narration_pcm_key(const std::string& cache_namespace,const std::string& pcm_key);
 struct NarrationPagePlan {
     std::string page_id,revision;
     std::vector<NarrationSegment> segments;
@@ -135,6 +136,9 @@ public:
     // Read-only inspection never claims or cancels a page. A completion proof
     // checks owner/namespace and recorded artifact sizes without rehashing PCM.
     [[nodiscard]] std::optional<std::string> published_page_revision(const std::filesystem::path& cache,
+        std::string_view page_id,std::string_view language,std::string_view voice,std::string_view engine)const;
+    // Read an existing PCM salt without creating, cancelling or publishing the page.
+    [[nodiscard]] std::optional<std::string> existing_page_cache_namespace(const std::filesystem::path& cache,
         std::string_view page_id,std::string_view language,std::string_view voice,std::string_view engine)const;
     [[nodiscard]] std::string page_cache_namespace(const std::filesystem::path& cache,const NarrationPagePlan&,std::string_view language,
         std::string_view voice,std::string_view engine)const;

@@ -1,6 +1,43 @@
 // Included in the hosted course-edition executable, using its isolated profile,
 // actual Win32 lesson view, state store and file helpers.
+void publication_math_numbers(const fs::path& versions){
+    const auto read_version=[&](unsigned version){return bytes(versions/("math-v"+std::to_string(version)+".json"));};
+    const auto initial=windows::parse_lesson_json(read_version(1),"es");
+    const auto copied=windows::parse_lesson_json(bytes(versions/"math-copy.json"),"es");
+    require(copied.course_edition_source&&copied.course_edition_source->lesson_id==initial.id&&
+        curriculum::math_evaluation_source(copied.pages.at(0).blocks.at(0)).find("0.125")!=std::string_view::npos,
+        "La copia de edición autenticada perdió la fuente decimal.");
+    const auto revised_copy=windows::parse_lesson_json(bytes(versions/"math-copy-update.json"),"es");
+    const auto& revised_measure=revised_copy.pages.at(0).blocks.at(0);
+    require(revised_measure.previous_assessments.size()==1&&
+        curriculum::math_evaluation_source(revised_measure).find("9007199254740993")!=std::string_view::npos,
+        "Una revisión de la copia de edición perdió los criterios de la fuente matemática original.");
+    const auto second=windows::parse_lesson_json(read_version(2),"es");
+    const auto third_source=read_version(3);
+    const auto third=windows::parse_lesson_json(third_source,"es");
+    const auto& first=initial.pages.at(0).blocks.at(0);
+    const auto& latest=third.pages.at(0).blocks.at(0);
+    require(curriculum::math_evaluation_source(first).find("0.125")!=std::string_view::npos&&latest.previous_assessments.size()==2,
+        "No se preservaron las tres versiones del criterio numérico.");
+    require(curriculum::math_evaluation_source(*latest.previous_assessments.at(1)).find("9007199254740992")!=std::string_view::npos&&
+        curriculum::math_evaluation_source(latest).find("9007199254740993")!=std::string_view::npos,
+        "La precisión de la respuesta cambió en el lector o en su archivo histórico.");
+    const auto metadata=windows::parse_lesson_progress_metadata(third_source,"es");
+    require(metadata.state_layout.publication_epochs.size()==2&&
+        third.state_layout.publication_epochs.at(0).digest==second.state_layout.publication_epochs.at(0).digest&&
+        metadata.state_layout.publication_epochs.at(1).digest==third.state_layout.publication_epochs.at(1).digest,
+        "La misma publicación matemática tiene huellas distintas al actualizar por etapas o al abrir el catálogo.");
+    auto variant=third_source;
+    const auto final_answer=variant.find("9007199254740993");
+    require(final_answer!=variant.npos,"Falta la respuesta entera exacta en la publicación de prueba.");
+    variant.replace(final_answer,16,"9007199254740992");
+    const auto changed=windows::parse_lesson_json(variant,"es");
+    require(changed.state_layout.publication_epochs.at(1).digest!=third.state_layout.publication_epochs.at(1).digest&&
+        changed.pages.at(0).blocks.at(0).previous_assessments.size()==1,
+        "Dos respuestas enteras adyacentes a 2^53 recibieron la misma identidad.");
+}
 void publication_catalog_test(const fs::path& versions){
+    publication_math_numbers(versions);
     Profile files(L"catalog-layout");
     const auto root=files.environment.paths.root/"content";
     fs::create_directories(root);
@@ -55,7 +92,20 @@ void publication_catalog_test(const fs::path& versions){
         draft.indentation_json=state::make_indentation_metadata(draft.source,{});
         state::put_draft(baseline,original_key,draft);
         state::save_current_page(baseline,initial,0);
-        baseline.preferences["qa_attempts"]["untouched"]=std::int64_t{4};
+        auto& reserve=baseline.preferences["attempt_reserve_seconds_test"];
+        reserve["reserve_programming"]=3.25;
+        reserve["updated_at_programming"]=std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        reserve["recovery_interval_programming"]=attempts::recovery_millis;
+        const auto old_choice_key=state::response_storage_key(initial,by_id(initial,"block_0000_0001"));
+        const auto old_answer_key=state::response_storage_key(initial,by_id(initial,"block_0000_0002"));
+        const auto check_evidence=[&](const state::StateData& data){
+            require(data.preferences.at("attempt_reserve_seconds_test")==reserve,
+                "La revisión automática cambió la reserva de intentos.");
+            for(const auto& key:{old_choice_key,old_answer_key})
+                require(data.preferences.at("learning_progress").at(key)==baseline.preferences.at("learning_progress").at(key),
+                    "La revisión reescribió una respuesta original del alumno.");
+        };
         struct Result{std::string page;bool choice,answer;std::string source,input;bool operator==(const Result&)const=default;};
         std::optional<Result> expected;
         for(const bool staged:{false,true}){
@@ -65,17 +115,34 @@ void publication_catalog_test(const fs::path& versions){
                 const auto [target,second]=lookup(profile.load(),saved);
                 check_image(second,"revisada");
                 require(target.unit=="taller"&&second.pages.size()==2&&second.title=="Inventario de cajas","No se adoptó el traslado o la división.");
+                auto before_open=profile.load();
+                state::prepare_lesson_state(before_open,second);
+                const auto reach=state::page_reachability(before_open,second);
+                require(reach.visited.at(0)&&!reach.reached.at(0)&&!reach.reached.at(1),
+                    "La página visitada perdió su posición o dio por leído el texto nuevo de la publicación.");
                 {View view(profile,second);}
                 auto restored=profile.load();
                 state::save_current_page(restored,second,1);
                 profile.save(restored);
                 require(state::current_page(profile.load(),second)==1,"No se conservó la página nueva al reabrir.");
-                require(state::get_response(restored,second,by_id(second,"block_0000_0001"))->correct,
+                check_evidence(restored);
+                const auto projected=state::get_response(restored,second,by_id(second,"block_0000_0001"));
+                require(projected&&projected->correct,
                     "El cambio editorial revocó una respuesta compatible.");
             }
             publish(3);
-            const auto fresh=windows::authored_lesson_destination(root,saved,{});
-            require(fresh&&fresh->lesson=="entrada","El nuevo requisito debe abrirse antes de la lección.");
+            if(compatible&&!staged){
+                Profile fresh(L"nuevo");
+                const auto [destination,prerequisite]=lookup(fresh.load(),saved);
+                require(destination.lesson=="entrada","El nuevo requisito debe abrirse antes de la lección.");
+                View view(fresh,prerequisite);
+                require(lesson_page_state(view.view).lesson_id==destination.lesson,
+                    "La vista del perfil nuevo abrió otra lección.");
+                const auto untouched=view.saved();
+                require(!curriculum::catalog_lesson_started(untouched,initial.id)&&
+                    !state::get_response(untouched,initial,by_id(initial,"block_0000_0001")),
+                    "El perfil nuevo heredó trabajo de otro estudiante.");
+            }
             auto ready=profile.load();
             const auto required=lookup(ready,saved).second;
             require(required.id=="entrada","El perfil anterior eludió el requisito publicado.");
@@ -98,9 +165,9 @@ void publication_catalog_test(const fs::path& versions){
                 const auto editor=curriculum::draft_key("programming",third,by_id(third,"block_0000_0003"));
                 const auto copy=state::get_draft(data,editor,"");
                 Result result{lesson_page_state(view.view).page_id,saved_choice->correct,saved_answer->correct,copy.source,copy.input};
+                check_evidence(data);
                 require(result.page=="page_split"&&!result.choice&&result.answer==compatible&&editor==original_key&&
-                    copy.source==draft.source&&copy.input==draft.input&&copy.selection_end==draft.selection_end&&
-                    state::integer_value(data,"qa_attempts","untouched")==4,"La reapertura cambió trabajo compatible o conservó un acierto inválido.");
+                    copy.source==draft.source&&copy.input==draft.input&&copy.selection_start==draft.selection_start&&copy.selection_end==draft.selection_end,"La reapertura cambió trabajo compatible o conservó un acierto inválido.");
                 if(expected)require(*expected==result,"Actualizar por etapas y actualizar directamente divergen.");
                 else expected=result;
             }

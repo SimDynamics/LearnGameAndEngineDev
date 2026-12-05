@@ -508,6 +508,17 @@ std::optional<NarrationPageSession> NarrationWorker::begin_page(const std::files
     }
     previous.request_stop();return NarrationPageSession(value);
 }
+std::string scoped_narration_pcm_key(const std::string& cache_namespace,const std::string& pcm_key){
+    return cache_namespace.empty()?pcm_key:state::sha256(std::string("windows-page-pcm-v1\0",20)+cache_namespace+'\0'+pcm_key);
+}
+std::optional<std::string> NarrationWorker::existing_page_cache_namespace(const std::filesystem::path& cache,
+    std::string_view page_id,std::string_view language,std::string_view voice,std::string_view engine)const{
+    if(!cache.is_absolute()||page_id.empty())return {};
+    const auto owner=page_owner(page_id,language,voice,engine);
+    const auto seed=page_pcm_seed(page_manifest(cache,owner),owner,{},false);
+    if(seed.empty())return {};
+    return page_namespace(owner,seed);
+}
 std::string NarrationWorker::page_cache_namespace(const std::filesystem::path& cache,const NarrationPagePlan& plan,std::string_view language,
     std::string_view voice,std::string_view engine)const{
     if(!cache.is_absolute()||plan.page_id.empty()||!digest_string(plan.revision))throw std::invalid_argument("Invalid narration page version or cache");

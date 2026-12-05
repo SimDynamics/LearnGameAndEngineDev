@@ -632,6 +632,24 @@ def windows_reading_source(name: str, code: str) -> str:
     implementation moves, rather than silently leaving one preparation path stale.
     """
     if name == "SpanishFluidG2P":
+        # Spanish synthesis already reads a clause-separating middot as a pause.
+        # Trace that same punctuation before assigning lexical phone ownership.
+        # Both trace paths still compare the result with the original whole utterance.
+        clause_pattern = r'Regex("\\s+·\\s+(?=\\p{Lu})")'
+        code = exact(code, f'val separator = math.replace({clause_pattern}, ", ")',
+                     'val separator = math.replace(clauseSeparator, ", ")')
+        normalize_signature = "    internal fun normalizeText(text: String): String {"
+        code = exact(code, normalize_signature, f"    private val clauseSeparator = {clause_pattern}\n" + """
+    private fun traceSource(text: String): String {
+        val source = nfc(text)
+        val candidate = source.replace(clauseSeparator, ", ")
+        // Math can consume a product before punctuation normalization, as in A · B.
+        return if (candidate != source && normalizeText(candidate) == normalizeText(source)) candidate else source
+    }
+
+""" + normalize_signature)
+        code = exact(code, "            val source = nfc(text)",
+                     "            val source = traceSource(text)", count=2)
         # Name residual literal tildes after technical and math preparation.
         # Source text, sentence boundaries and recording identities stay intact;
         # already valid isolated tildes retain the same spoken word.

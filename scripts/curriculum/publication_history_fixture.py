@@ -6,6 +6,7 @@ import sys
 import struct
 import zlib
 
+import course_edition
 import publication_history
 import stable_state_layout as state
 
@@ -75,8 +76,51 @@ def revisions():
     return first,second,third
 
 
+def math_revisions():
+    def measurement(name, expected):
+        return {"type": "math_puzzle", "id": name, "prompt": "Escribe la medida.",
+                "responses": [{"id": "medida", "type": "math_multi_input",
+                               "fields": [{"id": "valor", "type": "numeric"}],
+                               "validator": {"type": "fields", "fields": {"valor": {
+                                   "type": "numeric", "expected": expected, "tolerance": 0.125}}}}]}
+
+    # Reusing a historical public puzzle ID must not authenticate different criteria.
+    known_puzzle = ("cpp_fundamentals__datos_propios_y_estado_valido__"
+                    "construir_y_comprobar_un_modelo_de_pedidos__reglas_de_los_caminos_publicos")
+    block = measurement(known_puzzle, 0.125)
+    raw = {"id": "qa_medidas__inicio__medir", "title": "Medidas", "pages": [{"blocks": [block]}]}
+    first = state.prepare_v2(raw, "es", {"es": raw})
+    source = deepcopy(first)
+    source["pages"][0]["blocks"] = [measurement(known_puzzle, 9007199254740992),
+                                    measurement("medida_adicional", 0.0625)]
+    plan = deepcopy(first["stateLayout"]["current"])
+    plan[0]["blocks"].append("otra_medida")
+    second = publication_history.revise(first, source, plan, {}, {}, state.state_fingerprint)
+    source = deepcopy(second)
+    source["pages"][0]["blocks"][0] = measurement(known_puzzle, 9007199254740993)
+    third = publication_history.revise(second, source, plan, {}, {}, state.state_fingerprint)
+    state.validate_publication_transition(first, third)
+    return first, second, third
+
+
 if __name__ == "__main__":
     target=Path(sys.argv[1]);target.mkdir(parents=True,exist_ok=True)
     write_resources(target)
     for index,doc in enumerate(revisions(),1):
         (target/f"v{index}.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    math_versions = math_revisions()
+    for index,doc in enumerate(math_versions,1):
+        (target/f"math-v{index}.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    baseline = math_versions[0]
+    copy = {key: value for key, value in baseline.items() if key != "stateLayout"}
+    copy["id"] = "qa_medidas__edition_es_1__inicio__medir"
+    descriptor = {"version": 1, "courseId": "qa_medidas", "locale": "es", "id": "medidas", "generation": 1}
+    copied = course_edition.prepare_edition_lesson(copy, descriptor, source_document=baseline,
+        source_path="app/src/main/assets/content/es/math_physics/qa_medidas/inicio/lesson_medir.json")
+    (target/"math-copy.json").write_text(json.dumps(copied, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")
+    next_copy = deepcopy(copied)
+    criterion = next_copy["pages"][0]["blocks"][0]["responses"][0]["validator"]["fields"]["valor"]
+    criterion["expected"] = 9007199254740993
+    upgraded = publication_history.revise(copied, next_copy, copied["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+    state.validate_publication_transition(copied, upgraded)
+    (target/"math-copy-update.json").write_text(json.dumps(upgraded, ensure_ascii=False, indent=2)+"\n", encoding="utf-8")

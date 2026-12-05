@@ -5,7 +5,6 @@ excepciones editoriales históricas exclusivas de Programación 1.
 """
 from __future__ import annotations
 
-import json
 import subprocess
 from pathlib import Path
 
@@ -339,7 +338,7 @@ def validate(contract, root: Path, base_commit: str | None, *,
                 continue
             previous_examined += 1
             try:
-                previous = json.loads(subprocess.check_output(
+                previous = state.parse_json(subprocess.check_output(
                     ["git", "show", f"{base_commit}:{relative}"],
                     cwd=root, text=True, encoding="utf-8"
                 ))

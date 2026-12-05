@@ -33,6 +33,54 @@ class PublicationHistoryTest(unittest.TestCase):
         self.assertTrue(all("publicationHistory" not in edge["source"]["stateLayout"]
                             for edge in self.third["stateLayout"]["publicationHistory"]))
 
+    def test_authoring_preserves_exact_math_numbers_across_three_files(self):
+        import sys
+        import exact_math_json
+        original = '''{"id":"medidas","title":"Medidas","pages":[{"blocks":[{
+            "type":"math_puzzle","id":"valor","prompt":"Escribe las medidas.",
+            "responses":[{"id":"medidas","type":"math_multi_input","fields":[
+                {"id":"longitud","type":"numeric"},{"id":"total","type":"numeric"}],
+                "validator":{"type":"fields","fields":{
+                  "longitud":{"type":"numeric","expected":0.1234567890123456789012300},
+                  "total":{"type":"numeric","expected":9007199254740993}},"tolerance":1.00e-35}}],
+            "feedback":{"correct":"Bien","incorrect":"Intenta otra vez"}
+        }]}]}'''
+        with TemporaryDirectory() as directory:
+            root=Path(directory)
+            source=root/"original.json"
+            source.write_text(original,encoding="utf-8")
+            first=state.load(source)
+            first=state.prepare_v2(first,"es",{"es":first})
+            previous=root/"v1.json"
+            previous.write_text(exact_math_json.dumps(first,indent=2),encoding="utf-8")
+            script=str(Path(state.__file__).resolve())
+            for version in (2,3):
+                authored=state.load(previous)
+                authored["title"]=f"Medidas, edición {version}"
+                if version==3:
+                    block=authored["pages"][0]["blocks"][0]
+                    field=block["responses"][0]["validator"]["fields"]["longitud"]
+                    field["expected"]=exact_math_json.MathNumber("0.1234567890123456789012301")
+                draft=root/"editada.json"
+                draft.write_text(exact_math_json.dumps(authored,indent=2),encoding="utf-8")
+                output=root/f"v{version}.json"
+                subprocess.run([sys.executable,script,"revise",str(draft),"--previous",str(previous),
+                                "--output",str(output)],check=True,capture_output=True)
+                subprocess.run([sys.executable,script,"check",str(output),"--previous",str(previous)],
+                               check=True,capture_output=True)
+                previous=output
+            text=previous.read_text(encoding="utf-8")
+            self.assertEqual(text.count("0.1234567890123456789012300"),2)
+            self.assertEqual(text.count("0.1234567890123456789012301"),1)
+            self.assertEqual(text.count("1.00e-35"),3)
+            self.assertEqual(text.count("9007199254740993"),3)
+            third=state.parse_json(text)
+            state.validate_publication_transition(first,third)
+            second=state.load(root/"v2.json")
+            changed=state.parse_json(text.replace("1.00e-35","1.0e-35"))
+            with self.assertRaisesRegex(ValueError,"publicación exacta"):
+                state.validate_publication_transition(second,changed)
+
     def test_reorder_can_split(self):
         ids=self.first["stateLayout"]["current"][0]["blocks"]
         result=state.reorder(self.first,[{"id":"page_0000","blocks":ids[:2]},{"id":"continuacion","blocks":ids[2:]}])

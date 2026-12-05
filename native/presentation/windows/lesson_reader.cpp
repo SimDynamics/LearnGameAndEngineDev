@@ -346,6 +346,42 @@ struct LessonReader::Impl {
             if(!stop.stop_requested()&&playback_validation_serial.load()==serial)results.push_back(std::move(result));
         });
     }
+    void retain_published_recordings(std::vector<Part>& planned,const std::vector<LessonPublicationPage>& pages,
+            const std::string& lang,const std::string& selected_voice,bool system,std::stop_token stop){
+        const auto cache=system?environment.paths.cache:environment.paths.cache/L"kokoro";
+        if(std::ranges::none_of(pages,[](const auto& page){return page.owner_prefix!=page.target_prefix;}))return;
+        std::map<std::string,std::optional<std::string>> namespaces;
+        std::optional<windows::SystemVoice> sapi;
+        for(const auto& page:pages){
+            if(stop.stop_requested())return;
+            // Publication epochs are oldest first. A block can move more than
+            // once; prefer its original surviving recording, including a visible
+            // simulation cell absent from the page's canonical speech plan.
+            const auto owner=page.owner_prefix.substr(0,page.owner_prefix.size()-1);
+            auto [cached,fresh]=namespaces.try_emplace(owner);
+            if(fresh)cached->second=backend->existing_page_cache_namespace(cache,owner,lang,selected_voice,system?"WINDOWS":"KOKORO");
+            if(!cached->second)continue;
+            if(system&&!sapi){
+                const auto voices=windows::system_voices();
+                const auto found=std::ranges::find_if(voices,[&](const auto& v){
+                    return (selected_voice.empty()||v.id==selected_voice)&&windows::system_voice_matches(v.language,lang);});
+                if(found==voices.end())return;
+                sapi=*found;
+            }
+            for(auto& part:planned){
+                if(stop.stop_requested())return;
+                auto& sentence=part.sentence;
+                if(!sentence.cache_namespace.empty()||!narration::publication::prior_owner(page,part_owner(part)))continue;
+                const auto pcm=system?windows::system_speech_pcm_key(lang,*sapi,sentence.spoken.empty()?sentence.text:sentence.spoken):sentence.recording_key;
+                if(pcm.empty())continue;
+                const auto key=windows::scoped_narration_pcm_key(*cached->second,pcm);
+                const auto wav=system?cache/L"windows_tts"/key/L"audio.wav":cache/(key+".wav");
+                state::require_safe_path(wav);
+                std::error_code error;
+                if(std::filesystem::is_regular_file(state::native_io_path(wav),error))sentence.cache_namespace=*cached->second;
+            }
+        }
+    }
     void prepare_audio(std::vector<Part> planned,std::uint64_t current_epoch,const std::string& lang,const std::string& selected_voice,
             const std::string& selected_engine,const std::string& scope,std::stop_token stop,windows::NarrationPriorityLease page_priority,
             std::optional<windows::NarrationPagePlan> canonical={}){
@@ -355,9 +391,10 @@ struct LessonReader::Impl {
         if(canonical){session=backend->begin_page(output,canonical->page_id,lang,selected_voice,system?"WINDOWS":"KOKORO",
                 *canonical,windows::NarrationCpuClass::current_page,stop);
             if(!session)return;
-            stop=session->stop_token();for(auto& part:planned)part.sentence.cache_namespace=session->cache_namespace();}
+            stop=session->stop_token();
+            for(auto& part:planned)if(part.sentence.cache_namespace.empty())part.sentence.cache_namespace=session->cache_namespace();}
         std::vector<bool> ready;ready.reserve(planned.size());for(const auto& part:planned)
-            ready.push_back(part.audio&&(!session||part.audio->cache_namespace==session->cache_namespace())&&audio_file(*part.audio));
+            ready.push_back(part.audio&&(!session||part.audio->cache_namespace==part.sentence.cache_namespace)&&audio_file(*part.audio));
         const auto observe_synthesis=[&](const windows::NarrationAudio& audio){if(audio.synthesis_threads){Result result;
             result.epoch=current_epoch;result.synthesis_observed=true;result.synthesis_threads=audio.synthesis_threads;push(std::move(result));}};
         const auto prepare_visible=[&](std::size_t index){
@@ -818,7 +855,7 @@ struct LessonReader::Impl {
         if(regions.empty()||preparation_suspended)return;planning=true;prioritize(0);const auto current_epoch=epoch;const auto snapshot=regions;const auto lang=language,selected_voice=voice;const auto current_page=resume_page_id;
         const auto selected_engine=engine;const auto source=lesson_narration_source(view);const auto selected_ui=ui_locale;
         const auto history=narration::read_history(data());
-        publication_pages=history.entries.empty()?std::vector<LessonPublicationPage>{}:publication_lesson_reading_pages(view);
+        publication_pages=publication_lesson_reading_pages(view);
         auto retired_archives=retired_lesson_reading_archives(view);
         std::erase_if(retired_archives,[&](const auto& archived){return std::ranges::none_of(history.entries,[&](const auto& entry){return entry.page==archived.page_identity;});});
         const bool has_bookmark=std::ranges::any_of(history.entries,[&](const auto& entry){return entry.page==current_page;});
@@ -850,6 +887,8 @@ struct LessonReader::Impl {
                     windows::NarrationSemanticPolicy::current,false,selected_voice)){
                     const auto occurrence=occurrences[sentence.prepared]++;sentences.push_back(sentence);planned.push_back({region,std::move(sentence),{},occurrence});} }
                 if(planned.empty())throw std::runtime_error("No hay texto narrable en esta página.");const auto resume_key=backend->identity(current_page,lang,selected_voice,sentences,stop,selected_engine=="WINDOWS"||selected_engine=="ANDROID"?"ANDROID":"KOKORO");
+                if(canonical&&!publication.empty())retain_published_recordings(planned,publication,lang,selected_voice,
+                    selected_engine=="WINDOWS"||selected_engine=="ANDROID",stop);
                 Result plan;plan.epoch=current_epoch;plan.parts=planned;plan.key=resume_key;plan.planned=true;plan.canonical=canonical;
                 const auto exact=std::ranges::find(history.entries,resume_key,&narration::Bookmark::key);
                 if(!history.entries.empty()&&(exact==history.entries.end()||

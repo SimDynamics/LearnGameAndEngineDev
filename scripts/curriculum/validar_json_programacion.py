@@ -697,7 +697,7 @@ def validate_math_puzzle_contract(block, where):
                     require(family in ("numeric", "text", "exact_text"), where,
                             "validador de campo no comprobado en este contrato")
                     answer = value.get("expected")
-                    require(isinstance(answer, (str, int, float)) and not isinstance(answer, bool), where,
+                    require(isinstance(answer, (str, int, float, Decimal)) and not isinstance(answer, bool), where,
                             "valor esperado de campo no textual/numérico")
                     if family in ("text", "exact_text"):
                         require(isinstance(answer, str), where, "validador de texto requiere expected textual")
@@ -775,7 +775,7 @@ def math_item_ids(values, where, name):
 
 def is_finite_math_number(value):
     """Mirror Rational.parse's bounded decimal/fraction syntax, not an evaluator."""
-    if not isinstance(value, (str, int, float)) or isinstance(value, bool):
+    if not isinstance(value, (str, int, float, Decimal)) or isinstance(value, bool):
         return False
     text = str(value).strip().replace("−", "-").replace(",", ".")
     if not text or len(text) > 256:
@@ -807,8 +807,9 @@ def validate_math_tolerance(validator, where):
         return
     try:
         value = validator["tolerance"]
-        valid = not isinstance(value, bool) and math.isfinite(float(value)) and float(value) >= 0
-    except (TypeError, ValueError, OverflowError):
+        decimal = Decimal(str(value))
+        valid = decimal.is_finite() and decimal >= 0 and math.isfinite(float(decimal))
+    except (TypeError, ValueError, InvalidOperation, OverflowError):
         valid = False
     require(valid, where, "tolerance matemática debe ser finita y no negativa")
 
@@ -910,7 +911,7 @@ def require(condition, where, message):
 
 
 def load(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
+    return _state_layout.load(path)
 
 
 def validate_project_path(value, where):
@@ -2224,7 +2225,7 @@ def _validate_cpp_fundamentals(base_commit):
         files = [relative for relative in sorted(_state_layout._lesson_paths_at(ROOT, base_commit))
                  if relative.startswith(CONTENT.relative_to(ROOT).as_posix() + "/")]
         for relative in files:
-            old = json.loads(subprocess.check_output(["git", "show", base_commit + ":" + relative], cwd=ROOT, text=True, encoding="utf-8"))
+            old = _state_layout.parse_json(subprocess.check_output(["git", "show", base_commit + ":" + relative], cwd=ROOT, text=True, encoding="utf-8"))
             if not (ROOT / relative).is_file():
                 require(False, relative, "lección previa perdida")
                 continue
