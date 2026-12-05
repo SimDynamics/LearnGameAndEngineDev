@@ -22,6 +22,7 @@
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -740,6 +741,81 @@ void verify_semantic_composition(const std::filesystem::path& directory) {
     std::cout<<"PASS U2L9 semantic composition: three publications, ten independent prose fields, one option, both loaders and "
         <<rejected.Size()<<" rejected forgeries\n";
 }
+void verify_published_answers(){
+    Lesson lesson;lesson.id="editable_answers";lesson.locale="es";
+    Block first;first.type=BlockType::output_prediction;first.answers={"rojo","azul"};first.address={0,0,{},"p"};
+    auto second=first;second.answers={"azul","verde"};
+    second.previous_assessments.push_back(std::make_shared<const Block>(first));
+    auto third=first;third.answers={"azul","amarillo"};
+    auto middle=second;middle.previous_assessments.clear();
+    third.previous_assessments={std::make_shared<const Block>(first),std::make_shared<const Block>(middle)};
+    for(const auto& [answer,correct,reviewed,earned]:std::vector<std::tuple<std::string,bool,bool,bool>>{
+            {"rojo",true,false,false},{"azul",true,false,true},{"amarillo",false,true,true},{"amarillo",false,false,false}}){
+        state::StateData data;
+        state::Response evidence;evidence.answer=answer;evidence.correct=correct;
+        evidence.raw_json=R"({"incorrectAttempts":4,"unknownField":"guardado"})";
+        if(reviewed)state::mark_response_reviewed(evidence,first);
+        state::put_response(data,lesson,first,evidence);
+        state::Draft draft;draft.source="borrador";draft.has_saved=true;
+        state::put_draft(data,"prueba",draft);
+        const auto untouched=state::encode(data);
+        const auto direct=state::get_response(data,lesson,third);
+        require(direct&&direct->correct==earned&&direct->answer==answer,"Direct upgrade misgraded the saved answer");
+        auto staged=state::decode(untouched);
+        (void)state::get_response(staged,lesson,second);
+        auto reopened=state::decode(state::encode(staged));
+        for(int i=0;i<2;++i){
+            const auto restored=state::get_response(reopened,lesson,third);
+            require(restored&&restored->correct==earned&&restored->answer==answer,"Staged upgrade or reopen changed the verdict");
+        }
+        require(state::encode(data)==untouched&&state::encode(reopened)==untouched,"Automatic checking changed the stored attempt or draft");
+        state::Response retry;retry.answer="verde";retry.correct=true;
+        state::put_response(staged,lesson,second,retry);
+        const auto latest=state::get_response(staged,lesson,third);
+        require(latest&&latest->answer=="verde"&&!latest->correct,"An intermediate attempt was replaced by older evidence");
+        require(state::get_response(staged,lesson,first)->answer==answer,"An explicit new attempt overwrote the original receipt");
+    }
+    Block a;a.type=BlockType::multiple_choice;a.options={"norte","sur","este"};a.correct_index=1;
+    auto b=a;b.options={"este","norte","sur"};b.correct_index=2;b.previous_assessments.push_back(std::make_shared<const Block>(a));
+    state::StateData selection_state;state::Response choice;choice.selected=1;choice.correct=true;
+    state::put_response(selection_state,lesson,a,choice);auto moved=state::get_response(selection_state,lesson,b);
+    require(moved&&moved->selected==2&&moved->correct,"The selected option did not follow its content");
+    b.correct_index=0;
+    moved=state::get_response(selection_state,lesson,b);
+    require(moved&&moved->selected==2&&!moved->correct,"An incompatible choice kept the historical verdict");
+    b.options={"blanco","negro","rojo"};b.correct_index=1;
+    moved=state::get_response(selection_state,lesson,b);
+    require(moved&&moved->selected==-1&&!moved->correct,"Unrelated choices reused an ambiguous old index");
+
+    const auto restored=[&](Block old,Block current,const state::Response& saved,bool accepted){
+        state::StateData data;state::put_response(data,lesson,old,saved);
+        const auto bytes=state::encode(data);
+        current.previous_assessments.push_back(std::make_shared<const Block>(std::move(old)));
+        const auto checked=state::get_response(data,lesson,current);
+        require(checked&&checked->correct==accepted&&state::encode(data)==bytes,
+            "A revised exercise changed historical data or ignored its current criterion");
+        return *checked;
+    };
+    Block fill;fill.type=BlockType::fill_code;fill.answers={"1","uno"};fill.code="___";
+    auto narrowed=fill;narrowed.answers={"uno"};
+    state::Response text;text.correct=true;text.answer="1";
+    restored(fill,narrowed,text,false);text.answer="uno";restored(fill,narrowed,text,true);
+    Block order;order.type=BlockType::order_code;order.fragments={"A","B","C"};order.correct_order={1,2,0};
+    auto reordered=order;reordered.fragments={"C","A","B"};reordered.correct_order={2,0,1};
+    state::Response pieces;pieces.correct=true;pieces.order={1,2,0};
+    require(restored(order,reordered,pieces,true).order==std::vector<std::int64_t>({2,0,1}),"Moved order fragments lost their identities");
+    reordered.correct_order={1,2,0};restored(order,reordered,pieces,false);
+    Block holes;holes.type=BlockType::inline_fill_code;holes.code_template="[] + []";holes.answers={"1","2"};
+    auto revised_holes=holes;revised_holes.answer_alternatives={{"1","uno"},{"2","dos"}};
+    state::Response inputs;inputs.correct=true;inputs.raw_json=R"({"answers":["1","2"]})";
+    restored(holes,revised_holes,inputs,true);
+    revised_holes.answers[1]="3";revised_holes.answer_alternatives[1]={"3","tres"};
+    restored(holes,revised_holes,inputs,false);
+    Block drag;drag.type=BlockType::drag_fill_code;drag.choices={"A","B","C"};drag.correct_order={2,0};
+    auto moved_tiles=drag;moved_tiles.choices={"B","C","A"};moved_tiles.correct_order={1,2};
+    state::Response slots;slots.correct=true;slots.raw_json=R"({"slots":[2,0]})";
+    restored(drag,moved_tiles,slots,true);moved_tiles.correct_order={0,1};restored(drag,moved_tiles,slots,false);
+}
 }
 
 int main(int argc,char** argv) {
@@ -771,6 +847,7 @@ int main(int argc,char** argv) {
             return 0;
         }
         require(argc==4,"Expected original, reviewed and synthetic unmarked-predecessor choice JSON paths");
+        verify_published_answers();
         const auto original=load_lesson(std::filesystem::path(argv[1]),"es");
         const auto revised=load_lesson(std::filesystem::path(argv[2]),"es");
         require(original.id==revised.id&&original.locale=="es"&&

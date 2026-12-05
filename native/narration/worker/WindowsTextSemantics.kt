@@ -137,6 +137,28 @@ internal object WindowsTextSemantics {
         }
         values[result] = Field(result,spans); return result
     }
+    /** The static data table owns one recording per header/value pair in row order. */
+    fun caseTableFields(block: JSONObject): List<Field> {
+        val spec = block.optJSONObject("simulation") ?: return emptyList()
+        if (spec.optString("model") != "caseTableV1" || spec.optString("view") != "table") return emptyList()
+        val columns = spec.getJSONArray("columns")
+        val rows = spec.getJSONArray("rows")
+        val headers = (0 until columns.length()).map { columns.getJSONObject(it).getString("header") }
+        return buildList {
+            for (row in 0 until rows.length()) {
+                val cells = rows.getJSONObject(row).getJSONArray("cells")
+                require(cells.length() == headers.size) { "Each case table row must match its columns" }
+                for ((index, header) in headers.withIndex()) {
+                    val value = cells.getString(index)
+                    val prefix = "$header · "
+                    val spans = lookup(header)?.spans.orEmpty() + lookup(value)?.spans.orEmpty().map {
+                        it.copy(start=prefix.length+it.start,end=prefix.length+it.end)
+                    }
+                    add(Field(prefix+value,spans))
+                }
+            }
+        }
+    }
     /** Format the one visible unit placeholder without losing its source owner. */
     fun unitCaption(template: String, unit: String): String {
         val placeholders = Regex("%(?:1\\\$)?s").findAll(template).toList()

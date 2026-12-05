@@ -359,8 +359,113 @@ curriculum::Block original_order_block(const curriculum::Block& block) {
     original.order_refinement.reset();
     return original;
 }
+std::string published_response_key(const curriculum::Lesson& lesson,const curriculum::Block& block,std::size_t version){
+    return "published-answer/v1/"+lesson.locale+'/'+std::to_string(version)+'/'+curriculum::exercise_key(lesson,block);
+}
+// Use the saved item's actual label when it changed position. An editorial
+// rewrite can retain its slot when all surviving labels still occupy their
+// original slots. Never substitute a different option after a deletion/move.
+std::vector<std::int64_t> published_indices(const std::vector<std::string>& before,const std::vector<std::string>& after){
+    std::map<std::string_view,std::vector<std::size_t>> old_slots,new_slots;
+    for(std::size_t i=0;i<before.size();++i)old_slots[before[i]].push_back(i);
+    for(std::size_t i=0;i<after.size();++i)new_slots[after[i]].push_back(i);
+    bool same_slots=before.size()==after.size();
+    std::size_t rewritten=0;
+    for(const auto& [label,slots]:old_slots){
+        const auto found=new_slots.find(label);
+        if(found==new_slots.end())rewritten+=slots.size();
+        else if(found->second!=slots)same_slots=false;
+    }
+    std::vector<std::int64_t> mapping(before.size(),-1);
+    for(const auto& [label,slots]:old_slots){
+        const auto found=new_slots.find(label);
+        if(found!=new_slots.end()&&slots.size()==found->second.size()){
+            for(std::size_t j=0;j<slots.size();++j)mapping[slots[j]]=static_cast<std::int64_t>(found->second[j]);
+        }else if(same_slots&&rewritten==1&&found==new_slots.end()){
+            for(const auto slot:slots)mapping[slot]=static_cast<std::int64_t>(slot);
+        }
+    }
+    return mapping;
+}
+std::int64_t published_index(std::int64_t index,const std::vector<std::int64_t>& mapping){
+    return index>=0&&static_cast<std::uint64_t>(index)<mapping.size()?mapping[static_cast<std::size_t>(index)]:-1;
+}
+struct ProjectedAnswer {Response response;bool accepted=false,complete=false;};
+ProjectedAnswer project_answer(const Response& saved,const curriculum::Block& before,const curriculum::Block& after){
+    using namespace curriculum;
+    ProjectedAnswer output{saved};
+    auto& result=output.response;result.correct=false;result.historical_choice=false;clear_response_review(result);
+    if(before.type!=after.type)return {};
+    if(after.type==BlockType::multiple_choice){
+        result.selected=published_index(saved.selected,published_indices(before.options,after.options));
+        output.complete=result.selected>=0;
+        output.accepted=output.complete&&evaluate_choice(after,static_cast<std::size_t>(result.selected)).correct;
+    }else if(after.type==BlockType::fill_code||after.type==BlockType::output_prediction){
+        output.complete=true;output.accepted=evaluate_text_answer(after,result.answer).correct;
+    }else if(after.type==BlockType::order_code){
+        std::vector<std::size_t> order;
+        std::set<std::size_t> seen;
+        const auto mapping=published_indices(before.fragments,after.fragments);
+        for(const auto index:saved.order){
+            const auto corresponding=published_index(index,mapping);
+            if(corresponding>=0&&seen.insert(static_cast<std::size_t>(corresponding)).second)
+                order.push_back(static_cast<std::size_t>(corresponding));
+        }
+        output.complete=order.size()==after.fragments.size()&&order.size()==saved.order.size();
+        output.accepted=output.complete&&evaluate_order(after,order).correct;
+        if(!saved.order.empty())for(std::size_t i=0;i<after.fragments.size();++i)if(!seen.contains(i))order.push_back(i);
+        result.order.assign(order.begin(),order.end());
+    }else if(after.type==BlockType::inline_fill_code||after.type==BlockType::drag_fill_code){
+        const auto inline_fill=after.type==BlockType::inline_fill_code;
+        const auto field=inline_fill?L"answers":L"slots";
+        auto raw=saved.raw_json.empty()?JsonObject():object(saved.raw_json);
+        if(!raw.HasKey(field))return output;
+        const auto values=raw.GetNamedArray(field);
+        const auto count=inline_fill?after.answers.size():after.correct_order.size();
+        JsonArray projected;
+        output.complete=values.Size()==count;
+        if(inline_fill){
+            std::vector<std::string> answers;
+            for(std::size_t i=0;i<count;++i){
+                const auto value=i<values.Size()?values.GetStringAt(static_cast<std::uint32_t>(i)):winrt::hstring{};
+                answers.push_back(utf8(value));projected.Append(JsonValue::CreateStringValue(value));
+            }
+            output.accepted=output.complete&&evaluate_hole_answers(after,answers).correct;
+        }else{
+            std::vector<std::size_t> slots;
+            const auto mapping=published_indices(before.choices,after.choices);
+            std::set<std::int64_t> used;
+            for(std::size_t i=0;i<count;++i){
+                auto slot=i<values.Size()?published_index(json_integer(values.GetNumberAt(static_cast<std::uint32_t>(i))),mapping):-1;
+                if(slot<0||!used.insert(slot).second){output.complete=false;slot=-1;}
+                slots.push_back(static_cast<std::size_t>(slot));
+                projected.Append(JsonValue::CreateNumberValue(static_cast<double>(slot)));
+            }
+            output.accepted=output.complete&&evaluate_drag_answers(after,slots).correct;
+        }
+        raw.Insert(field,projected);result.raw_json=utf8(raw.Stringify());
+    }
+    return output;
+}
+Response revalidate_answer(const Response& saved,const curriculum::Block& before,const curriculum::Block& after){
+    if(saved.historical_choice){
+        auto original=saved;original.historical_choice=false;
+        return revalidate_answer(original,original_choice_block(before),after);
+    }
+    const bool submitted=saved.correct||response_reviewed(saved,before);
+    if(saved.correct&&!project_answer(saved,before,before).accepted&&
+       !(before.type==curriculum::BlockType::output_prediction&&saved_text_answer_correct(before,saved.answer)))
+        throw std::runtime_error("El acierto guardado no corresponde al criterio de su publicación original.");
+    auto projection=project_answer(saved,before,after);
+    if(submitted&&projection.complete){
+        projection.response.correct=projection.accepted;
+        mark_response_reviewed(projection.response,after);
+    }
+    return projection.response;
+}
 }
 std::string response_storage_key(const curriculum::Lesson& lesson, const curriculum::Block& block) {
+    if(!block.previous_assessments.empty())return published_response_key(lesson,block,block.previous_assessments.size());
     const auto historical = curriculum::exercise_key(lesson,block);
     if(block.type==curriculum::BlockType::multiple_choice&&block.choice_revision) {
         const auto signature=sha256(curriculum::choice_representation_frame(block));
@@ -380,6 +485,21 @@ std::string response_storage_key(const curriculum::Lesson& lesson, const curricu
     return "order-lines/v1/" + lesson.locale + '/' + signature + '/' + historical;
 }
 std::optional<Response> get_response(const StateData& data, const curriculum::Lesson& lesson, const curriculum::Block& block) {
+    if(!block.previous_assessments.empty()){
+        if(auto latest=get_response(data,response_storage_key(lesson,block)))return latest;
+        for(auto index=block.previous_assessments.size();index-- >0;){
+            const auto& old=*block.previous_assessments[index];
+            auto saved=index?get_response(data,published_response_key(lesson,block,index)):get_response(data,lesson,old);
+            if(saved){
+                if(old.type!=block.type)return {};
+                // Mathematical evidence is authenticated asynchronously by the
+                // math engine before its result can open a page or a catalog item.
+                if(block.type==curriculum::BlockType::math_puzzle||block.type==curriculum::BlockType::cpp_compiler)return saved;
+                return revalidate_answer(*saved,old,block);
+            }
+        }
+        return {};
+    }
     if(!block.output_label_revisions.empty()) {
         auto preserved=get_response(data,curriculum::exercise_key(lesson,block));
         if(preserved)validate_output_label_response(*preserved,block);
@@ -988,9 +1108,41 @@ static void prepare_lesson_state_staged(StateData& data, const curriculum::Lesso
 } catch (const winrt::hresult_error&) {
     throw std::runtime_error("Los metadatos del progreso no son compatibles; no se usan direcciones visibles.");
 }
+static void apply_publication_coverage(StateData& data,const curriculum::Lesson& lesson) {
+    const auto& layout=lesson.state_layout;
+    const auto base="lesson_"+lesson.id;
+    const auto key=base+"_publication_"+lesson.locale;
+    const auto* previous=find(data,"learning_progress",key);
+    if(!previous&&!layout.has_publication_history)return;
+    const auto* saved=previous?std::get_if<std::vector<std::string>>(previous):nullptr;
+    if((previous&&!saved)||!layout.has_publication_history||
+            (saved&&saved->size()>layout.publication_epochs.size()))
+        throw std::runtime_error("El historial curricular guardado pertenece a una revisión diferente.");
+    const auto known=saved?saved->size():0;
+    std::vector<std::string> digests;
+    for(const auto& epoch:layout.publication_epochs)digests.push_back(epoch.digest);
+    if(saved&&!std::equal(saved->begin(),saved->end(),digests.begin()))
+        throw std::runtime_error("La publicación ha sustituido el historial de lectura guardado.");
+    if(known==digests.size())return;
+    const auto page_key=base+"_read_pages_v2_"+lesson.locale,block_key=base+"_read_blocks_v2_"+lesson.locale;
+    auto pages=set_value(data,page_key),blocks=set_value(data,block_key);
+    std::set<std::string> reached(pages.begin(),pages.end()),read(blocks.begin(),blocks.end());
+    for(auto i=known;i<layout.publication_epochs.size();++i) {
+        const auto& epoch=layout.publication_epochs[i];
+        for(const auto& id:epoch.changed_blocks)read.erase(id);
+        for(const auto& page:epoch.pages)
+            if(!page.blocks.empty()&&std::ranges::all_of(page.blocks,[&](const auto& id){return read.contains(id);}))
+                reached.insert(page.id);
+    }
+    auto& prefs=data.preferences["learning_progress"];
+    prefs[block_key]=std::vector<std::string>(read.begin(),read.end());
+    prefs[page_key]=std::vector<std::string>(reached.begin(),reached.end());
+    prefs[key]=std::move(digests);
+}
 void prepare_lesson_state(StateData& data,const curriculum::Lesson& lesson) {
     windows::ensure_winrt_apartment();
-    if(lesson.state_layout.compiler_revisions.empty()&&!find(data,"learning_progress",compiler_revision_key(lesson))
+    if(!lesson.state_layout.has_publication_history&&!find(data,"learning_progress","lesson_"+lesson.id+"_publication_"+lesson.locale)
+        &&lesson.state_layout.compiler_revisions.empty()&&!find(data,"learning_progress",compiler_revision_key(lesson))
         &&lesson.state_layout.compiler_case_order_revisions.empty()&&!find(data,"learning_progress",compiler_case_order_key(lesson))
         &&lesson.state_layout.compiler_case_revisions.empty()&&!find(data,"learning_progress",compiler_case_revision_key(lesson))
         &&compile_check_contracts(lesson).empty()&&!find(data,"learning_progress",compile_check_key(lesson))
@@ -1002,6 +1154,7 @@ void prepare_lesson_state(StateData& data,const curriculum::Lesson& lesson) {
     // All provenance and compiler receipt checks complete before publishing
     // any lineage, adoption marker or projected case. Errors preserve bytes.
     auto staged=data;prepare_lesson_state_staged(staged,lesson);
+    apply_publication_coverage(staged,lesson);
     windows::prepare_compiler_puzzle_revisions(staged,lesson);
     for(const auto& page:lesson.pages)for(const auto& block:page.blocks)
         if(block.compile_check)windows::validate_compiler_puzzle_state(staged,lesson,block);

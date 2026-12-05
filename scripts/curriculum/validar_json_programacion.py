@@ -2230,6 +2230,9 @@ def _validate_cpp_fundamentals(base_commit):
                 continue
             delivered = load(ROOT / relative)
             try:
+                if _state_layout.publication_history.FIELD in delivered.get("stateLayout", {}):
+                    _state_layout.validate_publication_transition(old, delivered)
+                    continue
                 historical_positions = _state_layout.validate(old)
                 historical_lesson = _state_layout.original_projection(old)
                 new = _state_layout.align_for_previous_validation(old, delivered)
@@ -2288,10 +2291,23 @@ def main(argv=None):
     parser.add_argument("--list-files", action="store_true",
                         help="Mostrar las rutas de todos los JSON estructurales examinados")
     args = parser.parse_args(argv)
-    if args.course != "all" and not is_structural_course_id(args.course):
-        parser.error("Identificador de curso inválido: use el nombre de su directorio, sin rutas")
     try:
-        courses = structural_course_ids() if args.course == "all" else (args.course,)
+        content_root = ROOT / _state_layout.CONTENT_DIRECTORY
+        explicit_files = _state_layout.catalog_layout.validate_catalog(content_root, "es")
+        catalog_courses = {}
+        if explicit_files is not None:
+            directory = content_root / "es"
+            catalog = _state_layout.load(directory/"catalogLayout.json")
+            for route in catalog["routes"]:
+                for course in route["courses"]:
+                    catalog_courses[course["id"]] = course
+            courses = tuple(catalog_courses) if args.course == "all" else (args.course,)
+            if any(course not in catalog_courses for course in courses):
+                parser.error("Curso ausente del catálogo")
+        else:
+            if args.course != "all" and not is_structural_course_id(args.course):
+                parser.error("Identificador de curso inválido: use el nombre de su directorio, sin rutas")
+            courses = structural_course_ids() if args.course == "all" else (args.course,)
     except (OSError, ValueError) as error:
         parser.exit(1, f"Selección de cursos no válida: {error}\n")
     # Check all routes/locales, including metadata removed from the working tree.
@@ -2307,6 +2323,22 @@ def main(argv=None):
     for course_id in courses:
         content = CONTENT.parent / course_id
         try:
+            if explicit_files is not None:
+                course = catalog_courses[course_id]
+                lessons = [directory/item["asset"] for unit in course["units"] for item in unit["lessons"]]
+                blocks = 0
+                for path in lessons:
+                    doc = load(path)
+                    validate_lesson_state_contract(doc,path)
+                    for pn,page in enumerate(doc["pages"]):
+                        require(isinstance(page.get("blocks"),list) and bool(page["blocks"]),path,f"Página vacía {pn+1}")
+                        for bn,block in enumerate(page["blocks"]):
+                            validate_programming_practice_tools._block(SimpleNamespace(**globals()),block,
+                                f"{path} p{pn+1} b{bn+1}",root=ROOT,document=doc,position=(pn,bn),structure_only=False)
+                            blocks += 1
+                results.append({"course":course_id,"lessons":len(lessons),"units":len(course["units"]),
+                                "blocks":blocks,"files":[p.relative_to(ROOT).as_posix() for p in lessons],"historical":len(lessons)})
+                continue
             if content.is_symlink() or content.resolve().parent != CONTENT.parent.resolve():
                 raise ValueError("El directorio del curso debe permanecer dentro de Programación, sin enlaces")
             if course_id == "cpp_fundamentals":

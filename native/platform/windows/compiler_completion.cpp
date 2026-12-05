@@ -2407,6 +2407,90 @@ static void adopt_compiler_case_stage(state::StateData& data,const curriculum::L
         }
     }
 }
+// Recover exactly the submitted bytes without replacing the editor or opening
+// paths from a profile. Project names, order, build configuration and source
+// list must round-trip against the current request. The caller owns its roots.
+static bool recover_program_frame(std::string_view frame,CppRunRequest& request){
+    auto candidate=request;
+    if(candidate.project_files.empty()){
+        if(!frame.starts_with("single-file-v1/"))return false;
+        const auto colon=frame.find(':',15);
+        if(colon==frame.npos)return false;
+        candidate.source_utf8=frame.substr(colon+1);
+    }else{
+        if(!frame.starts_with("project-v1/"))return false;
+        auto payload=frame.substr(11);
+        const auto take=[&]() -> std::optional<std::string_view>{
+            if(payload.size()<4)return {};
+            std::uint32_t size=0;
+            for(unsigned i=0;i<4;++i)size=(size<<8)|static_cast<unsigned char>(payload[i]);
+            payload.remove_prefix(4);
+            if(size>payload.size())return {};
+            const auto value=payload.substr(0,size);payload.remove_prefix(size);return value;
+        };
+        if(take()!="lgaed-native-cpp-project-v1"||take()!=(candidate.cmake?"cmake":"msvc"))return false;
+        if(candidate.cmake){
+            if(take()!=candidate.cmake->build_type||take()!=""||take()!=std::to_string(candidate.cmake->options.size()))return false;
+            for(const auto& [key,value]:candidate.cmake->options)if(take()!=key||take()!=value)return false;
+        }
+        if(take()!=std::to_string(candidate.project_files.size()))return false;
+        std::map<std::string_view,std::string*> destinations;
+        for(auto& [path,contents]:candidate.project_files)destinations.emplace(path,&contents);
+        for(const auto& [path,contents]:destinations){
+            if(take()!=path)return false;
+            const auto saved=take();if(!saved)return false;
+            *contents=*saved;
+        }
+    }
+    // Also authenticates the length, path inventory and ordered translation
+    // units of multifile MSVC projects, including any trailing bytes.
+    if(compiler_program_frame(candidate)!=frame)return false;
+    request=std::move(candidate);return true;
+}
+
+bool restore_published_compiler_program(const state::StateData& data,const curriculum::Lesson& lesson,
+        const curriculum::Block& block,CppRunRequest& request){
+    if(!curriculum::has_compiler_objective(block)||block.previous_assessments.empty()||
+            compiler_puzzle_completed(data,lesson,block))return false;
+    for(auto version=block.previous_assessments.rbegin();version!=block.previous_assessments.rend();++version){
+        const auto& old=**version;
+        if(old.type!=curriculum::BlockType::cpp_compiler||!curriculum::has_compiler_objective(old))continue;
+        if(!compiler_puzzle_completed(data,lesson,old))continue;
+        const auto key=completed_read_base(data,lesson,old);
+        validate_receipts_at_key(data,lesson,old,key);
+        const auto frame=state::string_value(data,"native_windows",key+"program");
+        if(!recover_program_frame(frame,request))return false;
+        if(block.output_check&&!block.output_check->cases.empty()){
+            const auto& primary=block.output_check->cases.front();
+            request.stdin_utf8=primary.standard_input;
+            if(primary.executable&&request.cmake)request.cmake->target=*primary.executable;
+        }
+        // Keep the archived build's generated files apart from today's draft.
+        request.project_key+="/recheck";
+        return true;
+    }
+    return false;
+}
+
+static void adopt_published_compiler_cases(state::StateData& data,const curriculum::Lesson& lesson,const curriculum::Block& block){
+    if(block.previous_assessments.empty()||!block.output_check)return;
+    const auto current=curriculum::reference_objective_frame(lesson,block);
+    std::vector<curriculum::Block> compatible;
+    for(const auto& previous:block.previous_assessments){
+        if(!previous->output_check||previous->compile_check)continue;
+        // Only the list of examples may differ. A different private objective,
+        // starter, build recipe, input mode, or release epoch needs a fresh run.
+        auto comparable=*previous;comparable.output_check->cases=block.output_check->cases;
+        if(curriculum::reference_objective_frame(lesson,comparable)!=current||
+                previous->compiler_workflow_check!=block.compiler_workflow_check||
+                review_rules(comparable)!=review_rules(block))continue;
+        validate_receipts(data,lesson,*previous);
+        compatible.push_back(*previous);
+    }
+    if(compatible.empty())return;
+    validate_receipts(data,lesson,block);
+    adopt_compiler_case_stage(data,lesson,block,compatible);
+}
 void prepare_compiler_puzzle_revisions(state::StateData& data,const curriculum::Lesson& lesson) {
     // Validate every reusable version before the staged store changes any receipt.
     for(const auto& page:lesson.pages)for(const auto& block:page.blocks)
@@ -2421,6 +2505,7 @@ void prepare_compiler_puzzle_revisions(state::StateData& data,const curriculum::
            (has_local_scope(data,base(lesson,block))||
             authenticated_legacy_local_key(data,lesson,block)))
             prepare_local_dependency_epoch(data,lesson,block);
+        adopt_published_compiler_cases(data,lesson,block);
         const auto stages=compiler_case_stages(block);
         if(stages.empty()) {
             prepare_compiler_expansion(data,lesson,block);continue;
@@ -3038,4 +3123,3 @@ void invalidate_compiler_puzzle_attempt(state::StateData& data,const curriculum:
     }
 }
 } // namespace lgaed::windows
-

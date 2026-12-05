@@ -25,6 +25,7 @@
 #include "presentation/windows/math_expression_editor.hpp"
 #include "platform/windows/content_loader.hpp"
 #include "platform/windows/catalog_loader.hpp"
+#include "platform/windows/published_math_restore.hpp"
 #include "platform/windows/state_store.hpp"
 #include "platform/windows/audio_generation.hpp"
 #include "presentation/windows/rich_text.hpp"
@@ -40,6 +41,8 @@
 #include <array>
 #include <memory>
 #include <limits>
+#include <map>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -68,6 +71,7 @@ struct WindowState {
     HWND lesson = nullptr;
     HWND catalog = nullptr,settings=nullptr,tool=nullptr;
     std::shared_ptr<lgaed::windows::NarrationWorker> narrator;
+    lgaed::windows::CatalogMathCompletion catalog_math;
     std::unique_ptr<lgaed::windows::AudioGeneration> generation;
     bool graphics_active=false;
     std::optional<lgaed::curriculum::CatalogLocation> audio_location;
@@ -212,6 +216,14 @@ void open_lesson(HWND window,WindowState& state,lgaed::curriculum::Lesson lesson
     const auto context=catalog_location(state.catalog);
     if(lesson.id!="native_cpp_laboratory"&&!context.unit.empty()){
         const auto& content_root=state.content_root;
+        if(context.authored){
+            hooks.current_source=[root=content_root,lang=lesson.locale,id=lesson.id]{
+                return lgaed::windows::published_catalog_lesson(root,lang,id).asset;
+            };
+            hooks.load_source=[root=content_root,lang=lesson.locale](const auto& path){
+                return lgaed::windows::load_published_lesson(root,path,lang);
+            };
+        }
         auto unit_location=context;unit_location.lesson.clear();
         const auto unit_page=lgaed::windows::load_catalog(content_root,unit_location);
         const auto lesson_entry=std::ranges::find(unit_page.entries,lesson.id,&lgaed::curriculum::CatalogEntry::id);
@@ -258,7 +270,7 @@ void open_lesson(HWND window,WindowState& state,lgaed::curriculum::Lesson lesson
         PostMessageW(GetAncestor(owner,GA_ROOT),application_language_message,0,0);
         if(state.settings)refresh_settings_language(state.settings);
     };
-    hooks.attempts_requested=[&state,route=context.route.empty()?std::string("programming"):context.route](HWND owner){
+    hooks.attempts_requested=[&state,route=lesson.catalog_domain.empty()?(context.route.empty()?std::string("programming"):context.route):lesson.catalog_domain](HWND owner){
         toggle_attempt_details(owner,[&state]{return preferences(state);},route);};
     hooks.math_editor_request=[backend=state.narrator](std::string_view request){
         const auto command=winrt::Windows::Data::Json::JsonObject::Parse(winrt::to_hstring(request)).GetNamedString(L"command",L"");
@@ -350,19 +362,48 @@ void open_settings(HWND window,WindowState& state){
         };
         (void)open_course_audio_window(state.settings?state.settings:window,std::string(route),std::move(audio));
     };
-    const auto context=state.context;
+    auto context=state.context;
+    if(context.authored)context=lgaed::windows::recover_catalog_location(state.content_root,context);
     access.course_id=context.course;access.route_id=context.route;access.programming=context.route=="programming";
     const auto locale=interface_language(preferences(state));
     const auto tr=[&](const char* es,const char* en,const char* fr){return std::string(locale=="fr"?fr:locale=="en"?en:es);};
     const auto& content=state.content_root;
     const auto catalogue_locale=lgaed::state::string_value(preferences(state),"native_windows","content_language","es");
-    for(const auto& entry:lgaed::windows::load_catalog(content,{catalogue_locale,"programming"}).entries)
-        access.programming_course_ids.push_back(entry.id);
-    for(const auto& entry:lgaed::windows::load_catalog(content,{catalogue_locale,"math_physics"}).entries)
-        access.math_course_ids.push_back(entry.id);
-    access.reset_route=[window,&state,content,catalogue_locale,locale](std::string_view route){
+    const auto home=lgaed::windows::load_catalog(content,{catalogue_locale});
+    std::map<std::string,lgaed::curriculum::CatalogScope> domain_scopes;
+    if(home.location.authored){
+        // Routes are editorial groupings. A single course can teach material
+        // from both work domains and appears once in each applicable setting.
+        for(const auto& route:home.entries){
+            const auto route_location=lgaed::curriculum::catalog_child(home.location,route.id);
+            for(const auto& course:lgaed::windows::load_catalog(content,route_location).entries){
+                const auto course_location=lgaed::curriculum::catalog_child(route_location,course.id);
+                const auto scope=lgaed::windows::catalog_scope(content,course_location);
+                std::set<std::string> domains;
+                for(const auto& id:scope.lessons){
+                    const auto entry=lgaed::windows::published_catalog_lesson(content,catalogue_locale,id);
+                    domain_scopes[entry.domain].lessons.push_back(id);
+                    domains.insert(entry.domain);
+                }
+                if(domains.contains("programming"))access.programming_course_ids.push_back(course.id);
+                if(domains.contains("math_physics"))access.math_course_ids.push_back(course.id);
+                if(context.course==course.id)access.programming=domains.contains("programming");
+            }
+        }
+        if(!context.lesson.empty())access.programming=lgaed::windows::published_catalog_lesson(content,catalogue_locale,context.lesson).domain=="programming";
+    }else{
+        for(const auto& route:home.entries)if(route.available){
+            const auto location=lgaed::curriculum::catalog_child(home.location,route.id);
+            auto& ids=route.id=="programming"?access.programming_course_ids:access.math_course_ids;
+            for(const auto& course:lgaed::windows::load_catalog(content,location).entries)ids.push_back(course.id);
+        }
+    }
+    access.reset_route=[window,&state,content,catalogue_locale,locale,authored=home.location.authored,domain_scopes=std::move(domain_scopes)](std::string_view route){
         if(route!="programming"&&route!="math_physics")throw std::invalid_argument("Unknown reset route");
-        const auto scope=lgaed::windows::catalog_scope(content,{catalogue_locale,std::string(route)});
+        lgaed::curriculum::CatalogScope scope;
+        if(authored){
+            if(const auto group=domain_scopes.find(std::string(route));group!=domain_scopes.end())scope=group->second;
+        }else scope=lgaed::windows::catalog_scope(content,{catalogue_locale,std::string(route)});
         const auto text=settings_reset_text(SettingsScope::global,locale,route);
         if(lgaed::presentation::internal_message_box(state.settings?state.settings:window,wide(text.confirmation).c_str(),wide(text.title).c_str(),MB_YESNO|MB_DEFBUTTON2|MB_ICONWARNING)!=IDYES)return;
         if(state.reader)state.reader->pause();
@@ -471,28 +512,30 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
                 state->generation=std::make_unique<lgaed::windows::AudioGeneration>(state->narrator,
                     state->content_root,state->environment.paths.cache/L"kokoro",state->environment.paths.root);
                 SetTimer(window,audio_context_timer,400,nullptr);
+                state->catalog_math=[backend=state->narrator](const lgaed::curriculum::Block& block,const lgaed::state::Response& response,
+                        std::string_view locale)->std::optional<bool>{
+                    using namespace winrt::Windows::Data::Json;
+                    try{
+                        if(!lgaed::windows::math_completion_candidate(block,response))return false;
+                        const auto saved=JsonObject::Parse(winrt::to_hstring(response.raw_json));
+                        if(!saved.HasKey(L"responses")||!saved.HasKey(L"contentFingerprint"))return false;
+                        const auto answers=winrt::to_string(saved.GetNamedObject(L"responses").Stringify());
+                        const auto evaluate=[&](std::string_view source){
+                            return JsonObject::Parse(winrt::to_hstring(backend->validate_math(source,answers,locale)));
+                        };
+                        const auto current=evaluate(lgaed::curriculum::math_evaluation_source(block));
+                        const auto previous=lgaed::windows::published_math_sources(block);
+                        return lgaed::windows::restore_published_math(saved,current,previous,evaluate).correct;
+                    }catch(const winrt::hresult_error& error){OutputDebugStringW(error.message().c_str());return std::nullopt;}
+                    catch(const std::exception& error){OutputDebugStringW(widen_error(error).c_str());return std::nullopt;}
+                };
                 state->catalog=lgaed::presentation::create_catalog_view(window,state->environment,
                     state->content_root,
                     [window,state](const auto& path){state->pending_lesson=path;PostMessageW(window,open_lesson_message,0,0);},
                     [window,state](auto action,const auto& context){state->context=context;state->pending_action=action;
                         PostMessageW(window,action==lgaed::presentation::CatalogAction::settings||action==lgaed::presentation::CatalogAction::audio?settings_message:tool_message,0,0);},
                     [](auto,const auto&){return true;},
-                    [backend=state->narrator](const lgaed::curriculum::Block& block,const lgaed::state::Response& response,
-                        std::string_view locale)->std::optional<bool>{
-                        using namespace winrt::Windows::Data::Json;
-                        try{
-                            const auto saved=JsonObject::Parse(winrt::to_hstring(response.raw_json));
-                            if(!response.correct||!saved.GetNamedBoolean(L"correct",false)||
-                                !saved.HasKey(L"responses")||!saved.HasKey(L"contentFingerprint"))return false;
-                            const auto fingerprint=saved.GetNamedString(L"contentFingerprint");
-                            if(fingerprint.empty())return false;
-                            const auto reply=JsonObject::Parse(winrt::to_hstring(backend->validate_math(lgaed::curriculum::math_evaluation_source(block),
-                                winrt::to_string(saved.GetNamedObject(L"responses").Stringify()),locale)));
-                            return reply.GetNamedBoolean(L"evaluable",false)&&reply.GetNamedBoolean(L"correct",false)&&
-                                fingerprint==reply.GetNamedString(L"contentFingerprint",L"missing");
-                        }catch(const winrt::hresult_error& error){OutputDebugStringW(error.message().c_str());return std::nullopt;}
-                        catch(const std::exception& error){OutputDebugStringW(widen_error(error).c_str());return std::nullopt;}
-                    },[state](HWND){update_audio_context(*state);});
+                    state->catalog_math,[state](HWND){update_audio_context(*state);});
                 layout_controls(window, *state);
                 update_audio_context(*state,true);
                 if(!state->environment.options.smoke_test){
@@ -500,11 +543,19 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
                     if(active=="native_cpp_laboratory"){
                         state->pending_action=lgaed::presentation::CatalogAction::compiler;
                         PostMessageW(window,tool_message,0,0);
-                    }else if(const auto entry=lgaed::windows::active_catalog_lesson(
-                        state->content_root,
-                        lgaed::presentation::catalog_location(state->catalog),active)){
-                        state->pending_lesson=entry->asset;PostMessageW(window,open_lesson_message,0,0);
-                    }else if(!active.empty())remember_open_lesson(*state,{});
+                    }else if(!active.empty()){
+                        auto where=lgaed::presentation::catalog_location(state->catalog);
+                        auto id=active;
+                        if(where.authored){
+                            if(const auto target=lgaed::presentation::catalog_resume_destination(state->catalog,active)){
+                                where=*target;id=where.lesson;where.lesson.clear();
+                                lgaed::presentation::navigate_catalog(state->catalog,where);
+                            }else id.clear();
+                        }
+                        if(const auto entry=lgaed::windows::active_catalog_lesson(state->content_root,where,id)){
+                            state->pending_lesson=entry->asset;PostMessageW(window,open_lesson_message,0,0);
+                        }else remember_open_lesson(*state,{});
+                    }
                 }
                 return 0;
             } catch (const std::exception& error) {
@@ -517,7 +568,7 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
         try{const auto locale=lgaed::presentation::catalog_location(state->catalog).locale;
             auto path=state->pending_lesson;const auto& content=state->content_root;
             const auto relative=path.lexically_relative(content);const auto actual=relative.empty()?locale:relative.begin()->string();
-            open_lesson(window,*state,lgaed::windows::load_lesson(path,actual));}
+            open_lesson(window,*state,lgaed::windows::load_published_lesson(content,path,actual));}
         catch(const std::exception& error){show_catalog(window,*state);lgaed::presentation::internal_message_box(window,widen_error(error).c_str(),L"Abrir lección",MB_OK|MB_ICONERROR);}
         return 0;
     case return_message:show_catalog(window,*state);return 0;
@@ -529,8 +580,14 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
         if(flow.between_lessons&&!where.unit.empty()){
             const auto& root=state->content_root;
             if(const auto next=lgaed::windows::next_catalog_lesson(root,where,flow.between_units,flow.between_courses)){
-                auto list=*next;list.lesson.clear();const auto catalog=lgaed::windows::load_catalog(root,list);
-                const auto entry=std::ranges::find_if(catalog.entries,[&](const auto& value){return value.id==next->lesson;});
+                auto target=*next;
+                if(target.authored){
+                    const auto allowed=lgaed::presentation::catalog_resume_destination(state->catalog,target.lesson,&data);
+                    if(!allowed){show_catalog(window,*state);return 0;}
+                    target=*allowed;
+                }
+                auto list=target;list.lesson.clear();const auto catalog=lgaed::windows::load_catalog(root,list);
+                const auto entry=std::ranges::find_if(catalog.entries,[&](const auto& value){return value.id==target.lesson;});
                 if(entry==catalog.entries.end()||!entry->available){show_catalog(window,*state);return 0;}
                 state->pending_lesson=entry->asset;lgaed::presentation::navigate_catalog(state->catalog,list);
                 PostMessageW(window,open_lesson_message,0,0);return 0;
@@ -542,19 +599,40 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
         try{using namespace lgaed::presentation;const auto data=preferences(*state);const auto locale=lgaed::state::string_value(data,"native_windows","content_language",interface_language(data));
             auto where=catalog_location(state->catalog);const auto prior_locale=where.locale;
             if(state->lesson){const auto current=lesson_page_state(state->lesson);
-                if(current.locale==locale||where.locale==locale){refresh_catalog_view(state->catalog);return 0;}
+                if(current.locale==locale){refresh_catalog_view(state->catalog);return 0;}
                 if(current.lesson_id=="native_cpp_laboratory")return 0;
-                where.locale=locale;where.lesson.clear();
+                where.locale=locale;where.lesson=current.lesson_id;
                 const auto& content=state->content_root;
-                const auto entries=lgaed::windows::load_catalog(content,where).entries;
-                const auto entry=std::ranges::find_if(entries,[&](const auto& candidate){return candidate.id==current.lesson_id;});
-                if(entry==entries.end()||!entry->available)throw std::runtime_error("The translated lesson is not available");
-                const auto relative=entry->asset.lexically_relative(content);
-                const auto asset_locale=relative.empty()?locale:relative.begin()->string();
-                auto lesson=lgaed::windows::load_lesson(entry->asset,asset_locale);if(state->reader)state->reader->pause();
-                navigate_catalog(state->catalog,where);open_lesson(window,*state,std::move(lesson));
-                const auto reopened=lesson_page_state(state->lesson);if(current.index<reopened.count&&current.index!=reopened.index)(void)navigate_lesson_view(state->lesson,current.index);
-            }else if(prior_locale!=locale){where.locale=locale;navigate_catalog(state->catalog,where);}else refresh_catalog_view(state->catalog);
+                auto translated=lgaed::windows::recover_catalog_location(content,where);
+                if(translated.authored){
+                    const auto allowed=lgaed::windows::authored_lesson_destination(content,where,data,state->catalog_math);
+                    if(!allowed)throw std::runtime_error("The translated lesson is not available");
+                    translated=*allowed;
+                }else if(translated.lesson.empty()){
+                    // Traditional indexes permit a Spanish fallback in each translated unit.
+                    translated=where;translated.authored=false;
+                }
+                const auto entry=lgaed::windows::active_catalog_lesson(content,translated,translated.lesson);
+                if(!entry)throw std::runtime_error("The translated lesson is not available");
+                auto lesson=lgaed::windows::load_published_lesson(content,entry->asset,entry->asset_locale);
+                std::optional<std::size_t> requested_page;
+                if(lesson.id==current.lesson_id){
+                    auto id=current.page_id;
+                    const auto& successors=lesson.state_layout.page_successors;
+                    for(auto it=successors.find(id);it!=successors.end();it=successors.find(id))id=it->second;
+                    const auto found=std::ranges::find(lesson.pages,id,&lgaed::curriculum::Page::stable_id);
+                    if(found!=lesson.pages.end())requested_page=static_cast<std::size_t>(found-lesson.pages.begin());
+                }
+                if(state->reader)state->reader->pause();
+                if(!flush_lesson_view(state->lesson))return 0;
+                state->reader.reset();DestroyWindow(state->lesson);state->lesson=nullptr;
+                translated.lesson.clear();navigate_catalog(state->catalog,translated);
+                open_lesson(window,*state,std::move(lesson));
+                const auto reopened=lesson_page_state(state->lesson);
+                if(requested_page&&*requested_page!=reopened.index)(void)navigate_lesson_view(state->lesson,*requested_page);
+            }else if(prior_locale!=locale){
+                where.locale=locale;navigate_catalog(state->catalog,lgaed::windows::recover_catalog_location(state->content_root,where));
+            }else refresh_catalog_view(state->catalog);
             update_audio_context(*state,true);
         }catch(const std::exception& error){lgaed::presentation::show_settings_notice(window,error.what());}return 0;
     }

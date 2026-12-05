@@ -1519,7 +1519,7 @@ void bind_course_edition(Lesson& lesson) {
         "A course edition requires its own single-language state layout v2");
     // A descriptor cannot be changed under already stored state, even when the
     // authored display label changes without changing its generation namespace.
-    layout.lineage = sha256(course_edition_frame(edition) + layout.lineage);
+    if(!layout.has_publication_history)layout.lineage = sha256(course_edition_frame(edition) + layout.lineage);
 }
 struct EditionIndex {
     JsonObject object;
@@ -1926,6 +1926,32 @@ SimulationSpec read_simulation(const JsonObject& block) {
     require(integer(value.GetNamedValue(L"version"),1)==1,
         "Unsupported simulation version");
     spec.model=strict_text(value,"model");
+    if(spec.model=="caseTableV1") {
+        allowed_keys(value,{"version","model","view","columns","rows"},true);
+        require(strict_text(value,"view")=="table","Una tabla de casos requiere la vista table");
+        spec.view=SimulationViewMode::table;
+        auto& table=spec.case_table.emplace();
+        const auto columns=array(value,"columns"), rows=array(value,"rows");
+        require(columns.Size()>=1&&columns.Size()<=32&&rows.Size()>=1&&rows.Size()<=256&&columns.Size()*rows.Size()<=1024,
+            "La tabla debe tener de 1 a 32 columnas, de 1 a 256 filas y hasta 1024 celdas");
+        for(const auto& entry:columns){
+            const auto column=entry.GetObject();allowed_keys(column,{"id","header"},true);
+            table.columns.push_back({strict_text(column,"id"),strict_text(column,"header")});
+        }
+        for(const auto& entry:rows){
+            const auto item=entry.GetObject();allowed_keys(item,{"id","cells"},true);
+            SimulationTableRow row{strict_text(item,"id"),{}};
+            const auto cells=array(item,"cells");
+            require(cells.Size()==columns.Size(),"Cada fila debe contener una celda por columna");
+            for(const auto& cell:cells){
+                require(cell.ValueType()==JsonValueType::String,"Cada celda de lectura debe ser una cadena");
+                row.cells.push_back(strict_utf8(cell.GetString()));
+            }
+            table.rows.push_back(std::move(row));
+        }
+        validate_simulation_spec(spec);
+        return spec;
+    }
     if(spec.model=="executionTraceV1") {
         allowed_keys(value,{"version","model","view","code","fragments","steps","counter"});
         const std::map<std::string,SimulationViewMode> views{
@@ -3161,7 +3187,148 @@ void read_reading_code_recoveries(StateLayout& layout, std::string_view lesson_i
     require(index == records.Size(), "Unknown, reordered or extra reading-code recovery record");
 }
 
+// Included beside read_layout to use the same JSON identity, fingerprint and
+// storage validation as the original Windows lesson loader.
+StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject& root,
+        std::string_view locale, std::string_view lesson_id, std::string_view document_source) {
+    const auto history=array(metadata,"publicationHistory");
+    require(history.Size()>0&&history.Size()<=2048,"Invalid lesson publication history length");
+    const OriginalJson original(document_source);
+    const auto meta_slice=original.member(original.root(),"stateLayout");
+    const auto epochs=original.elements(original.member(meta_slice,"publicationHistory"));
+    const auto source_slice=original.member(epochs.at(0),"source");
+    const auto first=history.GetObjectAt(0).GetNamedObject(L"source");
+    const auto first_meta=first.GetNamedObject(L"stateLayout");
+    require(!first_meta.HasKey(L"publicationHistory")&&integer(first_meta.GetNamedValue(L"version"),2)==2,
+        "Publication history needs a flat original v2 lesson");
+    auto result=parse_lesson_json(original.text(source_slice),locale).state_layout;
+    const auto invariant=[](const JsonObject& layout){
+        JsonObject retained;
+        for(const auto& entry:layout)if(entry.Key()!=L"publicationHistory"&&entry.Key()!=L"current"&&entry.Key()!=L"additions")
+            retained.Insert(entry.Key(),entry.Value());
+        return fingerprint(retained);
+    };
+    result.has_publication_history=true;
+    const auto metadata_identity=invariant(first_meta);
+    std::set<std::string> page_ids,block_ids;
+    std::set<std::pair<std::size_t,std::size_t>> slots;
+    for(const auto& page:result.origin)page_ids.insert(page.id);
+    for(const auto& [id,digest]:result.signatures)block_ids.insert(id);
+    for(const auto& addition:result.additions)slots.emplace(addition.storage.page,addition.storage.block);
+    auto reserved_pages=result.origin.size();
+    for(const auto& [id,family]:result.family)reserved_pages=std::max(reserved_pages,family.origin.size());
+    const auto check_successors=[](const JsonObject& redirects,const auto& before,const auto& after,auto& accumulated){
+        std::size_t removed=0;
+        for(const auto& id:before)if(!after.contains(id)){
+            const auto next=text(redirects,id);
+            require(after.contains(next),"A retired curricular identity needs a current successor");
+            accumulated[id]=next;
+            ++removed;
+        }
+        require(redirects.Size()==removed,"A redirect must name precisely one retired curricular identity");
+    };
+    const auto payloads=[](const JsonObject& source,const std::vector<StatePage>& plans){
+        const auto content=array(source,"pages");
+        std::map<std::string,std::string> hashes;
+        for(std::size_t p=0;p<plans.size();++p){
+            const auto page=content.GetObjectAt(static_cast<unsigned>(p));
+            const auto blocks=array(page,"blocks");require(blocks.Size()==plans[p].blocks.size(),"Malformed revision page");
+            for(unsigned b=0;b<blocks.Size();++b)
+                hashes.emplace(plans[p].blocks[b],fingerprint(blocks.GetAt(b)));
+        }
+        return hashes;
+    };
+    const auto speech_inputs=[&](const JsonObject& source,const std::vector<StatePage>& plans){
+        auto hashes=payloads(source,plans);
+        if(source.HasKey(L"textSemantics"))for(const auto& entry:array(source.GetNamedObject(L"textSemantics"),"fields")){
+            const auto field=entry.GetObject();
+            if(field.HasKey(L"block"))if(auto mark=hashes.find(text(field,"block"));mark!=hashes.end())
+                mark->second+=fingerprint(field);
+        }
+        return hashes;
+    };
+    const auto initial_payloads=payloads(first,result.current);
+    for(unsigned epoch=0;epoch<history.Size();++epoch){
+        const auto edge=history.GetObjectAt(epoch);
+        allowed_keys(edge,{"source","pageSuccessors","blockSuccessors"},true);
+        const auto before=edge.GetNamedObject(L"source");
+        const auto next=epoch+1<history.Size()?history.GetObjectAt(epoch+1).GetNamedObject(L"source"):root;
+        const auto previous_layout=before.GetNamedObject(L"stateLayout"),next_layout=next.GetNamedObject(L"stateLayout");
+        require(!previous_layout.HasKey(L"publicationHistory")&&text(before,"id")==lesson_id&&text(next,"id")==lesson_id
+                &&before.HasKey(L"courseEdition")==next.HasKey(L"courseEdition")
+                &&(!before.HasKey(L"courseEdition")||fingerprint(before.GetNamedValue(L"courseEdition"))==fingerprint(next.GetNamedValue(L"courseEdition")))
+                &&invariant(next_layout)==metadata_identity,"Publication was attached to another lesson or original state layout");
+        auto next_pages=read_pages(array(next_layout,"current"),nullptr);
+        const auto content=array(next,"pages");
+        require(content.Size()==next_pages.size(),"Publication page count differs from the current identity map");
+        std::set<std::string> old_pages,old_blocks,new_pages,new_blocks;
+        for(const auto& page:result.current){
+            old_pages.insert(page.id);
+            old_blocks.insert(page.blocks.begin(),page.blocks.end());
+        }
+        std::map<std::string,std::pair<std::string,JsonObject>> added;
+        for(std::size_t p=0;p<next_pages.size();++p){
+            const auto& page=next_pages[p];
+            new_pages.insert(page.id);
+            const auto values=array(content.GetObjectAt(static_cast<unsigned>(p)),"blocks");
+            require(values.Size()&&!page.blocks.empty()&&values.Size()==page.blocks.size(),"Publication needs one stable ID per visible block");
+            if(!old_pages.contains(page.id)){
+                require(page_ids.insert(page.id).second,"Cannot reuse a retired page");
+                result.origin.push_back({page.id,{}});
+            }
+            for(std::size_t b=0;b<page.blocks.size();++b){
+                const auto& id=page.blocks[b];
+                new_blocks.insert(id);
+                if(!old_blocks.contains(id)){
+                    require(block_ids.insert(id).second,"Cannot reuse a retired block");
+                    added.emplace(id,std::make_pair(page.id,values.GetObjectAt(static_cast<unsigned>(b))));
+                }
+            }
+        }
+        check_successors(edge.GetNamedObject(L"pageSuccessors"),old_pages,new_pages,result.page_successors);
+        check_successors(edge.GetNamedObject(L"blockSuccessors"),old_blocks,new_blocks,result.block_successors);
+        const auto old_additions=array(previous_layout,"additions"),additions=array(next_layout,"additions");
+        require(additions.Size()==old_additions.Size()+added.size(),"Missing or spurious new publication storage addresses");
+        for(unsigned i=0;i<old_additions.Size();++i)
+            require(fingerprint(additions.GetAt(i))==fingerprint(old_additions.GetAt(i)),"Published addition storage changed");
+        for(unsigned i=old_additions.Size();i<additions.Size();++i){
+            const auto entry=additions.GetObjectAt(i);
+            allowed_keys(entry,{"id","sha256","storage","progressPage"},true);
+            StateAddition a;
+            a.id=text(entry,"id");a.progress_page=text(entry,"progressPage");a.sha256=text(entry,"sha256");
+            const auto found=added.find(a.id);
+            require(found!=added.end()&&a.progress_page==found->second.first&&a.sha256==state_fingerprint(found->second.second),
+                "New publication slot belongs to a different block");
+            const auto slot=entry.GetNamedObject(L"storage");
+            allowed_keys(slot,{"page","block"},true);
+            a.storage={integer(slot.GetNamedValue(L"page")),integer(slot.GetNamedValue(L"block"),100000)};
+            require(a.storage.page>=reserved_pages&&slots.emplace(a.storage.page,a.storage.block).second,"Reused publication storage slot");
+            result.signatures.emplace(a.id,a.sha256);
+            result.additions.push_back(std::move(a));added.erase(found);
+        }
+        PublicationReadingEpoch reading;
+        // A chronological pin identifies this before/after pair and its redirects.
+        auto next_source=JsonObject::Parse(next.Stringify());
+        const auto naked_layout=next_source.GetNamedObject(L"stateLayout");
+        if(naked_layout.HasKey(L"publicationHistory"))naked_layout.Remove(L"publicationHistory");
+        reading.digest=sha256(fingerprint(edge)+fingerprint(next_source));
+        reading.previous_pages=result.current;reading.pages=next_pages;
+        const auto old_ink=speech_inputs(before,result.current),new_ink=speech_inputs(next,next_pages);
+        for(const auto& [id,ink]:new_ink)if(const auto old=old_ink.find(id);old!=old_ink.end()&&ink!=old->second)
+            reading.changed_blocks.push_back(id);
+        result.publication_epochs.push_back(std::move(reading));
+        result.current=std::move(next_pages);
+    }
+    for(const auto& [id,hash]:payloads(root,result.current))
+        if(const auto old=initial_payloads.find(id);old!=initial_payloads.end()&&old->second!=hash)
+            result.revised_payloads.insert(id);
+    result.raw_json=utf8(metadata.Stringify());
+    return result;
+}
+
 StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std::string_view locale, std::string_view lesson_id,const JsonObject& root,std::string_view document_source) {
+    if(metadata.HasKey(L"publicationHistory"))
+        return read_publication_layout(metadata,root,locale,lesson_id,document_source);
     StateLayout result;
     result.raw_json = utf8(metadata.Stringify());
     result.version = static_cast<int>(integer(metadata.GetNamedValue(L"version"), 2));
@@ -5000,6 +5167,13 @@ struct SemanticPublicFields {
             for(const auto name:{"title","description"})string_field(source,name,"");
             const auto spec=object(source,"simulation");
             const auto view=optional_text(spec,"view");
+            if(optional_text(spec,"model")=="caseTableV1"&&view=="table"){
+                const auto columns=values(spec,"columns"),rows=values(spec,"rows");
+                for(unsigned i=0;i<columns.Size();++i)
+                    string_field(columns.GetObjectAt(i),"header","/simulation/columns/"+std::to_string(i));
+                for(unsigned i=0;i<rows.Size();++i)
+                    strings(values(rows.GetObjectAt(i),"cells"),"/simulation/rows/"+std::to_string(i)+"/cells");
+            }
             if(optional_text(spec,"model")=="executionTraceV1"&&(view=="walkthrough"||view=="fragment"||view=="variables"||view=="stepCard")){
                 const auto steps=values(spec,"steps");
                 for(unsigned i=0;i<steps.Size();++i)if(steps.GetAt(i).ValueType()==JsonValueType::Object)
@@ -5632,6 +5806,21 @@ void resolve_addresses(Lesson& lesson) {
             auto& block = page.blocks[b];
             block.stable_id = layout.version ? layout.current[p].blocks[b] : "block_" + std::to_string(p) + '_' + std::to_string(b);
             block.address = layout.version ? addresses.at(block.stable_id) : StateAddress{p, b, {}, page.stable_id};
+            // The original adapters were verified against their complete source.
+            // A revised payload is read and evaluated with its own authored contract.
+            if(layout.revised_payloads.contains(block.stable_id)) {
+                if(block.compile_check) {
+                    const auto spec=reviewed_compile_check(block.compile_check->diagnostic);
+                    require(spec&&lesson.locale=="es"&&layout.version==2&&lesson.id==spec->lesson&&block.stable_id==spec->identity,
+                        "A reviewed compilation diagnostic belongs to its original Spanish v2 editor");
+                }
+                if(block.type==BlockType::cpp_compiler) {
+                    const auto source=JsonObject::Parse(key(block.raw_json));
+                    intentional_exit_owner(block,source);
+                    crt_output_owner(block,source);
+                }
+                continue;
+            }
             if(source_formats.contains(block.stable_id))
                 if(const auto format=historical_format_source(block.stable_id,JsonObject::Parse(key(block.raw_json)),false))
                     apply_source_format(block,*format);
@@ -5712,6 +5901,8 @@ void resolve_addresses(Lesson& lesson) {
         }
         lesson.retired_blocks.push_back(std::move(block));
     }
+    // Archived page models already carry the original resolved response and speech contracts.
+    if(layout.has_publication_history)return;
     for (auto& snapshot : layout.retirement_history) {
         const auto archived=JsonObject::Parse(winrt::to_hstring(snapshot.raw_json));
         const auto pages=array(archived,"pages");
@@ -8949,6 +9140,7 @@ std::optional<JsonObject> authenticated_compiler_source(
         const Lesson& lesson,std::size_t page,std::size_t index,const JsonObject& active) {
     if(!active.HasKey(L"compileCheck")||lesson.state_layout.version!=2)return {};
     const auto& identity=lesson.state_layout.current.at(page).blocks.at(index);
+    if(lesson.state_layout.revised_payloads.contains(identity))return {};
     for(const auto& archive:lesson.state_layout.source_format_revisions)
         if(archive.id==identity)
             return JsonObject::Parse(key(archive.raw_json));
@@ -9084,6 +9276,77 @@ Lesson read_course_edition_source_copy(const JsonObject& root,std::string_view s
     validate_reference_relationships(result);validate_activity_relationships(result);
     return result;
 }
+bool local_assessment(BlockType type) {
+    return type==BlockType::multiple_choice||type==BlockType::order_code||
+        type==BlockType::fill_code||type==BlockType::output_prediction||
+        type==BlockType::inline_fill_code||type==BlockType::drag_fill_code||type==BlockType::math_puzzle||type==BlockType::cpp_compiler;
+}
+bool same_assessment(const Lesson& lesson,const Block& a,const Block& b) {
+    if(a.type==BlockType::cpp_compiler&&a.type==b.type){
+        if(has_compiler_objective(a)!=has_compiler_objective(b))return false;
+        return fingerprint(JsonObject::Parse(key(a.raw_json)))==fingerprint(JsonObject::Parse(key(b.raw_json)))&&
+            (!has_compiler_objective(a)||reference_objective_frame(lesson,a)==reference_objective_frame(lesson,b));
+    }
+    if(a.type==BlockType::math_puzzle&&a.type==b.type)
+        return fingerprint(JsonObject::Parse(key(math_evaluation_source(a))))==
+               fingerprint(JsonObject::Parse(key(math_evaluation_source(b))));
+    return a.type==b.type && a.choice_revision.has_value()==b.choice_revision.has_value() &&
+        a.order_refinement.has_value()==b.order_refinement.has_value() && a.options==b.options && a.correct_index==b.correct_index &&
+        a.answers==b.answers && a.answer_comparison==b.answer_comparison &&
+        a.output_comparison==b.output_comparison && a.answer_alternatives==b.answer_alternatives &&
+        a.fragments==b.fragments && a.correct_order==b.correct_order &&
+        a.order_equivalence_groups==b.order_equivalence_groups && a.choices==b.choices &&
+        a.code_template==b.code_template && (a.type!=BlockType::fill_code||a.code==b.code);
+}
+void read_assessment_history(const JsonObject& root,Lesson& lesson) {
+    if(!root.HasKey(L"stateLayout"))return;
+    const auto layout=root.GetNamedObject(L"stateLayout");
+    if(!layout.HasKey(L"publicationHistory"))return;
+    const auto history=array(layout,"publicationHistory");
+    if(!history.Size())return;
+    std::map<std::string,Block*> active;
+    for(auto& page:lesson.pages)for(auto& block:page.blocks)
+        if(local_assessment(block.type))active.emplace(block.stable_id,&block);
+    if(active.empty())return;
+    // The first published document can already contain an authentic legacy
+    // choice/order revision. Use its evaluator and storage addresses verbatim.
+    std::map<std::string,Block> previous;
+    const OriginalJson original(lesson.raw_json);
+    const auto members=original.elements(original.member(original.member(original.root(),"stateLayout"),"publicationHistory"));
+    const auto first=history.GetObjectAt(0).GetNamedObject(L"source");
+    require(!first.GetNamedObject(L"stateLayout").HasKey(L"publicationHistory"),"Nested publication history is invalid");
+    const auto baseline=parse_lesson_json(original.text(original.member(members.at(0),"source")),lesson.locale);
+    for(const auto& page:baseline.pages)for(const auto& block:page.blocks)
+        if(active.contains(block.stable_id))previous.emplace(block.stable_id,block);
+    const auto append=[&](Block& current,const Block& next){
+        auto old=previous.find(current.stable_id);
+        if(old!=previous.end()){
+            if(same_assessment(lesson,old->second,next))return;
+            current.previous_assessments.push_back(std::make_shared<const Block>(std::move(old->second)));
+        }
+        previous[current.stable_id]=next;
+    };
+    for(std::uint32_t index=1;index<history.Size();++index){
+        const auto document=history.GetObjectAt(index).GetNamedObject(L"source");
+        const auto snapshot=original.member(members.at(index),"source");
+        const auto recorded_pages=original.elements(original.member(snapshot,"pages"));
+        const auto pages=array(document,"pages"),ids=array(document.GetNamedObject(L"stateLayout"),"current");
+        for(std::uint32_t p=0;p<pages.Size();++p){
+            const auto blocks=array(pages.GetObjectAt(p),"blocks"),keys=array(ids.GetObjectAt(p),"blocks");
+            const auto recorded_blocks=original.elements(original.member(recorded_pages.at(p),"blocks"));
+            for(std::uint32_t b=0;b<blocks.Size();++b){
+                const auto id=utf8(keys.GetStringAt(b));
+                if(const auto found=active.find(id);found!=active.end()){
+                    const auto json=blocks.GetObjectAt(b);auto old=read_block(json,original.text(recorded_blocks.at(b)));
+                    old.stable_id=id;old.address=found->second->address;
+                    append(*found->second,old);
+                }
+            }
+        }
+    }
+    for(auto& [id,block]:active)if(auto old=previous.find(id);old!=previous.end()&&!same_assessment(lesson,old->second,*block))
+        block->previous_assessments.push_back(std::make_shared<const Block>(std::move(old->second)));
+}
 } // namespace
 curriculum::Lesson parse_lesson_json(std::string_view source, std::string_view expected_locale) {
     require(known_locale(expected_locale), "Unsupported asset language");
@@ -9160,6 +9423,7 @@ curriculum::Lesson parse_lesson_json(std::string_view source, std::string_view e
         read_code_scope_presentations(root,lesson);
         validate_reference_relationships(lesson);
         validate_activity_relationships(lesson);
+        read_assessment_history(root,lesson);
         return lesson;
     } catch (const winrt::hresult_error& error) {
         throw std::runtime_error("Curriculum JSON/contract error: " + utf8(error.message()));
@@ -9309,6 +9573,7 @@ curriculum::Lesson parse_lesson_progress_metadata(std::string_view source, std::
         read_code_scope_presentations(root,lesson);
         validate_reference_relationships(lesson);
         validate_activity_relationships(lesson);
+        read_assessment_history(root,lesson);
         return lesson;
     } catch (const winrt::hresult_error& error) {
         throw std::runtime_error("Curriculum progress JSON/contract error: " + utf8(error.message()));

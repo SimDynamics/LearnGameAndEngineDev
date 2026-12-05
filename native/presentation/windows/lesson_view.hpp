@@ -82,6 +82,14 @@ struct LessonReadingRegion {
     // A spoken column caption is also displayed in the stacked table layout.
     std::size_t column_prefix_length = 0;
 };
+// Earlier stable owners permitted to contribute authenticated narration to
+// this page after a publication split, move, or merge.
+struct LessonPublicationPage {
+    std::string page_identity, owner_prefix, target_prefix;
+    std::vector<std::string> block_ids, retained_blocks;
+    bool retain_title = false;
+    std::size_t revision = 0;
+};
 struct LessonReadingArchive {
     std::string page_identity;
     std::vector<LessonReadingRegion> regions;
@@ -111,6 +119,8 @@ struct LessonViewHooks {
     std::size_t course_number = 0;
     std::size_t unit_number = 0, unit_count = 0, lesson_number = 0, lesson_count = 0;
     std::size_t course_count = 0;
+    std::function<std::filesystem::path()> current_source;
+    std::function<curriculum::Lesson(const std::filesystem::path&)> load_source;
 };
 // Page actions share exactly the gates used by gestures and the native Pages
 // menu. These messages carry no fake/hidden navigation controls.
@@ -160,6 +170,7 @@ void cancel_lesson_navigation(HWND lesson);
 // Each retirement batch retains its exact prior page identity and script.
 // Archived text is used only to prove a stored bookmark, never for playback.
 [[nodiscard]] std::vector<LessonReadingArchive> retired_lesson_reading_archives(HWND window);
+[[nodiscard]] std::vector<LessonPublicationPage> publication_lesson_reading_pages(HWND window);
 // Authenticated earlier prose, cumulatively reverted in reverse editorial
 // order. This is bookmark evidence only; playback uses current regions.
 [[nodiscard]] std::vector<LessonReadingArchive> editorial_lesson_reading_archives(HWND window);

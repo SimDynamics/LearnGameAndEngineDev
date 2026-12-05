@@ -15,32 +15,69 @@ curriculum::Lesson lesson_with_card() {
         card->raw_json+R"(,{"type":"paragraph","text":"La lectura continúa después de los quince pasos."}]}]})");
 }
 
-void published_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend) {
-    const auto published=windows::load_lesson(std::filesystem::path(build::source_root)/
-        "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_for_y_limites_del_recorrido.json");
-    const auto& blocks=published.pages.at(2).blocks;
-    const auto table=std::ranges::find_if(blocks,[](const auto& b){
-        return b.simulation&&b.simulation->view==curriculum::SimulationViewMode::table;
-    });
-    check(table!=blocks.end(),"Missing the published U4L2 comparison of the last requested panel");
-    const auto lesson=windows::parse_lesson_json(std::string(R"({"id":"qa_panel_table","title":"Tabla","pages":[{"blocks":[)")+
-        table->raw_json+R"(]}]})");
+// Split the two published fixture blocks with their original stable owners.
+// The parser validates the same journal that an authored file would contain.
+curriculum::Lesson split_table_publication(const curriculum::Lesson& before){
+    using namespace winrt::Windows::Data::Json;
+    const auto old=JsonObject::Parse(winrt::to_hstring(before.raw_json));
+    auto next=JsonObject::Parse(old.Stringify());
+    const auto original=old.GetNamedArray(L"pages").GetObjectAt(0).GetNamedArray(L"blocks");
+    auto pages=JsonArray::Parse(LR"([{"blocks":[]},{"blocks":[]}])");
+    pages.GetObjectAt(0).GetNamedArray(L"blocks").Append(original.GetAt(1));
+    pages.GetObjectAt(1).GetNamedArray(L"blocks").Append(original.GetAt(0));
+    next.SetNamedValue(L"pages",pages);
+    auto layout=next.GetNamedObject(L"stateLayout");
+    const auto original_page=layout.GetNamedArray(L"current").GetObjectAt(0);
+    const auto ids=original_page.GetNamedArray(L"blocks");
+    auto records=JsonArray::Parse(LR"([{"blocks":[]},{"id":"tabla_separada","blocks":[]}])");
+    records.GetObjectAt(0).SetNamedValue(L"id",original_page.GetNamedValue(L"id"));
+    records.GetObjectAt(0).GetNamedArray(L"blocks").Append(ids.GetAt(1));
+    records.GetObjectAt(1).GetNamedArray(L"blocks").Append(ids.GetAt(0));
+    layout.SetNamedValue(L"current",records);
+    auto previous=JsonArray::Parse(LR"([{"pageSuccessors":{},"blockSuccessors":{}}])");
+    previous.GetObjectAt(0).SetNamedValue(L"source",old);
+    layout.SetNamedValue(L"publicationHistory",previous);
+    return windows::parse_lesson_json(winrt::to_string(next.Stringify()),"es");
+}
 
+void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend) {
+    const auto lesson=windows::load_lesson(std::filesystem::path(build::source_root)/
+        "native/presentation/windows/fixtures/authored_case_table.json","es");
     struct Cell {HWND target;std::string source,value;std::array<CHARFORMAT2W,2> original;};
     std::vector<Cell> cells;
     Fixture f(backend,false,true,true,"es",lesson,false,0,false,false,[&](HWND view){
         update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=1.;});
+        bool heard_comparison=false,heard_output=false;
         for(const auto& region:lesson_reading_regions(view)){
             if(region.key.find("/simulation/table/")==std::string::npos)continue;
             const auto text=edit_text(region.target);
             check(!text.empty()&&region.source_text!=text&&region.source_text.ends_with(text),
                   "The wide layout lost the audible column name or the visible data");
+            if(region.key.ends_with("/table/primero/comparacion")){
+                heard_comparison=true;
+                const auto& metadata=region.text_semantics;
+                check(metadata&&metadata->source==region.source_text&&metadata->spans.size()==2,
+                    "The comparison and Boolean must reach the speech planner as separate spans");
+                for(const auto& span:metadata->spans)check(span.role==curriculum::SemanticRole::cpp&&
+                    wide(metadata->source).substr(span.start,span.end-span.start)==wide(span.text),
+                    "Column header offsets corrupted a C++ selection in a data cell");
+                const auto visible=rich_text_semantics(region.target);
+                check(visible&&visible->source==text&&visible->spans.size()==2&&visible->spans.front().start==0,
+                    "The wide data cell lost its local syntax spans");
+            }
+            if(region.key.ends_with("/table/segundo/salida")){
+                heard_output=true;
+                check(region.text_semantics&&region.text_semantics->spans.size()==1&&
+                    region.text_semantics->spans.front().role==curriculum::SemanticRole::output,
+                    "The authored output did not reach the speech planner");
+            }
             cells.push_back({region.target,region.source_text,text,{character_format(region.target,0),
                 character_format(region.target,static_cast<LONG>(wide(text).size()-1))}});
         }
+        check(heard_comparison&&heard_output,"Missing stable row/column reading anchors");
     });
-    check(cells.size()==12&&cells.front().value=="Último panel solicitado: 2"&&cells.back().value=="3 4 5 Listo",
-          "The reader did not expose all twelve published data cells in row order");
+    check(cells.size()==10&&cells.front().value=="Primera lectura de prueba 7"&&cells.back().value=="Fin",
+          "The two rows and five authored columns must retain their reading order");
     // Sample both ends, including the numeric case value. Each unread glyph
     // uses its own actual surface, including the inline numeric background.
     const auto verify=[&](bool stacked,std::size_t read_first){
@@ -96,6 +133,31 @@ void published_table_shading(const std::shared_ptr<windows::NarrationWorker>& ba
     check(heard_caption&&heard>0&&heard<wide(cells.front().value).size(),
           "The audible column name must precede a read word and a pending number");
     verify(false,heard);
+    {
+        const auto previous=narration::read_history(read_lesson_state(f.view));
+        const auto prior=std::ranges::find(previous.entries,paused.key,&narration::Bookmark::key);
+        check(prior!=previous.entries.end()&&prior->semantic_plan&&prior->position.milliseconds>0,
+            "A real table pause did not persist its authenticated source");
+        const auto split_lesson=split_table_publication(lesson);
+        Fixture split(backend,false,true,true,"es",split_lesson,false,1,false,true,{},
+            [&](state::StateData& data){narration::write_history(data,previous);});
+        if(lesson_page_state(split.view).index!=1)split.page(1);
+        const auto verify_resume=[&]{
+            const auto restored=split.snapshot();
+            check(restored.key!=paused.key&&!restored.playing&&!restored.allocated&&restored.index<restored.segments.size(),
+                "A split page kept the old key or autoplayed");
+            const auto& cell=restored.segments.at(restored.index);
+            check(cell.region.ends_with("/simulation/table/primero/caso")&&cell.source==paused.segments.at(paused.index).source&&
+                cell.recording==paused.segments.at(paused.index).recording&&
+                std::abs(restored.offset-static_cast<double>(prior->position.milliseconds))<1.0,
+                "The actual split table did not resume the same recording and partial word");
+            check(narration::read_history(read_lesson_state(split.view))==previous,
+                "Reading an upgraded page consumed the source bookmark needed by its sibling");
+        };
+        verify_resume();
+        split.reader.reset();split.reader=std::make_unique<LessonReader>(split.view,split.environment,backend,[]{});
+        split.ready();verify_resume();
+    }
     for(const bool narrow:{true,false}){
         MoveWindow(f.view,0,0,narrow?340:980,720,TRUE);pump();
         verify(narrow,heard);
@@ -116,7 +178,7 @@ void published_table_shading(const std::shared_ptr<windows::NarrationWorker>& ba
 }
 
 void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
-    published_table_shading(backend);
+    case_table_shading(backend);
     const auto lesson=lesson_with_card();
     Fixture f(backend,false,true,true,"es",lesson,false,0,false,true,{},[](state::StateData& data){
         data.preferences["native_windows"]["ui_language"]=std::string("es");

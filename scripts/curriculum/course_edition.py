@@ -494,7 +494,7 @@ def _reject_windows_case_aliases(paths):
                     + previous + " / " + prefix)
 
 
-def check_repository(repository, commit, *, documents=None):
+def check_repository(repository, commit, *, documents=None, manifest_locales=()):
     """Publication gate for index boundaries; ordinary state guards still run separately."""
     repository = Path(repository).resolve()
     content = repository / CONTENT_DIRECTORY
@@ -509,6 +509,15 @@ def check_repository(repository, commit, *, documents=None):
                   for path in content.rglob("lesson_*.json")} if documents is None else documents)
     current_units = {path.relative_to(repository).as_posix(): _load(path)
                      for path in content.rglob("unit_*.json")}
+    if manifest_locales:
+        # These locales have a validated explicit inventory. Other locales continue
+        # to use the historical course/unit index rules and origin proofs.
+        def indexed(relative):
+            return PurePosixPath(relative).relative_to(CONTENT_DIRECTORY).parts[0] not in manifest_locales
+        current_courses = {p:d for p,d in current_courses.items() if indexed(p)}
+        previous_courses = {p:d for p,d in previous_courses.items() if indexed(p)}
+        documents = {p:d for p,d in documents.items() if indexed(p)}
+        current_units = {p:d for p,d in current_units.items() if indexed(p)}
     declared = any(FIELD in document for document in [*current_courses.values(), *previous_courses.values()])
     if not declared:
         require(not any(FIELD in document or SOURCE_FIELD in document or "__edition_" in str(document.get("id", ""))

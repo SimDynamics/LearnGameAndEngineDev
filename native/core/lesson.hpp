@@ -42,7 +42,9 @@
 #include <cstdint>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
@@ -411,6 +413,10 @@ struct Block {
     std::optional<CppLocalRoleCheck> local_role_check;
     // Canonical fingerprint of a validated step card used to restore narrated progress.
     std::string reading_step_digest;
+    // Ordered answer representations for this stable activity in earlier
+    // published editions. The original response and later attempts remain
+    // separately addressable even when the current options are reordered.
+    std::vector<std::shared_ptr<const Block>> previous_assessments;
 };
 // Both templates come from the authenticated loader. Admit a saved pre-format
 // source without rewriting its bytes or relaxing the permitted repair.
@@ -500,10 +506,19 @@ struct MathMatchingTextRevision {
     std::string id, raw_json, before_sha256, after_sha256;
     std::size_t editorial_index = 0;
 };
+struct PublicationReadingEpoch {
+    std::string digest;
+    std::vector<std::string> changed_blocks;
+    std::vector<StatePage> previous_pages, pages;
+};
 struct StateLayout {
     int version = 0;
     std::string locale;
     std::vector<StatePage> origin, current;
+    std::map<std::string,std::string> page_successors, block_successors;
+    bool has_publication_history = false;
+    std::set<std::string> revised_payloads;
+    std::vector<PublicationReadingEpoch> publication_epochs;
     std::map<std::string, StateFamily> family;
     std::vector<StateAddition> additions;
     std::map<std::string, std::string> signatures;
@@ -533,6 +548,7 @@ struct StateLayout {
 struct Lesson {
     std::string id, title, locale, raw_json;
     std::filesystem::path source_path;
+    std::string catalog_domain;
     std::vector<Page> pages;
     StateLayout state_layout;
     std::vector<ReferenceAfter> reference_after;

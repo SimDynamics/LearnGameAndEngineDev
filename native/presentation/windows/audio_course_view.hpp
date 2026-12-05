@@ -51,6 +51,7 @@ struct CourseAudioCourse {
     // Legacy sentence recordings retain course ownership, but cannot prove
     // coverage of the current whole-page generation.
     std::set<std::string> historical;
+    std::set<std::string> domains;
 };
 struct CourseAudioReport {
     CourseAudioProfile profile;

@@ -12,6 +12,7 @@ struct CurriculumAudioPage {
     // The worker's canonical page plan decides whether PCM really changes.
     std::string source_revision;
     std::string page_id;
+    std::string reading_context="auto";
     bool operator==(const CurriculumAudioPage&) const = default;
 };
 // A concrete studied page reserves its audio for foreground work. Following

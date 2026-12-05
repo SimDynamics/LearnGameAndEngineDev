@@ -16,6 +16,30 @@ regla al motor por cada nombre de variable o conjunto de datos.
 | Qué pasó en cada vuelta o qué diferencia hay entre dos casos | `view: "table"` muestra las filas juntas. Se puede copiar esta [tabla independiente de dos casos](examples/for_case_table.json). |
 | En qué orden cambian código, condición, contador y consola | `view: "walkthrough"`. La [lección de referencia completa](examples/for_execution_trace_lesson.json) reúne la versión de cuatro vueltas y la de cero. |
 
+### Tabla de lectura con columnas editables
+
+Dentro del bloque `simulation`, el modelo `caseTableV1` muestra los encabezados y las celdas en el orden del archivo. Cada fila contiene una cadena por columna, incluidos los valores numéricos que se muestran al estudiante.
+
+```json
+{
+  "version": 1,
+  "model": "caseTableV1",
+  "view": "table",
+  "columns": [
+    {"id": "limite", "header": "Último panel solicitado"},
+    {"id": "salida", "header": "Salida final de la consola"}
+  ],
+  "rows": [
+    {"id": "dos", "cells": ["2", "Listo"]},
+    {"id": "tres", "cells": ["3", "3 Listo"]}
+  ]
+}
+```
+
+Conserva el identificador de cada fila y columna al moverla o cambiarle el nombre. Los identificadores siguen las mismas reglas que los de escenario. Si cambias el orden de las columnas, reordena también los valores de cada fila. El modelo admite de 1 a 32 columnas, de 1 a 256 filas y hasta 1024 celdas. Cada encabezado admite 120 bytes UTF-8 y cada celda 8192.
+
+El marcado `textSemantics` se declara sobre el texto exacto de cada campo con las rutas `/simulation/columns/N/header` y `/simulation/rows/R/cells/C`. Los índices comienzan en cero. Al reordenar los datos, actualiza sus rutas con la herramienta de autoría. La vista compacta coloca el encabezado junto a cada dato. La misma grabación pronuncia ambos en las dos distribuciones y el sombreado sigue los caracteres visibles.
+
 ### Preparar un recorrido de ejecución
 
 Copia el bloque `simulation` de la página que más se parezca a tu ejemplo. Colócalo en `pages[].blocks` junto al párrafo correspondiente. Puedes combinarlo con otros bloques de lectura. Para agregarlo a una lección ya publicada, conserva las identidades existentes y declara la adición en su [mapa de estado](curriculum/STABLE_LESSON_STATE.md).

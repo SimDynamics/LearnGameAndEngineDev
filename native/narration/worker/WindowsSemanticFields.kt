@@ -95,6 +95,14 @@ internal object WindowsSemanticFields {
                 kind=="simulation" -> {
                     for (name in listOf("title","description")) text(block,name,"")
                     val spec = block.optJSONObject("simulation")
+                    if (spec?.optString("model")=="caseTableV1" && spec.optString("view")=="table") {
+                        spec.optJSONArray("columns")?.let { columns ->
+                            for (i in 0 until columns.length()) text(columns.optJSONObject(i),"header","/simulation/columns/$i")
+                        }
+                        spec.optJSONArray("rows")?.let { rows ->
+                            for (i in 0 until rows.length()) strings(rows.optJSONObject(i)?.optJSONArray("cells"),"/simulation/rows/$i/cells")
+                        }
+                    }
                     if (spec?.optString("model")=="executionTraceV1" &&
                         spec.optString("view") in setOf("walkthrough","fragment","variables","stepCard")) {
                         spec.optJSONArray("steps")?.let { steps ->

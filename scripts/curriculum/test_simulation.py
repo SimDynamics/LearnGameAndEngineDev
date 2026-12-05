@@ -68,6 +68,27 @@ def lesson(include_simulation=True):
 
 
 class SimulationContractTest(unittest.TestCase):
+    def test_authored_case_table_columns_rows_semantics_and_invalid_cells(self):
+        fixture = (Path(__file__).resolve().parents[2] /
+                   "native/presentation/windows/fixtures/authored_case_table.json")
+        document = json.loads(fixture.read_text(encoding="utf-8"))
+        simulation.validate_document(document)
+        text_semantics.validate(document)
+        table = document["pages"][0]["blocks"][0]
+        spec = table["simulation"]
+        self.assertEqual((len(spec["rows"]), len(spec["columns"])), (2, 5))
+        self.assertEqual(text_semantics.public_text_fields(table)["/simulation/rows/1/cells/4"], "Fin")
+        for mutation in (lambda s: s["columns"].pop(),
+                         lambda s: s["rows"][0]["cells"].append("de más"),
+                         lambda s: s["rows"][1].update(id=s["rows"][0]["id"]),
+                         lambda s: s["columns"][0].update(id="ruta/inválida"),
+                         lambda s: s["columns"][0].update(header=" "),
+                         lambda s: s["rows"][0]["cells"].__setitem__(2, True)):
+            changed = deepcopy(table)
+            mutation(changed["simulation"])
+            with self.assertRaises(ValueError):
+                simulation.validate_contract(changed)
+
     def test_for_example_matches_each_instruction_and_its_complete_state(self):
         document = json.loads(EXECUTION_EXAMPLE.read_text(encoding="utf-8"))
         simulation.validate_document(document)

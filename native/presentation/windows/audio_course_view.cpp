@@ -94,20 +94,32 @@ CourseAudioReport scan_course_audio(const std::filesystem::path& content,const s
     const auto observe=[&](const std::filesystem::path& relative){for(const auto& locale:{result.profile.locale,std::string("es")}){
         const auto path=content/locale/relative;if(!observed.insert(path).second)continue;state::require_safe_path(path);CourseAudioSource source;source.path=path;
         source.exists=std::filesystem::is_regular_file(path);if(source.exists){const auto bytes=state::read_bytes(path,8*1024*1024);source.bytes=bytes.size();source.modified=std::filesystem::last_write_time(path);source.sha256=state::sha256(bytes);}result.sources.push_back(std::move(source));}};
-    const auto ordered=[&](curriculum::CatalogLocation location){check_cancelled(stop);observe(curriculum::catalog_index_path(location));auto entries=windows::load_catalog(content,location).entries;std::stable_sort(entries.begin(),entries.end(),[](const auto& a,const auto& b){return a.number<b.number;});return entries;};
-    for(const auto path:{"programming","math_physics"}){
-        if(!complete&&!route.empty()&&route!=path)continue;
-        const curriculum::CatalogLocation courses{result.profile.locale,path};
+    const auto home=windows::load_catalog(content,{result.profile.locale});
+    observe("catalogLayout.json");
+    const auto ordered=[&](curriculum::CatalogLocation location){check_cancelled(stop);if(!location.authored)observe(curriculum::catalog_index_path(location));auto entries=windows::load_catalog(content,location).entries;std::stable_sort(entries.begin(),entries.end(),[](const auto& a,const auto& b){return a.number<b.number;});return entries;};
+    for(const auto& published:home.entries){
+        const auto& path=published.id;
+        const auto courses=curriculum::catalog_child(home.location,path);
+        if(!courses.authored&&!complete&&!route.empty()&&route!=path)continue;
+        if(!published.available){
+            observe(curriculum::catalog_index_path(courses));
+            if(complete)throw std::runtime_error("A published learning path is missing; ownership is incomplete");
+            continue;
+        }
         for(const auto& course:ordered(courses)){
             CourseAudioCourse item;item.owner={path,course.id};item.number=course.number;item.title=course.title;
-            const auto units=curriculum::catalog_child(courses,course.id);observe(curriculum::catalog_index_path(units));
+            if(!courses.authored)item.domains.insert(path);
+            const auto units=curriculum::catalog_child(courses,course.id);if(!units.authored)observe(curriculum::catalog_index_path(units));
             // The published roadmap intentionally includes courses with no course
             // manifest. Missing units/lessons inside a packaged course are errors.
             if(course.available)for(const auto& unit:ordered(units)){
                 if(!unit.available){if(complete)throw std::runtime_error("A published unit is missing; ownership is incomplete");continue;}
                 const auto lessons=curriculum::catalog_child(units,unit.id);
                 for(const auto& lesson:ordered(lessons)){
-                    observe(curriculum::catalog_lesson_path(lessons,lesson.id));
+                    const auto domain=lesson.domain.empty()?path:lesson.domain;
+                    item.domains.insert(domain);
+                    if(lessons.authored)observe(lesson.asset.lexically_relative(content/lesson.asset_locale));
+                    else observe(curriculum::catalog_lesson_path(lessons,lesson.id));
                     if(!lesson.available){if(complete)throw std::runtime_error("A published lesson is missing; ownership is incomplete");continue;}
                     auto bytes=state::read_bytes(lesson.asset,8*1024*1024);std::string raw(reinterpret_cast<const char*>(bytes.data()),bytes.size());if(raw.starts_with("\xEF\xBB\xBF"))raw.erase(0,3);
                     const auto json=JsonObject::Parse(winrt::to_hstring(raw));const auto pages=json.GetNamedArray(L"pages");
@@ -116,7 +128,7 @@ CourseAudioReport scan_course_audio(const std::filesystem::path& content,const s
                         const auto voice=result.profile.voices.find(language);if(voice==result.profile.voices.end())throw std::runtime_error("The selected language has no valid Kokoro voice");
                         std::string reply;
                         while(true){check_cancelled(stop);try{reply=plan(raw,page,language,voice->second,result.profile.ui_language,stop,
-                            std::string_view(path)=="programming"?"cpp":"auto");break;}catch(const windows::NarrationPreempted&){
+                            domain=="programming"?"cpp":"auto");break;}catch(const windows::NarrationPreempted&){
                             for(int wait=0;wait<20;++wait){check_cancelled(stop);std::this_thread::sleep_for(10ms);}}}
                         const auto planned=JsonObject::Parse(winrt::to_hstring(reply));
                         const auto segments=planned.GetNamedArray(L"segments");for(const auto& value:segments){const auto key=winrt::to_string(value.GetObject().GetNamedString(L"key"));if(!cache_key(key))throw std::runtime_error("The narration plan returned an invalid cache key");item.expected.insert(key);}
@@ -125,7 +137,10 @@ CourseAudioReport scan_course_audio(const std::filesystem::path& content,const s
                     }
                 }
             }
-            item.coverage=coverage(item.expected,result.inventory);result.courses.push_back(std::move(item));
+            if(complete||route.empty()||item.domains.contains(std::string(route))){
+                item.coverage=coverage(item.expected,result.inventory);
+                result.courses.push_back(std::move(item));
+            }
         }
     }
     for(const auto& source:result.sources)if(!same_source(source,true,stop))throw std::runtime_error("The curriculum changed during the audio scan");
@@ -274,7 +289,7 @@ struct CourseAudioWindow {
         if(!reply->error.empty()){status(reply->error);layout();if(closing)DestroyWindow(window);return;}
         if(reply->operation==Operation::report){
             if(access.profile()!=reply->report->profile){status(tr("Cambió el idioma o la voz. Actualiza la lista.","The language or voice changed. Refresh the list.","La langue ou la voix a changé. Actualisez la liste."));layout();return;}
-            report=std::move(reply->report);std::erase_if(report->courses,[&](const auto& item){return item.owner.route!=route;});selected.reset();SendDlgItemMessageW(window,list_id,LB_RESETCONTENT,0,0);
+            report=std::move(reply->report);std::erase_if(report->courses,[&](const auto& item){return !item.domains.contains(route);});selected.reset();SendDlgItemMessageW(window,list_id,LB_RESETCONTENT,0,0);
             for(std::size_t index=0;index<report->courses.size();++index)SendDlgItemMessageW(window,list_id,LB_ADDSTRING,0,reinterpret_cast<LPARAM>(wide(row_text(index)).c_str()));
             SetWindowTextW(GetDlgItem(window,title_id),wide(route_title()).c_str());status(tr("Elige un curso para consultar sus audios.","Choose a course to view its audio.","Choisissez un cours pour consulter ses audios."));layout();return;
         }

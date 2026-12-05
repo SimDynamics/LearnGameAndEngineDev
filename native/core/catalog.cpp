@@ -123,6 +123,15 @@ void validate_reset_scope(const CatalogScope& scope) {
 void validate_catalog_location(const CatalogLocation& location) {
     if (location.locale != "es" && location.locale != "en" && location.locale != "fr")
         throw std::invalid_argument("Idioma curricular no compatible.");
+    if(location.authored){
+        const std::string_view path[]={location.route,location.course,location.unit,location.lesson};
+        bool missing=false;
+        for(const auto id:path){
+            if(id.empty()){missing=true;continue;}
+            if(missing||!identifier(id))throw std::invalid_argument("Ubicación del catálogo de autoría inválida.");
+        }
+        return;
+    }
     if (!location.route.empty() && location.route != "programming" && location.route != "math_physics")
         throw std::invalid_argument("Ruta curricular desconocida.");
     if (!location.course.empty() && (location.route.empty() || !identifier(location.course)))
@@ -196,6 +205,7 @@ CatalogLocation catalog_child(CatalogLocation location, std::string_view id) {
     validate_catalog_location(location); return location;
 }
 std::filesystem::path catalog_index_path(const CatalogLocation& location) {
+    if(location.authored)throw std::invalid_argument("El manifiesto determina las rutas de esta edición.");
     switch (catalog_level(location)) {
     case CatalogLevel::courses: return std::filesystem::path(location.route) / "courses.json";
     case CatalogLevel::units: return std::filesystem::path(location.route) / location.course / ("course_" + location.course + ".json");
@@ -310,7 +320,13 @@ CatalogProgress catalog_lesson_page_progress(const state::StateData& data,const 
         for (const auto& page : lesson.pages) for (const auto& block : page.blocks)
             if (!displayed.emplace(block.stable_id,&block).second)
                 throw std::runtime_error("Una identidad de bloque aparece repetida en el progreso.");
-        for (const auto& original : layout.origin) {
+        if(layout.has_publication_history){
+            for(const auto& page:lesson.pages){
+                Group group{page.stable_id,{}};
+                for(const auto& block:page.blocks)group.blocks.push_back(&block);
+                groups.push_back(std::move(group));
+            }
+        }else for (const auto& original : layout.origin) {
             Group group{original.id,{}};
             auto ids = original.blocks;
             for (const auto& addition : layout.additions)
@@ -358,6 +374,10 @@ CatalogProgress catalog_lesson_page_progress(const state::StateData& data,const 
             // explicit started flag. It never credits an unanswered puzzle.
             completed = started && index <= current_page;
         }
+        if(layout.has_publication_history&&completed)
+            completed=started&&read_pages.contains(group.id)&&std::ranges::all_of(group.blocks,[&](const auto* block){
+                return read_blocks.contains(block->stable_id);
+            });
         if (completed) ++result.completed;
     }
     return result;
@@ -421,7 +441,18 @@ std::size_t reset_catalog_progress(state::StateData& data,const CatalogScope& sc
             const auto& key = item->first; bool matches = false;
             if (domain == "learning_progress") {
                 auto response_key=std::string_view(key);
-                if(response_key.starts_with("order-lines/v1/")||response_key.starts_with("choice-options/v1/")) {
+                if(response_key.starts_with("published-answer/v1/")) {
+                    response_key.remove_prefix(std::string_view("published-answer/v1/").size());
+                    const auto language=response_key.substr(0,response_key.find('/'));
+                    if((language!="es"&&language!="en"&&language!="fr")||language.size()==response_key.size())response_key={};
+                    else {
+                        response_key.remove_prefix(language.size()+1);
+                        const auto separator=response_key.find('/');
+                        if(separator==0||separator==response_key.npos||!std::ranges::all_of(response_key.substr(0,separator),
+                            [](char digit){return digit>='0'&&digit<='9';}))response_key={};
+                        else response_key.remove_prefix(separator+1);
+                    }
+                } else if(response_key.starts_with("order-lines/v1/")||response_key.starts_with("choice-options/v1/")) {
                     response_key.remove_prefix(response_key.starts_with("order-lines/v1/")?15:18);
                     const auto locale_end=response_key.find('/');
                     const auto locale=response_key.substr(0,locale_end);

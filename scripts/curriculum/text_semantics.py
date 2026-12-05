@@ -104,6 +104,12 @@ def public_text_fields(block):
         for field in ("title", "description"):
             text(block, field, "")
         spec = block.get("simulation")
+        if isinstance(spec, dict) and spec.get("model") == "caseTableV1" and spec.get("view") == "table":
+            for index, column in enumerate(spec.get("columns", [])):
+                text(column, "header", f"/simulation/columns/{index}")
+            for index, row in enumerate(spec.get("rows", [])):
+                if isinstance(row, dict):
+                    strings(row.get("cells"), f"/simulation/rows/{index}/cells")
         if (isinstance(spec, dict) and spec.get("model") == "executionTraceV1"
                 and spec.get("view") in ("walkthrough", "fragment", "variables", "stepCard")
                 and isinstance(spec.get("steps"), list)):

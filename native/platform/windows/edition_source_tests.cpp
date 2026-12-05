@@ -11,6 +11,7 @@
 #include "platform/windows/cpp_runner.hpp"
 #include "platform/windows/environment.hpp"
 #include "platform/windows/narration_worker.hpp"
+#include "platform/windows/published_math_restore.hpp"
 #include "platform/windows/state_store.hpp"
 #include "presentation/windows/lesson_view.hpp"
 
@@ -386,6 +387,73 @@ bool record(state::StateData& data,const Lesson& lesson,const Block& block,const
 JsonObject math_result(NarrationWorker& worker,const Block& block,const JsonObject& response) {
     ++math_requests;return object(worker.validate_math(math_evaluation_source(block),json(response),"es"));
 }
+void verify_published_compiler(const WindowsEnvironment& environment) {
+    Lesson lesson;lesson.id="revisiones_cpp";lesson.locale="es";lesson.pages.resize(1);
+    Block old;old.type=BlockType::cpp_compiler;old.stable_id="programa";old.language="cpp";
+    old.initial_code="int main() {}";old.output_check.emplace();
+    OutputCase original;original.outputs={"azul","roja"};old.output_check->cases={original};
+    const auto run=[&](CppRunRequest request,const Block& version,state::StateData& data){
+        request.request_id=++sequence;request.revision=sequence;
+        const auto result=run_cpp(request);
+        require(result.compilation.succeeded()&&result.execution.status==CppPhaseStatus::completed,
+            "The published solution did not compile and execute under MSVC");
+        return record_compiler_puzzle_case(data,lesson,version,request,capture_cpp_execution(request,result),"Comprobado");
+    };
+    for(bool blue:{false,true}){
+        state::StateData data;
+        CppRunRequest request;request.projects_directory=environment.paths.projects/L"published-cpp";
+        request.project_key="revisiones_cpp";request.source_utf8=blue?
+            "#include <cstdio>\nint main(){std::fputs(\"azul\",stdout);}":"#include <cstdio>\nint main(){std::fputs(\"roja\",stdout);}";
+        require(run(request,old,data),"The earlier publication did not accept its correct program");
+        state::Draft draft;draft.source="// edición posterior del alumno";draft.has_saved=true;
+        state::put_draft(data,"otro",draft);
+        const auto preserved_data=data;
+        auto revised=old;revised.previous_assessments={std::make_shared<const Block>(old)};
+        revised.output_check->cases.push_back(OutputCase{"otra",{"diferente"}});
+        lesson.pages.front().blocks={revised};
+        prepare_compiler_puzzle_revisions(data,lesson);
+        require(compiler_puzzle_completed(data,lesson,revised),"An already executed unchanged primary case was lost");
+        auto changed=revised;changed.output_check->cases.front().outputs={"azul"};
+        auto intermediate=revised;intermediate.previous_assessments.clear();
+        changed.previous_assessments.push_back(std::make_shared<const Block>(intermediate));
+        lesson.pages.front().blocks={changed};
+        prepare_compiler_puzzle_revisions(data,lesson);
+        require(!compiler_puzzle_completed(data,lesson,changed),"A changed case used an unverified old result");
+        auto retry=request;retry.source_utf8=draft.source;
+        require(restore_published_compiler_program(data,lesson,changed,retry)&&retry.source_utf8==request.source_utf8,
+            "Could not recover the original program without changing its newer editor draft");
+        require(run(retry,changed,data)==blue&&compiler_puzzle_completed(data,lesson,changed)==blue,
+            "The revised compiler criterion did not distinguish the two previous programs");
+        preserved(preserved_data,data);
+    }
+}
+void verify_published_math(NarrationWorker& worker) {
+    const auto old=object(R"({
+        "type":"math_puzzle","schemaVersion":1,"id":"qa_caja","prompt":"Elige una caja.",
+        "representations":[],"tools":[],"responses":[{"id":"caja","type":"math_multiple_choice_single",
+        "options":[{"id":"azul","content":[{"type":"text","text":"Azul"}]},
+                   {"id":"roja","content":[{"type":"text","text":"Roja"}]}],
+        "validator":{"type":"choice","expected":["azul"]}}],
+        "feedback":{"correct":"Correcto.","incorrect":"Vuelve a mirar."}})");
+    auto wording=object(json(old));wording.Insert(L"prompt",JsonValue::CreateStringValue(L"Selecciona la caja indicada."));
+    auto changed=object(json(wording));
+    changed.GetNamedArray(L"responses").GetObjectAt(0).GetNamedObject(L"validator").Insert(
+        L"expected",JsonArray::Parse(LR"(["roja"])"));
+    const std::vector<std::string> history{json(old)};
+    const auto verify=[&](const JsonObject& current,bool blue,bool new_correct){
+        const auto answers=blue?R"({"caja":{"type":"choice","selected":["azul"]}})":R"({"caja":{"type":"choice","selected":["roja"]}})";
+        const auto evaluate=[&](std::string_view source){return object(worker.validate_math(source,answers,"es"));};
+        auto receipt=evaluate(history.front());
+        require(receipt.GetNamedBoolean(L"evaluable")&&receipt.GetNamedBoolean(L"correct")==blue,
+            "The original math exercise did not evaluate the test answer");
+        const auto now=evaluate(json(current));
+        const auto verdict=restore_published_math(receipt,now,history,evaluate);
+        require(verdict.compatible&&verdict.correct==new_correct,"The math worker rejected a compatible answer or credited an obsolete one");
+        receipt.Insert(L"contentFingerprint",JsonValue::CreateStringValue(L"other-puzzle"));
+        require(!restore_published_math(receipt,now,history,evaluate).compatible,"Accepted a receipt from a different math exercise");
+    };
+    verify(wording,true,true);verify(changed,true,false);verify(changed,false,true);
+}
 void record_math(state::StateData& data,const Lesson& lesson,const Block& block,const JsonObject& response,const JsonObject& reply) {
     require(reply.GetNamedBoolean(L"correct"),"The authentic matching response failed in the real worker");
     JsonObject payload;payload.Insert(L"responses",response);payload.Insert(L"correct",reply.GetNamedValue(L"correct"));
@@ -597,6 +665,8 @@ int wmain(int argc,wchar_t** argv)try {
         L"-"+std::to_wstring(GetTickCount64()),false});
     require(!fs::exists(environment.paths.root),"The native edition-source QA profile is not new");
     initialize_profile_directories(environment.paths);NarrationWorker worker{fs::path(argv[2])};
+    phase="published math criteria";verify_published_math(worker);
+    phase="published compiler criteria";verify_published_compiler(environment);
     for(const auto& f:input.lessons){phase=text(f.entry,L"id")+"/tampering";reject_tampering(f);}
     state::StateData original;seed_originals(input,environment,worker,original);
     phase="legacy import without new edition credit";verify_import(input,environment,original);

@@ -26,6 +26,10 @@ class CmakeSelectiveRecoveryTrace;
 // A completed curricular objective belongs to the successful captured program,
 // never to the editable draft. Only the explicit exercise reset revokes it.
 [[nodiscard]] std::string compiler_program_frame(const CppRunRequest&);
+// Populate an execution request for an explicit recheck, using the recorded
+// successful submission, the current objective, and the caller's own roots.
+[[nodiscard]] bool restore_published_compiler_program(const state::StateData&,const curriculum::Lesson&,
+    const curriculum::Block&,CppRunRequest&);
 [[nodiscard]] bool compiler_puzzle_completed(const state::StateData&, const curriculum::Lesson&,
                                             const curriculum::Block&);
 // Curricular access may retain a specifically reviewed historical objective.

@@ -53,6 +53,32 @@ SimulationSpec example() {
     return spec;
 }
 
+void authored_case_tables() {
+    SimulationSpec spec;
+    spec.title="Cases";spec.description="Compare the recorded results.";
+    spec.model="caseTableV1";spec.view=SimulationViewMode::table;
+    auto& table=spec.case_table.emplace();
+    table.columns={{"label","Case"},{"out","Output"}};
+    table.rows={{"a",{"Case A",""}},{"b",{"Case B","Resultado\r\n7"}}};
+    SimulationSession session(spec);
+    check(session.specification()==spec&&session.take_initial_trace().frames.empty(),
+        "A case table must preserve authored cells without generating a simulated run");
+    std::swap(table.columns[0],table.columns[1]);
+    for(auto& row:table.rows)std::swap(row.cells[0],row.cells[1]);
+    validate_simulation_spec(spec);
+    table.rows.back().cells.pop_back();
+    rejected([&]{validate_simulation_spec(spec);},"Incomplete table row accepted");
+    table.rows.back().cells.push_back("B");
+    table.rows.back().id="a";
+    rejected([&]{validate_simulation_spec(spec);},"Duplicate stable row identity accepted");
+    table.rows.back().id="b";
+    table.columns.back().id=table.columns.front().id;
+    rejected([&]{validate_simulation_spec(spec);},"Duplicate stable column identity accepted");
+    table.columns.back().id="label";
+    table.rows.back().cells.back()=std::string("A\0B",3);
+    rejected([&]{validate_simulation_spec(spec);},"NUL in a table cell accepted");
+}
+
 void runs_and_completion() {
     auto spec = example();
     spec.values = integers({-8, 3, 3, 3, 3, 10});
@@ -1515,6 +1541,7 @@ void loop_summaries_follow_the_actual_steps() {
 
 int main() {
     try {
+        authored_case_tables();
         runs_and_completion();
         ties_and_text();
         counted_observation_changes_are_portable();

@@ -332,6 +332,30 @@ def validate_contract(block):
     _text(block["description"], "simulation.description", 4000)
     spec = block["simulation"]
     _require(type(spec) is dict and _integer(spec.get("version"), 1, 1), "simulation.version debe ser 1")
+    if spec.get("model") == "caseTableV1":
+        _require(set(spec) == {"version", "model", "view", "columns", "rows"} and spec["view"] == "table",
+                 "caseTableV1 requiere view table, columns y rows")
+        columns, rows = spec["columns"], spec["rows"]
+        _require(isinstance(columns, list) and 1 <= len(columns) <= 32 and
+                 isinstance(rows, list) and 1 <= len(rows) <= 256 and len(rows) * len(columns) <= 1024,
+                 "La tabla admite 1–32 columnas, 1–256 filas y hasta 1024 celdas")
+        for entries, field in ((columns, "header"), (rows, "cells")):
+            ids = set()
+            for entry in entries:
+                _require(isinstance(entry, dict) and set(entry) == {"id", field},
+                         f"Cada entrada necesita id y {field}")
+                identity = entry["id"]
+                _require(isinstance(identity, str) and _SCENARIO_ID.fullmatch(identity) and identity not in ids,
+                         f"Identificador inválido o duplicado en {field}")
+                ids.add(identity)
+                if field == "header":
+                    _text(entry[field], "columns/header", 120)
+                else:
+                    _require(isinstance(entry[field], list) and len(entry[field]) == len(columns),
+                             "Cada fila necesita exactamente una celda por columna")
+                    for cell in entry[field]:
+                        _text(cell, "rows/cells", 8192, nonblank=False, allow_empty=True)
+        return spec
     if spec.get("model") == "executionTraceV1":
         _execution(spec)
         return spec
@@ -392,7 +416,7 @@ def validate_document(document):
             for fragment in spec.get("fragments", []):
                 _require(all(type(fragment.get(field, 1)) is int for field in ("line", "occurrence")),
                          "Una simulación con stateLayout requiere coordenadas enteras JSON")
-        elif spec["valueType"] == "integer":
+        elif spec["model"] == "arrayRunsV1" and spec["valueType"] == "integer":
             sources = [spec["values"]] + [item["values"] for item in spec.get("scenarios", [])]
             _require(all(type(value) is int for values in sources for value in values),
                      "Una simulación con stateLayout requiere valores enteros JSON sin punto ni exponente")

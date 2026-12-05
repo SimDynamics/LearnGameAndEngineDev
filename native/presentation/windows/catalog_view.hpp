@@ -21,6 +21,7 @@ using CatalogLocationChanged = std::function<void(HWND)>;
     CatalogActionHandler on_action = {}, CatalogActionAvailability can_action = {},
     CatalogMathValidator validate_math = {}, CatalogLocationChanged location_changed = {});
 [[nodiscard]] curriculum::CatalogLocation catalog_location(HWND);
+[[nodiscard]] std::optional<curriculum::CatalogLocation> catalog_resume_destination(HWND,std::string_view lesson,const state::StateData* live=nullptr);
 void navigate_catalog(HWND,const curriculum::CatalogLocation&);
 // Reload progress after returning from a lesson without altering its page,
 // responses, drafts, narration positions or the catalog's own list position.

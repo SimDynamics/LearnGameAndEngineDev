@@ -712,7 +712,9 @@ std::size_t storage_page(const Lesson& lesson, std::size_t page) {
 std::size_t display_page(const Lesson& lesson, std::size_t page) {
     const auto& layout = lesson.state_layout;
     if (!layout.version) return std::min(page, lesson.pages.size() - 1);
-    const auto id = layout.origin.at(std::min(page, layout.origin.size() - 1)).id;
+    auto id = layout.origin.at(std::min(page, layout.origin.size() - 1)).id;
+    // IDs cannot be resurrected. Each edge is chronological and leads to a live page.
+    while(layout.page_successors.contains(id))id=layout.page_successors.at(id);
     for (std::size_t i = 0; i < layout.current.size(); ++i) if (layout.current[i].id == id) return i;
     throw std::logic_error("Missing state page");
 }

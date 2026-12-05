@@ -238,7 +238,7 @@ struct SimulationView::Impl {
     std::map<int,StaticTextStamp> static_text_stamps;
     std::size_t fonts_revision=0;
     std::map<int,int> requested_heights;
-    std::vector<std::array<std::string,table_headers.size()>> execution_table;
+    std::vector<std::vector<std::string>> execution_table;
     std::optional<bool> table_stacked;
     std::vector<std::pair<std::size_t,std::size_t>> card_fragment_ranges;
     std::vector<SimulationReadingRegion> card_variable_regions;
@@ -278,7 +278,7 @@ struct SimulationView::Impl {
         // Cache only the authored final statistics, not a second 8 MiB trace.
         // Student data, scenarios and invalid drafts never rewrite this base.
         authored_group_count=trace.groups.size();
-        if(!spec.execution){
+        if(!spec.execution&&!spec.case_table){
             authored_maximum=trace.frames.back().maximum;
             authored_leaders=trace.frames.back().leaders;
         }
@@ -441,7 +441,8 @@ struct SimulationView::Impl {
         const auto found=semantics.find(std::string(path));return found==semantics.end()?nullptr:&found->second;
     }
     std::size_t count()const {
-        if(spec.execution)return spec.view==SimulationViewMode::table||is_execution_visual(spec.view)?1:spec.execution->steps.size();
+        if(spec.view==SimulationViewMode::table)return 1;
+        if(spec.execution)return is_execution_visual(spec.view)?1:spec.execution->steps.size();
         if(spec.view==SimulationViewMode::walkthrough)return trace.frames.size();
         if(spec.view==SimulationViewMode::candidates)return std::max<std::size_t>(1,trace.candidate_frames.size());
         if(spec.view==SimulationViewMode::groups)return std::max<std::size_t>(1,trace.groups.size());
@@ -699,7 +700,7 @@ struct SimulationView::Impl {
         if(!host)throw std::runtime_error("No se pudo abrir la simulación.");
         reader_theme::apply(host,reader_theme::Surface::card);fonts();
         (void)CoCreateInstance(CLSID_AccPropServices,nullptr,CLSCTX_INPROC_SERVER,IID_PPV_ARGS(accessibility.GetAddressOf()));
-        if(spec.execution){
+        if(spec.execution||spec.case_table){
             initialize_execution();
             update();initializing=false;
             return;
@@ -783,11 +784,11 @@ struct SimulationView::Impl {
         if(!step.condition)return {};
         return step.condition->expression+" → "+(step.condition->result?"true":"false");
     }
-    static int table_cell_id(std::size_t row,std::size_t column) {
-        return table_first_id+static_cast<int>(row*table_headers.size()+column);
+    int table_cell_id(std::size_t row,std::size_t column) const {
+        return table_first_id+static_cast<int>(row*execution_table.front().size()+column);
     }
     std::string_view table_header(std::size_t column)const{
-        return column==0&&spec.execution->fragments.empty()?"Caso":table_headers[column];
+        return execution_table.front()[column];
     }
     static std::pair<std::size_t,std::size_t> source_range(const SimulationExecution& execution,
             const SimulationFragment& fragment) {
@@ -820,21 +821,27 @@ struct SimulationView::Impl {
             return;
         }
         if(spec.view==SimulationViewMode::table){
-            execution_table.emplace_back();
-            for(std::size_t col=0;col<table_headers.size();++col)execution_table.front()[col]=table_header(col);
-            for(const auto& step:spec.execution->steps){
-                auto caption=step.explanation;
-                if(!step.fragment.empty()){
-                    const auto& fragment=step_fragment(step);
-                    caption=std::to_string(execution_table.size())+" · "+fragment.label+"\n"+fragment.text;
+            auto& headers=execution_table.emplace_back();
+            if(spec.case_table){
+                for(const auto& column:spec.case_table->columns)headers.push_back(column.header);
+                for(const auto& row:spec.case_table->rows)execution_table.push_back(row.cells);
+            }else{
+                for(const auto name:table_headers)headers.emplace_back(name);
+                if(spec.execution->fragments.empty())headers.front()="Caso";
+                for(const auto& step:spec.execution->steps){
+                    auto caption=step.explanation;
+                    if(!step.fragment.empty()){
+                        const auto& fragment=step_fragment(step);
+                        caption=std::to_string(execution_table.size())+" · "+fragment.label+"\n"+fragment.text;
+                    }
+                    auto vars=execution_variables(step),condition=execution_condition(step);
+                    execution_table.push_back({std::move(caption),
+                        vars.empty()?"—":std::move(vars),condition.empty()?"—":std::move(condition),
+                        step.output.empty()?"(vacía)":step.output});
                 }
-                auto vars=execution_variables(step),condition=execution_condition(step);
-                execution_table.push_back({std::move(caption),
-                    vars.empty()?"—":std::move(vars),condition.empty()?"—":std::move(condition),
-                    step.output.empty()?"(vacía)":step.output});
             }
             for(std::size_t row=0;row<execution_table.size();++row){
-                for(std::size_t column=0;column<table_headers.size();++column){
+                for(std::size_t column=0;column<execution_table.front().size();++column){
                     const auto cell=label(table_cell_id(row,column));
                     reader_theme::apply(cell,row%2?reader_theme::Surface::card:reader_theme::Surface::inset);
                 }
@@ -1182,7 +1189,7 @@ struct SimulationView::Impl {
         layout_valid=false;requested_heights.clear();
         set_label(title_id,spec.title,RichTextRole::heading,semantic("/title"));
         set_label(description_id,spec.description,RichTextRole::body,semantic("/description"));
-        if(spec.execution){
+        if(spec.execution||spec.case_table){
             update_execution();
             if(!initializing)arrange(width,true);
             return;
@@ -2177,27 +2184,47 @@ struct SimulationView::Impl {
         InvalidateRect(host,nullptr,FALSE);
         return top;
     }
+    std::optional<TextSemantics> case_table_semantics(std::size_t row,std::size_t column,bool with_header)const {
+        if(!spec.case_table)return {};
+        TextSemantics result;
+        const auto append=[&](const std::string& piece,const std::string& field){
+            const auto first=wide(result.source).size();
+            result.source+=piece;
+            if(const auto metadata=semantic(field))for(auto span:metadata->spans){
+                span.start+=first;span.end+=first;
+                result.spans.push_back(std::move(span));
+            }
+        };
+        if(!row||with_header)append(execution_table.front()[column],
+            "/simulation/columns/"+std::to_string(column)+"/header");
+        if(row){
+            if(with_header)result.source+=" · ";
+            append(execution_table[row][column],"/simulation/rows/"+std::to_string(row-1)+"/cells/"+std::to_string(column));
+        }
+        return result;
+    }
     int arrange_execution_table(int left,int top,int available,bool move) {
-        const bool stacked=available<sp(124)*static_cast<int>(table_headers.size());
+        const bool stacked=available<sp(124)*static_cast<int>(execution_table.front().size());
         const bool refresh=table_stacked!=stacked;
-        const int columns=stacked?1:static_cast<int>(table_headers.size());
+        const int columns=stacked?1:static_cast<int>(execution_table.front().size());
         const int gap=px(2);
         const int cell_width=std::max(1,(available-gap*(columns-1))/columns);
         for(std::size_t row=0;row<execution_table.size();++row){
             int row_height=0;
-            for(std::size_t col=0;col<table_headers.size();++col){
+            for(std::size_t col=0;col<execution_table.front().size();++col){
                 const auto id=table_cell_id(row,col);
                 const auto cell=item(id);
                 if(stacked&&row==0){if(move)ShowWindow(cell,SW_HIDE);continue;}
                 if(refresh){
                     const auto& value=execution_table[row][col];
                     const auto caption=(row>0&&stacked?std::string(table_header(col))+" · ":"")+value;
-                    set_label(id,caption,RichTextRole::body,nullptr,true);
+                    const auto metadata=case_table_semantics(row,col,stacked);
+                    set_label(id,caption,RichTextRole::body,metadata?&*metadata:nullptr,true);
                     const auto name=row==0?value:std::string(table_header(col))+" · "+value;
                     accessible(cell,name);
                 }
                 const auto x=left+(stacked?0:static_cast<int>(col)*(cell_width+gap));
-                const auto w=stacked||col+1<table_headers.size()?cell_width:left+available-x;
+                const auto w=stacked||col+1<execution_table.front().size()?cell_width:left+available-x;
                 int h=measure(visible_text.at(id),w);
                 if(move){
                     ShowWindow(cell,SW_SHOWNOACTIVATE);
@@ -2212,10 +2239,10 @@ struct SimulationView::Impl {
             if(stacked){
                 if(row)top+=px(8);
             }else{
-                if(move)for(std::size_t col=0;col<table_headers.size();++col){
+                if(move)for(std::size_t col=0;col<execution_table.front().size();++col){
                     const auto x=left+static_cast<int>(col)*(cell_width+gap);
                     MoveWindow(item(table_cell_id(row,col)),x,top,
-                        col+1<table_headers.size()?cell_width:left+available-x,row_height,TRUE);
+                        col+1<execution_table.front().size()?cell_width:left+available-x,row_height,TRUE);
                 }
                 top+=row_height+gap;
             }
@@ -2283,7 +2310,7 @@ struct SimulationView::Impl {
             if(move)MoveWindow(child,margin,top,available,h,TRUE);
             height=top+h+px(8);layout_valid=move;return height;
         }
-        if(spec.execution){
+        if(spec.execution||spec.case_table){
             if(spec.view==SimulationViewMode::table)top=arrange_execution_table(margin,top,available,move);
             else {
                 text_row(step_id);
@@ -2604,7 +2631,7 @@ struct SimulationView::Impl {
         if(spec.view==SimulationViewMode::stepCard){
             add(description_id,"description");add(title_id,"title");
         }else{add(title_id,"title");add(description_id,"description");}
-        if(spec.execution){
+        if(spec.execution||spec.case_table){
             if(execution_visual){
                 const auto detail=execution_visual->reading_regions();
                 result.insert(result.end(),detail.begin(),detail.end());return result;
@@ -2638,12 +2665,15 @@ struct SimulationView::Impl {
             }
             if(spec.view==SimulationViewMode::table){
                 for(std::size_t row=1;row<execution_table.size();++row){
-                    for(std::size_t col=0;col<table_headers.size();++col){
+                    for(std::size_t col=0;col<execution_table.front().size();++col){
                         const auto field=item(table_cell_id(row,col));
                         const auto prefix=std::string(table_header(col))+" · ";
-                        result.push_back({"table/"+std::to_string(row)+"/"+std::to_string(col),
-                            prefix+execution_table[row][col],field,true});
+                        const auto owner=spec.case_table
+                            ?spec.case_table->rows[row-1].id+"/"+spec.case_table->columns[col].id
+                            :std::to_string(row)+"/"+std::to_string(col);
+                        result.push_back({"table/"+owner,prefix+execution_table[row][col],field,!spec.case_table});
                         result.back().column_prefix_length=wide(prefix).size();
+                        result.back().text_semantics=case_table_semantics(row,col,true);
                     }
                 }
                 return result;

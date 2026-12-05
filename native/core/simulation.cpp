@@ -239,6 +239,26 @@ void validate_contract(const SimulationSpec& spec) {
     require(spec.version == 1, "Versión de simulación desconocida.");
     public_text(spec.title, 120, "title");
     public_text(spec.description, 4000, "description");
+    if (spec.model == "caseTableV1") {
+        require(spec.view == SimulationViewMode::table && spec.case_table && !spec.execution,
+            "Una tabla de casos necesita columnas y filas para la vista table.");
+        const auto& table = *spec.case_table;
+        require(!table.columns.empty() && table.columns.size() <= 32 && !table.rows.empty() && table.rows.size() <= 256 &&
+            table.rows.size() * table.columns.size() <= 1024, "La tabla admite de 1 a 32 columnas, de 1 a 256 filas y hasta 1024 celdas.");
+        std::set<std::string> columns, rows;
+        for (const auto& column : table.columns) {
+            require(scenario_id(column.id) && columns.insert(column.id).second, "Identificador de columna inválido o duplicado.");
+            public_text(column.header, 120, "columns/header");
+        }
+        for (const auto& row : table.rows) {
+            require(scenario_id(row.id) && rows.insert(row.id).second, "Identificador de fila inválido o duplicado.");
+            require(row.cells.size() == table.columns.size(), "Cada fila necesita exactamente una celda por columna.");
+            for (const auto& cell : row.cells)
+                require(cell.size() <= 8192 && valid_utf8(cell), "Cada celda admite hasta 8192 bytes UTF-8 sin NUL.");
+        }
+        return;
+    }
+    require(!spec.case_table, "Las columnas y filas editables requieren el modelo caseTableV1.");
     if (spec.model == "executionTraceV1") {
         validate_execution(spec);
         return;
@@ -503,7 +523,7 @@ SimulationTrace make_trace(const SimulationSpec& spec, const std::vector<Simulat
 
 SimulationTrace validated_trace(const SimulationSpec& spec) {
     validate_contract(spec);
-    if (spec.execution) return {};
+    if (spec.execution || spec.case_table) return {};
     auto trace = make_trace(spec, spec.values);
     // Validate authored scenarios at load time too: the UI never first
     // discovers an overlarge expansion after the learner selects an option.

@@ -50,9 +50,10 @@ std::vector<narration::CurriculumAudioPage> catalog(const std::filesystem::path&
     const auto check=[&]{if(stop.stop_requested())throw std::runtime_error("Audio generation cancelled");};
     const auto ordered=[&](const curriculum::CatalogLocation& where){auto values=load_catalog(root,where).entries;
         std::stable_sort(values.begin(),values.end(),[](const auto& a,const auto& b){return a.number<b.number;});return values;};
-    for(const auto& route:ordered({selection.location.locale})){
+    const auto home=load_catalog(root,curriculum::CatalogLocation{selection.location.locale});
+    for(const auto& route:home.entries){
         check();if(!route.available)continue;
-        const auto courses=curriculum::catalog_child({selection.location.locale},route.id);
+        const auto courses=curriculum::catalog_child(home.location,route.id);
         for(const auto& course:ordered(courses)){
             check();if(!course.available)continue;
             const auto units=curriculum::catalog_child(courses,course.id);
@@ -76,7 +77,8 @@ std::vector<narration::CurriculumAudioPage> catalog(const std::filesystem::path&
                                 if(i<ids.Size())stable=text(ids.GetObjectAt(i),L"id",stable);}
                         }
                         const auto page_id=text(json,L"id","anonymous-lesson")+'/'+location.locale+'/'+stable;
-                        result.push_back({std::move(location),lesson.asset,i,lang,source_revision,page_id});
+                        const bool programming = lesson.domain.empty() ? location.route=="programming" : lesson.domain=="programming";
+                        result.push_back({std::move(location),lesson.asset,i,lang,source_revision,page_id,programming?"cpp":"auto"});
                     }
                 }
             }
@@ -135,7 +137,8 @@ struct AudioGeneration::Impl {
         try{if(std::filesystem::exists(snapshot)){
             const auto bytes=state::read_bytes(snapshot,32*1024*1024);
             const auto json=JsonObject::Parse(winrt::to_hstring(std::string_view(reinterpret_cast<const char*>(bytes.data()),bytes.size())));
-            if(text(json,L"nextRoute")=="math_physics")next_route="math_physics";
+            const auto route=text(json,L"nextRoute");
+            if(curriculum::course_edition_identifier(route,256))next_route=route;
             const auto read_inventory=[&](const wchar_t* name,auto& target){
                 if(!json.HasKey(name))return;
                 const auto values=json.GetNamedObject(name);
@@ -296,7 +299,7 @@ struct AudioGeneration::Impl {
                         if(!published&&!added)continue;
                         const auto raw=read_json_source(page.asset);
                         const auto plan=worker->page_plan(raw,page.page,page.language,voice,current.ui_language,stop,
-                            page.location.route=="programming"?"cpp":"auto",page.location.locale,NarrationCpuClass::background);
+                            page.reading_context,page.location.locale,NarrationCpuClass::background);
                         if(added||(published&&*published!=plan.revision))urgent_pages.insert(page.page_id);
                         else urgent_pages.erase(page.page_id);
                     }
@@ -334,7 +337,7 @@ struct AudioGeneration::Impl {
                     try{
                         const auto raw=read_json_source(page.asset);
                         const auto plan=worker->page_plan(raw,page.page,page.language,voice,current.ui_language,stop,
-                            page.location.route=="programming"?"cpp":"auto",page.location.locale,NarrationCpuClass::background);
+                            page.reading_context,page.location.locale,NarrationCpuClass::background);
                         const auto page_cache=current.engine=="WINDOWS"?cache.parent_path():cache;
                         {std::lock_guard lock(mutex);if(revision!=epoch)break;progress.revision=plan.revision;}
                         const auto session=worker->begin_page(page_cache,plan.page_id,page.language,voice,current.engine,
@@ -371,7 +374,9 @@ struct AudioGeneration::Impl {
                         {std::lock_guard lock(mutex);if(revision!=epoch)break;complete[id]={page.source_revision,std::move(artifacts)};++progress.completed;
                             retry.erase(id);
                             if(generated){
-                                next_route=page.location.route=="programming"?"math_physics":"programming";save=true;}}
+                                const auto other=std::find_if(pages.begin()+static_cast<std::ptrdiff_t>(index)+1,pages.end(),
+                                    [&](const auto& candidate){return candidate.location.route!=page.location.route;});
+                                next_route=other!=pages.end()?other->location.route:pages.front().location.route;save=true;}}
                         save=save||was_urgent;
                         if(save)save_turn();
                         // Recompute after a real page so cache-only pages never

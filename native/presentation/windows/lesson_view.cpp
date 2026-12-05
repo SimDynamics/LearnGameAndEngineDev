@@ -34,6 +34,7 @@
 #include "core/attempts.hpp"
 #include "core/attempt_ledger.hpp"
 #include "platform/windows/content_loader.hpp"
+#include "platform/windows/published_math_restore.hpp"
 #include "platform/windows/catalog_resource_version.hpp"
 #include "platform/windows/cpp_runner.hpp"
 #include "platform/windows/compiler_completion.hpp"
@@ -102,6 +103,7 @@ constexpr UINT navigation_key_message=WM_APP+192;
 constexpr UINT show_reading_step_message=WM_APP+193;
 constexpr WPARAM previous_step_card_script=6;
 constexpr WPARAM previous_step_card_output_script=7;
+constexpr WPARAM publication_pages_script=8;
 struct AttemptsState { int available=8, maximum=8; double progress=1; bool premium=false; };
 struct LessonSourceStamp {
     std::filesystem::file_time_type written;
@@ -132,7 +134,7 @@ enum class ActionType { check, choose, move_up, move_down, run, reset, tab, edit
     copy_source, copy_console, clear_console, undo, redo, fullscreen_source, fullscreen_console,
     select_stdout, select_stderr, select_diagnostics, copy_simulated, copy_readonly, reset_answer, simulated_menu,
     toggle_wrap, compiler_info, cut_source,paste_source,copy_source_selection,select_all_source,
-    copy_console_selection,select_all_console,copy_compiler_append,image_detail };
+    copy_console_selection,select_all_console,copy_compiler_append,image_detail,recheck_program };
 struct Action { int control; ActionType type; std::size_t block; std::size_t option = 0; };
 struct PreferenceUpdateRequest {
     const std::function<void(state::StateData&)>* update;
@@ -412,6 +414,8 @@ struct LessonView {
     std::optional<std::size_t> checking_math;
     struct RestoredMath {
         std::string key,raw,reply,answer_identity,content_fingerprint;
+        std::string activity_id;
+        std::vector<std::string> historical_sources;
         std::uint64_t generation=0,restore_generation=0,entry_generation=0;
         bool valid=false,compatible=false;
     };
@@ -445,12 +449,14 @@ struct LessonView {
         // model. Watch the file from this point; opening is not a file edit.
         if(!lesson.source_path.empty())try {
             const auto stamp=source_stamp();
-            const auto digest=state::sha256(state::read_bytes(lesson.source_path));
+            const auto source=hooks.current_source?hooks.current_source():lesson.source_path;
+            const auto digest=state::sha256(state::read_bytes(source));
             if(source_stamp()==stamp){content_source_stamp=stamp;content_source_digest=digest;}
         } catch(const std::exception&) {content_source_unavailable=true;}
         const bool no_student_state = state::can_import_android_profile(data);
         for (const auto& component : lesson.source_path)
             if (component == L"math_physics") { route = "math_physics"; break; }
+        if(!lesson.catalog_domain.empty())route=lesson.catalog_domain;
         curriculum::validate_reference_relationships(lesson);
         curriculum::validate_activity_relationships(lesson);
         state::validate_lesson_state(data, lesson,route);
@@ -1346,6 +1352,36 @@ struct LessonView {
         return archives;
     }
 
+    std::vector<LessonPublicationPage> publication_reading_pages() const {
+        std::vector<LessonPublicationPage> result;
+        const auto& layout=lesson.state_layout;
+        if(layout.publication_epochs.empty()||page>=layout.current.size())return result;
+        const auto& target=layout.current[page];
+        const std::set<std::string> owners(target.blocks.begin(),target.blocks.end());
+        const auto prefix=lesson.id+'/'+lesson.locale+'/';
+        const auto base=route+'/'+lesson.id+"/state-layout-v1/"+layout.lineage+'/';
+        for(std::size_t revision=0;revision<layout.publication_epochs.size();++revision){
+            const auto& previous=layout.publication_epochs[revision].previous_pages;
+            for(std::size_t index=0;index<previous.size();++index){
+                const auto& source=previous[index];
+                LessonPublicationPage saved;
+                saved.revision=revision;
+                saved.retain_title=index==0&&page==0&&source.id==target.id;
+                saved.owner_prefix=prefix+source.id+'/';
+                saved.target_prefix=prefix+target.id+'/';
+                saved.block_ids=source.blocks;
+                auto order=source.id;
+                for(const auto& id:source.blocks){
+                    order+=','+id;
+                    if(owners.contains(id))saved.retained_blocks.push_back(id);
+                }
+                if(!saved.retain_title&&saved.retained_blocks.empty())continue;
+                saved.page_identity=base+state::sha256(order);
+                result.push_back(std::move(saved));
+            }
+        }
+        return result;
+    }
     std::vector<LessonReadingArchive> retired_reading_archives() const {
         if(import_open||deferred_entry.waiting()||!pane||!IsWindow(pane))return {};
         std::vector<LessonReadingArchive> archives;
@@ -1555,7 +1591,8 @@ struct LessonView {
             }else if(exercise(current.type)){
                 const auto response=state::get_response(data,lesson,current);
                 auto completion=response&&response->correct?Completion::complete:Completion::incomplete;
-                if(completion==Completion::complete&&current.type==BlockType::math_puzzle){
+                if(response&&current.type==BlockType::math_puzzle&&windows::math_completion_candidate(current,*response)){
+                    completion=Completion::complete;
                     const auto identity=curriculum::exercise_key(lesson,current);
                     try{
                         if(rejected_math.contains(identity)||saved_math_answer_identity(response->raw_json).empty()||
@@ -2459,13 +2496,15 @@ struct LessonView {
         }
         state::put_draft(data, draft_key(index), value);
     }
-    windows::CppRunRequest program_snapshot(std::size_t index) const {
+    windows::CppRunRequest program_snapshot(std::size_t index,bool archived=false) const {
         auto& vm=controls.at(index);windows::CppRunRequest request;
         request.revision=vm.revision;request.source_utf8=vm.source_editor->document().text;
         request.stdin_utf8=block(index).standard_input.value_or("");
         if(vm.input){const auto visible=edit_text(vm.input);request.stdin_utf8=visible==vm.input_visual?vm.input_original:visible;}
         request.projects_directory=environment.paths.projects;request.project_key=draft_key(index);
         if(vm.project)vm.project->snapshot(request);
+        if(archived&&!windows::restore_published_compiler_program(data,lesson,block(index),request))
+            throw std::runtime_error("La solución anterior ya no corresponde a este proyecto.");
         if(block(index).named_rule_source_check)
             request.named_rule_probe=block(index).named_rule_source_check->execution_probe;
         request.indexed_unique_transfer_probe=block(index).indexed_unique_transfer_probe;
@@ -2640,7 +2679,7 @@ struct LessonView {
         return edit&&!(GetWindowLongPtrW(focus,GWL_STYLE)&ES_READONLY);
     }
     LessonSourceStamp source_stamp() const {
-        const auto path=state::native_io_path(lesson.source_path);
+        const auto path=state::native_io_path(hooks.current_source?hooks.current_source():lesson.source_path);
         return {std::filesystem::last_write_time(path),std::filesystem::file_size(path),
             windows::catalog_resource_change_time(path)};
     }
@@ -2705,15 +2744,16 @@ struct LessonView {
         // replacement retries them; the same broken bytes never open a modal.
         content_source_stamp=stamp;
         try {
-            const auto digest=state::sha256(state::read_bytes(lesson.source_path));
+            const auto source=hooks.current_source?hooks.current_source():lesson.source_path;
+            const auto digest=state::sha256(state::read_bytes(source));
             if(source_stamp()!=stamp)return;
             // An initially unavailable resource has no observed earlier bytes.
             // Its first stable read establishes the baseline, not a revision.
             if(content_source_digest.empty()){content_source_digest=digest;return;}
             // A timestamp-only change must preserve the mounted model too,
             // even when its explicit presentation differs from the file.
-            if(digest==content_source_digest)return;
-            auto candidate=windows::load_lesson(lesson.source_path,lesson.locale);
+            if(digest==content_source_digest){lesson.source_path=source;return;}
+            auto candidate=hooks.load_source?hooks.load_source(source):windows::load_lesson(source,lesson.locale);
             if(source_stamp()!=stamp)return;
             if(candidate.raw_json==lesson.raw_json){content_source_digest=digest;return;}
             adopt_source_revision(std::move(candidate));
@@ -2739,12 +2779,12 @@ struct LessonView {
             if(current.type==BlockType::cpp_compiler)return windows::compiler_puzzle_progress_completed(data,lesson,current);
             const auto identity=curriculum::exercise_key(lesson,current);
             const auto response=state::get_response(data,lesson,current);
-            return response&&response->correct&&(current.type!=BlockType::math_puzzle||verified_math.contains(identity));
+            return current.type==BlockType::math_puzzle?verified_math.contains(identity):response&&response->correct;
         });
         const bool pending_math=std::ranges::any_of(lesson.pages,[&](const auto& p){return std::ranges::any_of(p.blocks,[&](const auto& current){
             if(current.type!=BlockType::math_puzzle)return false;
             const auto identity=curriculum::exercise_key(lesson,current);const auto response=state::get_response(data,lesson,current);
-            return response&&response->correct&&!verified_math.contains(identity);
+            return response&&windows::math_completion_candidate(current,*response)&&!verified_math.contains(identity)&&!rejected_math.contains(identity);
         });});
         const bool visited_all=state::all_pages_visited(data,lesson);
         // Keep completion aligned with the finish action. The catalog may
@@ -2890,9 +2930,10 @@ struct LessonView {
         cancel_restore();std::vector<RestoredMath> pending;
         std::vector<std::string> originals;
         for(const auto& p:lesson.pages)for(const auto& b:p.blocks)if(b.type==BlockType::math_puzzle){
-            const auto identity=curriculum::exercise_key(lesson,b);const auto saved=state::get_response(data,identity);
+            const auto identity=curriculum::exercise_key(lesson,b);const auto saved=state::get_response(data,lesson,b);
             if(saved&&((saved->correct&&!verified_math.contains(identity))||state::response_reviewed(*saved,b))){
-                RestoredMath request;request.key=identity;request.raw=saved->raw_json;
+                RestoredMath request;request.key=identity;request.raw=saved->raw_json;request.activity_id=b.stable_id;
+                request.historical_sources=windows::published_math_sources(b);
                 try{
                     request.answer_identity=saved_math_answer_identity(request.raw);
                     request.content_fingerprint=saved_math_fingerprint(request.raw);
@@ -2914,9 +2955,10 @@ struct LessonView {
                     const auto answers=winrt::to_string(stored.GetNamedObject(L"responses").Stringify());
                     result.reply=evaluate(originals[i],answers,locale,stop);
                     const auto reply=JsonObject::Parse(winrt::to_hstring(result.reply));
-                    result.compatible=reply.GetNamedBoolean(L"evaluable",false)
-                        &&stored.GetNamedString(L"contentFingerprint",L"")==reply.GetNamedString(L"contentFingerprint",L"missing");
-                    result.valid=stored.GetNamedBoolean(L"correct",false)&&result.compatible&&reply.GetNamedBoolean(L"correct",false);
+                    const auto verdict=windows::restore_published_math(stored,reply,result.historical_sources,[&](const auto& prior){
+                        return JsonObject::Parse(winrt::to_hstring(evaluate(prior,answers,locale,stop)));
+                    });
+                    result.compatible=verdict.compatible;result.valid=verdict.correct;
                 }catch(...){result.valid=false;}
                 if(stop.stop_requested())return;
                 {std::lock_guard lock(restore_mutex);restored_math.push_back(std::move(result));}
@@ -3002,7 +3044,9 @@ struct LessonView {
         for(const auto& result:restored){
             if(result.restore_generation!=restore_generation)continue;
             if(pending_math_restorations)--pending_math_restorations;
-            const auto current=state::get_response(data,result.key);
+            const auto position=curriculum::stable_block_position(lesson,result.activity_id);
+            if(!position)continue;
+            const auto current=state::get_response(data,lesson,lesson.pages[position->page].blocks[position->block]);
             if(!current||math_answer_generations[result.key]!=result.generation||result.answer_identity.empty()||
                 saved_math_answer_identity(current->raw_json)!=result.answer_identity||
                 saved_math_fingerprint(current->raw_json)!=result.content_fingerprint)continue;
@@ -3082,6 +3126,14 @@ struct LessonView {
             // Rendering temporarily hides an unverified success. A camera/tool
             // update must not overwrite the persisted result while it is checked.
             persisted.correct=true;
+        }
+        if(previous&&!block(index).previous_assessments.empty()&&
+            saved_math_answer_identity(previous->raw_json)==identity&&
+            saved_math_fingerprint(previous->raw_json)==saved_math_fingerprint(persisted.raw_json)){
+            // A display-only gesture can save a new draft while the previous
+            // publication still owns the actual submission and its verdict.
+            persisted.correct=previous->correct;
+            if(state::response_reviewed(*previous,block(index)))state::mark_response_reviewed(persisted,block(index));
         }
         state::put_response(data,lesson,block(index),persisted);mark_dirty();
         sync_quiz_controls(index);
@@ -3231,7 +3283,10 @@ struct LessonView {
             if(compiler_completion_required(lesson,item)
                 &&!windows::compiler_puzzle_progress_completed(data,lesson,item))return false;
             if (!exercise(item.type)) continue;
-            if(item.type==BlockType::math_puzzle&&!verified_math.contains(curriculum::exercise_key(lesson,item)))return false;
+            if(item.type==BlockType::math_puzzle){
+                if(!verified_math.contains(curriculum::exercise_key(lesson,item)))return false;
+                continue;
+            }
             const auto response = state::get_response(data, lesson, item);
             if (!response || !response->correct) return false;
         }
@@ -3327,8 +3382,8 @@ struct LessonView {
         if(pending_math_restorations)result.narration_verification_pending=std::ranges::any_of(lesson.pages[page].blocks,[&](const auto& current){
             if(current.type!=BlockType::math_puzzle)return false;
             const auto identity=curriculum::exercise_key(lesson,current);
-            const auto saved=state::get_response(data,identity);
-            return saved&&saved->correct&&!verified_math.contains(identity)&&!rejected_math.contains(identity);
+            const auto saved=state::get_response(data,lesson,current);
+            return saved&&windows::math_completion_candidate(current,*saved)&&!verified_math.contains(identity)&&!rejected_math.contains(identity);
         });
         const auto base=route+'/'+lesson.id;
         result.narration_page_identity=base+'/'+std::to_string(page);
@@ -3549,7 +3604,7 @@ struct LessonView {
         }
         if (exercise(current.type))
             if (const auto saved = state::get_response(data, lesson, current)) vm.response = *saved;
-        if(current.type==BlockType::math_puzzle&&!verified_math.contains(key(index)))vm.response.correct=false;
+        if(current.type==BlockType::math_puzzle)vm.response.correct=verified_math.contains(key(index));
         if (current.type == BlockType::heading) { text_row(current.text, control_id(index, 0), false, current.emphasis, RichTextRole::heading); return; }
         if(current.type==BlockType::simulation) {
             vm.simulation=std::make_unique<SimulationView>(pane,*current.simulation,lesson.locale,
@@ -3728,6 +3783,14 @@ struct LessonView {
             rows.push_back({{vm.compile}, {0}, 48, false});
             reader_theme::primary_button(vm.compile);
             if(!laboratory()){rows.back().padding_before=12;rows.back().padding_after=4;rows.back().horizontal_inset=4;}
+            if(!current.previous_assessments.empty()&&curriculum::has_compiler_objective(current)){
+                auto preview=program_snapshot(index);
+                if(windows::restore_published_compiler_program(data,lesson,current,preview)){
+                    const auto recheck=button(ui("Comprobar solución anterior","Check previous solution","Vérifier la solution précédente"),
+                        control_id(index,45),{0,ActionType::recheck_program,index});
+                    rows.push_back({{recheck},{0},44,false});
+                }
+            }
             if(!laboratory()&&!vm.status){
                 vm.status=rich("",control_id(index,34));rows.push_back({{vm.status},{0},0,true});
                 rows.back().padding_before=8;rows.back().padding_after=8;
@@ -4674,16 +4737,17 @@ struct LessonView {
             }
         }
     }
-    void run(std::size_t index,windows::CppRunRequest::Action action=windows::CppRunRequest::Action::compile_run) {
-        cancel_run(); capture_draft(index); clear_reference_completion(index);
-        auto request=program_snapshot(index);
+    void run(std::size_t index,windows::CppRunRequest::Action action=windows::CppRunRequest::Action::compile_run,bool archived=false) {
+        cancel_run();
+        if(!archived){capture_draft(index);clear_reference_completion(index);}
+        auto request=program_snapshot(index,archived);
         // Starting or abandoning a job is not another evaluated answer. Keep
         // its exact latest review until a real verdict or incompatible edit.
         windows::invalidate_compiler_puzzle_attempt(data,lesson,block(index),request);mark_dirty();flush();
         auto& vm = controls.at(index);
         vm.console_channels = {};
         request.request_id = ++request_id; request.revision = vm.revision;
-        if(block(index).cmake&&action==windows::CppRunRequest::Action::compile_run&&
+        if(!archived&&block(index).cmake&&action==windows::CppRunRequest::Action::compile_run&&
             (!block(index).output_check||block(index).integer_battery_probe||block(index).compiler_workflow_check==
                 curriculum::CompilerWorkflowCheck::exact_original_project_runtime_v1))
             action=windows::CppRunRequest::Action::execute;
@@ -5478,6 +5542,10 @@ struct LessonView {
             feedback(action.block, "", false); refresh_order(action.block); break;
         }
         case ActionType::run: run(action.block); break;
+        case ActionType::recheck_program:
+            if(!windows::compiler_puzzle_completed(data,lesson,block(action.block)))
+                run(action.block,windows::CppRunRequest::Action::compile_run,true);
+            break;
         case ActionType::toggle_wrap:{
             const bool enabled=!code_wrap();
             if(laboratory())data.preferences["native_windows"]["cpp_laboratory_wrap"]=enabled;
@@ -5739,7 +5807,8 @@ LRESULT CALLBACK view_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             return lparam && view->show_reading_step(*reinterpret_cast<const std::string_view*>(lparam),wparam);
         case lesson_reading_regions_message:
             if(lparam){
-                if(wparam==5)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->editorial_reading_archives();
+                if(wparam==publication_pages_script)*reinterpret_cast<std::vector<LessonPublicationPage>*>(lparam)=view->publication_reading_pages();
+                else if(wparam==5)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->editorial_reading_archives();
                 else if(wparam==4)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->retired_reading_archives();
                 else if(wparam==previous_step_card_script||wparam==previous_step_card_output_script)
                     *reinterpret_cast<std::vector<LessonReadingRegion>*>(lparam)=view->reading_regions(0,
@@ -5937,6 +6006,11 @@ std::vector<LessonReadingRegion> legacy_lesson_reading_regions(HWND window){
 std::vector<LessonReadingRegion> retired_lesson_reading_regions(HWND window){
     std::vector<LessonReadingRegion> result;
     if(window)SendMessageW(window,lesson_reading_regions_message,3,reinterpret_cast<LPARAM>(&result));return result;
+}
+std::vector<LessonPublicationPage> publication_lesson_reading_pages(HWND window){
+    std::vector<LessonPublicationPage> result;
+    if(window)SendMessageW(window,lesson_reading_regions_message,publication_pages_script,reinterpret_cast<LPARAM>(&result));
+    return result;
 }
 std::vector<LessonReadingArchive> retired_lesson_reading_archives(HWND window){
     std::vector<LessonReadingArchive> result;

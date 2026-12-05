@@ -134,10 +134,7 @@ struct CatalogView {
         result.route = state::string_value(progress,"native_windows","catalog/route");
         result.course = state::string_value(progress,"native_windows","catalog/course");
         result.unit = state::string_value(progress,"native_windows","catalog/unit");
-        return catalog_recover_location(result, [&](const CatalogLocation& location) {
-            (void)windows::load_catalog(root,location);
-            return true;
-        });
+        return windows::recover_catalog_location(root,result);
     }
     std::optional<std::size_t> selected() const {
         const auto index = SendMessageW(list,LB_GETCURSEL,0,0);
@@ -179,6 +176,7 @@ struct CatalogView {
     }
     void render(CatalogLocation location,bool remember = true) {
         auto loaded = windows::load_catalog(root,location);
+        location=loaded.location;
         const bool changed = !rendered || page.location != loaded.location;
         if (remember && list) write_position(false);
         updating = true; page = std::move(loaded); progress = load_state();
@@ -220,11 +218,11 @@ struct CatalogView {
         SetWindowTextW(back,wide(ui("Volver","Back","Retour")).c_str()); SetWindowTextW(home,wide(ui("Inicio","Home","Accueil")).c_str());
         SetWindowTextW(menu,wide(ui("Menú","Menu","Menu")).c_str()); SetWindowTextW(info_button,wide(ui("Información","Information","Informations")).c_str());
         const auto display_title = catalog_level(location) == CatalogLevel::routes ? "LearnGameAndEngineDev" :
-            catalog_level(location) == CatalogLevel::courses ? location.route == "programming" ? ui("Programación Avanzada y Arquitectura de Motores",
+            catalog_level(location) == CatalogLevel::courses && !location.authored ? location.route == "programming" ? ui("Programación Avanzada y Arquitectura de Motores",
             "Advanced Programming and Engine Architecture","Programmation avancée et architecture des moteurs") : ui("Matemáticas y Física","Mathematics and Physics","Mathématiques et physique") : page.title;
         SetWindowTextW(title,wide(display_title).c_str());
         const auto level=catalog_level(location);
-        const auto status_text = level==CatalogLevel::courses ? location.route=="programming" ?
+        const auto status_text = level==CatalogLevel::courses&&location.authored ? ui("Cursos","Courses","Cours") : level==CatalogLevel::courses ? location.route=="programming" ?
             ui("Ruta de programación, sistemas, gráficos y motores.","A learning path covering programming, systems, graphics, and engines.","Un parcours consacré à la programmation, aux systèmes, à l’informatique graphique et aux moteurs.") :
             ui("Ruta progresiva de matemáticas y física.","A progressive learning path in mathematics and physics.","Un parcours progressif en mathématiques et en physique.") :
             level==CatalogLevel::units ? ui("Unidades","Units","Unités") : ui("Lecciones","Lessons","Leçons");
@@ -394,6 +392,16 @@ struct CatalogView {
         if (!entry.available) { show_settings_notice(window,development_notice()); return; }
         write_position();
         if (catalog_level(page.location) == CatalogLevel::lessons) {
+            if(page.location.authored){
+                auto requested=page.location;requested.lesson=entry.id;
+                const auto destination=windows::authored_lesson_destination(root,requested,load_state(),validate_math);
+                if(!destination)return;
+                if(destination->lesson!=entry.id){
+                    const auto required=windows::active_catalog_lesson(root,*destination,destination->lesson);
+                    if(required)show_settings_notice(window,"Completa primero la lección «"+required->title+"».");
+                    return;
+                }
+            }
             const auto callback = on_open; callback(entry.asset); return;
         }
         render(catalog_child(page.location,entry.id)); SetFocus(list);
@@ -414,7 +422,7 @@ struct CatalogView {
             const auto selected = SendMessageW(language,CB_GETCURSEL,0,0);
             if (selected < 0 || selected > 2) return;
             auto location = page.location; location.locale = selected == 1 ? "en" : selected == 2 ? "fr" : "es";
-            render(location); return;
+            render(windows::recover_catalog_location(root,location)); return;
         }
         if (notification != BN_CLICKED) return;
         if (id == open_id) activate();
@@ -568,6 +576,13 @@ HWND create_catalog_view(HWND parent,const WindowsEnvironment& environment,const
 curriculum::CatalogLocation catalog_location(HWND window) {
     const auto self = view(window); if (!self) throw std::invalid_argument("Catálogo inexistente."); return self->page.location;
 }
+std::optional<curriculum::CatalogLocation> catalog_resume_destination(HWND window,std::string_view lesson,const state::StateData* live){
+    auto* self=view(window);
+    if(!self||!self->page.location.authored||lesson.empty())return {};
+    auto saved=self->page.location;saved.lesson=lesson;
+    if(live)return windows::authored_lesson_destination(self->root,saved,*live,self->validate_math);
+    return windows::authored_lesson_destination(self->root,saved,self->load_state(),self->validate_math);
+}
 void navigate_catalog(HWND window,const curriculum::CatalogLocation& location) {
     auto* self = view(window); if (!self) throw std::invalid_argument("Catálogo inexistente."); self->render(location);
 }
@@ -578,13 +593,29 @@ void refresh_catalog_view(HWND window) {
     const auto previous=self->page.location;
     const auto selection=SendMessageW(self->list,LB_GETCURSEL,0,0),top=SendMessageW(self->list,LB_GETTOPINDEX,0,0);
     const auto scroll=card_list_scroll_offset(self->list);
+    const auto selected_id=catalog_saved_entry_id(self->page,selection),top_id=catalog_saved_entry_id(self->page,top);
+    const auto old_count=self->page.entries.size();
     // Refresh is a read, including while the catalogue is hidden behind a live
     // lesson. Saving here invalidates that lesson's optimistic StateStore and
     // makes the very next live Settings change look like an external writer.
+    location=windows::recover_catalog_location(self->root,location);
     self->render(location,false);
-    if(location==previous){
-        SendMessageW(self->list,LB_SETCURSEL,selection,0);SendMessageW(self->list,LB_SETTOPINDEX,top,0);
-        set_card_list_scroll_offset(self->list,scroll);self->update_selection();
+    if(self->page.location==previous){
+        const auto count=self->page.entries.size()+self->home_actions.size();
+        // Home actions follow the curricular rows and have their own stable order.
+        const auto anchored=[&](std::string_view id,LRESULT index){
+            if(id.empty()&&index>=0&&static_cast<std::size_t>(index)>=old_count&&catalog_level(previous)==CatalogLevel::routes)
+                index=static_cast<LRESULT>(self->page.entries.size()+static_cast<std::size_t>(index)-old_count);
+            return catalog_restore_entry_index(self->page,id,index,count);
+        };
+        const auto selected=anchored(selected_id,selection);
+        const bool removed=!selected_id.empty()&&catalog_saved_entry_id(self->page,selected)!=selected_id;
+        const auto first=removed?std::size_t{0}:anchored(top_id,top);
+        SendMessageW(self->list,LB_SETCURSEL,selection==LB_ERR?static_cast<WPARAM>(-1):selected,0);
+        SendMessageW(self->list,LB_SETTOPINDEX,first,0);
+        if(!removed&&top>=0&&first==static_cast<std::size_t>(top)&&
+            !catalog_scroll_anchor_changed(self->page,top_id,top,first,count))set_card_list_scroll_offset(self->list,scroll);
+        self->update_selection();
     }
 }
 void navigate_catalog_home(HWND window) { auto location = catalog_location(window); location.route.clear(); location.course.clear(); location.unit.clear(); navigate_catalog(window,location); }

@@ -12,6 +12,14 @@ on:
       - cmake/NestedCmakeFormatTests.cmake
       - cmake/SpecialSourceFormatTests.cmake
       - cmake/EditionSourceTests.cmake
+      - native/core/catalog_layout.hpp
+      - native/core/publication_reading_resume.hpp
+      - native/platform/windows/publication_catalog_test.hpp
+      - native/platform/windows/published_math_restore.hpp
+      - scripts/curriculum/catalog_layout.py
+      - scripts/curriculum/test_catalog_layout.py
+      - scripts/curriculum/publication_history*.py
+      - scripts/curriculum/test_publication_history.py
       - native/platform/windows/edition_source_tests.cpp
       - scripts/curriculum/course_edition.py
       - scripts/curriculum/edition_source_fixture_source.py
@@ -736,7 +744,7 @@ jobs:
             ${{ runner.temp }}/lgaed-joint-admission-qa/test-fixtures/joint-local-int*/**
   run-edition-source:
     name: Verify 18 authenticated edition copies with fresh Windows state
-    if: ${{ github.event_name == 'push' && startsWith(github.event.head_commit.message, 'qa-edition-source:') }}
+    if: ${{ github.event_name == 'push' && (startsWith(github.event.head_commit.message, 'qa-edition-source:') || contains(github.event.head_commit.message, '[publication-history]')) }}
     runs-on: windows-2025-vs2026
     timeout-minutes: 40
     steps:
@@ -1009,6 +1017,19 @@ jobs:
         run: |
           $build = Join-Path $env:RUNNER_TEMP 'lgaed-course-edition-qa'
           cmake --build $build --target lgaed_general_choice_editorial_tests lgaed_lesson_editor_mount_tests lgaed_course_edition_tests lgaed_simulation_tests lgaed_simulation_view_tests lgaed_simulation_lesson_tests lgaed_compiler_first_case_view_tests lgaed_technical_context_view_tests lgaed_reading_gate_policy_tests lgaed_local_int_state_tests lgaed_local_string_state_tests lgaed_input_dependency_state_tests lgaed_input_probe_tests lgaed_local_role_state_tests lgaed_local_role_probe_tests lgaed_local_dependency_receipt_tests lgaed_local_dependency_view_tests lgaed_guarded_arithmetic_core_tests lgaed_guarded_arithmetic_state_tests lgaed_exact_prediction_view_tests lgaed_inline_feedback_view_tests lgaed_u6l19_case_split_state_tests lgaed_u3_runtime_semantics_tests lgaed_special_source_format_tests --parallel 3
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Open three authored publications through the native catalog with saved profiles
+        shell: pwsh
+        run: |
+          $build = Join-Path $env:RUNNER_TEMP 'lgaed-course-edition-qa'
+          $versions = Join-Path $env:RUNNER_TEMP 'lgaed-publication-history'
+          python -m unittest discover -s scripts/curriculum -p test_catalog_layout.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -m unittest discover -s scripts/curriculum -p test_publication_history.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/curriculum/publication_history_fixture.py $versions
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & (Join-Path $build 'lgaed_course_edition_tests.exe') --publication-history $versions
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Preserve choice prose history and both U2L10 multiline answers
         shell: pwsh

@@ -1,0 +1,251 @@
+{
+  "id": "qa_tabla_de_lectura",
+  "title": "Tabla de lectura",
+  "pages": [
+    {
+      "title": "Comparación",
+      "blocks": [
+        {
+          "type": "simulation",
+          "id": "tabla",
+          "title": "Comparar ejecuciones",
+          "description": "Lee los resultados de cada prueba.",
+          "simulation": {
+            "version": 1,
+            "model": "caseTableV1",
+            "view": "table",
+            "columns": [
+              {
+                "id": "caso",
+                "header": "Caso de prueba"
+              },
+              {
+                "id": "comparacion",
+                "header": "Comparación inicial"
+              },
+              {
+                "id": "vueltas",
+                "header": "Vueltas"
+              },
+              {
+                "id": "orden",
+                "header": "Orden"
+              },
+              {
+                "id": "salida",
+                "header": "Salida registrada"
+              }
+            ],
+            "rows": [
+              {
+                "id": "primero",
+                "cells": [
+                  "Primera lectura de prueba 7",
+                  "4 <= 6 → true",
+                  "3",
+                  "primero",
+                  "4 5 6 Fin"
+                ]
+              },
+              {
+                "id": "segundo",
+                "cells": [
+                  "Segunda lectura de prueba 4",
+                  "4 <= 2 → false",
+                  "0",
+                  "último",
+                  "Fin"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Comparte la conclusión."
+        }
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "83ea9f0ab55e577d81032d8446d2b4cd33fca68a46ff26468a14188a573e4222"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "0ad69ba49d9c485b8b2f35152e7b04ec75833554defce15cc114e2de5c66a7a8",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "83ea9f0ab55e577d81032d8446d2b4cd33fca68a46ff26468a14188a573e4222"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  },
+  "textSemantics": {
+    "version": 1,
+    "fields": [
+      {
+        "block": "block_0000_0000",
+        "path": "/simulation/rows/0/cells/0",
+        "sourceSha256": "435a3259c6cb2829584caff3ecc58ee3a26c029a80029574d1ab35d64ef0e4f4",
+        "spans": [
+          {
+            "start": 26,
+            "end": 27,
+            "text": "7",
+            "role": "data",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0000",
+        "path": "/simulation/rows/0/cells/1",
+        "sourceSha256": "721d344164380418bbd7e85c7979b3fbb41277ca22e3b68a3f7f339ba9077603",
+        "spans": [
+          {
+            "start": 0,
+            "end": 6,
+            "text": "4 <= 6",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 9,
+            "end": 13,
+            "text": "true",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0000",
+        "path": "/simulation/rows/0/cells/2",
+        "sourceSha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+        "spans": [
+          {
+            "start": 0,
+            "end": 1,
+            "text": "3",
+            "role": "data",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0000",
+        "path": "/simulation/rows/0/cells/4",
+        "sourceSha256": "69cf4dafdc9461a1252ccf958a4eab933120b58df1e89956f44f2bf1de2af0a8",
+        "spans": [
+          {
+            "start": 0,
+            "end": 9,
+            "text": "4 5 6 Fin",
+            "role": "output",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0000",
+        "path": "/simulation/rows/1/cells/0",
+        "sourceSha256": "4e8d887aed7f107fef051db5c1ab35fdc9fb29b7a48b1ebae4d561e21a11bb9e",
+        "spans": [
+          {
+            "start": 26,
+            "end": 27,
+            "text": "4",
+            "role": "data",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0000",
+        "path": "/simulation/rows/1/cells/1",
+        "sourceSha256": "060e8eca346c48dd13e23b77e4a62d13fac7b7e584d85253ed04f42c8ec87982",
+        "spans": [
+          {
+            "start": 0,
+            "end": 6,
+            "text": "4 <= 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 9,
+            "end": 14,
+            "text": "false",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0000",
+        "path": "/simulation/rows/1/cells/2",
+        "sourceSha256": "5feceb66ffc86f38d952786c6d696c79c2dbc239dd4e91b46729d73a27fb57e9",
+        "spans": [
+          {
+            "start": 0,
+            "end": 1,
+            "text": "0",
+            "role": "data",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "block_0000_0000",
+        "path": "/simulation/rows/1/cells/4",
+        "sourceSha256": "5a2af601e7a29281ca731ce1a9647cc70f51b0902dc18ca62f3d99c46840a6ed",
+        "spans": [
+          {
+            "start": 0,
+            "end": 3,
+            "text": "Fin",
+            "role": "output",
+            "reading": "technical"
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1140,15 +1140,17 @@ void run(const fs::path& fixture_source) {
         "quiz nativo real, secuencia de páginas, reapertura, identidades de lectura, historial e importación.\n"
         "Alcance: recibo y bookmarks históricos sintéticos; sin compilación, voz ni escucha real.\n";
 }
+#include "platform/windows/publication_catalog_test.hpp"
 } // namespace
 
 int wmain(int argc, wchar_t** argv) {
-    if (argc != 2) { std::cerr << "Uso: lgaed_course_edition_tests <directorio-fixtures>\n"; return 2; }
+    const bool publications=argc==3&&std::wstring_view(argv[1])==L"--publication-history";
+    if (argc != 2&&!publications) { std::cerr << "Uso: lgaed_course_edition_tests <directorio-fixtures>\n"; return 2; }
     const auto apartment = OleInitialize(nullptr);
     if (FAILED(apartment)) return 2;
     INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES};
     InitCommonControlsEx(&common); int result = 0;
-    try { run(fs::path(argv[1])); }
+    try { if(publications)publication_catalog_test(fs::path(argv[2]));else run(fs::path(argv[1])); }
     catch (const winrt::hresult_error& error) { std::cerr << winrt::to_string(error.message()) << '\n'; result = 1; }
     catch (const std::exception& error) { std::cerr << error.what() << '\n'; result = 1; }
     OleUninitialize(); return result;

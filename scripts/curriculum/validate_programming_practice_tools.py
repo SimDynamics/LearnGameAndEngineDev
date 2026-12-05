@@ -354,6 +354,9 @@ def validate(contract, root: Path, base_commit: str | None, *,
             if delivered is None:
                 continue
             try:
+                if state.publication_history.FIELD in delivered.get("stateLayout", {}):
+                    state.validate_publication_transition(previous, delivered)
+                    continue
                 positions = state.validate(previous)
                 aligned = state.align_for_previous_validation(previous, delivered)
             except (ValueError, KeyError, TypeError, IndexError, AttributeError) as error:

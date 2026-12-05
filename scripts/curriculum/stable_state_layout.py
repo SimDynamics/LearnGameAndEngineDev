@@ -20,6 +20,8 @@ import sys
 import identifier_rename_compat as identifier_rename
 import output_label_revision as output_label
 import reading_code_recovery
+import publication_history
+import catalog_layout
 from importlib import util as import_util
 
 _semantics_spec = import_util.spec_from_file_location("lgaed_text_semantics", Path(__file__).with_name("text_semantics.py"))
@@ -2197,8 +2199,12 @@ def _blocks(document: dict) -> dict[str, dict]:
 
 def _all_blocks(document: dict) -> dict[str, dict]:
     """Historical validation includes archived contracts, never their presentation."""
-    return {**_blocks(document), **{item["id"]: item["block"]
-                                  for item in document["stateLayout"].get("retired", [])}}
+    layout = document["stateLayout"]
+    blocks = {item["id"]: item["block"] for item in layout.get("retired", [])}
+    for epoch in layout.get(publication_history.FIELD, []):
+        blocks.update(_blocks(epoch["source"]))
+    blocks.update(_blocks(document))
+    return blocks
 
 
 def _identifier_owner_semantics(document: dict, identity: str) -> list[dict]:
@@ -3639,6 +3645,8 @@ def _validate_state_layout(document: dict) -> dict[tuple[int, int], tuple[int, i
             document, validate_source=validate, canonical_fingerprint=fingerprint)
     pages = _pages(document)
     meta = document.get("stateLayout")
+    if type(meta) is dict and publication_history.FIELD in meta:
+        return publication_history.validate(document, validate, state_fingerprint)
     if type(meta) is not dict or meta.get("version") != 2:
         require(not any(reviewed_math_label(block) is not None
                         for page in pages for block in page.get("blocks", [])),
@@ -8864,14 +8872,24 @@ def reorder(document: dict, plan: list[dict], additions: list[dict] | None = Non
                 "id": identity, "sha256": state_fingerprint(addition["block"]),
                 "storage": deepcopy(addition["storage"]), "progressPage": addition["progressPage"]})
     require(type(plan) is list, "Expected a page-layout list")
+    require(all(type(row) is dict and set(row)=={"id","blocks"} and type(row["blocks"]) is list
+                and type(row["id"]) is str for row in plan), "Invalid reorder plan")
+    has_new_page=any(row["id"] not in pages_by_id for row in plan)
+    general=has_new_page or publication_history.FIELD in before["stateLayout"]
+    require(not has_new_page or before["stateLayout"]["version"]==2,
+            "Las páginas nuevas necesitan identidades v2")
     result["pages"] = []
-    for identity in plan:
-        require(type(identity) is dict and set(identity) == {"id", "blocks"}, "Invalid reorder plan")
-        require(identity["id"] in pages_by_id and type(identity["blocks"]) is list, "Unknown page in plan")
-        require(all(i in blocks_by_id for i in identity["blocks"]), "Unknown block in plan")
-        result["pages"].append({**deepcopy(pages_by_id[identity["id"]]),
-                                "blocks": [deepcopy(blocks_by_id[i]) for i in identity["blocks"]]})
-    result["stateLayout"]["current"] = deepcopy(plan)
+    for row in plan:
+        require(all(name in blocks_by_id for name in row["blocks"]), "Unknown block in plan")
+        result["pages"].append({**deepcopy(pages_by_id.get(row["id"],{})),
+                                "blocks":[deepcopy(blocks_by_id[name]) for name in row["blocks"]]})
+    if general:
+        authored_additions=result["stateLayout"]["additions"]
+        result=publication_history.revise(before,result,plan,{},{},state_fingerprint)
+        # Explicit slots from the reorder command are the author's chosen shared addresses.
+        result["stateLayout"]["additions"]=authored_additions
+    else:
+        result["stateLayout"]["current"] = deepcopy(plan)
     validate_transition(before, result)
     return result
 
@@ -9682,6 +9700,18 @@ def _is_exact_assetcheck_initial_origin_repair(previous: dict, current: dict) ->
 
 def validate_transition(previous: dict, current: dict) -> None:
     """Never authorize a renamed origin or changed answer while allowing a reorder."""
+    if isinstance(current.get("stateLayout"),dict) and publication_history.FIELD in current["stateLayout"]:
+        validate(current)
+        previous_meta = previous.get("stateLayout")
+        if previous_meta is None or previous_meta.get("version") == 1:
+            # A student may skip the first immutable-map publication entirely.
+            baseline = current["stateLayout"][publication_history.FIELD][0]["source"]
+            validate_transition(previous,baseline)
+        else:
+            publication_history.transition(previous, current)
+        return
+    require(not isinstance(previous.get("stateLayout"),dict) or publication_history.FIELD not in previous["stateLayout"],
+            "El historial de revisiones publicado no puede desaparecer")
     if course_edition.SOURCE_FIELD in previous or course_edition.SOURCE_FIELD in current:
         require(course_edition.SOURCE_FIELD in previous and course_edition.SOURCE_FIELD in current,
                 "A published courseEditionSource cannot be added, removed or substituted")
@@ -10117,7 +10147,7 @@ def parse_json(text: str):
     def pairs(items):
         result = {}
         for k, v in items:
-            require(k not in result, "Duplicate JSON key")
+            require(k not in result, f"Duplicate JSON key: {k!r}")
             result[k] = v
         return result
     return json.loads(text, object_pairs_hook=pairs,
@@ -10125,7 +10155,12 @@ def parse_json(text: str):
 
 
 def load(path: Path):
-    return parse_json(path.read_text(encoding="utf-8-sig"))
+    try:
+        return parse_json(path.read_text(encoding="utf-8-sig"))
+    except json.JSONDecodeError as error:
+        raise LayoutError(f"{path}, línea {error.lineno}, columna {error.colno}: {error.msg}") from error
+    except (LayoutError,UnicodeError) as error:
+        raise LayoutError(f"{path}: {error}") from error
 
 
 CONTENT_DIRECTORY = "app/src/main/assets/content"
@@ -10253,6 +10288,12 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
     require(content.is_dir(), "Missing curriculum content directory")
     documents = {path.relative_to(repository).as_posix(): load(path)
                  for path in sorted(content.rglob("lesson_*.json"))}
+    catalogs = {}
+    for locale in LOCALES:
+        files = catalog_layout.validate_catalog(content, locale)
+        if files is not None:
+            catalogs[locale] = {path.relative_to(repository).as_posix():load(path) for path in files}
+            documents.update(catalogs[locale])
     for path, document in documents.items():
         if (PRESENTATION_FIELDS | VISUAL_PRESENTATION_FIELDS | FLOW_FIELDS | TEXT_PRESENTATION_FIELDS) & document.keys():
             try:
@@ -10269,17 +10310,26 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
     require(not editions or base_ref is not None,
             "courseEdition publication requires --base-ref with the verified remote HEAD")
     # A metadata-bearing tree cannot claim safety without its published history.
-    require(not mapped or base_ref is not None,
+    require(not (mapped or catalogs) or base_ref is not None,
             "stateLayout publication requires --base-ref with the verified remote HEAD")
     if base_ref is None:
         if (repository / ".git").exists():
             head = resolve_base_commit(repository, "HEAD")
+            published_catalogs = subprocess.run(["git","ls-tree","-r","--name-only",head,"--",CONTENT_DIRECTORY],
+                                               cwd=repository,check=True,capture_output=True,text=True).stdout.splitlines()
+            require(not any(path.endswith("/catalogLayout.json") for path in published_catalogs),
+                    "Un catálogo publicado requiere --base-ref incluso si se retira su manifiesto")
             require(not any("stateLayout" in _git_document(repository, head, path)
                             for path in _mapped_paths_at(repository, head)),
                     "Published stateLayout metadata requires --base-ref even when it was removed locally")
         return {"base_commit": None, "mapped_lessons": 0, "families": 0}
     commit = resolve_base_commit(repository, base_ref)
-    edition_report = course_edition.check_repository(repository, commit, documents=documents)
+    for locale in LOCALES - catalogs.keys():
+        previous_manifest = f"{CONTENT_DIRECTORY}/{locale}/catalogLayout.json"
+        present = subprocess.run(["git","ls-tree","--name-only",commit,"--",previous_manifest], cwd=repository,
+                                 check=True,capture_output=True,text=True).stdout.strip()
+        require(not present,"Falta el manifiesto curricular publicado: "+previous_manifest)
+    edition_report = course_edition.check_repository(repository, commit, documents=documents, manifest_locales=catalogs)
     prior_paths = _lesson_paths_at(repository, commit)
     prior_mapped = {}
     for path in _mapped_paths_at(repository, commit):
@@ -10287,7 +10337,63 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
         if "stateLayout" in previous:
             prior_mapped[path] = previous
     prior_documents = dict(prior_mapped)
-    for path in mapped | prior_mapped.keys():
+    processed = set()
+    for locale, active in catalogs.items():
+        prefix = CONTENT_DIRECTORY + "/" + locale + "/"
+        manifest = prefix+"catalogLayout.json"
+        listing = subprocess.run(["git","ls-tree","--name-only",commit,"--",manifest],
+                                 cwd=repository,check=True,capture_output=True,text=True).stdout.strip()
+        prior_catalog = _git_document(repository,commit,manifest) if listing else None
+        current_catalog = load(repository/manifest)
+        old_paths = {p for p in prior_paths if p.startswith(prefix)}
+        if prior_catalog is not None:
+            old_paths = {prefix+item["asset"] for route in prior_catalog["routes"] for course in route["courses"]
+                         for unit in course["units"] for item in unit["lessons"]}
+            old_redirects = prior_catalog.get("successors",{})
+            for owner, target in old_redirects.items():
+                require(current_catalog.get("successors",{}).get(owner)==target,
+                        "Cambió un sucesor publicado del catálogo: "+owner)
+        prior_ids = {}
+        for old_path in sorted(old_paths):
+            old = prior_documents.get(old_path)
+            if old is None: old = _git_document(repository,commit,old_path)
+            prior_ids.setdefault(old["id"],[]).append((old_path,old))
+        current_ids = {doc["id"] for doc in active.values()}
+        for path,doc in active.items():
+            validate(doc)
+            candidates = prior_ids.get(doc["id"],[])
+            require(len(candidates)<=1,"Una lección reubicada tiene varios orígenes publicados: "+doc["id"])
+            if candidates:
+                old_path,old=candidates[0]
+                if "stateLayout" in doc or "stateLayout" in old:
+                    validate_publication_transition(old,doc)
+                else:
+                    require(doc==old,"Prepare identidades antes de revisar una lección publicada: "+path)
+                processed.add(old_path)
+            else:
+                require(publication_history.FIELD not in doc.get("stateLayout",{}),"Una lección nueva no puede inventar publicaciones previas")
+                if course_edition.SOURCE_FIELD in doc:
+                    course_edition.authenticate_source_publication(repository,commit,doc,target_path=path)
+                elif doc.get("stateLayout",{}).get("version")==2:
+                    meta=doc["stateLayout"]
+                    raw={k:v for k,v in doc.items() if k!="stateLayout" and k not in TEXT_PRESENTATION_FIELDS}
+                    literal=(course_edition.literal_layout(raw,pages=_pages,state_fingerprint=state_fingerprint)
+                             if "courseEdition" in raw else prepare(raw)["stateLayout"])
+                    require(meta["current"]==literal["current"] and meta["origin"]==literal["origin"]
+                            and meta["family"][locale]["sha256"]==fingerprint(raw)
+                            and not meta["additions"] and not meta["editorial"]
+                            and not any(meta.get(k) for k in V2_OPTIONAL_FIELDS),"La primera edición debe declarar su contenido original")
+            processed.add(path)
+        for identity, candidates in prior_ids.items():
+            if identity in current_ids:continue
+            for path,old in candidates:
+                if prior_catalog is not None or not (repository/path).is_file():
+                    require(identity in current_catalog.get("successors",{}),
+                            "La lección retirada necesita un sucesor de catálogo: "+identity)
+                elif (repository/path).is_file():
+                    require(load(repository/path)==old,"Un recurso histórico fuera del catálogo activo cambió: "+path)
+                processed.add(path)
+    for path in (mapped | prior_mapped.keys()) - processed:
         require(path in documents, "A mapped lesson was removed: " + path)
         current = documents[path]
         try:
@@ -10312,7 +10418,7 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
             identity_families.setdefault(document["id"], set()).add(family)
     checked_families = 0
     for family, members in families.items():
-        if not any(path in mapped for path, _ in members):
+        if not any(path in mapped and path not in processed for path, _ in members):
             continue
         try:
             _validate_family_baseline(repository, commit, family, members, prior_paths, prior_documents, identity_families)
@@ -10351,8 +10457,9 @@ def published_family(source: Path, locale: str, base_ref: str) -> tuple[dict, di
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("prepare", "prepare-edition", "reorder", "refine-order-lines", "revise-choice-option", "revise-choice-editorial", "revise-output-label", "revise-ordinary-editorial", "revise-math-prompt-editorial", "revise-compiler-cases", "revise-compiler-client-cases", "revise-compiler-cmake-recipe", "reorder-compiler-cases", "check", "check-tree"))
+    parser.add_argument("action", choices=("prepare", "prepare-edition", "revise", "reorder", "refine-order-lines", "revise-choice-option", "revise-choice-editorial", "revise-output-label", "revise-ordinary-editorial", "revise-math-prompt-editorial", "revise-compiler-cases", "revise-compiler-client-cases", "revise-compiler-cmake-recipe", "reorder-compiler-cases", "check", "check-tree"))
     parser.add_argument("source", type=Path, help="Lesson JSON; repository directory for check-tree")
+    parser.add_argument("--successors", type=Path, help="Rutas de reanudación para IDs retirados: {pages:{},blocks:{}}")
     parser.add_argument("--plan", type=Path, help="JSON list of stable page/block IDs in display order")
     parser.add_argument("--output", type=Path, help="New path; never overwrite a Work/Codex file")
     parser.add_argument("--previous", type=Path, help="Required published lesson for prepare/reorder/check")
@@ -10454,7 +10561,12 @@ def main() -> None:
             require(args.locale is None, "First v2 adoption uses --locale and Git --base-ref")
             previous, family = load(args.previous), None
         require(args.additions is None or args.plan is not None, "Activity additions require an explicit --plan")
-        if args.action == "prepare":
+        if args.action == "revise":
+            plan = load(args.plan) if args.plan else source.get("stateLayout", {}).get("current", previous["stateLayout"]["current"])
+            redirects = load(args.successors) if args.successors else {"pages": {}, "blocks": {}}
+            require(type(redirects) is dict and set(redirects)=={"pages","blocks"}, "Mapa de sucesores inválido")
+            result = publication_history.revise(previous, source, plan, redirects["pages"], redirects["blocks"], state_fingerprint)
+        elif args.action == "prepare":
             require(not editorial_returns or family is not None, "Explicit editorial returns require a verified v2 language family")
             result = prepare_v2(source, locale, family, previous, editorial_returns=editorial_returns) if family is not None else prepare(source)
             if args.plan is not None:

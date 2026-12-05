@@ -69,6 +69,20 @@ struct SimulationOutputTile {
     std::string text;
     std::size_t iteration = 0;  // 1-based, or zero for output outside the loop.
 };
+struct SimulationTableColumn {
+    std::string id, header;
+    bool operator==(const SimulationTableColumn&) const = default;
+};
+struct SimulationTableRow {
+    std::string id;
+    std::vector<std::string> cells;
+    bool operator==(const SimulationTableRow&) const = default;
+};
+struct SimulationCaseTable {
+    std::vector<SimulationTableColumn> columns;
+    std::vector<SimulationTableRow> rows;
+    bool operator==(const SimulationCaseTable&) const = default;
+};
 struct SimulationSpec {
     std::string title, description;
     int version = 1;
@@ -81,6 +95,7 @@ struct SimulationSpec {
     std::string output_template;
     std::vector<SimulationScenario> scenarios;
     std::optional<SimulationExecution> execution;
+    std::optional<SimulationCaseTable> case_table;
     bool operator==(const SimulationSpec&) const = default;
 };
 struct SimulationGroup {

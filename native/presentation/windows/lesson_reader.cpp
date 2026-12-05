@@ -20,6 +20,7 @@
 #include "platform/windows/content_loader.hpp"
 #include "native_build_config.hpp"
 #include "core/narration_state.hpp"
+#include "core/publication_reading_resume.hpp"
 #include <commctrl.h>
 #include <objbase.h>
 #include <bcrypt.h>
@@ -81,8 +82,9 @@ struct LessonReader::Impl {
     struct Part{LessonReadingRegion region;windows::NarrationSegment sentence;std::optional<windows::NarrationAudio> audio;std::size_t occurrence=0;std::string audio_fingerprint,wav_hash;std::shared_ptr<AudioReadLease> playback_lease;
         std::string feedback_admission_key;bool feedback_admitted=false;};
     struct LegacyPlan{std::string key;std::vector<Part> parts;bool editorial_formatting=false,previous_context_policy=false;std::vector<std::string> revised_regions;bool positional_page_identity=false,bibliography_only=false,general_revision=false;std::vector<Part> revision_proof;};
+    using PublicationPlan=narration::publication::Plan<LessonPublicationPage,Part>;
     struct Result{std::uint64_t epoch=0;std::vector<Part> parts;std::vector<LegacyPlan> legacy;std::optional<windows::NarrationPagePlan> canonical;std::string key,error,audio_fingerprint,wav_hash;std::size_t index=0;std::optional<windows::NarrationAudio> audio;bool planned=false;
-        bool playback_validation=false,recording_changed=false,page_completed=false,synthesis_observed=false;unsigned synthesis_threads=0;std::uint64_t validation_serial=0;std::shared_ptr<AudioReadLease> playback_lease;};
+        bool playback_validation=false,recording_changed=false,page_completed=false,synthesis_observed=false;unsigned synthesis_threads=0;std::uint64_t validation_serial=0;std::shared_ptr<AudioReadLease> playback_lease;std::vector<PublicationPlan> publication;};
     // Android's answered-block priority is playback permission, not listening
     // evidence. It is reconstructed from the same bounded page bookmark.
     struct AnswerPriority{std::size_t block=0,allowed_through=0;};
@@ -92,6 +94,7 @@ struct LessonReader::Impl {
     std::function<void()> settings;std::array<HWND,7> buttons{};HWND status=nullptr;HFONT font=nullptr;UINT font_dpi=0;
     std::vector<LessonReadingRegion> regions;std::vector<Part> parts;std::map<std::string,std::unique_ptr<ReadingShade>> shades;
     std::optional<windows::NarrationPagePlan> canonical_plan;
+    std::vector<LessonPublicationPage> publication_pages;
     bool page_audio_complete=false;
     unsigned foreground_synthesis_threads=0;
     std::map<std::string,std::size_t> shaded_ends;
@@ -162,7 +165,7 @@ struct LessonReader::Impl {
         recording_scope=scope+'\0'+language+'\0'+voice+'\0'+(engine=="WINDOWS"||engine=="ANDROID"?"ANDROID":"KOKORO");
         const auto stored=state::find(preferences,"lesson_narration_settings","rate");rate=stored&&std::holds_alternative<double>(*stored)?narration::clamp_playback_rate(std::get<double>(*stored)):1;
         if(window){const std::array labels{tr("Retroceder 3 segundos","Back 3 seconds","Reculer de 3 secondes"),tr("Retroceder 5 segundos","Back 5 seconds","Reculer de 5 secondes"),tr("Adelantar 5 segundos","Forward 5 seconds","Avancer de 5 secondes"),tr("Adelantar 3 segundos","Forward 3 seconds","Avancer de 3 secondes"),tr("Reproducir o pausar","Play or pause","Lire ou mettre en pause"),tr("Velocidad de lectura","Playback speed","Vitesse de lecture"),tr("Reiniciar lectura","Restart reading","Recommencer la lecture")};for(std::size_t i=0;i<buttons.size();++i)if(buttons[i])SetWindowTextW(buttons[i],wide(labels[i]).c_str());ShowWindow(window,enabled&&visible?SW_SHOW:SW_HIDE);attach_lesson_reader_bar(view,window,enabled&&visible?bar_height:0);} }
-    narration::SemanticPlanProof semantic_proof()const{
+    static narration::SemanticPlanProof semantic_proof(const std::vector<Part>& parts){
         narration::SemanticPlanProof proof;std::set<std::string> seen;
         for(const auto& part:parts){const auto& region=part.region;
             const auto owned_region=region.anchor.empty()?region.key:region.anchor;if(!seen.insert(owned_region).second)continue;
@@ -171,7 +174,7 @@ struct LessonReader::Impl {
     }
     void attach_semantic_proof(narration::History& history)const{
         const auto found=std::ranges::find(history.entries,key,&narration::Bookmark::key);
-        if(found!=history.entries.end()&&has_plan&&!parts.empty())found->semantic_plan=semantic_proof();
+        if(found!=history.entries.end()&&has_plan&&!parts.empty())found->semantic_plan=semantic_proof(parts);
     }
     void save(bool ended=false){if(key.empty()||owner.empty()||!has_plan||verification_pending())return;
         if(player.allocated())position.milliseconds=static_cast<std::int64_t>(std::llround(player.position()));position.finished=ended;
@@ -459,14 +462,19 @@ struct LessonReader::Impl {
         // also belong to this exact stable page, including its locale.
         return std::ranges::all_of(entry.semantic_plan->regions,[&](const auto& proof){return proof.owner.starts_with(prefix);});
     }
-    static bool same_revision_part(const Part& before,const Part& after){
+    static const std::string& part_owner(const Part& part){return part.region.anchor.empty()?part.region.key:part.region.anchor;}
+    static bool same_revision_content(const Part& before,const Part& after){
         // Equal pronunciation alone cannot transfer a source position or
         // listening credit to a changed field, mode, annotation or owner.
-        return part_id(before)==part_id(after)&&before.region.source_text==after.region.source_text&&
+        return before.occurrence==after.occurrence&&before.sentence.prepared==after.sentence.prepared&&
+            before.region.source_text==after.region.source_text&&
             before.region.reading_context==after.region.reading_context&&before.region.math_mode==after.region.math_mode&&
             before.region.text_semantics==after.region.text_semantics&&before.sentence.text==after.sentence.text&&
             before.sentence.spoken==after.sentence.spoken&&before.sentence.start==after.sentence.start&&
             before.sentence.end==after.sentence.end;
+    }
+    static bool same_revision_part(const Part& before,const Part& after){
+        return part_owner(before)==part_owner(after)&&same_revision_content(before,after);
     }
     narration::Position revision_prefix_position(const std::vector<Part>& previous,const narration::Position& saved,
             narration::Position mapped,std::optional<std::size_t> passive_completion_from={})const{
@@ -518,7 +526,7 @@ struct LessonReader::Impl {
             append(curriculum::semantic_role_name(span.role));append(curriculum::semantic_reading_name(span.reading));}
         return result;
     }
-    void bind_feedback_admission_keys(){
+    void bind_feedback_admission_keys(std::vector<Part>& parts)const{
         // Compute exact source identities once per plan, never in the 30 ms
         // playback/gate loop. A newly edited field or another configuration
         // cannot inherit a manual navigation choice merely by sounding alike.
@@ -810,6 +818,7 @@ struct LessonReader::Impl {
         if(regions.empty()||preparation_suspended)return;planning=true;prioritize(0);const auto current_epoch=epoch;const auto snapshot=regions;const auto lang=language,selected_voice=voice;const auto current_page=resume_page_id;
         const auto selected_engine=engine;const auto source=lesson_narration_source(view);const auto selected_ui=ui_locale;
         const auto history=narration::read_history(data());
+        publication_pages=history.entries.empty()?std::vector<LessonPublicationPage>{}:publication_lesson_reading_pages(view);
         auto retired_archives=retired_lesson_reading_archives(view);
         std::erase_if(retired_archives,[&](const auto& archived){return std::ranges::none_of(history.entries,[&](const auto& entry){return entry.page==archived.page_identity;});});
         const bool has_bookmark=std::ranges::any_of(history.entries,[&](const auto& entry){return entry.page==current_page;});
@@ -831,7 +840,7 @@ struct LessonReader::Impl {
             previous_step_card_scripts.push_back({current_page,previous_step_card_output_lesson_reading_regions(view)});
             previous_step_card_scripts.push_back({current_page,previous_step_card_lesson_reading_regions(view)});
         }
-        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
+        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,publication=publication_pages,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
             try{auto page_priority=backend->current_page_lease(stop);
                 std::optional<windows::NarrationPagePlan> canonical;
                 if(!source.raw_json.empty())canonical=backend->page_plan(source.raw_json,source.page,lang,selected_voice,selected_ui,stop,
@@ -842,7 +851,9 @@ struct LessonReader::Impl {
                     const auto occurrence=occurrences[sentence.prepared]++;sentences.push_back(sentence);planned.push_back({region,std::move(sentence),{},occurrence});} }
                 if(planned.empty())throw std::runtime_error("No hay texto narrable en esta página.");const auto resume_key=backend->identity(current_page,lang,selected_voice,sentences,stop,selected_engine=="WINDOWS"||selected_engine=="ANDROID"?"ANDROID":"KOKORO");
                 Result plan;plan.epoch=current_epoch;plan.parts=planned;plan.key=resume_key;plan.planned=true;plan.canonical=canonical;
-                if(!history.entries.empty()&&std::ranges::none_of(history.entries,[&](const auto& entry){return entry.key==resume_key;})){
+                const auto exact=std::ranges::find(history.entries,resume_key,&narration::Bookmark::key);
+                if(!history.entries.empty()&&(exact==history.entries.end()||
+                    (!publication.empty()&&exact->semantic_plan&&exact->semantic_plan->regions!=semantic_proof(planned).regions))){
                     const auto register_legacy=[&](std::vector<Part> old,const std::string& old_page,bool editorial_formatting,bool previous_context_policy,const std::vector<std::string>& revised_regions,bool positional_page_identity,bool semantic_policy=false,bool component_mode_policy=false,bool bibliography_only=false){
                         std::vector<windows::NarrationSegment> script;for(const auto& part:old)script.push_back(part.sentence);
                         const auto old_key=backend->identity(old_page,lang,selected_voice,script,stop,selected_engine=="WINDOWS"||selected_engine=="ANDROID"?"ANDROID":"KOKORO");
@@ -977,9 +988,16 @@ struct LessonReader::Impl {
                     // Reconstruct that private script in its former order only
                     // to authenticate its old key; the live plan stays current.
                     for(const auto& entry:history.entries){
-                        if(!same_revision_page(entry,current_page,next_page))continue;
+                        if(!entry.semantic_plan)continue;
+                        // Select the newest published layout that actually owns all the
+                        // saved source fields. A shared lineage or equal wording alone
+                        // cannot move a bookmark between pages.
+                        const LessonPublicationPage* route=nullptr;
+                        for(const auto& candidate:publication)if(candidate.page_identity==entry.page&&
+                            narration::publication::owns_proof(candidate,*entry.semantic_plan)&&(!route||candidate.revision>route->revision))route=&candidate;
+                        if(!route&&!same_revision_page(entry,current_page,next_page))continue;
                         const auto specific=std::ranges::find(plan.legacy,entry.key,&LegacyPlan::key);
-                        if(specific!=plan.legacy.end()&&entry.page==current_page)continue;
+                        if(!route&&specific!=plan.legacy.end()&&entry.page==current_page)continue;
                         for(const bool previous_prose:{false,true}){
                             if(previous_prose&&std::ranges::all_of(entry.semantic_plan->regions,[](const auto& proof){return proof.semantics.has_value();}))continue;
                             const auto semantic_policy=entry.semantic_plan->policy=="windows-semantic-v1"
@@ -987,7 +1005,9 @@ struct LessonReader::Impl {
                             std::vector<Part> previous;std::vector<windows::NarrationSegment> script;
                             for(const auto& proof:entry.semantic_plan->regions){
                                 const auto current=std::ranges::find_if(snapshot,[&](const auto& region){
-                                    return (region.anchor.empty()?region.key:region.anchor)==proof.owner;});
+                                    const auto& live_owner=region.anchor.empty()?region.key:region.anchor;
+                                    if(!route)return live_owner==proof.owner;
+                                    return narration::publication::prior_owner(*route,live_owner)==proof.owner;});
                                 LessonReadingRegion origin;if(current!=snapshot.end())origin=*current;
                                 origin.key=proof.owner;origin.anchor=proof.owner;origin.source_text=proof.source;
                                 origin.reading_context=proof.context;origin.math_mode=proof.math_mode;origin.text_semantics=proof.semantics;
@@ -999,9 +1019,9 @@ struct LessonReader::Impl {
                                     current->reading_context==proof.context&&current->math_mode==proof.math_mode&&
                                     current->text_semantics==proof.semantics;
                                 if(unchanged&&!previous_prose&&semantic_policy==windows::NarrationSemanticPolicy::current){
-                                    for(const auto& part:planned)if((part.region.anchor.empty()?part.region.key:part.region.anchor)==proof.owner)append(part.sentence);
+                                    for(const auto& part:planned)if(part_owner(part)==(current->anchor.empty()?current->key:current->anchor))append(part.sentence);
                                 }else for(auto sentence:backend->plan(proof.source,lang,stop,proof.context,proof.math_mode,
-                                    windows::NarrationOutputDataPolicy::current,proof.semantics,semantic_policy,previous_prose&&!proof.semantics))append(std::move(sentence));
+                                    windows::NarrationOutputDataPolicy::current,proof.semantics,semantic_policy,previous_prose&&!proof.semantics,selected_voice))append(std::move(sentence));
                             }
                             if(script.empty())continue;
                             const auto authenticated=backend->identity(entry.page,lang,selected_voice,script,stop,
@@ -1010,7 +1030,8 @@ struct LessonReader::Impl {
                             // A retirement can compose with an insertion. Keep
                             // its authored successor/alias mapping, then guard
                             // the resulting prefix with this authenticated proof.
-                            if(specific!=plan.legacy.end())specific->revision_proof=std::move(previous);
+                            if(route)plan.publication.push_back({*route,entry.key,std::move(previous)});
+                            else if(specific!=plan.legacy.end())specific->revision_proof=std::move(previous);
                             else plan.legacy.push_back({entry.key,std::move(previous),false,false,{},false,false,true});
                             break;
                         }
@@ -1058,12 +1079,26 @@ struct LessonReader::Impl {
                 signature.clear();changed();continue;
             }
             key=result.key;has_plan=true;planning=false;position={};
-            bind_feedback_admission_keys();
+            bind_feedback_admission_keys(parts);
             restored_bookmark=false;resume_needs_replay=false;
             const auto preferences=data();
             bind_steps(preferences);
-            const auto history=narration::read_history(preferences);if(const auto saved=narration::restore(history,key,parts.size())){
+            const auto history=narration::read_history(preferences);
+            const auto exact=std::ranges::find(history.entries,key,&narration::Bookmark::key);
+            const auto saved=narration::restore(history,key,parts.size());
+            if(saved&&(publication_pages.empty()||!exact->semantic_plan||exact->semantic_plan->regions==semantic_proof(parts).regions)){
                 position=*saved;restored_bookmark=!position.finished;}
+            else if(auto mapped=[&]{
+                for(auto& prior:result.publication)bind_feedback_admission_keys(prior.parts);
+                return narration::publication::resume(history,result.publication,parts,part_owner,same_revision_content,
+                    [](const Part& part){return part.region.correct&&part.region.feedback;},
+                    [](const Part& part)->const std::string&{return part.feedback_admission_key;});
+            }()){
+                // Keep the authenticated source slots. Another new page can own
+                // the other half of a split. Explicit Play acquires the current
+                // bookmark through the normal bounded history.
+                position=std::move(*mapped);restored_bookmark=!position.finished;
+            }
             else for(const auto& legacy:result.legacy)if(const auto legacy_saved=narration::restore(history,legacy.key,legacy.parts.size())){
                 position=*legacy_saved;restored_bookmark=!position.finished;
                 std::optional<std::size_t> passive_completion_from;
@@ -1307,6 +1342,22 @@ struct LessonReader::Impl {
             const auto legacy=legacy_recording_fingerprint(old_key,part,*part.audio,part.wav_hash);
             if(narration::heard_prefix_matches(position,legacy,certificate->duration_microseconds))
                 position.heard_prefix->fingerprint=certificate->fingerprint;
+        }
+        if(position.heard_prefix&&!narration::heard_prefix_matches(position,certificate->fingerprint,certificate->duration_microseconds)){
+            // The PCM, voice, full source and semantic descriptor must verify
+            // under the recorded owner before a moved passage adopts its proof.
+            for(const auto& route:publication_pages){
+                const auto previous=narration::publication::prior_owner(route,part_owner(part));
+                if(!previous||*previous==part_owner(part))continue;
+                auto origin=part;origin.region.anchor=*previous;
+                const auto& binding=position.heard_prefix->recording_binding;
+                const auto fingerprint=binding==narration::passage_binding
+                    ?recording_fingerprint(recording_scope,origin,*part.audio,part.wav_hash)
+                    :legacy_recording_fingerprint(binding.empty()?key:binding,origin,*part.audio,part.wav_hash);
+                if(narration::heard_prefix_matches(position,fingerprint,certificate->duration_microseconds)){
+                    position.heard_prefix->fingerprint=certificate->fingerprint;break;
+                }
+            }
         }
         if(narration::heard_prefix_matches(position,certificate->fingerprint,certificate->duration_microseconds)){
             position.heard_prefix->recording_binding=narration::passage_binding;

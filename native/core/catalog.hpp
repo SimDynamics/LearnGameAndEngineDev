@@ -14,6 +14,7 @@ namespace lgaed::curriculum {
 enum class CatalogLevel { routes, courses, units, lessons };
 struct CatalogLocation {
     std::string locale = "es", route, course, unit, lesson;
+    bool authored = false;
     bool operator==(const CatalogLocation&) const = default;
 };
 struct CatalogEntry {
@@ -22,6 +23,8 @@ struct CatalogEntry {
     bool available = false;
     std::filesystem::path asset;
     std::string asset_locale;
+    std::filesystem::path curriculum_root;
+    std::string domain;
 };
 struct CatalogPage { CatalogLocation location; std::string title; std::vector<CatalogEntry> entries; };
 struct CatalogScope { std::vector<std::string> courses, units, lessons; };

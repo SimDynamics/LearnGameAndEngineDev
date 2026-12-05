@@ -71,6 +71,26 @@ class CurriculumVisibleSemanticsTest(unittest.TestCase):
             self.assertEqual(part["text"], raw[2*part["sourceStart"]:2*part["sourceEnd"]].decode("utf-16-le"))
             self.assertEqual(len(part["spokenRanges"]), len(part["displayedRanges"]))
 
+    def test_authored_case_table_matches_each_visible_header_and_cell_in_order(self):
+        fixture = ROOT / "native/presentation/windows/fixtures/authored_case_table.json"
+        lesson = json.loads(fixture.read_text(encoding="utf-8"))
+        spec = lesson["pages"][0]["blocks"][0]["simulation"]
+        annotations = {f["path"]: f["spans"] for f in lesson["textSemantics"]["fields"]}
+        block, concluding = lesson["pages"][0]["blocks"]
+        expected = [part["key"] for source in (lesson["title"], block["title"], block["description"])
+                    for part in self.foreground(source)]
+        for r, row in enumerate(spec["rows"]):
+            for c, column in enumerate(spec["columns"]):
+                prefix = column["header"] + " · "
+                spans = list(annotations.get(f"/simulation/columns/{c}/header", []))
+                spans.extend(dict(span, start=span["start"]+units(prefix), end=span["end"]+units(prefix))
+                             for span in annotations.get(f"/simulation/rows/{r}/cells/{c}", []))
+                visible = self.foreground(prefix + row["cells"][c], dict(spans=spans))
+                expected.extend(part["key"] for part in visible)
+        actual = [part["key"] for part in self.background(lesson)]
+        expected.extend(part["key"] for part in self.foreground(concluding["text"]))
+        self.assertEqual(actual, expected)
+
     def test_card_value_is_selected_for_every_native_card_family_and_nested_content(self):
         for kind, group in (("math_multiple_choice_single", "options"), ("math_multiple_choice_multi", "options"),
                             ("math_matching_drag", "targets"), ("math_ordering_drag", "items")):

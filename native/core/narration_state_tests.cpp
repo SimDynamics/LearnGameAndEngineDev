@@ -1,11 +1,74 @@
 #include "core/narration_state.hpp"
+#include "core/publication_reading_resume.hpp"
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
 #include <utility>
 using namespace lgaed::narration;
 void check(bool value,const char* what){if(!value)throw std::runtime_error(what);}
+namespace {
+void published_page_bookmarks(){
+    struct Route {
+        std::size_t revision;
+        std::string owner_prefix,target_prefix;
+        std::vector<std::string> block_ids,retained_blocks;
+        bool retain_title=false;
+    };
+    struct Passage {std::string owner,text,admission;bool feedback=false;};
+    using Plan=publication::Plan<Route,Passage>;
+    const std::string prefix="fixture/es/",old=prefix+"original/",left=prefix+"left/",right=prefix+"right/",joined=prefix+"joined/";
+    const std::string intro="intro/part/0",cell="table/simulation/table/red/count",next="table/simulation/table/blue/count",added="new/part/0";
+    const std::string admission(64,'a'),moved_admission(64,'b');
+    const Passage original_intro{old+intro,"Antes."},original_cell{old+cell,"Cantidad · 1",admission,true},original_next{old+next,"Cantidad · 2"};
+    const Route split_intro{0,old,left,{"intro","table"},{"intro"}},split_table{0,old,right,{"intro","table"},{"table"}};
+    const auto checkpoint_key=std::string(64,'c');
+    const auto certificate=HeardPrefix{std::string(64,'d'),1312000,3000000,std::string(passage_binding)};
+    History v1=begin({},checkpoint_key,"owner",{},"","old-layout");
+    v1=checkpoint(v1,checkpoint_key,"owner",{1,1650,0,false,certificate,{admission}});
+    const auto positions=[](const History& history,const std::vector<Plan>& plans,const std::vector<Passage>& page){
+        return publication::resume(history,plans,page,[](const Passage& p)->const auto&{return p.owner;},
+            [](const Passage& a,const Passage& b){return a.text==b.text;},[](const Passage& p){return p.feedback;},
+            [](const Passage& p)->const auto&{return p.admission;});
+    };
+    const std::vector<Passage> original{original_intro,original_cell,original_next};
+    const std::vector<Passage> page_left{{left+intro,"Antes."}};
+    const std::vector<Passage> page_right{{right+cell,"Cantidad · 1",moved_admission,true},{right+next,"Cantidad · 2"}};
+    const auto a=positions(v1,{{split_intro,checkpoint_key,original}},page_left);
+    const auto b=positions(v1,{{split_table,checkpoint_key,original}},page_right);
+    check(a&&a->finished&&a->segment==0,"split lost the earlier completed introduction");
+    check(b&&b->segment==0&&b->milliseconds==1650&&!b->finished&&b->heard_prefix==certificate&&b->heard_through==0&&
+        b->feedback_admissions==std::vector<std::string>{moved_admission},"split table lost the exact pause or created credit");
+    auto data=lgaed::state::StateData{};write_history(data,v1);const auto reopened=read_history(data);
+    check(positions(reopened,{{split_table,checkpoint_key,original}},page_right)==b,"second opening consumed the shared split source");
+    check(!publication::owns_proof(split_table,SemanticPlanProof{"windows-semantic-v2",{{old+"foreign/part/0","X","auto","auto",{}}}})&&
+        publication::owns_proof(split_table,SemanticPlanProof{"windows-semantic-v2",{{old+intro,"X","auto","auto",{}}}}),
+        "foreign source owner was accepted or a real split sibling was removed before authentication");
+
+    const Route direct{0,old,joined,{"intro","table"},{"intro","table"}},
+        merge_left{1,left,joined,{"intro"},{"intro"}},merge_right{1,right,joined,{"table"},{"table"}};
+    const std::vector<Passage> merged{{joined+intro,"Antes."},{joined+cell,"Cantidad · 1",moved_admission,true},{joined+next,"Cantidad · 2"}};
+    const auto direct_position=positions(v1,{{direct,checkpoint_key,original}},merged);
+    auto v2=begin({},"left-key","reader",{},"","left-layout");
+    v2=checkpoint(v2,"left-key","reader",*a);v2=begin(v2,"right-key","reader",{},"","right-layout");
+    v2=checkpoint(v2,"right-key","reader",*b);
+    const std::vector<Plan> prior{{merge_left,"left-key",page_left},{merge_right,"right-key",page_right}};
+    const auto through_v2=positions(v2,prior,merged);
+    check(through_v2==direct_position&&direct_position&&direct_position->segment==1&&direct_position->milliseconds==1650,
+        "direct publication skip differed from split then merge");
+    auto revised=merged;revised[1].text="Cantidad · 10";
+    check(positions(v2,prior,revised)==Position{1,0,0,false},"edited table cell inherited another value's pause or admission");
+    revised=merged;revised.insert(revised.begin(),{joined+added,"Primera lectura."});
+    const auto new_position=positions(v2,prior,revised);
+    check(new_position&&new_position->segment==0&&!new_position->finished&&!new_position->milliseconds&&!new_position->heard_prefix,
+        "new material inserted before a table pause was marked read");
+    auto two_generations=v1;two_generations.entries.insert(two_generations.entries.begin(),v2.entries.begin(),v2.entries.end());
+    auto plans=prior;plans.push_back({direct,checkpoint_key,original});
+    auto latest=two_generations;latest.entries.front().position={0,400,0,false};
+    check(positions(latest,plans,merged)->milliseconds==400,"an older publication overrode a newer exact pause");
+}
+}
 int main(){try{
+    published_page_bookmarks();
     History history;history=begin(history,"A","ownerA",{0,0,0,false});
     history=checkpoint(history,"A","ownerA",{4,6123,3,true});check(history.entries.front().position.finished,"finish not retained");
     check(history.active_owner.empty(),"finish retains owner");check(restore(history,"A",5)==Position{4,6123,3,true},"finish resume position");

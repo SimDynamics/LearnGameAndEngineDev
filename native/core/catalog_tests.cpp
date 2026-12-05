@@ -329,10 +329,14 @@ void choice_revision_reset_keeps_exact_scope_and_provenance(){
     std::vector<std::string> removed{legacy,current};
     for(const auto locale:{"en","fr"})removed.push_back("choice-options/v1/"+std::string(locale)+'/'+std::string(64,'a')+'/'+legacy);
     removed.push_back("order-lines/v1/es/"+std::string(64,'b')+'/'+legacy);
+    removed.push_back("published-answer/v1/es/12/"+legacy);
     for(const auto& key:removed)if(!state::find(data,"learning_progress",key))data.preferences["learning_progress"][key]=std::string("explicit reset target");
     const auto foreign="exercise_"+revised.id+"_extra_page_0_block_0";
     const std::vector<std::string> preserved{
         "choice-options/v1/es/"+std::string(64,'a')+'/'+foreign,
+        "published-answer/v1/es/1/"+foreign,
+        "published-answer/v1/en/invalid/"+legacy,
+        "published-answer/v1/no/2/"+legacy,
         "choice-options/v1/de/"+std::string(64,'a')+'/'+legacy,
         "choice-options/v1/es/"+std::string(64,'g')+'/'+legacy,
         "choice-options/v1/es/"+std::string(64,'A')+'/'+legacy,
