@@ -96,8 +96,8 @@ bool map_spoken_ranges(std::wstring_view source,std::wstring_view displayed,
     return cursor==source.size();
 }
 }
-ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges)
-    :window_(window),source_(wide(source)),spoken_ranges_(std::move(spoken_ranges)){
+ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges,std::size_t column_prefix_length)
+    :window_(window),source_(wide(source)),spoken_ranges_(std::move(spoken_ranges)),column_prefix_length_(column_prefix_length){
     if(!IsWindow(window_))return;displayed_=native_text(window_);map_.resize(source_.size()+1);
     if(!spoken_ranges_.empty()){
         if(!map_spoken_ranges(source_,displayed_,spoken_ranges_,map_))return;
@@ -114,11 +114,21 @@ ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges)
             }
             map_.back()=expected.size();return expected;
         };
-        // A real code field keeps its literal backticks. Prose hides only the
-        // same trusted1/3-character wrappers used by the original renderer;
-        // fence tags and all interior UTF16/newline units remain source-owned.
-        if(project({})!=displayed_){const auto spans=technical_prose::inline_code_spans(source_);
-            if(project(spans.wrappers)!=displayed_)return;}
+        if(project({})!=displayed_){
+            if(column_prefix_length_){
+                // In columns the header is spoken from this cell's recording
+                // but drawn in a different control. Keep the native boundary
+                // at zero throughout the prefix, including repeated words.
+                if(column_prefix_length_>source_.size())return;
+                const technical_prose::Range prefix{0,column_prefix_length_};
+                if(project(std::span(&prefix,1))!=displayed_)return;
+            }else{
+                // Prose hides the same trusted wrappers as its renderer; a
+                // literal code field already matched the complete source.
+                const auto spans=technical_prose::inline_code_spans(source_);
+                if(project(spans.wrappers)!=displayed_)return;
+            }
+        }
     }
     references_=rich_text_reference_ranges(window_);
     std::size_t previous_end=0;
@@ -152,8 +162,8 @@ ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges)
     valid_=true;
 }
 ReadingShade::~ReadingShade(){restore();}
-bool ReadingShade::matches(HWND window,std::string_view source,const Ranges& spoken_ranges)const{
-    return valid_&&window==window_&&IsWindow(window_)&&wide(source)==source_&&spoken_ranges==spoken_ranges_&&
+bool ReadingShade::matches(HWND window,std::string_view source,const Ranges& spoken_ranges,std::size_t column_prefix_length)const{
+    return valid_&&window==window_&&IsWindow(window_)&&wide(source)==source_&&spoken_ranges==spoken_ranges_&&column_prefix_length==column_prefix_length_&&
         native_text(window_)==displayed_&&rich_text_reference_ranges(window_)==references_;
 }
 void ReadingShade::read_through(std::size_t source){

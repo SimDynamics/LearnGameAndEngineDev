@@ -970,6 +970,7 @@ struct LessonView {
                     result.back().anchor=result.back().key;
                     result.back().passive_label=region.passive_label;
                     result.back().spoken_ranges=region.spoken_ranges;
+                    result.back().column_prefix_length=region.column_prefix_length;
                     if(region.read_as_text)result.back().math_mode="text";
                     if(region.text_semantics)result.back().text_semantics=region.text_semantics;
                     if(title||description)if(const auto field=current.text_semantics.find(title?"/title":"/description");
@@ -3556,7 +3557,7 @@ struct LessonView {
                     [this]{if(!updating)reflow();},
                     [this](HWND origin,UINT message,WPARAM keys,LPARAM point){
                         return drag_message(origin,message,keys,point);
-                    }},current.text_semantics);
+                    },[this](HWND table){refresh_lesson_reader_table(reader_bar,table);}},current.text_semantics);
             SetWindowLongPtrW(vm.simulation->window(),GWLP_ID,control_id(index,5));
             rows.push_back({{vm.simulation->window()},{0},100,false});
             return;

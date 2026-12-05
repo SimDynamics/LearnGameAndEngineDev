@@ -16,6 +16,7 @@ void layout_lesson_reader_bar(HWND bar,const RECT& available);
 // releases their highlights before a validated source revision rebuilds them.
 // The authenticated old script remains available for bookmark migration.
 void prepare_lesson_reader_content_reload(HWND bar);
+void refresh_lesson_reader_table(HWND bar,HWND table);
 // The step card at the reader cursor, including a pause or a pending frame
 // change. An empty key leaves Enter with the other lesson controls.
 [[nodiscard]] std::string current_lesson_reader_step_card(HWND bar);

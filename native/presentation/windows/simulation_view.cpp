@@ -2220,7 +2220,9 @@ struct SimulationView::Impl {
                 top+=row_height+gap;
             }
         }
-        table_stacked=stacked;return top;
+        table_stacked=stacked;
+        if(refresh&&callbacks.table_formatted)callbacks.table_formatted(host);
+        return top;
     }
     int arrange(int requested,bool move) {
         if(arranging||!host)return height;arranging=true;
@@ -2638,8 +2640,10 @@ struct SimulationView::Impl {
                 for(std::size_t row=1;row<execution_table.size();++row){
                     for(std::size_t col=0;col<table_headers.size();++col){
                         const auto field=item(table_cell_id(row,col));
+                        const auto prefix=std::string(table_header(col))+" · ";
                         result.push_back({"table/"+std::to_string(row)+"/"+std::to_string(col),
-                            std::string(table_header(col))+" · "+execution_table[row][col],field,true});
+                            prefix+execution_table[row][col],field,true});
+                        result.back().column_prefix_length=wide(prefix).size();
                     }
                 }
                 return result;

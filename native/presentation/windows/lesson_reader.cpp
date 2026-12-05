@@ -47,6 +47,7 @@ constexpr UINT tick_timer=901;
 constexpr UINT layout_message=WM_APP+0x172;
 constexpr UINT content_reload_message=WM_APP+0x173;
 constexpr UINT current_step_card_message=WM_APP+0x174;
+constexpr UINT table_formatted_message=WM_APP+0x175;
 constexpr int button_base=6500;
 constexpr int bar_width=344,bar_height=56;
 bool promoted_pointer_mouse(){
@@ -798,13 +799,11 @@ struct LessonReader::Impl {
         if(!same_page){wanted=false;previous_part.clear();previous_key.clear();previously_heard.clear();previous_positions.clear();previous_feedback_admissions.clear();previous_feedback_departure.reset();previous_priority.reset();previous_offset=0;feedback_target.reset();listened.clear();listened_recordings.clear();shades.clear();shaded_ends.clear();shaded_part.clear();shaded_offset=0;}
         cancel_generation();++epoch;signature=next_signature;page_id=next_page;resume_page_id=page.narration_page_identity.empty()?next_page:page.narration_page_identity;regions=next_regions;parts.clear();key.clear();owner.clear();position={};finished=false;waiting_gate=false;has_plan=false;error.clear();planning=false;
         restored_bookmark=false;resume_needs_replay=false;explicit_resume_requested=pending_explicit_resume;canonical_plan.reset();page_audio_complete=false;foreground_synthesis_threads=0;awaiting_verified_plan=false;
-        std::erase_if(shades,[&](const auto& item){return std::ranges::none_of(regions,[&](const auto& region){return item.first==region.key&&item.second->matches(region.target,region.source_text,region.spoken_ranges)
+        std::erase_if(shades,[&](const auto& item){return std::ranges::none_of(regions,[&](const auto& region){return item.first==region.key&&item.second->matches(region.target,region.source_text,region.spoken_ranges,region.column_prefix_length)
                 &&!(feedback_target&&region.feedback&&region.block_index==*feedback_target);});});
         std::erase_if(shaded_ends,[&](const auto& item){return !shades.contains(item.first);});
-        for(const auto& region:regions)if(!region.passive_label&&!shades.contains(region.key)){
-            auto shade=std::make_unique<ReadingShade>(region.target,region.source_text,region.spoken_ranges);shade->read_through(0);
-            shades.emplace(region.key,std::move(shade));shaded_ends[region.key]=0;
-        }
+        for(const auto& region:regions)if((!region.passive_label||region.column_prefix_length)&&!shades.contains(region.key))
+            shade_region(region,0);
         configure();if(!enabled){for(auto& [id,shade]:shades)shade->restore();return;}
         if(!configuration_error.empty()){error=configuration_error;update_buttons();return;}
         if(engine!="KOKORO"&&engine!="AUTO"&&engine!="WINDOWS"&&engine!="ANDROID"){error="Motor de narración no reconocido.";update_buttons();return;}
@@ -1515,6 +1514,24 @@ struct LessonReader::Impl {
             else{position.segment=static_cast<std::int64_t>(at+1);position.milliseconds=0;position.heard_prefix.reset();
                 bind_preview_certificate();save();play_current();}
             paint_progress();update_buttons();}}
+    void shade_region(const LessonReadingRegion& region,std::size_t heard){
+        auto shade=std::make_unique<ReadingShade>(region.target,region.source_text,region.spoken_ranges,region.column_prefix_length);
+        shade->read_through(heard);
+        shades[region.key]=std::move(shade);
+        shaded_ends[region.key]=heard;
+    }
+    void refresh_table(HWND table){
+        for(const auto& region:regions){
+            if(!region.column_prefix_length||!IsChild(table,region.target))continue;
+            // The renderer has already supplied fresh original colors, even
+            // when a DPI change rewrote exactly the same visible characters.
+            if(const auto old=shades.find(region.key);old!=shades.end()){
+                old->second->discard();
+                shades.erase(old);
+            }
+            if(enabled)shade_region(region,shaded_ends[region.key]);
+        }
+    }
     void paint_progress(){if(!enabled||!has_plan)return;std::map<std::string,std::size_t> ends;for(const auto& region:regions)ends[region.key]=0;
         if(has_plan&&!parts.empty()){const auto at=current();for(std::size_t i=0;i<at;++i)ends[parts[i].region.key]=std::max(ends[parts[i].region.key],parts[i].sentence.end);
             const auto& part=parts[at];auto end=part.sentence.start;
@@ -1647,6 +1664,7 @@ struct LessonReader::Impl {
         case WM_SIZE:case WM_DPICHANGED_AFTERPARENT:self->layout();return 0;
         case layout_message:if(lp)self->place(*reinterpret_cast<const RECT*>(lp));return 0;
         case content_reload_message:self->prepare_content_reload();return 0;
+        case table_formatted_message:self->refresh_table(reinterpret_cast<HWND>(lp));return 0;
         case current_step_card_message:
             if(lp)*reinterpret_cast<std::string*>(lp)=self->current_step_card();
             return 0;
@@ -1685,6 +1703,7 @@ struct LessonReader::Impl {
 };
 void layout_lesson_reader_bar(HWND bar,const RECT& available){if(IsWindow(bar))SendMessageW(bar,layout_message,0,reinterpret_cast<LPARAM>(&available));}
 void prepare_lesson_reader_content_reload(HWND bar){if(IsWindow(bar))SendMessageW(bar,content_reload_message,0,0);}
+void refresh_lesson_reader_table(HWND bar,HWND table){if(IsWindow(bar))SendMessageW(bar,table_formatted_message,0,reinterpret_cast<LPARAM>(table));}
 std::string current_lesson_reader_step_card(HWND bar){
     std::string key;
     if(IsWindow(bar))SendMessageW(bar,current_step_card_message,0,reinterpret_cast<LPARAM>(&key));

@@ -18,6 +18,8 @@ struct SimulationCallbacks {
     std::function<void()> changed;
     std::function<void()> layout_changed;
     std::function<std::optional<LRESULT>(HWND,UINT,WPARAM,LPARAM)> passive_gesture;
+    // Table cells have fresh RichEdit formatting after a responsive layout change.
+    std::function<void(HWND)> table_formatted;
 };
 enum class StepCardReadingScript { current, with_console_output, with_labels };
 struct SimulationReadingRegion {
@@ -29,6 +31,8 @@ struct SimulationReadingRegion {
     std::vector<std::pair<std::size_t,std::size_t>> spoken_ranges{};
     bool read_as_text=false;
     std::optional<curriculum::TextSemantics> text_semantics{};
+    // The same spoken column prefix is displayed inline only in stacked layout.
+    std::size_t column_prefix_length=0;
 };
 
 // The native view selects immutable states calculated by the core model.

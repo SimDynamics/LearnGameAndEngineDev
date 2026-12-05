@@ -79,6 +79,8 @@ struct LessonReadingRegion {
     std::optional<LessonReadingStep> reading_step;
     // UTF-16 ranges in the control that correspond to this region’s spoken source.
     std::vector<std::pair<std::size_t,std::size_t>> spoken_ranges;
+    // A spoken column caption is also displayed in the stacked table layout.
+    std::size_t column_prefix_length = 0;
 };
 struct LessonReadingArchive {
     std::string page_identity;

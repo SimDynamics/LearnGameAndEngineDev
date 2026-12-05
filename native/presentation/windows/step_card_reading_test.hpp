@@ -15,7 +15,108 @@ curriculum::Lesson lesson_with_card() {
         card->raw_json+R"(,{"type":"paragraph","text":"La lectura continúa después de los quince pasos."}]}]})");
 }
 
+void published_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend) {
+    const auto published=windows::load_lesson(std::filesystem::path(build::source_root)/
+        "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_for_y_limites_del_recorrido.json");
+    const auto& blocks=published.pages.at(2).blocks;
+    const auto table=std::ranges::find_if(blocks,[](const auto& b){
+        return b.simulation&&b.simulation->view==curriculum::SimulationViewMode::table;
+    });
+    check(table!=blocks.end(),"Missing the published U4L2 comparison of the last requested panel");
+    const auto lesson=windows::parse_lesson_json(std::string(R"({"id":"qa_panel_table","title":"Tabla","pages":[{"blocks":[)")+
+        table->raw_json+R"(]}]})");
+
+    struct Cell {HWND target;std::string source,value;std::array<CHARFORMAT2W,2> original;};
+    std::vector<Cell> cells;
+    Fixture f(backend,false,true,true,"es",lesson,false,0,false,false,[&](HWND view){
+        update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=1.;});
+        for(const auto& region:lesson_reading_regions(view)){
+            if(region.key.find("/simulation/table/")==std::string::npos)continue;
+            const auto text=edit_text(region.target);
+            check(!text.empty()&&region.source_text!=text&&region.source_text.ends_with(text),
+                  "The wide layout lost the audible column name or the visible data");
+            cells.push_back({region.target,region.source_text,text,{character_format(region.target,0),
+                character_format(region.target,static_cast<LONG>(wide(text).size()-1))}});
+        }
+    });
+    check(cells.size()==12&&cells.front().value=="Último panel solicitado: 2"&&cells.back().value=="3 4 5 Listo",
+          "The reader did not expose all twelve published data cells in row order");
+    // Sample both ends, including the numeric case value. Each unread glyph
+    // uses its own actual surface, including the inline numeric background.
+    const auto verify=[&](bool stacked,std::size_t read_first){
+        for(std::size_t i=0;i<cells.size();++i){
+            const auto& cell=cells[i];
+            const auto visible=edit_text(cell.target);
+            check(visible==(stacked?cell.source:cell.value),"Wrong visible table caption after reflow");
+            const auto prefix=wide(visible).size()-wide(cell.value).size();
+            const std::array<std::size_t,2> offsets{0,wide(cell.value).size()-1};
+            for(std::size_t j=0;j<offsets.size();++j){
+                const auto at=static_cast<LONG>(prefix+offsets[j]);
+                const auto actual=character_format(cell.target,at);
+                const auto& original=cell.original[j];
+                const bool read=i==0&&offsets[j]<read_first;
+                const auto ink=read?original.crTextColor:pending_color(cell.target,at);
+                check(actual.crTextColor==ink&&((actual.dwEffects^original.dwEffects)&CFE_AUTOBACKCOLOR)==0&&
+                      ((original.dwEffects&CFE_AUTOBACKCOLOR)||actual.crBackColor==original.crBackColor),
+                      "Wrong table ink or background in cell "+std::to_string(i)+" at "+std::to_string(at));
+            }
+            if(stacked&&i!=0)
+                check(color(cell.target,0)==pending_color(cell.target,0),"An unread stacked caption was fully lit");
+        }
+    };
+    verify(false,0);
+    f.ready();f.reader->set_qa_playback_muted(true);
+    const auto partial=[&](const LessonReaderSnapshot& s){
+        const auto& cell=cells.front();
+        std::size_t end=0;
+        for(std::size_t i=0;i<=s.index&&i<s.segments.size();++i){
+            const auto& part=s.segments[i];
+            if(part.target!=cell.target)continue;
+            if(i<s.index){end=part.end;continue;}
+            end=part.start;
+            for(const auto& word:part.timings)if(word.start_ms<=s.offset)end=std::max(end,part.start+word.end);
+        }
+        const auto prefix=wide(cell.source).size()-wide(cell.value).size();
+        return end>prefix?end-prefix:std::size_t{0};
+    };
+    bool heard_caption=false;
+    f.reader->toggle();
+    wait([&]{const auto s=f.snapshot();
+        if(!s.playing||s.index>=s.segments.size()||s.segments[s.index].target!=cells.front().target)return false;
+        const auto boundary=partial(s);
+        if(s.offset>0&&!boundary&&!heard_caption){
+            check(color(cells.front().target,0)==pending_color(cells.front().target,0),
+                  "Speaking a column name prematurely lit the first visible value");
+            heard_caption=true;
+        }
+        return boundary>0&&boundary<wide(cells.front().value).size();
+    },"the actual voice enters the visible words of the first case",120000);
+    f.reader->pause();
+    const auto paused=f.snapshot();const auto heard=partial(paused);
+    check(heard_caption&&heard>0&&heard<wide(cells.front().value).size(),
+          "The audible column name must precede a read word and a pending number");
+    verify(false,heard);
+    for(const bool narrow:{true,false}){
+        MoveWindow(f.view,0,0,narrow?340:980,720,TRUE);pump();
+        verify(narrow,heard);
+        const auto resized=f.snapshot();
+        check(resized.key==paused.key&&resized.index==paused.index&&resized.offset==paused.offset&&
+              !resized.playing&&!resized.allocated,"Table reflow changed the paused recording");
+    }
+    f.reader->toggle();
+    wait([&]{const auto s=f.snapshot();
+        return s.playing&&s.index<s.segments.size()&&s.segments[s.index].target==cells[1].target;
+    },"the actual voice finishes the first numeric case");
+    f.reader->pause();
+    const auto digit=static_cast<LONG>(wide(cells.front().value).size()-1);
+    check(color(cells.front().target,digit)==cells.front().original.back().crTextColor&&
+          color(cells.back().target,0)==pending_color(cells.back().target,0),
+          "Reading the first numeric value did not restore its ink independently of later cells");
+    f.reader->seek_seconds(-600);verify(false,0);
+}
+
 void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
+    published_table_shading(backend);
     const auto lesson=lesson_with_card();
     Fixture f(backend,false,true,true,"es",lesson,false,0,false,true,{},[](state::StateData& data){
         data.preferences["native_windows"]["ui_language"]=std::string("es");
