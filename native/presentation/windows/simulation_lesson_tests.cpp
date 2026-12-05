@@ -757,7 +757,13 @@ int main(int argc,char** argv)try {
         "Authored simulation description semantics were not preserved");
     const auto next=button_named(simulator,L"Siguiente"),previous=button_named(simulator,L"Anterior");
     check(next&&previous&&IsWindowEnabled(next)&&!IsWindowEnabled(previous),"Initial native simulation buttons are inconsistent");
+    // Opening a lesson in an established profile may schedule its initial
+    // page/coverage migration. Finish that ordinary persistence before
+    // taking the strict no-mutation baseline for simulation interactions.
+    check(flush_lesson_view(view.value),"Cannot settle initial simulation lesson state");
     const auto previous_state=read_lesson_state(view.value);
+    const auto previous_disk=state::StateStore(environment.paths.root).load();
+    check(previous_disk==previous_state,"Initial simulation state was not saved");
     const auto notifications=changed;
     SendMessageW(next,BM_CLICK,0,0);pump();
     const auto after=lesson_reading_regions(view.value);
@@ -786,6 +792,8 @@ int main(int argc,char** argv)try {
         "Exploration made the ungraded next page inaccessible");
     check(flush_lesson_view(view.value),"Cannot save isolated simulation state");
     const auto saved=read_lesson_state(view.value);
+    check(saved==previous_state&&state::StateStore(environment.paths.root).load()==previous_disk,
+        "Exploring a simulation changed memory or disk state after flushing");
     const auto restored=state::get_draft(saved,"qa_simulation_unrelated_editor","","");
     check(restored.has_saved&&restored.source==draft.source&&restored.input==draft.input,
         "Simulation exploration altered another editor's saved draft");
@@ -869,7 +877,15 @@ int main(int argc,char** argv)try {
                 edit_text(input).find("[\"\"")!=std::string::npos,
                 "An empty string was not editable in the explicit JSON text format");
         }
+        // A deferred save from entering this new lesson is independent of
+        // the simulation. Settle it first; afterwards every byte of state
+        // must stay identical, including attempts, answers and drafts.
+        check(flush_lesson_view(mounted.value),"Cannot settle the empty-label reader entry");
         const auto initial_state=state::encode(read_lesson_state(mounted.value));
+        const auto initial_disk=state::encode(state::StateStore(environment.paths.root).load());
+        check(initial_state==initial_disk,"Empty-label reader entry was not saved");
+        check(!state::get_response(read_lesson_state(mounted.value),
+            empty_lesson,empty_lesson.pages[0].blocks[1]),"An initial simulation has a graded response");
         for(std::size_t stage=0;stage<expected.frames.size();++stage) {
             check(edit_text(output)==expected.frames[stage].output&&
                 SendMessageW(step_selector,CB_GETCURSEL,0,0)==
@@ -924,10 +940,15 @@ int main(int argc,char** argv)try {
                 SendMessageW(next_button,BM_CLICK,0,0);pump();
             }
         }
+        check(!state::get_response(read_lesson_state(mounted.value),
+            empty_lesson,empty_lesson.pages[0].blocks[1]),
+            "Editing a simulation generated a graded response");
+        check(state::encode(read_lesson_state(mounted.value))==initial_state,
+            "Editing a simulation changed the settled reader state");
+        check(flush_lesson_view(mounted.value),"Cannot flush the edited simulation reader");
         check(state::encode(read_lesson_state(mounted.value))==initial_state&&
-            !state::get_response(read_lesson_state(mounted.value),
-                empty_lesson,empty_lesson.pages[0].blocks[1]),
-            "Editing a simulation was incorrectly stored as a graded response");
+            state::encode(state::StateStore(environment.paths.root).load())==initial_disk,
+            "Simulation interactions changed memory or disk state after flushing");
     }
 
     // Exercise bookmark successor routing through the trusted model adapter.

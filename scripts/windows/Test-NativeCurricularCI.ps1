@@ -250,11 +250,13 @@ $qaSuiteConfig = switch ($Suite) {
             Directory = 'page-reach-revision-ci'
             CMakeOption = 'LGAED_READER_BUILD_QA_ONLY'
             Targets = @('lgaed_lesson_page_reach_tests', 'lgaed_page_reach_revision_view_tests',
-                'lgaed_lesson_view_tests', 'lgaed_math_puzzle_view_tests')
+                'lgaed_lesson_view_tests', 'lgaed_math_puzzle_view_tests',
+                'lgaed_simulation_tests', 'lgaed_simulation_view_tests', 'lgaed_simulation_lesson_tests')
             Results = 'page-reach-revision'
             Tests = @('native.lesson_page_reach', 'native.lesson_page_reach_revision', 'native.catalog_lesson_reopen',
                 'native.reading_code_recovery_authoring', 'native.reading_code_recovery_reader',
-                'native.activity_fullscreen', 'native.math_activity_fullscreen')
+                'native.activity_fullscreen', 'native.math_activity_fullscreen',
+                'native.simulation_model', 'native.simulation_view', 'native.simulation_lesson', 'native.simulation_authoring')
         }
     }
     'FirstHintRevision' {
@@ -896,7 +898,7 @@ if ($Suite -eq 'CotizacionesContinuity') {
 } elseif ($Suite -eq 'WindowPlacement') {
     $qaFocusedRegistration = @('-R', '^native\.window_(placement|frame|fullscreen)$')
 } elseif ($Suite -eq 'PageReachRevision') {
-    $qaFocusedRegistration = @('-R', '^native\.(lesson_page_reach(_revision)?|catalog_lesson_reopen|reading_code_recovery_(authoring|reader)|activity_fullscreen|math_activity_fullscreen)$')
+    $qaFocusedRegistration = @('-R', '^native\.(lesson_page_reach(_revision)?|catalog_lesson_reopen|reading_code_recovery_(authoring|reader)|activity_fullscreen|math_activity_fullscreen|simulation_(model|view|lesson|authoring))$')
 } elseif ($Suite -eq 'FirstHintRevision') {
     $qaFocusedRegistration = @('-R', '^native\.general_choice_editorial(_reader)?$')
 }
