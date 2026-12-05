@@ -212,7 +212,103 @@ void verify_flow(const curriculum::ConceptDiagramSpec& spec,const std::vector<Ma
     }
 }
 
-void visual(HWND parent,const curriculum::Block& block,const std::filesystem::path& artifacts,std::string_view name){
+// WM_PRINTCLIENT paints the diagram frame and connectors without the RichEdit
+// children. Sample each shaft where it crosses its own branch label.
+void verify_branch_ink(HWND chart, HWND condition, HWND expression, HWND pass_label, HWND fail_label) {
+    const auto bounds=[&](HWND field){return code_scope_reader_test::bounds_in(field,chart);};
+    const auto title=bounds(condition), code=bounds(expression), pass=bounds(pass_label), fail=bounds(fail_label);
+    RECT size{};GetClientRect(chart,&size);
+    const auto screen=GetDC(chart), dc=CreateCompatibleDC(screen);
+    const auto bitmap=CreateCompatibleBitmap(screen,size.right,size.bottom);ReleaseDC(chart,screen);
+    check(dc&&bitmap,"Cannot inspect the real loop diagram connectors");
+    const auto previous=SelectObject(dc,bitmap);
+    struct Cleanup{HDC dc;HBITMAP bitmap;HGDIOBJ previous;
+        ~Cleanup(){SelectObject(dc,previous);DeleteObject(bitmap);DeleteDC(dc);}} cleanup{dc,bitmap,previous};
+    SendMessageW(chart,WM_PRINTCLIENT,reinterpret_cast<WPARAM>(dc),PRF_CLIENT);
+    const auto shaft=[&](LONG x,LONG y,COLORREF ink){
+        for(int dy=-2;dy<=2;++dy)for(int dx=-2;dx<=2;++dx)
+            if(GetPixel(dc,x+dx,y+dy)==ink)return true;
+        return false;
+    };
+    const bool hc=reader_theme::palette(chart).high_contrast;
+    check(shaft((title.left+title.right)/2,(pass.top+pass.bottom)/2,
+                hc?GetSysColor(COLOR_WINDOWTEXT):RGB(87,206,139)) &&
+          shaft((fail.left+fail.right)/2,(title.top+code.bottom)/2,
+                hc?GetSysColor(COLOR_WINDOWTEXT):RGB(240,106,104)),
+          "The true and false connectors lost their branch colors");
+}
+
+// Compare the actual RichEdit runs with the editable C++ formatter, including
+// neutral punctuation. The reference and the lesson controls share the same theme.
+void compare_editor_ink(HWND editor, HWND field, LONG field_start, LONG editor_start, LONG length, bool active=false) {
+    const bool selected=active && reader_theme::palette(field).high_contrast;
+    for(LONG i=0;i<length;++i) {
+        const auto expected=selected?GetSysColor(COLOR_HIGHLIGHTTEXT):color(editor,editor_start+i);
+        check(color(field,field_start+i)==expected,
+              "Editor ink differs at UTF-16 offset "+std::to_string(editor_start+i)+" in "+edit_text(editor));
+    }
+}
+
+void verify_cpp_ink(HWND editor, HWND field, LONG start, std::string_view snippet, bool active = false) {
+    const auto source = wide(snippet);
+    check(wide(edit_text(field)).substr(static_cast<std::size_t>(start), source.size()) == source,
+          "The diagram or simulation changed the source fragment");
+    set_edit_text(editor, snippet);
+    style_cpp(editor);
+    compare_editor_ink(editor,field,start,0,static_cast<LONG>(source.size()),active);
+}
+
+void verify_annotated_header(HWND editor, HWND page, const curriculum::SimulationSpec& header) {
+    const auto& source=header.execution->code;
+    const auto regions=lesson_reading_regions(page);
+    const auto group=std::ranges::find_if(regions,[&](const auto& region){
+        return region.block_index==4 && region.passive_label && region.key.ends_with("/simulation/header/code") &&
+               region.source_text==source;
+    });
+    check(group!=regions.end(),"Missing the complete grouped code line of the annotated header");
+    set_edit_text(editor,source);
+    style_cpp(editor);
+    std::string assembled;
+    LONG offset=0;
+    for(int id=4000;const auto part=GetDlgItem(group->target,id);++id) {
+        const auto text=edit_text(part);
+        const auto length=static_cast<LONG>(wide(text).size());
+        compare_editor_ink(editor,part,0,offset,length);
+        assembled+=text;
+        offset+=length;
+    }
+    check(assembled==source,"Header chips lost or reordered literal code");
+}
+
+void verify_step_card(HWND editor, HWND page, const curriculum::SimulationSpec& card) {
+    const auto& trace = *card.execution;
+    const auto regions = lesson_reading_regions(page);
+    const auto active_row = std::ranges::find_if(regions, [](const auto& region) {
+        return region.block_index == 3 && region.passive_label && region.key.ends_with("/simulation/execution/0/fragment");
+    });
+    check(active_row != regions.end(), "The lesson did not expose its passive first instruction");
+    const auto simulation = GetParent(active_row->target);
+    const auto next = GetDlgItem(simulation,112);
+    check(next != nullptr, "The mounted step card has no Next control");
+    for (std::size_t step = 0; step < trace.steps.size(); ++step) {
+        for (std::size_t i = 0; i < trace.fragments.size(); ++i) {
+            const auto& fragment = trace.fragments[i];
+            const auto row = GetDlgItem(simulation,1600 + static_cast<int>(i));
+            check(row != nullptr, "Missing a fragment in the mounted step card");
+            const bool active = trace.steps[step].fragment == fragment.id;
+            const std::string prefix = active ? "→  " : "–  ";
+            check(edit_text(row) == prefix + fragment.text, "Active marker and displayed fragment disagree");
+            verify_cpp_ink(editor, row, static_cast<LONG>(wide(prefix).size()), fragment.text, active);
+        }
+        if (step + 1 < trace.steps.size()) {
+            check(IsWindowEnabled(next), "The loop simulation stopped before the final step");
+            SendMessageW(next,BM_CLICK,0,0);
+            pump();
+        }
+    }
+}
+
+void visual(HWND parent,HWND editor,const curriculum::Block& block,const std::filesystem::path& artifacts,std::string_view name){
     check(block.concept_diagram.has_value(),"The full native loader lost its typed diagram");
     MathPuzzleView view(parent,block.raw_json,"es","{}",{},block.text_semantics,{},block.concept_diagram);
     const auto expected=block.concept_diagram->reading_fields();
@@ -247,6 +343,29 @@ void visual(HWND parent,const curriculum::Block& block,const std::filesystem::pa
                 verify_text_ink(region);
             }
             if(block.concept_diagram->version==3){
+                const auto field=[&](std::string_view key) {
+                    const auto item=std::ranges::find(regions,key,&MathReadingRegion::key);
+                    check(item!=regions.end(),"A loop diagram lost an authored field");
+                    return item->target;
+                };
+                const auto& chart=*block.concept_diagram;
+                const auto label=field(chart.node_fields(0).front().key);
+                SendMessageW(GetParent(label),WM_THEMECHANGED,0,0);
+                verify_cpp_ink(editor,label,8,"i"); // only the identifier in “Contador i” is code
+                if(!reader_theme::palette(label).high_contrast)
+                    check(color(label,0)!=color(label,8),"A marked identifier recolored the surrounding phase label");
+                for(std::size_t n=0;n<chart.nodes.size();++n){
+                    if(!chart.nodes[n].value.empty())
+                        verify_cpp_ink(editor,field(chart.node_fields(n)[1].key),0,chart.nodes[n].value);
+                }
+                for(std::size_t e=0;e<chart.links.size();++e){
+                    if(chart.links[e].when.has_value())
+                        verify_cpp_ink(editor,field(chart.link_field(e)->key),0,chart.links[e].label);
+                }
+                if(width==1120 && scale==100)
+                    verify_branch_ink(GetParent(label),field("concept-diagram/node/prueba/label"),
+                        field("concept-diagram/node/prueba/value"),field("concept-diagram/link/prueba/cuerpo/label"),
+                        field("concept-diagram/link/prueba/salida/label"));
                 const auto port=[&](std::string_view id) {
                     const auto node=std::ranges::find(regions,"concept-diagram/node/"+std::string(id)+"/label",&MathReadingRegion::key);
                     check(node!=regions.end(),"Missing colored node");
@@ -335,10 +454,15 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend,const std::fil
     }
     // Keep this test's window and state isolated from every published lesson.
     Fixture f(backend,false,true,true,"es",lesson,true,0,true);
-    visual(f.host,lesson.pages[0].blocks[0],artifacts,"memoria");
-    visual(f.host,lesson.pages[1].blocks[0],artifacts,"flujo");
-    visual(f.host,lesson.pages[2].blocks[1],artifacts,"ramas-for");
-    visual(f.host,lesson.pages[2].blocks[2],artifacts,"flujo-con-rombo");
+    // The host destroys the editable comparison field with its other children.
+    const auto editor=CreateWindowExW(0,MSFTEDIT_CLASS,L"",WS_CHILD|ES_MULTILINE,
+        0,0,400,80,f.host,nullptr,GetModuleHandleW(nullptr),nullptr);
+    check(editor!=nullptr,"Cannot create the native C++ editor color reference");
+    reader_theme::apply(editor,reader_theme::Surface::compiler_editor);
+    visual(f.host,editor,lesson.pages[0].blocks[0],artifacts,"memoria");
+    visual(f.host,editor,lesson.pages[1].blocks[0],artifacts,"flujo");
+    visual(f.host,editor,lesson.pages[2].blocks[1],artifacts,"ramas-for");
+    visual(f.host,editor,lesson.pages[2].blocks[2],artifacts,"flujo-con-rombo");
     check(lesson_page_state(f.view).can_next,"The example is being treated as a required puzzle");
     const auto first_fields=lesson.pages[0].blocks[0].concept_diagram->reading_fields();
     auto regions=lesson_reading_regions(f.view);
@@ -360,6 +484,9 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend,const std::fil
     f.reader->pause();
     const auto saved=state::get_response(read_lesson_state(f.view),lesson,puzzle);
     check(saved&&saved->correct&&lesson_page_state(f.view).can_next,"The real choice did not unlock the page");
+    check(navigate_lesson_view(f.view,2),"The solved choice did not open the loop example");
+    verify_step_card(editor,f.view,*lesson.pages[2].blocks.at(3).simulation);
+    verify_annotated_header(editor,f.view,*lesson.pages[2].blocks.at(4).simulation);
     f.page(0);
     f.reader->toggle();
     wait([&]{const auto s=f.snapshot();return s.playing&&s.index<s.segments.size()&&

@@ -192,6 +192,7 @@ struct SimulationView::Impl {
     std::map<int,int> requested_heights;
     std::vector<std::array<std::string,table_headers.size()>> execution_table;
     std::optional<bool> table_stacked;
+    std::vector<std::pair<std::size_t,std::size_t>> card_fragment_ranges;
     std::unique_ptr<ExecutionVisualView> execution_visual;
     struct CardGeometry {
         RECT outer{},progress{},listing{},active{},console{},cursor{};
@@ -739,6 +740,13 @@ struct SimulationView::Impl {
     std::string_view table_header(std::size_t column)const{
         return column==0&&spec.execution->fragments.empty()?"Caso":table_headers[column];
     }
+    static std::pair<std::size_t,std::size_t> source_range(const SimulationExecution& execution,
+            const SimulationFragment& fragment) {
+        const auto offset=execution_fragment_offset(execution,fragment);
+        // RichEdit counts UTF-16 units and a single mark per paragraph.
+        const auto first=wide(normalized_rich_edit_lines(std::string_view(execution.code).substr(0,offset))).size();
+        return {first,first+wide(fragment.text).size()};
+    }
     void initialize_execution() {
         for(const int id:{title_id,description_id,error_id})label(id);
         if(is_execution_visual(spec.view)){
@@ -751,7 +759,10 @@ struct SimulationView::Impl {
             for(const int id:{step_id,explanation_id,output_label_id,output_id,card_active_label_id})label(id);
             const auto condition=create(L"STATIC",condition_id,SS_OWNERDRAW|SS_NOTIFY);
             SetWindowSubclass(condition,passive_proc,1,reinterpret_cast<DWORD_PTR>(this));
-            for(std::size_t i=0;i<spec.execution->fragments.size();++i)label(card_fragment_first_id+static_cast<int>(i));
+            for(const auto& fragment:spec.execution->fragments){
+                label(card_fragment_first_id+static_cast<int>(card_fragment_ranges.size()));
+                card_fragment_ranges.push_back(source_range(*spec.execution,fragment));
+            }
             std::size_t max_variables=0;
             for(const auto& step:spec.execution->steps)max_variables=std::max(max_variables,step.variables.size());
             for(std::size_t i=0;i<max_variables;++i)label(card_variable_id(i));
@@ -798,19 +809,23 @@ struct SimulationView::Impl {
     void highlight_execution_fragment(const SimulationFragment& fragment) {
         const auto code_window=item(source_id);
         const auto& code=spec.execution->code;
-        const auto offset=execution_fragment_offset(*spec.execution,fragment);
-        // RichEdit positions count UTF-16 units and one mark per paragraph.
-        const auto first=wide(normalized_rich_edit_lines(std::string_view(code).substr(0,offset))).size();
-        const auto last=first+wide(fragment.text).size();
+        const auto [first,last]=source_range(*spec.execution,fragment);
         CHARRANGE selection{};
         SendMessageW(code_window,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selection));
         set_rich_text(code_window,code,{},true);
+        style_cpp(code_window);
         if(!set_rich_text_zoom(code_window,scale))throw std::runtime_error("No se pudo ampliar el código del recorrido.");
         const CHARRANGE active{static_cast<LONG>(first),static_cast<LONG>(last)};
         SendMessageW(code_window,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&active));
-        CHARFORMAT2W style{};style.cbSize=sizeof(style);style.dwMask=CFM_BACKCOLOR|CFM_COLOR;
-        style.crBackColor=reader_theme::palette(host).accent;
-        style.crTextColor=reader_theme::accent_foreground(host);
+        const auto palette=reader_theme::palette(code_window);
+        CHARFORMAT2W style{};style.cbSize=sizeof(style);
+        style.dwMask=CFM_BACKCOLOR;
+        style.crBackColor=blend(reader_theme::background(code_window),palette.accent,56);
+        if(palette.high_contrast){
+            style.dwMask|=CFM_COLOR;
+            style.crTextColor=GetSysColor(COLOR_HIGHLIGHTTEXT);
+            style.crBackColor=GetSysColor(COLOR_HIGHLIGHT);
+        }
         const auto highlighted=SendMessageW(code_window,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&style));
         SendMessageW(code_window,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&selection));
         if(!highlighted)throw std::runtime_error("No se pudo señalar el fragmento activo.");
@@ -873,16 +888,20 @@ struct SimulationView::Impl {
         tint(title_id,c.card,c.text,true);tint(step_id,c.card,c.muted);
         set_label(card_active_label_id,"Activo");
         tint(card_active_label_id,c.active,c.high_contrast?GetSysColor(COLOR_HIGHLIGHTTEXT):c.green);
+        const auto ink=cpp_syntax_ink(item(card_fragment_first_id),wide(normalized_rich_edit_lines(execution.code)));
         for(std::size_t i=0;i<execution.fragments.size();++i){
             const auto& fragment=execution.fragments[i];const bool active=fragment.id==step.fragment;
             const int id=card_fragment_first_id+static_cast<int>(i);
-            const auto color=fragment.role=="init"?c.blue:fragment.role=="condition"?c.yellow:
-                fragment.role=="body"?c.green:fragment.role=="update"?c.violet:c.text;
             set_label(id,(active?"→  ":"–  ")+fragment.text,RichTextRole::body,nullptr,true);
-            const auto on_active=c.high_contrast?GetSysColor(COLOR_HIGHLIGHTTEXT):
-                fragment.role=="init"?RGB(132,188,255):fragment.role=="update"?RGB(216,175,255):color;
-            tint(id,active?c.active:c.code,active?on_active:color,false,true);
-            step_card::text_style(item(id),{0,1},active?(c.high_contrast?on_active:c.green):c.muted);
+            const bool system_selection=active&&c.high_contrast;
+            const auto row_ink=system_selection?GetSysColor(COLOR_HIGHLIGHTTEXT):c.text;
+            tint(id,active?c.active:c.code,row_ink,false,true);
+            // Keep the system text/selection pair when Windows owns the active colors.
+            if(!c.high_contrast){
+                const auto [first,last]=card_fragment_ranges[i];
+                style_cpp_slice(item(id),ink,first,last,3); // after the arrow or dash and two spaces
+            }
+            step_card::text_style(item(id),{0,1},active?(system_selection?row_ink:c.green):c.muted);
             accessible(item(id),(active?"Activo · ":"")+fragment.label+" · "+fragment.text);
         }
         set_label(explanation_id,step.explanation,RichTextRole::body,semantic("/simulation/steps/"+std::to_string(position)+"/explanation"));
@@ -2985,7 +3004,8 @@ struct SimulationView::Impl {
                 {SimulationReadingRestorer reading{*self};self->fonts();self->update();}
                 self->publish();return 0;}
             if((message==WM_SYSCOLORCHANGE||message==WM_SETTINGCHANGE||message==WM_THEMECHANGED)&&
-                self->spec.view==SimulationViewMode::stepCard&&!self->initializing&&!self->arranging){
+                self->spec.execution&&!self->initializing&&!self->arranging&&
+                (self->spec.view==SimulationViewMode::stepCard||self->execution_visual||self->item(source_id))){
                 self->update();return 0;
             }
             if(message==WM_PAINT){PAINTSTRUCT paint{};const auto dc=BeginPaint(item,&paint);self->paint(dc);EndPaint(item,&paint);return 0;}

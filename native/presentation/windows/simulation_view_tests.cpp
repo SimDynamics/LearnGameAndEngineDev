@@ -6988,13 +6988,23 @@ void execution_trace_presentation(HWND host){
     check(first>0&&second>first,"Missing repeated fragment after Unicode/CRLF source");
     const auto highlighted=[&](LONG offset){
         const auto style=formatted(code,offset);
-        return !(style.dwEffects&CFE_AUTOBACKCOLOR)&&style.crBackColor==reader_theme::palette(code).accent;
+        return !(style.dwEffects&CFE_AUTOBACKCOLOR)&&style.crBackColor!=reader_theme::background(code);
     };
+    const bool high_contrast=reader_theme::palette(code).high_contrast;
+    const auto operator_ink=formatted(code,second).crTextColor;
+    const auto variable_ink=formatted(code,second+2).crTextColor;
+    const auto active_ink=[&](LONG at){
+        if(high_contrast)return formatted(code,at).crBackColor==GetSysColor(COLOR_HIGHLIGHT)&&
+            formatted(code,at).crTextColor==GetSysColor(COLOR_HIGHLIGHTTEXT);
+        return operator_ink!=variable_ink&&formatted(code,at).crTextColor==operator_ink&&
+            formatted(code,at+2).crTextColor==variable_ink;
+    };
+    check(active_ink(first),"The active source lost its C++ token colors or system selection colors");
     check(highlighted(first)&&highlighted(first+2)&&!highlighted(first+3)&&!highlighted(second),
         "The first visual focus includes punctuation or both occurrences");
     const auto next=GetDlgItem(view.window(),next_id);
     SetFocus(next);key(host,VK_RETURN);
-    check(view.step_index()==1&&highlighted(second)&&highlighted(second+2)&&!highlighted(first)&&!highlighted(second+3),
+    check(view.step_index()==1&&highlighted(second)&&active_ink(second)&&highlighted(second+2)&&!highlighted(first)&&!highlighted(second+3),
         "Enter did not move the exact active highlight to occurrence two");
     check(text(view,step_id).find("Segundo incremento")!=std::string::npos&&
         text(view,variables_id).find("actual: 2")!=std::string::npos&&text(view,output_id)=="2:",

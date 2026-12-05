@@ -125,6 +125,7 @@ struct ExecutionVisualView::Impl {
         SendMessageW(child,EM_SETEVENTMASK,0,ENM_REQUESTRESIZE);
         SendMessageW(child,EM_SETMARGINS,EC_LEFTMARGIN|EC_RIGHTMARGIN,0);
         cells.push_back({child,std::move(key),std::move(text),tone,fill,mono,bold,center,size,chip});
+        if(source_group&&parent==source_group)reader_theme::apply(child,reader_theme::Surface::compiler_editor);
         set_edit_text(child,cells[index].text);
         set_rich_text_paragraph_layout(child,center);
         style(cells[index]);
@@ -141,6 +142,18 @@ struct ExecutionVisualView::Impl {
         wcscpy_s(f.szFaceName,cell.mono?reader_theme::code_font_face():L"Segoe UI");
         SendMessageW(cell.hwnd,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&f));
         if(!set_rich_text_zoom(cell.hwnd,scale))throw std::runtime_error("Escala de texto inválida.");
+    }
+    void style_header_code() const {
+        if(code_runs.empty()||reader_theme::palette(host.hwnd).high_contrast)return;
+        const auto source=wide(execution.code);
+        const auto syntax=cpp_syntax_ink(cells[code_runs.front().cell].hwnd,source);
+        std::size_t first=0;
+        for(const auto& run:code_runs){
+            const auto& cell=cells[run.cell];
+            const auto last=first+wide(cell.text).size();
+            style_cpp_slice(cell.hwnd,syntax,first,last);
+            first=last;
+        }
     }
     void build_header(){
         // One accessible source line preserves its exact punctuation and narration
@@ -162,6 +175,7 @@ struct ExecutionVisualView::Impl {
             previous=start+frag.text.size();
         }
         run(execution.code.substr(previous),Ink::plain,false);
+        style_header_code();
         for(const auto& frag:execution.fragments){
             const auto tone=role_ink(frag.role);
             const auto prefix="header/"+frag.id+"/";
@@ -389,6 +403,7 @@ struct ExecutionVisualView::Impl {
             if(recolor)style(cell);
             else if(!set_rich_text_zoom(cell.hwnd,scale))throw std::runtime_error("Escala de texto inválida.");
         }
+        if(recolor)style_header_code();
     }
 };
 

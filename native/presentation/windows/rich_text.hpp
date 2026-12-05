@@ -7,6 +7,7 @@
 #include <cstddef>
 #include <utility>
 #include <optional>
+#include <span>
 #include <vector>
 
 namespace lgaed::presentation {
@@ -63,9 +64,11 @@ void set_edit_text(HWND edit, std::string_view text);
 [[nodiscard]] std::vector<std::pair<std::size_t,std::size_t>> rich_text_reference_ranges(HWND edit);
 [[nodiscard]] std::optional<curriculum::TextSemantics> rich_text_semantics(HWND edit);
 // Reapply authoritative semantic ink/background after a verified native text
-// transformation. Fonts, emphasis, text, selection and layout stay unchanged.
+// transformation. A custom field ink colors ordinary text around editor-colored C++ spans.
+// Fonts, emphasis, text, selection and layout stay unchanged.
 void apply_rich_text_semantics(HWND edit,const curriculum::TextSemantics&,
-    std::span<const std::size_t> source_to_native,RichTextRole role=RichTextRole::body);
+    std::span<const std::size_t> source_to_native,RichTextRole role=RichTextRole::body,
+    std::optional<COLORREF> field_ink={});
 // Republish reference ownership after a verified native text transformation.
 // The full monotone map uses native UTF-16 boundaries before/after conversion.
 // Updates presentation metadata only, never text, formatting or editing state.
@@ -83,6 +86,12 @@ void set_edit_hint(HWND edit, std::string_view text, COLORREF color = RGB(140,14
 // Uses the HWND's optional reader_theme surface; untouched controls keep their
 // system palette. Never changes text, selection, scroll or the undo history.
 void style_cpp(HWND edit);
+struct CppSyntaxInk { std::size_t start, end; COLORREF color; };
+[[nodiscard]] std::vector<CppSyntaxInk> cpp_syntax_ink(HWND themed_field, std::wstring_view source);
+// The field displays [first, last) of the original source after an optional prefix.
+// Use the ordered ink of that source so a fragment can start inside a literal.
+void style_cpp_slice(HWND edit, std::span<const CppSyntaxInk> ink, std::size_t first, std::size_t last,
+    std::size_t target_offset = 0);
 // Display-only inline delimiters are hidden unless literal_display is requested;
 // original lesson strings remain untouched.
 // Curricular references share the editor's syntax ink and a neutral background.

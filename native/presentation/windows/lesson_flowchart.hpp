@@ -2,6 +2,7 @@
 
 #include "core/concept_diagram.hpp"
 #include "presentation/windows/reader_theme.hpp"
+#include "presentation/windows/rich_text.hpp"
 #include <windows.h>
 #include <richedit.h>
 #include <algorithm>
@@ -49,6 +50,18 @@ struct LessonFlowchart {
         fmt.crTextColor=ink;
         if(mono){fmt.dwMask|=CFM_FACE;wcscpy_s(fmt.szFaceName,reader_theme::code_font_face());}
         SendMessageW(field,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&fmt));
+
+        const auto semantics = rich_text_semantics(field);
+        if (!semantics || semantics->spans.empty()) return;
+        // Flow fields display literal text. RichEdit stores one paragraph mark
+        // for CRLF, while semantic spans address the original UTF-16 units.
+        const auto source = wide(semantics->source);
+        std::vector<std::size_t> native_offsets(source.size() + 1);
+        for (std::size_t i = 0; i < source.size(); ++i) {
+            const bool crlf = source[i] == L'\r' && i + 1 < source.size() && source[i + 1] == L'\n';
+            native_offsets[i + 1] = native_offsets[i] + (crlf ? 0 : 1);
+        }
+        apply_rich_text_semantics(field, *semantics, native_offsets, RichTextRole::body, ink);
     }
     void apply_colors(const curriculum::ConceptDiagramSpec& spec) const {
         const bool contrast=reader_theme::palette(window).high_contrast;

@@ -20,9 +20,13 @@ def flow_example():
     return json.loads(EXAMPLE.with_name("for_flow_diagram.json").read_text(encoding="utf-8"))
 
 
-def shaped_example():
+def visual_blocks():
     lesson = json.loads(EXAMPLE.with_name("for_visual_lesson.json").read_text(encoding="utf-8"))
-    return next(block for block in lesson["pages"][0]["blocks"] if block["type"] == "concept_diagram")
+    return lesson["pages"][0]["blocks"]
+
+
+def shaped_example():
+    return next(block for block in visual_blocks() if block["type"] == "concept_diagram")
 
 
 def alternate():
@@ -37,6 +41,16 @@ def alternate():
 
 
 def raw_lesson():
+    diagram = shaped_example()
+    diagram["nodes"][0]["label"] = "Contador i"
+    previews = visual_blocks()
+    card = next(block for block in previews if block.get("simulation", {}).get("view") == "stepCard")
+    header = next(block for block in previews if block.get("simulation", {}).get("view") == "annotatedHeader")
+    # A chip in the QA-only comment must inherit the lexical context of its full line.
+    header["simulation"]["code"] += " /* revisión 📌 ++i */"
+    header["simulation"]["fragments"].append({"id": "comentario", "text": "++i", "line": 1, "occurrence": 2,
+                                            "role": "update", "label": "Comentario",
+                                            "description": "El incremento aparece dentro de un comentario."})
     return {"id": "cpp_fundamentals__qa__concept_diagram", "title": "Diagramas conceptuales",
             "pages": [
                 {"title": "Memoria", "blocks": [example()]},
@@ -44,7 +58,7 @@ def raw_lesson():
                     {"type": "multiple_choice", "id": "pregunta", "question": "¿Cuál es el doble de doce?",
                      "options": ["24", "12"], "correctIndex": 0, "explanation": "Veinticuatro."}]},
                 {"title": "Continuación", "blocks": [{"type": "paragraph", "text": "Continúa."},
-                                                       flow_example(), shaped_example()]}]}
+                                                       flow_example(), diagram, card, header]}]}
 
 
 def fixture():
@@ -57,6 +71,18 @@ def fixture():
         text_semantics.make_field(document, owner, "/nodes/1/value",
                                   [text_semantics.select("8", "8", "output")]),
     ]
+    chart_owner = document["stateLayout"]["current"][2]["blocks"][2]
+    chart = document["pages"][2]["blocks"][2]
+    def mark(path, source, fragment):
+        fields.append(text_semantics.make_field(document, chart_owner, path,
+                      [text_semantics.select(source, fragment, "cpp")]))
+    mark("/nodes/0/label", chart["nodes"][0]["label"], "i")
+    for index, node in enumerate(chart["nodes"]):
+        if "value" in node:
+            mark(f"/nodes/{index}/value", node["value"], node["value"])
+    for index, link in enumerate(chart["links"]):
+        if "when" in link:
+            mark(f"/links/{index}/label", link["label"], link["label"])
     document["textSemantics"] = {"version": 1, "fields": fields}
     state.validate(document)
     return document

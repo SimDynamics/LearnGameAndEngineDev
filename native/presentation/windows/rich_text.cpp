@@ -484,7 +484,6 @@ void format(HWND edit, std::size_t start, std::size_t end, COLORREF color, const
 }
 bool identifier_start(wchar_t c) { return (c >= L'A' && c <= L'Z') || (c >= L'a' && c <= L'z') || c == L'_'; }
 bool identifier_part(wchar_t c) { return identifier_start(c) || (c >= L'0' && c <= L'9'); }
-struct Ink { std::size_t start, end; COLORREF color; };
 enum class CppInk { identifier, keyword, string, literal, preprocessor, comment };
 COLORREF cpp_color(HWND edit, CppInk category, bool semantic_background=false) {
     const auto readable=[&](COLORREF original){return semantic_background&&!reader_theme::palette().high_contrast?original:accessible(edit,original);};
@@ -560,7 +559,7 @@ std::optional<std::size_t> cpp_ordinary_literal_end(
     }
     return {};
 }
-std::vector<Ink> cpp_ink(HWND edit, std::wstring_view text,bool semantic_background=false) {
+std::vector<CppSyntaxInk> cpp_ink(HWND edit, std::wstring_view text,bool semantic_background=false) {
     const auto identifier_color = cpp_color(edit,CppInk::identifier,semantic_background);
     const auto keyword_color = cpp_color(edit,CppInk::keyword,semantic_background);
     const auto string_color = cpp_color(edit,CppInk::string,semantic_background);
@@ -568,7 +567,7 @@ std::vector<Ink> cpp_ink(HWND edit, std::wstring_view text,bool semantic_backgro
     const auto preprocessor_color = cpp_color(edit,CppInk::preprocessor,semantic_background);
     const auto comment_color = cpp_color(edit,CppInk::comment,semantic_background);
     static const std::set<std::wstring_view> keywords{L"alignas",L"alignof",L"asm",L"break",L"case",L"catch",L"class",L"concept",L"const",L"consteval",L"constexpr",L"constinit",L"continue",L"co_await",L"co_return",L"co_yield",L"default",L"delete",L"do",L"else",L"enum",L"explicit",L"export",L"extern",L"for",L"friend",L"goto",L"if",L"inline",L"mutable",L"namespace",L"new",L"noexcept",L"operator",L"private",L"protected",L"public",L"register",L"requires",L"return",L"sizeof",L"static",L"static_assert",L"struct",L"switch",L"template",L"throw",L"try",L"typedef",L"typename",L"union",L"using",L"virtual",L"volatile",L"while",L"import",L"module"};
-    std::vector<Ink> result;
+    std::vector<CppSyntaxInk> result;
     auto index = std::size_t{0};
     bool include_header = false;
     while (index < text.size()) {
@@ -634,6 +633,9 @@ std::vector<Ink> cpp_ink(HWND edit, std::wstring_view text,bool semantic_backgro
         }
     }
     return result;
+}
+COLORREF editor_neutral_ink(HWND edit) {
+    return reader_theme::palette(edit).high_contrast ? reader_theme::foreground(edit) : RGB(255,255,255);
 }
 void apply_cpp(HWND edit, std::wstring_view source, std::size_t offset = 0, bool monospaced = false,bool semantic_background=false) {
     for (const auto& ink : cpp_ink(edit, source,semantic_background)) format(edit, offset + ink.start, offset + ink.end, ink.color, monospaced ? reader_theme::code_font_face() : nullptr);
@@ -1084,7 +1086,7 @@ std::optional<curriculum::TextSemantics> rich_text_semantics(HWND edit){
     curriculum::validate_text_semantics(*state->semantics);return state->semantics;
 }
 void apply_rich_text_semantics(HWND edit,const curriculum::TextSemantics& semantics,
-        std::span<const std::size_t> source_to_native,RichTextRole role){
+        std::span<const std::size_t> source_to_native,RichTextRole role,std::optional<COLORREF> field_ink){
     if(!IsWindow(edit))throw std::invalid_argument("The semantic text control is unavailable");
     const auto text=wide(edit_text(edit));const auto runs=semantic_display_runs(semantics,source_to_native,text.size());
     const auto split=[&](std::size_t at){return at>0&&at<text.size()&&IS_HIGH_SURROGATE(text[at-1])&&IS_LOW_SURROGATE(text[at]);};
@@ -1092,8 +1094,11 @@ void apply_rich_text_semantics(HWND edit,const curriculum::TextSemantics& semant
     FormatTransaction transaction(edit);
     if(!text.empty()){
         select(edit,0,text.size());CHARFORMAT2W base{};base.cbSize=sizeof(base);base.dwMask=CFM_COLOR|CFM_BACKCOLOR;
-        base.dwEffects=CFE_AUTOBACKCOLOR;base.crTextColor=role==RichTextRole::body||reader_theme::palette(edit).high_contrast
-            ?reader_theme::foreground(edit):RGB(255,255,255);SendMessageW(edit,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&base));
+        base.dwEffects=CFE_AUTOBACKCOLOR;
+        const auto ordinary = role==RichTextRole::body ? reader_theme::foreground(edit) : RGB(255,255,255);
+        base.crTextColor = reader_theme::palette(edit).high_contrast
+            ? reader_theme::foreground(edit) : field_ink.value_or(ordinary);
+        SendMessageW(edit,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&base));
     }
     std::vector<technical_prose::Range> references;
     const bool backdrop=!reader_theme::palette(edit).high_contrast;
@@ -1106,8 +1111,8 @@ void apply_rich_text_semantics(HWND edit,const curriculum::TextSemantics& semant
             // Reset only this authored range to the native code neutral ink
             // BEFORE recoloring keywords, identifiers and literals. Adjacent
             // unmarked prose keeps its original body tint and background.
-            const auto neutral=reader_theme::palette(edit).high_contrast
-                ?reader_theme::foreground(edit):RGB(216,216,216);
+            const auto neutral = field_ink || reader_theme::palette(edit).high_contrast
+                ? editor_neutral_ink(edit) : RGB(216,216,216);
             format(edit,run.start,run.end,neutral);
             apply_cpp(edit,std::wstring_view(text).substr(run.start,run.end-run.start),run.start);
         }else if(run.role==curriculum::SemanticRole::string)format(edit,run.start,run.end,cpp_color(edit,CppInk::string));
@@ -1160,18 +1165,32 @@ void set_edit_text(HWND edit, std::string_view text) {
     SendMessageW(edit, EM_STREAMIN, SF_TEXT | SF_UNICODE, reinterpret_cast<LPARAM>(&stream));
     if (stream.dwError) throw std::runtime_error("Cannot set editor text");
 }
-void style_cpp(HWND edit) {
-    const auto source = wide(edit_text(edit));
+std::vector<CppSyntaxInk> cpp_syntax_ink(HWND themed_field, std::wstring_view source) {
+    return cpp_ink(themed_field, source);
+}
+void style_cpp_slice(HWND edit, std::span<const CppSyntaxInk> ink, std::size_t first, std::size_t last,
+        std::size_t target_offset) {
+    const auto limit = static_cast<std::size_t>(std::numeric_limits<LONG>::max());
+    if (last < first || target_offset > limit || last - first > limit - target_offset)
+        throw std::length_error("Invalid C++ display range");
     FormatTransaction transaction(edit);
     // Editing controls own their font, measured tab stops and paragraph layout.
-    // Recoloring must not replace those settings after every keystroke.
-    CHARFORMAT2W base{}; base.cbSize = sizeof(base); base.dwMask = CFM_COLOR;
-    // Match the reference code block's neutral punctuation ink while keeping
-    // the existing editor background and the user's system high-contrast ink.
-    base.crTextColor = reader_theme::palette(edit).high_contrast
-        ? reader_theme::foreground(edit) : RGB(255,255,255);
-    SendMessageW(edit, EM_SETCHARFORMAT, SCF_ALL, reinterpret_cast<LPARAM>(&base));
-    apply_cpp(edit, source);
+    if (target_offset == 0) {
+        CHARFORMAT2W base{}; base.cbSize = sizeof(base); base.dwMask = CFM_COLOR;
+        base.crTextColor = editor_neutral_ink(edit);
+        SendMessageW(edit, EM_SETCHARFORMAT, SCF_ALL, reinterpret_cast<LPARAM>(&base));
+    } else {
+        format(edit, target_offset, target_offset + (last - first), editor_neutral_ink(edit));
+    }
+    for (const auto& token : ink) {
+        const auto begin = std::max(token.start, first);
+        const auto end = std::min(token.end, last);
+        if (begin < end) format(edit, target_offset + (begin - first), target_offset + (end - first), token.color);
+    }
+}
+void style_cpp(HWND edit) {
+    const auto source = wide(edit_text(edit));
+    style_cpp_slice(edit, cpp_syntax_ink(edit, source), 0, source.size());
 }
 bool rich_text_naming_choice_samples(std::string_view question,std::span<const std::string> options) {
     // An invalid identifier is still a sample in a naming exercise. Require
