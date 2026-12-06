@@ -2215,23 +2215,44 @@ struct SimulationView::Impl {
                 const auto id=table_cell_id(row,col);
                 const auto cell=item(id);
                 if(stacked&&row==0){if(move)ShowWindow(cell,SW_HIDE);continue;}
+                const auto x=left+(stacked?0:static_cast<int>(col)*(cell_width+gap));
+                const auto w=stacked||col+1<execution_table.front().size()?cell_width:left+available-x;
+                const auto& value=execution_table[row][col];
+                const auto caption=(row>0&&stacked?std::string(table_header(col))+" · ":"")+value;
+                const int minimum=sp(22)+px(4);
+                int h=std::max(minimum,measure(caption,w));
+                if(move){
+                    // Install the final column width BEFORE streaming the text.
+                    // These controls start at 1x1 and may have been stacked on
+                    // the previous layout. A resize request produced at that
+                    // old width is not a valid height for the new row.
+                    ShowWindow(cell,SW_SHOWNOACTIVATE);
+                    MoveWindow(cell,x,top,w,h,FALSE);
+                }
                 if(refresh){
-                    const auto& value=execution_table[row][col];
-                    const auto caption=(row>0&&stacked?std::string(table_header(col))+" · ":"")+value;
                     const auto metadata=case_table_semantics(row,col,stacked);
                     set_label(id,caption,RichTextRole::body,metadata?&*metadata:nullptr,true);
                     const auto name=row==0?value:std::string(table_header(col))+" · "+value;
                     accessible(cell,name);
                 }
-                const auto x=left+(stacked?0:static_cast<int>(col)*(cell_width+gap));
-                const auto w=stacked||col+1<execution_table.front().size()?cell_width:left+available-x;
-                int h=measure(visible_text.at(id),w);
                 if(move){
-                    ShowWindow(cell,SW_SHOWNOACTIVATE);
-                    MoveWindow(cell,x,top,w,h,FALSE);
-                    requested_heights.erase(id);SendMessageW(cell,EM_REQUESTRESIZE,0,0);
-                    if(const auto native=requested_heights.find(id);native!=requested_heights.end())
-                        h=std::max(h,native->second);
+                    // Reset the native formatting rectangle and word wrapping
+                    // to this cell's current client area. Measure the actual
+                    // RichEdit document, including its authored font spans,
+                    // rather than making a GDI wrapping estimate a minimum.
+                    // The estimate remains a fallback for a missing request.
+                    SendMessageW(cell,EM_SETRECTNP,0,0);
+                    SendMessageW(cell,EM_SETTARGETDEVICE,0,0);
+                    for(int pass=0;pass<3;++pass){
+                        requested_heights.erase(id);
+                        SendMessageW(cell,EM_REQUESTRESIZE,0,0);
+                        const auto native=requested_heights.find(id);
+                        if(native==requested_heights.end()||native->second<=0)break;
+                        const int measured=std::max(minimum,native->second);
+                        if(measured==h)break;
+                        h=measured;
+                        MoveWindow(cell,x,top,w,h,FALSE);
+                    }
                     MoveWindow(cell,x,top,w,h,TRUE);
                 }
                 if(stacked)top+=h+gap;else row_height=std::max(row_height,h);

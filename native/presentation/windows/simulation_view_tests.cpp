@@ -7002,6 +7002,82 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
             "The complete wrapped comparison must be available to the lesson reader");
     }
 }
+void compact_reading_tables(HWND host){
+    // A short case table must not retain a tall cell measured while the
+    // RichEdit was still 1px wide or while a previous layout was stacked.
+    // Exercise both the old four-column trace and the author-owned table.
+    SimulationSpec legacy;
+    legacy.model="executionTraceV1";legacy.view=SimulationViewMode::table;
+    legacy.title="Comparar límites";legacy.description="Lee cada caso.";
+    legacy.execution.emplace().steps={
+        {"","Último panel solicitado: 2","Listo",{{"panel","3","3"}},SimulationCondition{"3 <= 2",false}},
+        {"","Último panel solicitado: 3","3 Listo",{{"panel","3","4"}},SimulationCondition{"3 <= 3",true}},
+        {"","Último panel solicitado: 5","3 4 5 Listo",{{"panel","3","6"}},SimulationCondition{"3 <= 5",true}}};
+    SimulationSpec authored;
+    authored.model="caseTableV1";authored.view=SimulationViewMode::table;
+    authored.title="Comparar ejecuciones";authored.description="Lee cada fila.";
+    auto& table=authored.case_table.emplace();
+    table.columns={{"panel","Último panel"},{"condicion","Primera comparación"},{"vueltas","Total de vueltas"},{"salida","Salida final"}};
+    table.rows={{"dos",{"2","3 <= 2 → false","0","Listo"}},
+        {"tres",{"3","3 <= 3 → true","1","3 Listo"}},
+        {"cinco",{"5","3 <= 5 → true","3","3 4 5 Listo"}}};
+    for(const auto* model:{&legacy,&authored}){
+        SimulationView view(host,*model,"es");
+        for(const int scale:{100,125,150}){
+            view.set_text_scale(scale);
+            // First visit a narrow, stacked layout, then expand it to the
+            // real reader width twice. This catches stale measurement both
+            // at initial mount and after resizing.
+            resize(view,320);
+            const auto first=GetDlgItem(view.window(),1004);
+            check(control_shown(first)&&!control_shown(GetDlgItem(view.window(),1000)),
+                "The narrow table failed to stack under the column labels");
+            const auto prefix=model==&legacy?"Caso · ":"Último panel · ";
+            check(edit_text(first).starts_with(prefix),"The stacked data lost its header");
+            for(const int width:{2000,1800}){
+                resize(view,width);
+                check(control_shown(GetDlgItem(view.window(),1000)),"The wide table kept hidden headers");
+                const auto dpi=static_cast<int>(GetDpiForWindow(view.window()));
+                const auto line=MulDiv(rich_text_height()*scale,dpi,1440*100);
+                // Allow the native font's line box, padding and two wrapped
+                // lines; reject the hundreds of empty pixels between cases.
+                const auto upper=3*line+MulDiv(16,dpi,96);
+                RECT preceding{};
+                for(int row=0;row<4;++row){
+                    RECT first_cell{};GetWindowRect(GetDlgItem(view.window(),1000+4*row),&first_cell);
+                    check(first_cell.bottom-first_cell.top<=upper,
+                        "A short reading-table row retained excessive vertical space");
+                    if(row)check(first_cell.top>=preceding.bottom&&
+                        first_cell.top-preceding.bottom<=MulDiv(6,dpi,96),
+                        "Reading-table rows overlap or leave a large inter-row gap");
+                    preceding=first_cell;
+                    for(int col=0;col<4;++col){
+                        RECT bounds{};GetWindowRect(GetDlgItem(view.window(),1000+4*row+col),&bounds);
+                        check(bounds.top==first_cell.top&&bounds.bottom==first_cell.bottom,
+                            "The table lost its common row height");
+                    }
+                }
+                check(edit_text(first)==(model==&legacy?"Último panel solicitado: 2":"2"),
+                    "Expanding the table changed its authored data");
+            }
+        }
+    }
+    // Do not compact by clipping real multiline cells. Exercise an edited
+    // header, column count, empty value and a long cell in the same renderer.
+    table.columns.insert(table.columns.begin(),{"zona","Zona"});
+    for(auto& row:table.rows)row.cells.insert(row.cells.begin(),"");
+    table.rows.front().cells.back()="Primera línea de salida.\nSegunda línea que conserva sus palabras.\nTercera línea.";
+    SimulationView revised(host,authored,"es");
+    for(const int width:{1800,320,1800}){
+        resize(revised,width);
+        const auto output=GetDlgItem(revised.window(),1009);
+        const auto value=edit_text(output);
+        check(value.ends_with(table.rows.front().cells.back()),
+            "The edited table lost a multiline cell when changing its layout");
+        check(SendMessageW(output,EM_GETLINECOUNT,0,0)>=3,
+            "The edited table lost its explicit line breaks");
+    }
+}
 void execution_trace_presentation(HWND host){
     SimulationSpec spec;
     spec.model="executionTraceV1";spec.title="Una segunda aparición";spec.description="Observa el incremento.";
@@ -7114,6 +7190,7 @@ int main(int argc,char** argv)try {
     }
     if(execution_only){
         run("execution_trace_presentation",[&]{execution_trace_presentation(host.value);});
+        run("compact_reading_tables",[&]{compact_reading_tables(host.value);});
         return failures?1:0;
     }
     if(blank_only) {
@@ -7126,6 +7203,7 @@ int main(int argc,char** argv)try {
     }
     run("native_text_control_contract",[&]{native_text_control_contract(host.value);});
     run("execution_trace_presentation",[&]{execution_trace_presentation(host.value);});
+    run("compact_reading_tables",[&]{compact_reading_tables(host.value);});
     run("execution_step_card",[&]{execution_step_card(host.value,captures);});
     run("current_frequency_decision",[&]{current_frequency_decision(host.value,captures);});
     run("layout_reflow_cancels_pending_histogram_and_array_click",[&]{layout_reflow_cancels_pending_histogram_and_array_click(host.value);});
