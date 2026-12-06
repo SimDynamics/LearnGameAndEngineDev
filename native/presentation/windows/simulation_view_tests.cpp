@@ -7002,6 +7002,73 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
             "The complete wrapped comparison must be available to the lesson reader");
     }
 }
+void compact_accumulator_step_cards(HWND host){
+    // Independent two-variable trace matching the shape of U4L3, not an
+    // assertion about the wording or inventory of a published lesson.
+    SimulationSpec spec;spec.model="executionTraceV1";spec.view=SimulationViewMode::stepCard;
+    spec.title="Acumular valores";spec.description="Sigue los valores en cada paso.";
+    auto& trace=spec.execution.emplace();trace.counter="aporte";
+    trace.code="int total{};\nfor (int aporte{4}; aporte <= 5; ++aporte) {\n    total += aporte;\n}";
+    trace.fragments={{"total","int total{}","Total",1,1,"init"},
+        {"ini","int aporte{4}","Aporte",2,1,"init"},
+        {"cond","aporte <= 5","Condición",2,1,"condition"},
+        {"inc","++aporte","Incremento",2,1,"update"},
+        {"suma","total += aporte;","Suma",3,1,"body"}};
+    trace.steps={{"total","El total empieza en cero.","",{{"total",std::nullopt,"0"}}},
+        {"ini","El primer pedido aporta cuatro piezas.","",{{"total","0","0"},{"aporte",std::nullopt,"4"}}},
+        {"cond","El programa compara los valores y entra en el cuerpo.","",
+            {{"total","0","0"},{"aporte","4","4"}},SimulationCondition{"4 <= 5",true}},
+        {"suma","El total aumenta cuatro piezas.\nLa siguiente línea conserva su texto completo.","",
+            {{"total","0","4"},{"aporte","4","4"}}}};
+    SimulationView view(host,spec,"es");
+    const auto rect=[&](int id){
+        const auto child=GetDlgItem(view.window(),id);RECT value{};
+        check(control_shown(child)&&GetWindowRect(child,&value),"Missing visible step-card region");return value;
+    };
+    const auto dpi=static_cast<int>(GetDpiForWindow(view.window()));
+    for(const int scale:{100,125,150}){
+        view.set_text_scale(scale);
+        for(const int logical_width:{320,1650,2000,320,1650}){
+            const int width=MulDiv(logical_width,dpi,96);
+            resize(view,width);
+            for(const std::size_t step:{0u,1u,2u,3u,1u}){
+                if(view.step_index()!=step)check(view.go_to_step(step),"Cannot mount the accumulator step");
+                resize(view,width);
+                const auto scaled=[&](int logical){return MulDiv(MulDiv(logical,dpi,96),scale,100);};
+                const auto first=rect(variables_id),prose=rect(explanation_id);
+                const auto line=std::max(1,MulDiv(rich_text_height()*scale,dpi,1440*100));
+                check(first.bottom-first.top<=9*line+scaled(30),
+                    "A short accumulator variable inherited an oversized text rectangle");
+                if(logical_width>=1650)check(prose.bottom-prose.top<=6*line+scaled(30),
+                    "A short explanation retained excessive vertical space");
+                check(edit_text(GetDlgItem(view.window(),explanation_id))==trace.steps[step].explanation,
+                    "Compacting a step card changed its authored explanation");
+                if(step){
+                    const auto second=rect(1801);
+                    check(second.top>=first.bottom&&second.top-first.bottom<=scaled(70),
+                        "Two short variables overlap or are separated by a large blank region");
+                    check(second.bottom-second.top<=9*line+scaled(30),
+                        "The second variable retained stale width measurements");
+                    if(logical_width>=1650){
+                        check(prose.left>=first.right&&prose.top>=first.top-scaled(40)&&
+                            prose.top<=first.bottom+scaled(65),
+                            "The wide card left the explanation below an empty variable panel");
+                        if(step==2)check(rect(134).bottom<=prose.top,"The comparison overlaps the explanation");
+                    }else check(prose.top>=second.bottom,"Stacked explanation overlaps the variable cards");
+                }
+                if(step==3)check(SendMessageW(GetDlgItem(view.window(),explanation_id),EM_GETLINECOUNT,0,0)>=2,
+                    "Compacting the card discarded authored line breaks");
+                const auto& current=trace.steps[step];
+                const auto regions=view.reading_regions();
+                for(const auto& variable:current.variables){
+                    const auto key="execution/"+std::to_string(step)+"/variable/"+variable.name;
+                    check(std::ranges::any_of(regions,[&](const auto& region){return region.key==key;}),
+                        "Compacting the card lost a narration owner");
+                }
+            }
+        }
+    }
+}
 void compact_reading_tables(HWND host){
     // A short case table must not retain a tall cell measured while the
     // RichEdit was still 1px wide or while a previous layout was stacked.
@@ -7186,11 +7253,13 @@ int main(int argc,char** argv)try {
         pump(host.value);
     };
     if(card_only){
-        run("execution_step_card",[&]{execution_step_card(host.value,captures);});return failures?1:0;
+        run("execution_step_card",[&]{execution_step_card(host.value,captures);});
+        run("compact_accumulator_step_cards",[&]{compact_accumulator_step_cards(host.value);});return failures?1:0;
     }
     if(execution_only){
         run("execution_trace_presentation",[&]{execution_trace_presentation(host.value);});
         run("compact_reading_tables",[&]{compact_reading_tables(host.value);});
+        run("compact_accumulator_step_cards",[&]{compact_accumulator_step_cards(host.value);});
         return failures?1:0;
     }
     if(blank_only) {
@@ -7205,6 +7274,7 @@ int main(int argc,char** argv)try {
     run("execution_trace_presentation",[&]{execution_trace_presentation(host.value);});
     run("compact_reading_tables",[&]{compact_reading_tables(host.value);});
     run("execution_step_card",[&]{execution_step_card(host.value,captures);});
+    run("compact_accumulator_step_cards",[&]{compact_accumulator_step_cards(host.value);});
     run("current_frequency_decision",[&]{current_frequency_decision(host.value,captures);});
     run("layout_reflow_cancels_pending_histogram_and_array_click",[&]{layout_reflow_cancels_pending_histogram_and_array_click(host.value);});
     run("intervening_interaction_cancels_pending_mouse_press",[&]{intervening_interaction_cancels_pending_mouse_press(host.value);});

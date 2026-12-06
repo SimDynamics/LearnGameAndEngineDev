@@ -2085,6 +2085,31 @@ struct SimulationView::Impl {
         }
         return std::max(1,top);
     }
+    // RichEdit can retain a formatting rectangle established while a new
+    // child was still 1px wide, or while the preceding step had other text.
+    // Settle the actual client width before asking for the native height.
+    // A request measured at the current width may shrink as well as grow:
+    // the plain GDI estimate is only a fallback, not a minimum.
+    int fit_reading_label(int id,int width,int minimum,int estimate){
+        const auto child=item(id);
+        width=std::max(1,width);
+        int h=std::max(minimum,estimate);
+        const auto size=[&]{SetWindowPos(child,nullptr,0,0,width,h,
+            SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW|SWP_NOREDRAW);};
+        size();
+        SendMessageW(child,EM_SETRECTNP,0,0);
+        SendMessageW(child,EM_SETTARGETDEVICE,0,0);
+        for(int pass=0;pass<3;++pass){
+            requested_heights.erase(id);
+            SendMessageW(child,EM_REQUESTRESIZE,0,0);
+            const auto native=requested_heights.find(id);
+            if(native==requested_heights.end()||native->second<=0)break;
+            const auto measured=std::max(minimum,native->second);
+            if(measured==h)break;
+            h=measured;size();
+        }
+        return h;
+    }
     int arrange_step_card(int requested,int top){
         const auto& execution=*spec.execution;
         const auto& step=execution.steps[position];
@@ -2099,11 +2124,7 @@ struct SimulationView::Impl {
         };
         const auto text_height=[&](int id,int width){
             width=std::max(1,width);
-            int h=std::max(sp(24),measure(visible_text.at(id),width));
-            SetWindowPos(item(id),nullptr,0,0,width,h,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW);
-            requested_heights.erase(id);SendMessageW(item(id),EM_REQUESTRESIZE,0,0);
-            if(const auto it=requested_heights.find(id);it!=requested_heights.end())h=std::max(h,it->second);
-            return h;
+            return fit_reading_label(id,width,sp(24),measure(visible_text.at(id),width));
         };
         const int number_width=std::min(w,sp(140));
         const bool stacked_heading=w<sp(340);
@@ -2154,7 +2175,9 @@ struct SimulationView::Impl {
             if(mono)DeleteObject(mono);
         }
         const int group_height=test_height+exp_height;
-        const int exp_top=columns?top+std::max(0,(stats_bottom-sp(5)-top-group_height)/2):stats_bottom;
+        // Begin the explanation alongside the first variable, rather than
+        // burying a short sentence halfway down a column of variable cards.
+        const int exp_top=columns?top+text_inset:stats_bottom;
         const int exp_left=columns?left+column+sp(16):left;
         if(step.condition)place(condition_id,exp_left,exp_top,exp_width,test_height-sp(4));
         else ShowWindow(item(condition_id),SW_HIDE);
@@ -2320,7 +2343,11 @@ struct SimulationView::Impl {
             if(horizontal)top+=h+gap;top+=px(8);
         };
         if(spec.view==SimulationViewMode::stepCard){
-            text_row(description_id);
+            const auto& description=visible_text.at(description_id);
+            if(!description.empty()){
+                const int h=fit_reading_label(description_id,available,sp(24),measure(description,available));
+                place(description_id,margin,top,available,h,true);top+=h+px(8);
+            }else place(description_id,margin,top,available,1,false);
             top=arrange_step_card(width,top);
             text_row(error_id,!error.empty());height=top+px(8);layout_valid=move;return height;
         }
