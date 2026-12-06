@@ -4420,6 +4420,11 @@ struct LessonView {
             if(layout_pending){layout_pending=false;reflow();}
         }else reflow();
     }
+    // Keyboard and mouse share the exact same DPI-aware wheel distance,
+    // clamping, cached row placement and deferred scroll persistence.
+    void scroll_wheel(int delta) {
+        scroll_to(scroll - MulDiv(delta, px(100), WHEEL_DELTA));
+    }
     void cancel_page_number(){
         page_number_active=page_number_invalid=page_number_alt_release=false;page_number=0;
     }
@@ -4494,8 +4499,17 @@ struct LessonView {
         if(page_number_active&&down&&!modifier)cancel_page_number();
         if(!down||pressed(VK_SHIFT)||pressed(VK_CONTROL)||pressed(VK_MENU)||
             pressed(VK_LWIN)||pressed(VK_RWIN))return false;
-        if(key!=VK_PRIOR&&key!=VK_NEXT&&key!=VK_HOME&&key!=VK_END)return false;
+        const bool keypad_scroll=key==VK_NUMPAD8||key==VK_NUMPAD5;
+        if(!keypad_scroll&&key!=VK_PRIOR&&key!=VK_NEXT&&key!=VK_HOME&&key!=VK_END)return false;
         if(navigation_input_focus(focused))return false;
+        if(keypad_scroll){
+            // Num Lock's numeric keys only; regular digits and the arrow
+            // shortcuts retain their own meaning. Coalesce a queued repeat
+            // count into one scroll instead of repainting for every repeat.
+            const auto repeats=std::max(1,static_cast<int>(LOWORD(message.lParam)));
+            scroll_wheel((key==VK_NUMPAD8?WHEEL_DELTA:-WHEEL_DELTA)*repeats);
+            return true;
+        }
         RECT viewport{};GetClientRect(pane,&viewport);
         const int step=std::max(1,static_cast<int>(viewport.bottom));
         switch(key){
@@ -5875,7 +5889,7 @@ LRESULT CALLBACK view_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
             view->scroll_to(value); return 0;
         }
         case WM_MOUSEWHEEL:
-            if (!view->import_open) view->scroll_to(view->scroll - MulDiv(GET_WHEEL_DELTA_WPARAM(wparam), view->px(100), WHEEL_DELTA));
+            if (!view->import_open) view->scroll_wheel(GET_WHEEL_DELTA_WPARAM(wparam));
             return 0;
         case WM_TIMER: if (wparam == save_timer) { view->flush(); return 0; }
             if(wparam==content_source_timer){view->refresh_content_source();return 0;}

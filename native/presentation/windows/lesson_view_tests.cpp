@@ -6894,6 +6894,10 @@ void lesson_keyboard_navigation(){
         const auto check_focus=[&](HWND target){
             SetFocus(target);require(GetFocus()==target,"Cannot focus the actual native control");
         };
+        const auto wheel=[&](int delta){
+            SendMessageW(f.view,WM_MOUSEWHEEL,MAKEWPARAM(0,static_cast<WORD>(delta)),0);
+            pump(f.host);
+        };
         for(const auto target:{f.view,prose,radio,order,readonly_code,drag_slot}){
             check_focus(target);home();
             const auto start=scroll();
@@ -6907,23 +6911,74 @@ void lesson_keyboard_navigation(){
             const auto end=scroll();
             require(end.nPos==end.nMax-static_cast<int>(end.nPage)+1,"End did not reach the actual page bottom");
             require(key(f,VK_HOME)&&scroll().nPos==0&&f.page()==0,"Home changed pages or missed the top");
+            // Compare with the real wheel path at the current DPI. No fixed
+            // pixel assumption or separate keyboard scroll algorithm.
+            wheel(-WHEEL_DELTA);const auto one=scroll().nPos;
+            require(one>0,"A wheel notch must move the scrollable lesson");
+            wheel(-WHEEL_DELTA);const auto two=scroll().nPos;
+            home();
+            require(key(f,VK_NUMPAD5)&&scroll().nPos==one,
+                "Numpad 5 did not move exactly one downward wheel notch");
+            require(!key(f,VK_NUMPAD5,true)&&scroll().nPos==one,
+                "Releasing Numpad 5 moved the lesson again");
+            require(key(f,VK_NUMPAD5,false,true)&&scroll().nPos==two,
+                "Holding Numpad 5 did not repeat the wheel distance");
+            require(key(f,VK_NUMPAD8)&&scroll().nPos==one&&
+                key(f,VK_NUMPAD8)&&scroll().nPos==0,
+                "Numpad 8 did not move upward by one wheel notch");
+            require(key(f,VK_NUMPAD8)&&scroll().nPos==0&&f.page()==0,
+                "Numpad 8 escaped the top or changed lesson pages");
+            // A coalesced repeat is one native scroll operation.
+            const MSG repeated{GetFocus(),WM_KEYDOWN,VK_NUMPAD5,LPARAM{2}|(LPARAM{1}<<30)};
+            require(dispatch_lesson_navigation(f.view,repeated)&&scroll().nPos==two,
+                "A queued repeat count lost keyboard wheel steps");
+            home();
+            for(const auto vk:{UINT{'8'},UINT{'5'},UINT{VK_UP},UINT{VK_CLEAR}})
+                require(!key(f,vk)&&scroll().nPos==0,
+                    "A regular digit or nonnumeric keypad key was captured");
+            require(key(f,VK_END),"Cannot reach the bottom for keypad clamping");
+            const auto bottom=scroll().nPos;
+            require(key(f,VK_NUMPAD5)&&scroll().nPos==bottom,
+                "Numpad 5 exceeded the bottom of the page");
+            home();
         }
         for(const auto target:{answer,numeric,inline_input,compiler,input}){
             check_focus(target);home();
             const auto before=scroll().nPos;
-            for(const auto vk:{VK_PRIOR,VK_NEXT,VK_HOME,VK_END})
+            for(const auto vk:{VK_PRIOR,VK_NEXT,VK_HOME,VK_END,VK_NUMPAD8,VK_NUMPAD5})
                 require(!key(f,vk)&&scroll().nPos==before,"A real text/code input lost its native navigation keys");
         }
+        // After the dispatcher declines the numeric keys, the editable
+        // standard input still receives the native text messages.
+        check_focus(input);home();
+        SendMessageW(input,EM_SETSEL,0,-1);
+        SendMessageW(input,WM_CHAR,L'8',1);SendMessageW(input,WM_CHAR,L'5',1);pump(f.host);
+        require(edit_text(input)=="85"&&scroll().nPos==0,
+            "Writing the two keypad digits in standard input moved the page or lost text");
+        check_focus(radio);home();
+        for(const auto modifier:{VK_SHIFT,VK_CONTROL,VK_MENU}){
+            modifiers(false,modifier==VK_SHIFT,modifier==VK_CONTROL,modifier==VK_MENU);
+            require(!key(f,VK_NUMPAD5)&&!key(f,VK_NUMPAD8)&&scroll().nPos==0,
+                "A modified numeric key was incorrectly captured as a scroll");
+        }
+        modifiers(false);
         // Even a queued event addressed to another control cannot replace
         // actual focus (and the pointer is never moved or queried).
         check_focus(radio);home();
         MSG addressed_editor{compiler,WM_KEYDOWN,VK_NEXT,1};
         require(dispatch_lesson_navigation(f.view,addressed_editor)&&scroll().nPos>0,
             "The addressed HWND was mistaken for current editor focus");
+        home();
+        addressed_editor.wParam=VK_NUMPAD5;
+        require(dispatch_lesson_navigation(f.view,addressed_editor)&&scroll().nPos>0,
+            "The numeric shortcut did not use actual non-editor focus");
         check_focus(answer);home();
         MSG addressed_card{radio,WM_KEYDOWN,VK_NEXT,1};
         require(!dispatch_lesson_navigation(f.view,addressed_card)&&scroll().nPos==0,
             "An unfocused puzzle stole the editor's native key");
+        addressed_card.wParam=VK_NUMPAD5;
+        require(!dispatch_lesson_navigation(f.view,addressed_card)&&scroll().nPos==0,
+            "An unfocused puzzle stole the editor's numeric key");
         check_focus(radio);jump(f,"2");
         require(f.page()==0&&!lesson_page_state(f.view).can_next,"A keyboard jump bypassed the unfinished activities");
     }
@@ -6940,6 +6995,13 @@ void lesson_keyboard_navigation(){
         SetFocus(f.view);jump(f,"1");require(f.page()==0,"Page 1 was not selected");
         SetFocus(f.view);jump(f,"11",VK_CONTROL);require(f.page()==10,"Two physical 1 presses did not select page 11");
         SetFocus(f.view);jump(f,"23",VK_MENU);require(f.page()==22,"Two different digits did not select page 23");
+        SetFocus(f.view);modifiers(true);
+        require(key(f,VK_NUMPAD8,false,false,true)&&key(f,VK_NUMPAD8,true,false,true)&&f.page()==22,
+            "Numpad 8 scrolled or jumped before the numeric chord was released");
+        modifiers(false,false,true,true);require(key(f,VK_SHIFT,true,false,true),"Numeric chord release was lost");
+        modifiers(false);(void)key(f,VK_MENU,true,false,true);pump(f.host);
+        require(f.page()==7,"The existing page chord did not retain Numpad 8");
+        SetFocus(f.view);jump(f,"23",VK_MENU);require(f.page()==22,"Cannot return to page 23");
         for(const auto invalid:{"0","24","9999999999999999999999999999"}){
             SetFocus(f.view);jump(f,invalid);require(f.page()==22&&finished==0,"An invalid page jumped or finished the lesson");
         }
@@ -6950,7 +7012,7 @@ void lesson_keyboard_navigation(){
         require(flush_lesson_view(f.view),"The selected page did not persist");
         f.reopen();require(f.page()==1,"Reopening lost the keyboard-selected page");
     }
-    std::cout<<"PASS native lesson keyboard navigation: PgUp/PgDn/Home/End with actual focus, five input controls, readonly and non-editable puzzles; held digit sequences, repeat/release, blocked and invalid pages, cancellation and reopen\n";
+    std::cout<<"PASS native lesson keyboard navigation: Numpad 8/5 match native wheel steps and repeats; PgUp/PgDn/Home/End with actual focus, five input controls, actual text insertion, readonly and non-editable puzzles; held digit sequences, repeat/release, blocked and invalid pages, cancellation and reopen\n";
 }
 
 

@@ -233,7 +233,8 @@ $qaSuiteConfig = switch ($Suite) {
             CMakeOption = 'LGAED_READER_BUILD_QA_ONLY'
             Targets = @('lgaed_lesson_view_tests', 'lgaed_math_puzzle_view_tests')
             Results = 'activity-fullscreen'
-            Tests = @('native.activity_fullscreen', 'native.math_activity_fullscreen')
+            Tests = @('native.activity_fullscreen', 'native.math_activity_fullscreen',
+                'native.lesson_keyboard_navigation', 'native.lesson_scroll_render')
         }
     }
     'WindowPlacement' {
@@ -894,7 +895,7 @@ $qaFocusedRegistration = @()
 if ($Suite -eq 'CotizacionesContinuity') {
     $qaFocusedRegistration = @('-R', '^native\.cpp_project_u2_(cotizaciones_continuity|exact_eof)$')
 } elseif ($Suite -eq 'ActivityFullscreen') {
-    $qaFocusedRegistration = @('-R', '^native\.(activity_fullscreen|math_activity_fullscreen)$')
+    $qaFocusedRegistration = @('-R', '^native\.(activity_fullscreen|math_activity_fullscreen|lesson_keyboard_navigation|lesson_scroll_render)$')
 } elseif ($Suite -eq 'WindowPlacement') {
     $qaFocusedRegistration = @('-R', '^native\.window_(placement|frame|fullscreen)$')
 } elseif ($Suite -eq 'PageReachRevision') {
