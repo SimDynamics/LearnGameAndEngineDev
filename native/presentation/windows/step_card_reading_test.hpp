@@ -40,6 +40,161 @@ curriculum::Lesson split_table_publication(const curriculum::Lesson& before){
     return windows::parse_lesson_json(winrt::to_string(next.Stringify()),"es");
 }
 
+// These are ordinary authoring-only revisions of the independent QA table.
+// Keep the original storage owners and the exact append-only publication
+// history. No lesson ID, sentence or cell is recognized by a runtime exception.
+curriculum::Lesson revise_case_table(const curriculum::Lesson& before,bool second_revision){
+    using namespace winrt::Windows::Data::Json;
+    auto old=JsonObject::Parse(winrt::to_hstring(before.raw_json));
+    auto next=JsonObject::Parse(old.Stringify());
+    const auto layout=next.GetNamedObject(L"stateLayout");
+    auto history=layout.HasKey(L"publicationHistory")
+        ?layout.GetNamedArray(L"publicationHistory"):JsonArray{};
+    auto old_layout=old.GetNamedObject(L"stateLayout");
+    if(old_layout.HasKey(L"publicationHistory"))old_layout.Remove(L"publicationHistory");
+    auto edge=JsonObject::Parse(LR"({"pageSuccessors":{},"blockSuccessors":{}})");
+    edge.SetNamedValue(L"source",old);
+    history.Append(edge);
+    layout.SetNamedValue(L"publicationHistory",history);
+    const auto table=next.GetNamedArray(L"pages").GetObjectAt(0).GetNamedArray(L"blocks")
+        .GetObjectAt(0).GetNamedObject(L"simulation");
+    const auto columns=table.GetNamedArray(L"columns");
+    const auto rows=table.GetNamedArray(L"rows");
+    if(!second_revision){
+        columns.GetObjectAt(3).SetNamedValue(L"header",JsonValue::CreateStringValue(L"Secuencia"));
+        rows.GetObjectAt(1).GetNamedArray(L"cells").SetAt(3,JsonValue::CreateStringValue(L"después"));
+    }else{
+        // Reorder existing columns, append one, and edit the previously heard
+        // numeric cell. Move its semantic descriptor with the authored cell.
+        constexpr std::array<unsigned,5> order{0,2,1,4,3};
+        JsonArray reordered;
+        for(const auto index:order)reordered.Append(columns.GetAt(index));
+        reordered.Append(JsonObject::Parse(LR"({"id":"nota","header":"Observación"})"));
+        table.SetNamedValue(L"columns",reordered);
+        const auto new_case=std::string("Primera lectura de prueba 8");
+        for(unsigned row=0;row<rows.Size();++row){
+            const auto item=rows.GetObjectAt(row);
+            const auto old_cells=item.GetNamedArray(L"cells");
+            JsonArray cells;
+            for(const auto index:order)cells.Append(old_cells.GetAt(index));
+            if(row==0)cells.SetAt(0,JsonValue::CreateStringValue(winrt::to_hstring(new_case)));
+            cells.Append(JsonValue::CreateStringValue(row==0?L"Caja preparada":L"Caja pendiente"));
+            item.SetNamedValue(L"cells",cells);
+        }
+        const auto fields=next.GetNamedObject(L"textSemantics").GetNamedArray(L"fields");
+        for(const auto& value:fields){
+            const auto field=value.GetObject();
+            const auto path=winrt::to_string(field.GetNamedString(L"path"));
+            check(!path.empty()&&path.back()>='0'&&path.back()<='4',
+                "The table fixture requires an authored positional cell descriptor");
+            const auto index=static_cast<unsigned>(path.back()-'0');
+            const auto position=std::ranges::find(order,index)-order.begin();
+            field.SetNamedValue(L"path",JsonValue::CreateStringValue(winrt::to_hstring(
+                path.substr(0,path.size()-1)+std::to_string(position))));
+            if(path=="/simulation/rows/0/cells/0"){
+                field.SetNamedValue(L"sourceSha256",JsonValue::CreateStringValue(winrt::to_hstring(state::sha256(new_case))));
+                field.GetNamedArray(L"spans").GetObjectAt(0).SetNamedValue(L"text",JsonValue::CreateStringValue(L"8"));
+            }
+        }
+    }
+    return windows::parse_lesson_json(winrt::to_string(next.Stringify()),"es");
+}
+
+void successive_table_audio_edits(const std::shared_ptr<windows::NarrationWorker>& backend,
+        const curriculum::Lesson& first,const LessonReaderSnapshot& paused,const narration::History& original_history){
+    constexpr std::string_view case_suffix="/simulation/table/primero/caso";
+    constexpr std::string_view comparison_suffix="/simulation/table/primero/comparacion";
+    const auto second=revise_case_table(first,false),third=revise_case_table(second,true);
+    check(second.state_layout.publication_epochs.size()==1&&third.state_layout.publication_epochs.size()==2,
+        "The table edits must be two authenticated successive publications");
+    struct Recording{
+        std::string source,spoken,sha;
+        std::filesystem::path file;
+        std::filesystem::file_time_type written;
+    };
+    const auto recordings=[&](const LessonReaderSnapshot& snapshot){
+        std::vector<Recording> result;
+        for(const auto& part:snapshot.segments)if(part.region.ends_with(comparison_suffix)){
+            check(part.available&&!part.recording.empty(),"An unchanged comparison has no real WAV");
+            result.push_back({part.source,part.spoken,state::sha256(state::read_bytes(part.recording)),
+                part.recording,std::filesystem::last_write_time(state::native_io_path(part.recording))});
+        }
+        check(!result.empty(),"The authored comparison disappeared from the reading plan");
+        return result;
+    };
+    const auto originals=recordings(paused);
+    const auto check_reused=[&](const LessonReaderSnapshot& snapshot){
+        const auto current=recordings(snapshot);
+        check(current.size()==originals.size(),"An unchanged comparison changed its audio segmentation");
+        for(std::size_t i=0;i<current.size();++i){
+            const auto& a=originals[i];const auto& b=current[i];
+            check(a.source==b.source&&a.spoken==b.spoken&&a.sha==b.sha&&a.file==b.file&&a.written==b.written,
+                "An unchanged authored cell regenerated or replaced its original WAV");
+        }
+    };
+    const auto seed=[&](const narration::History& saved){
+        return [saved](state::StateData& data){narration::write_history(data,saved);};
+    };
+    narration::History staged_history;
+    {
+        Fixture revised(backend,false,true,true,"es",second,false,0,false,true,{},seed(original_history));
+        const auto restored=revised.snapshot();
+        check(restored.key!=paused.key&&!restored.playing&&!restored.allocated&&restored.index<restored.segments.size(),
+            "The first table revision must restore a pause without autoplay");
+        const auto& old=paused.segments.at(paused.index);
+        const auto& current=restored.segments.at(restored.index);
+        check(current.region.ends_with(case_suffix)&&current.source==old.source&&current.recording==old.recording&&
+            std::abs(static_cast<double>(restored.offset-paused.offset))<1.0,
+            "Editing another header/cell displaced a compatible partial reading");
+        check_reused(restored);
+        revised.reader->set_qa_playback_muted(true);
+        revised.reader->toggle();
+        wait([&]{const auto snapshot=revised.snapshot();
+            return snapshot.playing&&snapshot.index<snapshot.segments.size()&&snapshot.offset>0&&
+                snapshot.segments[snapshot.index].region.ends_with(comparison_suffix);
+        },"actual playback of the retained comparison after the first table edit",120000);
+        revised.reader->pause();
+        staged_history=narration::read_history(read_lesson_state(revised.view));
+        check(std::ranges::any_of(staged_history.entries,[&](const auto& item){return item.key==restored.key&&item.semantic_plan.has_value();}),
+            "The first revision did not record its own authenticated pause");
+    }
+    // Compare a direct v1 -> v3 update against a v1 -> v2 -> v3 update with
+    // actual playback in v2. Both must stop before the changed v3 field.
+    for(const auto* history:{&original_history,static_cast<const narration::History*>(&staged_history)}){
+        Fixture revised(backend,false,true,true,"es",third,false,0,false,true,{},seed(*history));
+        const auto verify=[&]{
+            const auto current=revised.snapshot();
+            const auto first_case=std::ranges::find_if(current.segments,[&](const auto& part){return part.region.ends_with(case_suffix);});
+            check(first_case!=current.segments.end()&&!current.playing&&!current.allocated&&!current.finished&&
+                current.index==static_cast<std::size_t>(first_case-current.segments.begin())&&current.offset==0,
+                "A changed table cell inherited an old pause or listening credit");
+            const auto cell=first_case->target;
+            const auto visible=edit_text(cell);
+            check(visible.ends_with("Primera lectura de prueba 8")&&
+                color(cell,static_cast<LONG>(wide(visible).size()-1))==pending_color(cell,static_cast<LONG>(wide(visible).size()-1)),
+                "The new numeric value is absent or prematurely illuminated");
+            check(std::ranges::any_of(current.segments,[](const auto& part){
+                return part.region.ends_with("/simulation/table/primero/nota")&&part.available;
+            }),"The new authored column did not enter the real narration plan");
+            check_reused(current);
+            check(narration::read_history(read_lesson_state(revised.view))==*history,
+                "Inspecting an authored revision consumed the previous saved bookmark");
+        };
+        verify();
+        revised.reader.reset();
+        check(flush_lesson_view(revised.view),"Cannot close the revised table profile");
+        DestroyWindow(revised.view);
+        revised.view=create_lesson_view(revised.host,revised.environment,third);
+        check(revised.view!=nullptr,"Cannot reopen the revised authored table");
+        MoveWindow(revised.view,0,0,980,720,TRUE);
+        LessonViewHooks hooks;hooks.content_changed=[&](HWND){if(revised.reader)revised.reader->content_changed();};
+        set_lesson_view_hooks(revised.view,std::move(hooks));
+        revised.reader=std::make_unique<LessonReader>(revised.view,revised.environment,backend,[]{});
+        revised.ready();verify();
+    }
+    std::cout<<"PASS table audio publications: two authored revisions, retained WAVs, new cells pending, direct/staged update and physical reopen\\n";
+}
+
 void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend) {
     const auto lesson=windows::load_lesson(std::filesystem::path(build::source_root)/
         "native/presentation/windows/fixtures/authored_case_table.json","es");
@@ -147,8 +302,9 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
     check(heard_caption&&heard>0&&heard<wide(cells.front().value).size(),
           "The audible column name must precede a read word and a pending number");
     verify(false,heard);
+    const auto original_history=narration::read_history(read_lesson_state(f.view));
     {
-        const auto previous=narration::read_history(read_lesson_state(f.view));
+        const auto& previous=original_history;
         const auto prior=std::ranges::find(previous.entries,paused.key,&narration::Bookmark::key);
         check(prior!=previous.entries.end()&&prior->semantic_plan&&prior->position.milliseconds>0,
             "A real table pause did not persist its authenticated source");
@@ -189,6 +345,7 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
           color(cells.back().target,0)==pending_color(cells.back().target,0),
           "Reading the first numeric value did not restore its ink independently of later cells");
     f.reader->seek_seconds(-600);verify(false,0);
+    successive_table_audio_edits(backend,lesson,paused,original_history);
 }
 
 void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
