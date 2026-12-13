@@ -696,87 +696,6 @@ std::size_t escape_mention_end(std::wstring_view text,std::size_t start) {
     else if(end-start!=2)return start;
     return end==text.size()||technical_mention_boundary(text[end])?end:start;
 }
-bool named_string_character(std::wstring_view text,std::size_t start,std::size_t end) {
-    if(end-start!=1)return false;
-    // A letter is not globally a string. Only its explanation as part of a
-    // literal/escape or a visible control-character spelling supplies that role.
-    auto begin=text.find_last_of(L".!?\r\n",start);
-    begin=begin==text.npos?0:begin+1;
-    auto limit=text.find_first_of(L".!?\r\n",end);
-    if(limit==text.npos)limit=text.size();
-    const auto sentence=text.substr(begin,limit-begin);
-    static const std::wregex string_context(LR"((literal|escape|secuencia de control|string literal|s[eé]quence d.[eé]chappement))",std::regex_constants::icase);
-    static const std::wregex slash_context(LR"((barra(?:s)? (?:inversa(?:s)?|invertida(?:s)?)|backslash))",std::regex_constants::icase);
-    static const std::wregex control_context(LR"((salto(?:s)?|control|tabulaci[oó]n|newline|line break))",std::regex_constants::icase);
-    const auto contains=[&](const std::wregex& expression){
-        for(std::regex_iterator<std::wstring_view::const_iterator> match(sentence.begin(),sentence.end(),expression),last;
-                match!=last;++match){
-            const auto at=static_cast<std::size_t>(match->position()),after=at+static_cast<std::size_t>(match->length());
-            if((at==0||technical_mention_boundary(sentence[at-1]))&&
-                    (after==sentence.size()||technical_mention_boundary(sentence[after])))return true;
-        }
-        return false;
-    };
-    return contains(string_context)||(contains(slash_context)&&contains(control_context));
-}
-std::vector<technical_prose::Range> quoted_prose_ranges(std::wstring_view text) {
-    std::vector<technical_prose::Range> result;
-    for(std::size_t at=0;at<text.size();++at){
-        const auto quote=text[at];
-        if(quote!=L'"'&&quote!=L'\''&&quote!=L'“'&&quote!=L'«')continue;
-        auto end=technical_prose::closed_quote_end(text,at,text.size());
-        if(quote==L'“'||quote==L'«'){
-            const auto closing=text.find(quote==L'“'?L'”':L'»',at+1);
-            end=closing==text.npos?text.npos:closing+1;
-        }
-        if(end==text.npos)continue;
-        result.emplace_back(at,end);at=end-1;
-    }
-    return result;
-}
-std::vector<technical_prose::Range> contextual_string_characters(HWND edit,std::wstring_view source,RichTextContext context) {
-    static const std::wregex descriptive_letter(
-        LR"((?:letras?|car[aáÁ]cter(?:es)?)[ \t]+([A-Za-z])|barra(?:s)?[ \t]+(?:inversa(?:s)?|invertida(?:s)?)[ \t]+y[ \t]+(?:la[ \t]+letra[ \t]+)?([A-Za-z]))",
-        std::regex_constants::icase);
-    // Feedback/status updates commonly contain no character description. Do
-    // not lex a large visible program for those unrelated formatting passes.
-    if((context.prose.empty()&&context.code.empty())||!std::regex_search(source.begin(),source.end(),descriptive_letter))return {};
-    std::set<wchar_t> literal_letters;
-    const auto observe=[&](std::wstring_view text,bool literal){
-        for(std::size_t at=0;at+1<text.size();++at)if(text[at]==L'\\'){
-            if(literal){
-                // C++ escapes consume pairs: "\\\\n" is a backslash followed by n,
-                // whereas "Entrada\\nSalida" contains an actual newline escape.
-                if(std::wstring_view(L"ntr0abfv").find(text[at+1])!=std::wstring_view::npos)literal_letters.insert(text[at+1]);
-                ++at;continue;
-            }
-            const auto end=escape_mention_end(text,at);
-            if(end>at+1&&std::wstring_view(L"ntr0abfv").find(text[end-1])!=std::wstring_view::npos&&
-                named_string_character(text,end-1,end))literal_letters.insert(text[end-1]);
-            if(end>at)at=end-1;
-        }
-    };
-    observe(wide(context.prose),false);
-    const auto code=wide(context.code);
-    for(const auto& ink:cpp_ink(edit,code))if(code[ink.start]==L'"'||code[ink.start]==L'\''){
-        if(code[ink.start]==L'"'&&technical_prose::has(technical_prose::tail(code,ink.start,4),LR"((?:u8|u|U|L)?R$)"))continue;
-        observe(std::wstring_view(code).substr(ink.start,ink.end-ink.start),true);
-    }
-    std::vector<technical_prose::Range> result;
-    if(literal_letters.empty())return result;
-    // The option names the visible spelling of an escape; a bare variable n
-    // or a same-named identifier elsewhere never inherits a literal's ink.
-    const auto quoted=quoted_prose_ranges(source);
-    for(std::regex_iterator<std::wstring_view::const_iterator> match(source.begin(),source.end(),descriptive_letter),last;
-            match!=last;++match){
-        const auto group=(*match)[1].matched?1:2;
-        const auto cue=static_cast<std::size_t>(match->position());
-        const auto begin=static_cast<std::size_t>(match->position(group)),end=begin+1;
-        if((cue==0||technical_mention_boundary(source[cue-1]))&&(end==source.size()||technical_mention_boundary(source[end]))&&
-            literal_letters.contains(source[begin])&&!technical_prose::overlaps({begin,end},quoted))result.emplace_back(begin,end);
-    }
-    return result;
-}
 std::vector<std::pair<std::size_t,std::size_t>> inline_character_mentions(std::wstring_view text) {
     std::vector<std::pair<std::size_t,std::size_t>> result;
     // A standalone escape in prose describes the contents of a literal. Its
@@ -1371,10 +1290,6 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
         displayed_mathematics.emplace_back(wide(std::string_view(displayed).substr(0,mapping[begin_byte])).size(),wide(std::string_view(displayed).substr(0,mapping[end_byte])).size());}}
     const bool curricular=!code&&role!=RichTextRole::lesson_title;
     auto semantic=curricular?technical_prose::authored_analysis(source,inline_fragments,displayed_mathematics):technical_prose::Analysis{};
-    auto contextual_strings=curricular?contextual_string_characters(edit,source,context):std::vector<technical_prose::Range>{};
-    std::erase_if(contextual_strings,[&](const auto& range){return
-        !technical_prose::curricular_role_detail::contained(range,inline_fragments)||
-        technical_prose::overlaps(range,semantic.protected_ranges);});
     // Resolve prose/code boundaries before any lexical color pass. A classic
     // analyzer can otherwise expand an explicitly isolated operator into the
     // surrounding natural-language words once its backticks are hidden.
@@ -1419,7 +1334,7 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
         const auto character_mentions=inline_character_mentions(source);
         for(const auto& [start,end]:character_mentions) {
             if(protected_text(start,end))continue;
-            if(source[start]==L'\\'||named_string_character(source,start,end)){
+            if(source[start]==L'\\'){
                 format(edit,start,end,cpp_color(edit,CppInk::string,backed(start,end)));
                 explicit_strings.emplace_back(start,end);
             }
@@ -1443,9 +1358,11 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
                 std::regex_constants::icase);
             const auto prefix=std::wstring_view(source).substr(0,begin_wide);
             const auto tail=prefix.substr(prefix.size()>128?prefix.size()-128:0);
-            const bool named_string=fragment.size()==1&&named_string_character(source,begin_wide,begin_wide+fragment.size());
+            // A delimited identifier is not a string merely because a
+            // neighboring explanation mentions escapes. The explicit
+            // semantic string role above can identify that exact occurrence.
             if(std::regex_search(tail.begin(),tail.end(),output_cue)||
-                    (fragment.starts_with(L"\\")&&escape_mention_end(fragment,0)==fragment.size())||named_string){
+                    (fragment.starts_with(L"\\")&&escape_mention_end(fragment,0)==fragment.size())){
                 format(edit,begin_wide,begin_wide+fragment.size(),cpp_color(edit,CppInk::string,backed(begin_wide,begin_wide+fragment.size())));
                 explicit_strings.emplace_back(begin_wide,begin_wide+fragment.size());
             }
@@ -1455,8 +1372,6 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
         // literal keep string ink. Do not change its face, text or source offsets.
         quoted_literals=inline_string_literals(source);
         for(const auto& [begin,end]:quoted_literals)
-            if(!protected_text(begin,end))format(edit,begin,end,cpp_color(edit,CppInk::string,backed(begin,end)));
-        for(const auto& [begin,end]:contextual_strings)
             if(!protected_text(begin,end))format(edit,begin,end,cpp_color(edit,CppInk::string,backed(begin,end)));
     }
     for (const auto& range : curriculum::emphasis_ranges(text, emphasis)) {
@@ -1525,7 +1440,7 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
             if(first>=last||last>source.size()||protected_text(first,last))continue;
             format(edit,first,last,cpp_color(edit,CppInk::string));
         }};
-        string_roles(explicit_strings);string_roles(quoted_literals);string_roles(contextual_strings);
+        string_roles(explicit_strings);string_roles(quoted_literals);
         string_roles(roles.strings);
         for(const auto& [first,last]:prose_language_names){
             format(edit,first,last,role==RichTextRole::body||reader_theme::palette().high_contrast
@@ -1544,7 +1459,6 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
         // Explicit output-data roles below still retain their neutral ink.
         technical_prose::curricular_role_detail::subtract(roles.neutral_numbers,explicit_strings);
         technical_prose::curricular_role_detail::subtract(roles.neutral_numbers,quoted_literals);
-        technical_prose::curricular_role_detail::subtract(roles.neutral_numbers,contextual_strings);
         for(const auto& [first,last]:roles.neutral_numbers){
             if(first>=last||last>source.size()||technical_prose::overlaps({first,last},roles.citations))continue;
             format(edit,first,last,reader_theme::foreground(edit));
@@ -1558,7 +1472,7 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
         // typography. Never introduce underline lines or category-colored fills.
         references=roles.code;
         const auto append_references=[&](const auto& extra){references.insert(references.end(),extra.begin(),extra.end());};
-        append_references(explicit_strings);append_references(quoted_literals);append_references(contextual_strings);
+        append_references(explicit_strings);append_references(quoted_literals);
         technical_prose::curricular_role_detail::merge(references);
         technical_prose::curricular_role_detail::subtract(references,prose_language_names);
         // Keep a language name's ordinary ink/bold treatment while allowing

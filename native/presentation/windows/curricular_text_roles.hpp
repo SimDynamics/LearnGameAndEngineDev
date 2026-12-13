@@ -184,7 +184,12 @@ inline void data_references(CurricularRoles& roles,std::wstring_view text,std::s
             (described_data_cue(prefix)||continued_report||
                 (report&&has(prefix,LR"(\b(?:muestra\s*,\s*en\s+(?:ese\s+)?orden\s*,|presenta|muestran|informe\s+empieza\s+(?:con|por)|informe\s+terminado\s+en)\s*$)",true))||
                 (has(prefix,LR"(\b(?:el\s+)?texto\s*$)",true)&&has(text.substr(range.second),LR"(^\s+se\s+imprime\b)",true))));
-        if(source_literal_sample(fragment))add(roles.strings,range.first,range.second);
+        if(source_literal_sample(fragment)){
+            // A delimited C++ character literal owns distinct lexical inks
+            // for its apostrophes and contents. Do not repaint it as a flat
+            // string-data span. Explicit string semantics remain independent.
+            if(fragment.front()==L'"')add(roles.strings,range.first,range.second);
+        }
         else if(output){add(roles.outputs,range.first,range.second);
             if(!overlaps(range,protected_ranges))previous_marked_output_end=range.second;}
         else if(fragment.find(L"::")==fragment.npos&&fragment.find(L':')!=fragment.npos&&

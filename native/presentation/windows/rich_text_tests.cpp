@@ -1288,9 +1288,28 @@ int main(int argc,char** argv) {
             check_range(LR"(\n produce)",0,2,string_ink);
             check_range(L"letras n en",7,1,base);
             check_range(L"variable n cuenta",9,1,identifier_ink);
-            set_rich_text(editor.value,R"text(En el escape, la letra `n` representa el salto; la variable `n` permanece independiente. En `// comentario` el marcador pertenece al comentario, y en el literal `"// texto"` pertenece a la cadena.)text");
+            const std::string homonyms_inline=R"text(En el escape, la letra `n` representa el salto; la variable `n` permanece independiente. En `// comentario` el marcador pertenece al comentario, y en el literal `"// texto"` pertenece a la cadena.)text";
+            set_rich_text(editor.value,homonyms_inline,{},false,RichTextRole::body,"es",{},RichTextContext{"El escape n.","const char* text = \"\\n\";"});
+            check_range(L"la letra n representa",9,1,identifier_ink);
+            check_range(L"variable n permanece",9,1,identifier_ink);
+            // Only the authored occurrence may change from identifier to
+            // string. The same spelling in the neighboring marked variable
+            // retains its C++ role, even in the same sentence.
+            const auto authored_source=wide(homonyms_inline);
+            const auto first_n=authored_source.find(L"`n`")+1;
+            const auto second_n=authored_source.find(L"`n`",first_n+1)+1;
+            const auto comment_at=authored_source.find(L"// comentario");
+            const auto literal_at=authored_source.find(L"\"// texto\"");
+            using lgaed::curriculum::SemanticRole;
+            const lgaed::curriculum::TextSemantics homonym_roles{homonyms_inline,{
+                {first_n,first_n+1,"n",SemanticRole::string},
+                {second_n,second_n+1,"n",SemanticRole::cpp},
+                {comment_at,comment_at+std::wstring_view(L"// comentario").size(),"// comentario",SemanticRole::cpp},
+                {literal_at,literal_at+std::wstring_view(L"\"// texto\"").size(),"\"// texto\"",SemanticRole::string}}};
+            set_rich_text(editor.value,homonyms_inline,{},false,RichTextRole::body,"es",{},{},&homonym_roles);
             check_range(L"la letra n representa",9,1,string_ink);
             check_range(L"variable n permanece",9,1,identifier_ink);
+            check_range(L"variable n permanece",10,1,base);
             const auto comment_ink=high_contrast?base:RGB(172,172,172);
             check_range(L"// comentario",0,std::wstring_view(L"// comentario").size(),comment_ink);
             check_range(LR"("// texto")",0,std::wstring_view(LR"("// texto")").size(),string_ink);
@@ -1403,11 +1422,23 @@ int main(int argc,char** argv) {
             check_token(L"int y char",base);check_token(L"intento",base);check_token(L"intérprete",base);check_token(L"áint",base);check_token(L"charlatán",base);
             set_rich_text(editor.value,R"(La fórmula \(int + char\) y https://ejemplo.test/int/char conservan su representación.)");
             check_token(L"int + char",base);check_token(L"https://ejemplo.test/int/char",base);
+            // Delimited C++ characters use the editor's actual distinct
+            // apostrophe/content inks, unlike a declared string-data field.
+            const auto check_character_literal=[&](std::wstring_view token){
+                const auto visible=wide(edit_text(editor.value));const auto at=visible.find(token);
+                check(at!=visible.npos&&token.size()>=3,"Missing authored character literal");
+                const auto apostrophe=high_contrast?base:RGB(241,162,117);
+                for(std::size_t i=0;i<token.size();++i){
+                    const auto expected=i==0||i+1==token.size()?apostrophe:string_ink;
+                    check(character(editor.value,static_cast<LONG>(at+i)).crTextColor==expected,
+                        "An authored character literal diverged from the editor apostrophe/content colors");
+                }
+            };
             // Existing U11L8 authored literals already use the supported inline delimiters.
             set_rich_text(editor.value,"Las etiquetas `'n'` y `'f'` se construyen dentro del programa.");
-            check_token(L"'n'",string_ink);check_token(L"'f'",string_ink);
+            check_character_literal(L"'n'");check_character_literal(L"'f'");
             set_rich_text(editor.value,"`char` e `int` conservan sus tipos; la categoría `'+'` es un carácter.");
-            check_token(L"char",identifier_ink);check_token(L"int",identifier_ink);check_token(L"'+'",string_ink);
+            check_token(L"char",identifier_ink);check_token(L"int",identifier_ink);check_character_literal(L"'+'");
             // An unmarked initializer in prose does not identify its nouns.
             const std::string token_question="Con el búfer vacío se intenta devolver Token{'n', 14}. ¿Qué exige este contrato inicial?";
             set_rich_text(editor.value,token_question);
@@ -1416,7 +1447,7 @@ int main(int argc,char** argv) {
             const auto token_at=wide(token_question).find(L"Token{'n', 14}");
             const lgaed::curriculum::TextSemantics declared_initializer{token_question,{{token_at,token_at+14,"Token{'n', 14}",lgaed::curriculum::SemanticRole::cpp}}};
             set_rich_text(editor.value,token_question,{},false,RichTextRole::body,"es",{},{},&declared_initializer);
-            check_token(L"Token",identifier_ink);check_token(L"'n'",string_ink);
+            check_token(L"Token",identifier_ink);check_character_literal(L"'n'");
             for(const auto prose:{"Un Token conserva normal, a e y como palabras.",
                 "Se menciona Token{una frase y otra} en la explicación.",
                 "Se menciona Token{valor} sin un argumento literal.",
@@ -1615,7 +1646,14 @@ int main(int argc,char** argv) {
             validate_ink(L"for",RGB(248,166,200));
             validate_ink(L"3",RGB(241,162,117));
             validate_ink(L"\"Revision=\"",RGB(131,209,151));
-            validate_ink(L"'\\n'",RGB(131,209,151));
+            validate_ink(L"'\\n'",RGB(241,162,117));
+            const auto escape_at=sample.find(L"'\\n'");
+            check(escape_at!=sample.npos,"Missing editor escape fixture");
+            for(std::size_t i=0;i<4;++i){
+                const auto expected=system_contrast?colors.text:(i==0||i==3?RGB(241,162,117):RGB(131,209,151));
+                check(character(syntax_sample.value,static_cast<LONG>(escape_at+i)).crTextColor==expected,
+                    "The editor lost the independent character delimiters or escape contents");
+            }
             validate_ink(L"{",RGB(255,255,255));
             check(reader_theme::background(syntax_sample.value)==colors.field,
                 "Syntax recoloring changed the existing editor background");

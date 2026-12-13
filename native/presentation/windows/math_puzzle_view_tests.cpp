@@ -1550,7 +1550,17 @@ int main(int argc,char** argv) {
                 "Mixed mathematical prose/code did not retain Android's 18sp base");
             require((bold.dwEffects & CFE_BOLD) && (italic.dwEffects & CFE_ITALIC),"Native mathematical projection dropped original bold or italic emphasis");
             require(std::wstring_view(bold.szFaceName) == L"Roboto" && std::wstring_view(italic.szFaceName) == L"Roboto" && std::wstring_view(code.szFaceName) == reader_theme::code_font_face(),"Inline math replaced preceding/following prose or code typefaces");
-            require(code.crTextColor == (reader_theme::palette().high_contrast ? reader_theme::palette().text : RGB(171,141,227)),"Inline math lost the existing C++ syntax color");
+            // Compare the native mixed field to the same lexer used by
+            // the source editor, not the superseded per-view RGB constant.
+            const auto editor_ink=cpp_syntax_ink(edit,L"std::cout");
+            require(!editor_ink.empty()&&editor_ink.front().start==0&&editor_ink.front().end==3,
+                "The source editor no longer identifies the original std token");
+            if(code.crTextColor!=editor_ink.front().color)
+                std::cerr<<"MIXED_MATH_CPP_INK actual="<<code.crTextColor<<" editor="<<editor_ink.front().color<<'\n';
+            require(code.crTextColor==editor_ink.front().color,"Inline mathematics diverged from the real C++ editor palette");
+            if(!reader_theme::palette(edit).high_contrast)
+                require(!(code.dwEffects&CFE_AUTOBACKCOLOR)&&code.crBackColor==reader_theme::reference_background(edit),
+                    "Inline mathematics lost the exact authored code backdrop");
             ReadingShade shade(edit,source); require(shade.matches(edit,source),"Mixed prose/code/math cannot use original narration offsets");
             shade.read_through(0); shade.read_through(wide("Énfasis y `std::cout`: \\(\\frac{1}").size()); shade.read_through(0); shade.read_through(wide(source).size());
             require(format_at(L"std").crTextColor == code.crTextColor,"Completing inline math did not restore original C++ ink");

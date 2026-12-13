@@ -1906,16 +1906,46 @@ void current_inline_feedback_reader(const std::shared_ptr<windows::NarrationWork
             check(partial_entry!=history.entries.end()&&partial_entry->position.heard_prefix
                 &&partial_entry->position.heard_prefix->microseconds>0,
                 "The real partial inline recording has no persisted contiguous-prefix certificate");
-            double explanation_ms=0;for(const auto index:correct_indices)explanation_ms+=partial.segments[index].duration_ms;
-            const int preview_seconds=static_cast<int>(std::ceil(explanation_ms/1000.))+1;
-            const auto preview_end=[&]{
-                f.reader->seek_seconds(preview_seconds);const auto preview=f.snapshot();
-                check(!preview.playing&&preview.index==correct_indices.back()
-                    &&preview.offset+1>=preview.segments[preview.index].duration_ms
-                    &&preview.heard_through==partial.heard_through,"Manual preview credited or escaped unheard inline feedback");
+            // A fresh correct answer has explicit navigation permission.
+            // A seek past the entire explanation is not a reliable way to
+            // select its final part. Target its unplayed interior using the
+            // actual PCM durations instead; the ordinary unanswered gates
+            // and separate manual-forward policy tests retain their checks.
+            const auto last_feedback=correct_indices.back();
+            const auto first_uncredited=std::max(correct_indices.front(),
+                static_cast<std::size_t>(std::max<std::int64_t>(0,partial.heard_through)));
+            check(first_uncredited<last_feedback,"The partial fixture must leave an unplayed final feedback sentence");
+            const auto elapsed_before=[](const LessonReaderSnapshot& value,std::size_t index){
+                double elapsed=0;
+                for(std::size_t i=0;i<index;++i){
+                    check(value.segments[i].available&&value.segments[i].duration_ms>0,"Cannot target a preview with missing actual audio");
+                    elapsed+=value.segments[i].duration_ms;
+                }
+                return elapsed;
+            };
+            const auto preview_last=[&]{
+                const auto before=f.snapshot();
+                const auto duration=before.segments[last_feedback].duration_ms;
+                check(duration>1600,"The final feedback fixture needs a seekable interior");
+                const auto destination=elapsed_before(before,last_feedback)+duration/2.;
+                const auto origin=elapsed_before(before,before.index)+before.offset;
+                const auto seconds=static_cast<int>(std::llround((destination-origin)/1000.));
+                f.reader->seek_seconds(seconds);const auto preview=f.snapshot();
+                const bool same=!preview.playing&&!preview.allocated&&!preview.finished&&preview.index==last_feedback
+                    &&preview.offset>=250&&preview.offset+250<duration
+                    &&preview.heard_through==partial.heard_through&&!preview.segments[last_feedback].feedback_fully_played;
+                if(!same)std::cerr<<"INLINE_PREVIEW seconds="<<seconds<<" from="<<before.index<<':'<<before.offset
+                    <<" expected_part="<<last_feedback<<" actual="<<preview.index<<':'<<preview.offset
+                    <<" expected_heard="<<partial.heard_through<<" actual_heard="<<preview.heard_through<<'\n';
+                check(same,"Manual preview changed the honest hearing boundary or missed the unplayed final inline sentence");
+                const auto history=narration::read_history(read_lesson_state(f.view));
+                const auto entry=std::ranges::find(history.entries,preview.key,&narration::Bookmark::key);
+                check(entry!=history.entries.end()&&entry->position.heard_prefix
+                    &&entry->position.heard_prefix->microseconds==0,
+                    "The manual preview must retain a real zero-prefix recording certificate");
                 return preview;
             };
-            const auto preview=preview_end();reopen();const auto restored_preview=f.snapshot();
+            const auto preview=preview_last();reopen();const auto restored_preview=f.snapshot();
             check(restored_preview.index==preview.index&&restored_preview.offset==preview.offset
                 &&restored_preview.heard_through==preview.heard_through&&!restored_preview.playing,
                 "A zero-prefix preview failed exact silent restoration");
@@ -1924,15 +1954,16 @@ void current_inline_feedback_reader(const std::shared_ptr<windows::NarrationWork
                 "A pending zero-prefix preview changed its exact requested bookmark");
             wait([&]{const auto value=f.snapshot();return value.allocated||value.waiting_gate;},
                 "the zero-credit preview finishes verification without legacy recovery");const auto preview_request=f.snapshot();
-            // Native playback can finish the sub-millisecond tail between a
-            // truncated seek offset and the rounded terminal checkpoint.
-            check(preview_request.index==preview.index&&std::abs(preview_request.offset-preview.offset)<=1,
+            // The exact request was checked before opening MediaPlayer.
+            // Once the real clock is ready it may have advanced, but cannot
+            // rewind to an older unplayed sentence or invent credit.
+            check(preview_request.index==preview.index&&preview_request.offset+1>=preview.offset,
                 "A valid zero-prefix manual preview unexpectedly restarted an explanation");
             f.reader->pause();check(f.snapshot().heard_through==partial.heard_through,
                 "An unplayed preview request manufactured complete listening credit");
 
             for(const bool mismatch:{false,true}){
-                if(mismatch)(void)preview_end();
+                if(mismatch)(void)preview_last();
                 const auto before=f.snapshot();
                 reopen([&](state::StateData& data){
                     auto old=narration::read_history(data);auto entry=std::ranges::find(old.entries,before.key,&narration::Bookmark::key);
@@ -1946,9 +1977,9 @@ void current_inline_feedback_reader(const std::shared_ptr<windows::NarrationWork
                 check(!compatible.playing&&!compatible.allocated&&compatible.index==before.index
                     &&compatible.offset==before.offset&&compatible.heard_through==before.heard_through,
                     "Legacy or mismatched evidence changed a paused bookmark or invented listening");
-                f.reader->toggle();wait([&]{const auto value=f.snapshot();return value.allocated&&value.index==correct_indices.front();},
+                f.reader->toggle();wait([&]{const auto value=f.snapshot();return value.allocated&&value.index==first_uncredited;},
                     "explicit compatibility recovery verifies its first uncredited recording");const auto recovered=f.snapshot();
-                check(recovered.index==correct_indices.front()&&recovered.offset>=0
+                check(recovered.index==first_uncredited&&recovered.offset>=0
                     &&recovered.offset<recovered.segments[recovered.index].duration_ms
                     &&recovered.heard_through==partial.heard_through,
                     "Explicit legacy recovery failed to select only the first uncredited explanation sentence");
