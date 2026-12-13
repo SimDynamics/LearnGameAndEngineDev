@@ -6,7 +6,11 @@ Prioridad vigente del usuario: rehacer Programación 1 desde U1L1 para su entreg
 
 Avance real: Programación 1 ya contiene U12L27–L36 y referencias L37; su único proyecto es E:\Projects\LGAEDProjects\01_programar_desde_cero_con_cpp, repositorio del mismo nombre. Conservar código, historial y capturas de InspectionLog. Programación 2 tiene desarrollados los contenidos y prácticas prioritarios de U1–U4L7 y sus referencias; el registro único conserva las integraciones técnicas pendientes. La revisión curricular de U4L3 incluye la evidencia real de la preparación de CMake en Windows, con el estado de los componentes y la prueba mínima del entorno. Los avances posteriores permanecen guardados mientras se rehace Programación 1. No rehacer el proyecto 1.
 
-La revisión curricular de Programación 1 llegó a U5L4, «Modificar elementos mediante referencias». Sus cinco páginas, once puzles y tres editores se comprobaron en el lector de Windows. Al reabrir la lección se recuperaron las respuestas y el código de los tres editores. La siguiente lección por incorporar a la edición española es U5L5, «Recorrer índices y justificar cada acceso». Incorporar los pendientes de cada lección cuando le corresponda en la revisión.
+La nueva revisión de Programación 1 comenzó en U4L10, «Construir un proceso y justificar su salida». Sus cuatro páginas están revisadas. En el lector de Windows se conservaron los once aciertos, los tres programas con sus entradas y la página guardada. Se comprobaron el recorrido de 24 pasos, las pruebas opcionales y la reapertura.
+
+**El próximo `+1` corresponde a U5L1, «Una colección ordenada en un vector».** Revisar una lección completa por turno en orden, incluida la segunda lectura de todas las explicaciones y los puzles. Aplicar las pautas actualizadas de contexto, párrafos, código, salidas, títulos y controles presentes.
+
+La primera revisión llegó a U5L4, «Modificar elementos mediante referencias». U5L5, «Recorrer índices y justificar cada acceso», sigue siendo la primera lección por incorporar después de revisar de nuevo U5L1 a U5L4. Incorporar los pendientes de cada lección cuando le corresponda.
 
 La edición española local contiene 37 lecciones ya preparadas hasta U5L4. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 
