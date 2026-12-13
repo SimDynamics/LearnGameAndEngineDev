@@ -81,6 +81,22 @@ class PublicationHistoryTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,"publicación exacta"):
                 state.validate_publication_transition(second,changed)
 
+    def test_reading_fixture_does_not_bypass_required_compiler(self):
+        for version,document in enumerate((self.first,self.second,self.third),1):
+            table_count=0
+            for page in document["pages"]:
+                pending_compiler=False
+                for block in page["blocks"]:
+                    if block["type"]=="cpp_compiler":
+                        pending_compiler=True
+                    if block["type"] in {"paragraph","code","simulation","image"}:
+                        self.assertFalse(pending_compiler,
+                            "The QA reading material must precede its pending compiler")
+                    if block["type"]=="simulation":
+                        table_count+=1
+                        self.assertEqual(len(block["simulation"]["columns"]),2 if version==1 else 3)
+            self.assertEqual(table_count,1)
+
     def test_reorder_can_split(self):
         ids=self.first["stateLayout"]["current"][0]["blocks"]
         result=state.reorder(self.first,[{"id":"page_0000","blocks":ids[:2]},{"id":"continuacion","blocks":ids[2:]}])
@@ -121,7 +137,7 @@ class PublicationHistoryTest(unittest.TestCase):
                 if mistake=="slot":doc["stateLayout"]["additions"][0]["storage"]["block"]+=1
                 if mistake=="changed_history":history[0]["source"]["title"]="Otro origen"
                 if mistake=="drop_epoch":history.pop(0)
-                if mistake=="reuse":doc["stateLayout"]["current"][0]["blocks"].append("block_0000_0004")
+                if mistake=="reuse":doc["stateLayout"]["current"][0]["blocks"].append("block_0000_0003")
                 if mistake=="invalid_id": doc["stateLayout"]["current"][0]["id"]="../externo"
                 with self.assertRaises((ValueError,KeyError)):
                     state.validate_publication_transition(self.second,doc)
@@ -135,7 +151,7 @@ class PublicationHistoryTest(unittest.TestCase):
             content=root/state.CONTENT_DIRECTORY
             locale=content/"es";locale.mkdir(parents=True)
             write_resources(content)
-            image_owner="block_0000_0006"
+            image_owner="block_0000_0005"
             old=state._blocks(self.first)[image_owner];new=state._blocks(self.third)[image_owner]
             self.assertEqual(old["imageId"],new["imageId"])
             for descriptor in (old,new):

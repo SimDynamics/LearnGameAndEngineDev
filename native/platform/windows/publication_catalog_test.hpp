@@ -70,16 +70,16 @@ void publication_catalog_test(const fs::path& versions){
         return lesson.pages.at(pos->page).blocks.at(pos->block);
     };
     const auto check_image=[&](const curriculum::Lesson& lesson,std::string_view edition){
-        const auto& image=by_id(lesson,"block_0000_0006").image;
+        const auto& image=by_id(lesson,"block_0000_0005").image;
         const auto path="images/cajas/"+std::string(edition)+"/capacidad.png";
         require(image&&image->src==path&&fs::is_regular_file(root/path),
             "La lección no abrió el recurso gráfico de la publicación correspondiente.");
     };
     const auto check_table=[&](View& view,bool revised){
-        const auto position=curriculum::stable_block_position(view.lesson,"block_0000_0005");
+        const auto position=curriculum::stable_block_position(view.lesson,"block_0000_0004");
         require(position&&position->page==lesson_page_state(view.view).index,
             "La tabla publicada no está en la página abierta.");
-        const auto& block=by_id(view.lesson,"block_0000_0005");
+        const auto& block=by_id(view.lesson,"block_0000_0004");
         require(block.simulation&&block.simulation->case_table,
             "Se perdió la tabla de lectura durante la revisión.");
         const curriculum::SimulationCaseTable expected=revised
@@ -110,6 +110,14 @@ void publication_catalog_test(const fs::path& versions){
                     "La tabla perdió la asociación entre fila, columna y fuente narrable.");
                 ++cells;
             }
+            if(cells!=expected.rows.size()*expected.columns.size()){
+                std::cerr<<"PUBLICATION_TABLE revised="<<revised<<" width="<<width
+                    <<" page="<<position->page<<" block="<<position->block
+                    <<" cells="<<cells<<" expected="<<expected.rows.size()*expected.columns.size()<<'\n';
+                for(const auto& region:regions)
+                    std::cerr<<"  block="<<region.block_index<<" key="<<region.key
+                        <<" source="<<region.source_text<<'\n';
+            }
             require(cells==expected.rows.size()*expected.columns.size(),
                 "La vista omitió celdas al cambiar el ancho de la tabla publicada.");
         }
@@ -126,7 +134,7 @@ void publication_catalog_test(const fs::path& versions){
         state::put_response(baseline,initial,by_id(initial,"block_0000_0001"),choice);
         state::Response answer;answer.correct=true;answer.answer=compatible?"uno":"1";
         state::put_response(baseline,initial,by_id(initial,"block_0000_0002"),answer);
-        const auto original_key=curriculum::draft_key("programming",initial,by_id(initial,"block_0000_0003"));
+        const auto original_key=curriculum::draft_key("programming",initial,by_id(initial,"block_0000_0006"));
         state::Draft draft;draft.source="int main(){return 13;}";draft.input="13\n";draft.selection_start=3;draft.selection_end=8;
         draft.indentation_json=state::make_indentation_metadata(draft.source,{});
         state::put_draft(baseline,original_key,draft);
@@ -139,7 +147,10 @@ void publication_catalog_test(const fs::path& versions){
         // Mount the original publication through the real view, without
         // contaminating the baseline used for staged/direct comparisons.
         profile.save(baseline);
-        {View view(profile,initial);check_table(view,false);}
+        {View view(profile,initial);check_table(view,false);
+            require(!windows::compiler_puzzle_progress_completed(view.saved(),initial,
+                    by_id(initial,"block_0000_0006")),
+                "La lectura de la tabla acreditó indebidamente el editor pendiente.");}
         const auto old_choice_key=state::response_storage_key(initial,by_id(initial,"block_0000_0001"));
         const auto old_answer_key=state::response_storage_key(initial,by_id(initial,"block_0000_0002"));
         const auto check_evidence=[&](const state::StateData& data){
@@ -205,7 +216,7 @@ void publication_catalog_test(const fs::path& versions){
                 const auto saved_choice=state::get_response(data,third,by_id(third,"block_0000_0001"));
                 const auto saved_answer=state::get_response(data,third,by_id(third,"block_0000_0002"));
                 require(saved_choice.has_value()&&saved_answer.has_value(),"Una revisión descartó una respuesta guardada.");
-                const auto editor=curriculum::draft_key("programming",third,by_id(third,"block_0000_0003"));
+                const auto editor=curriculum::draft_key("programming",third,by_id(third,"block_0000_0006"));
                 const auto copy=state::get_draft(data,editor,"");
                 Result result{lesson_page_state(view.view).page_id,saved_choice->correct,saved_answer->correct,copy.source,copy.input};
                 check_evidence(data);

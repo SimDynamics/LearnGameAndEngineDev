@@ -42,36 +42,40 @@ def revisions():
          "options":["Azul","Roja"],"correctIndex":0,"explanation":"Consulta la fila correspondiente."},
         {"type":"fill_code","id":"cantidad","language":"cpp","question":"Escribe una unidad.",
          "code":"// una unidad","answers":["uno","1"],"explanation":"El inventario cuenta unidades."},
-        {"type":"cpp_compiler","language":"cpp","initialCode":"int main() { return 0; }"},
+        # Keep the reading material before the required, intentionally
+        # uncompleted compiler. Opening a saved draft must never unlock
+        # material after an editor without a valid completion receipt.
         {"type":"code","language":"cpp","code":"int piezas = 2;"},
         table,
         {"type":"image","imageId":"capacidad","src":"images/cajas/inicial/capacidad.png",
-         "alt":"Dos casillas azules.","caption":"Capacidad de la caja azul."}]}]}
+         "alt":"Dos casillas azules.","caption":"Capacidad de la caja azul."},
+        {"type":"cpp_compiler","language":"cpp","initialCode":"int main() { return 0; }"}]}]}
     first = state.prepare_v2(start,"es",{"es":start})
     source = deepcopy(first)
     blocks = source["pages"][0]["blocks"]
     blocks[0]["text"]="Consulta la capacidad y el color de cada caja."
-    blocks[4]["code"]="int piezas{2};"
-    model=blocks[5]["simulation"]
+    blocks[3]["code"]="int piezas{2};"
+    model=blocks[4]["simulation"]
     model["columns"]=[{"id":"piezas","header":"Cantidad"},{"id":"caja","header":"Color"},{"id":"zona","header":"Zona"}]
     model["rows"]=[{"id":"roja","cells":["5","Roja","B"]},{"id":"azul","cells":["2","Azul","A"]}]
-    blocks[6].update(src="images/cajas/revisada/capacidad.png",alt="Cinco casillas rojas.",
+    blocks[5].update(src="images/cajas/revisada/capacidad.png",alt="Cinco casillas rojas.",
                      caption="Capacidad de la caja roja.")
     source["title"]="Inventario de cajas"
-    source["pages"]=[{"blocks":[blocks[0],blocks[4],blocks[5],blocks[6]]},{"blocks":[blocks[1],blocks[2],blocks[3],
-                    {"type":"paragraph","text":"Ahora prueba tu programa."}]}]
+    source["pages"]=[{"blocks":[blocks[0],blocks[3],blocks[4],blocks[5]]},
+                     {"blocks":[blocks[1],blocks[2],
+                      {"type":"paragraph","text":"Ahora prueba tu programa."},blocks[6]]}]
     ids=first["stateLayout"]["current"][0]["blocks"]
-    split=[{"id":"page_0000","blocks":[ids[0],ids[4],ids[5],ids[6]]},
-           {"id":"page_split","blocks":[ids[1],ids[2],ids[3],"lectura_nueva"]}]
+    split=[{"id":"page_0000","blocks":[ids[0],ids[3],ids[4],ids[5]]},
+           {"id":"page_split","blocks":[ids[1],ids[2],"lectura_nueva",ids[6]]}]
     second=publication_history.revise(first,source,split,{},{},state.state_fingerprint)
     state.validate_transition(first,second)
     source=deepcopy(second)
     left,right=(p["blocks"] for p in source["pages"])
     right[0].update(question="¿Qué caja tiene cinco piezas?",correctIndex=1)
     right[1].update(question="Escribe la unidad con letras.",answers=["uno"])
-    source["pages"]=[{"blocks":[left[0],left[2],*right,left[3]]}]
-    merged=[{"id":"page_split","blocks":[ids[0],ids[5],ids[1],ids[2],ids[3],"lectura_nueva",ids[6]]}]
-    third=publication_history.revise(second,source,merged,{"page_0000":"page_split"},{ids[4]:ids[5]},state.state_fingerprint)
+    source["pages"]=[{"blocks":[left[0],left[2],right[0],right[1],left[3],right[2],right[3]]}]
+    merged=[{"id":"page_split","blocks":[ids[0],ids[4],ids[1],ids[2],ids[5],"lectura_nueva",ids[6]]}]
+    third=publication_history.revise(second,source,merged,{"page_0000":"page_split"},{ids[3]:ids[4]},state.state_fingerprint)
     state.validate_transition(second,third)
     return first,second,third
 
