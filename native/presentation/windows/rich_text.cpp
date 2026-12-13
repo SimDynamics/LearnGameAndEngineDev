@@ -1538,8 +1538,13 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
             format(edit,first,last,role==RichTextRole::body||reader_theme::palette().high_contrast
                 ?reader_theme::foreground(edit):RGB(255,255,255));
         }
-        // Last ink wins over legacy code/output heuristics, including explicit
-        // numeric spans. Use the existing mathematical foreground policy.
+        // Digits inside recognized escapes/literals belong to the entire
+        // string, not to a separate mathematical quantity (e.g. backslash
+        // zero). Subtract exact string intervals before the neutral pass.
+        // Explicit output-data roles below still retain their neutral ink.
+        technical_prose::curricular_role_detail::subtract(roles.neutral_numbers,explicit_strings);
+        technical_prose::curricular_role_detail::subtract(roles.neutral_numbers,quoted_literals);
+        technical_prose::curricular_role_detail::subtract(roles.neutral_numbers,contextual_strings);
         for(const auto& [first,last]:roles.neutral_numbers){
             if(first>=last||last>source.size()||technical_prose::overlaps({first,last},roles.citations))continue;
             format(edit,first,last,reader_theme::foreground(edit));

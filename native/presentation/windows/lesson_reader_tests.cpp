@@ -215,6 +215,13 @@ curriculum::Lesson compiler_model(bool required=false){
     auto tail=lesson.pages.front().blocks.front();tail.stable_id="after_compiler";tail.text="La lectura continúa después.";tail.address={0,2,{},{}};
     lesson.pages.front().blocks.push_back(std::move(tail));return lesson;
 }
+// All readers in this executable are test-owned. Lower only their real
+// MediaPlayer gain, including reopened readers, not the device/session.
+std::unique_ptr<LessonReader> make_qa_reader(HWND view,const WindowsEnvironment& environment,
+        std::shared_ptr<windows::NarrationWorker> backend,std::function<void()> settings){
+    auto reader=std::make_unique<LessonReader>(view,environment,std::move(backend),std::move(settings));
+    reader->set_qa_playback_volume(.25);return reader;
+}
 struct Fixture{
     WindowsEnvironment environment;HWND host=nullptr,view=nullptr;std::unique_ptr<LessonReader> reader;
     bool observe_ready=false;std::size_t ready_sequence=0;
@@ -243,7 +250,7 @@ struct Fixture{
         if(validate_math)hooks.validate_math=[backend](std::string_view block,std::string_view answers,std::string_view locale,std::stop_token stop){return backend->validate_math(block,answers,locale,stop);};
         set_lesson_view_hooks(view,std::move(hooks));
         if(before_reader)before_reader(view);
-        reader=std::make_unique<LessonReader>(view,environment,std::move(backend),[]{});
+        reader=make_qa_reader(view,environment,std::move(backend),[]{});
         if(wait_initial){if(advance)ready();else wait([&]{const auto s=snapshot();return s.planned&&!s.segments.empty()&&s.segments.front().available;},"current segment without advance preparation");}
     }
     ~Fixture(){reader.reset();if(view){(void)flush_lesson_view(view);DestroyWindow(view);}if(host)DestroyWindow(host);}
@@ -453,7 +460,7 @@ void dependent_puzzle_reader_bookmarks(const std::shared_ptr<windows::NarrationW
         hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
         hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(f.reader)f.reader->feedback(block,correct);};
         set_lesson_view_hooks(f.view,std::move(hooks));
-        f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+        f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
         const auto locked=f.snapshot();const auto history=narration::read_history(read_lesson_state(f.view));
         check(lesson_page_state(f.view).index==0&&!locked.playing&&!locked.allocated&&!locked.finished,
             "A historical later bookmark bypassed its compiler or started playback");
@@ -773,7 +780,7 @@ void required_compiler_reader_at(const std::shared_ptr<windows::NarrationWorker>
     hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
     hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(f.reader)f.reader->feedback(block,correct);};
     set_lesson_view_hooks(f.view,std::move(hooks));
-    f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+    f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
     const auto restored=f.snapshot();
     check(restored.key==accepted.key&&restored.index==accepted.index&&restored.offset==accepted.offset
         &&restored.heard_through==accepted.heard_through&&!restored.playing&&!restored.allocated
@@ -866,7 +873,7 @@ void required_compiler_reader_at(const std::shared_ptr<windows::NarrationWorker>
     next_hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
     next_hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(f.reader)f.reader->feedback(block,correct);};
     set_lesson_view_hooks(f.view,std::move(next_hooks));
-    f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+    f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
     const auto reopened_second=f.snapshot();
     check(lesson_page_state(f.view).index==second.page&&
         edit_text(child(f.view,1010+static_cast<int>(second.block)*100))==second_source&&
@@ -1075,7 +1082,7 @@ void archived_required_compiler_reader(const std::shared_ptr<windows::NarrationW
     hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
     hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(f.reader)f.reader->feedback(block,correct);};
     set_lesson_view_hooks(f.view,std::move(hooks));
-    f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+    f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
     const auto restored=f.snapshot();
     check(restored.key==accepted.key&&restored.index==accepted.index&&restored.offset==accepted.offset
         &&restored.heard_through==accepted.heard_through&&!restored.playing&&!restored.allocated
@@ -1200,7 +1207,7 @@ void integrated_u1_reader_flow(const std::shared_ptr<windows::NarrationWorker>& 
         "the integrated correct explanation is heard before the following puzzle");
     f.reader->pause();const auto paused=f.snapshot();check(paused.heard_through<=unheard_edge,
         "The current useful compiler credited its earlier unheard prediction feedback");
-    f.reader.reset();f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();const auto restored=f.snapshot();
+    f.reader.reset();f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();const auto restored=f.snapshot();
     check(restored.key==paused.key&&restored.index==paused.index&&restored.offset==paused.offset
         &&restored.heard_through==paused.heard_through&&!restored.playing&&!restored.allocated,
         "The integrated reader lost its exact paused position after retiring the redundant editor");
@@ -1288,7 +1295,7 @@ void integrated_matching_reader_bookmarks(const std::shared_ptr<windows::Narrati
         view=create_lesson_view(host,environment,lesson,std::move(hooks));
         check(view!=nullptr,"Cannot mount actual matching reader view");MoveWindow(view,0,0,980,720,TRUE);pump();
         check(lesson_page_state(view).index==position.page&&!IsWindowVisible(host),"Matching reader QA lost its authored page or exposed the desktop");
-        reader=std::make_unique<LessonReader>(view,environment,backend,[]{});
+        reader=make_qa_reader(view,environment,backend,[]{});
         wait([&]{const auto value=snapshot();return value.planned&&!value.segments.empty()&&value.segments[value.index].available;},
             "the actual matching current sentence is synthesized");
     };
@@ -1425,7 +1432,7 @@ void integrated_order_reader_flow(const std::shared_ptr<windows::NarrationWorker
         hooks.content_changed = [&](HWND) { if (f.reader) f.reader->content_changed(); };
         hooks.feedback_changed = [&](HWND, std::size_t block, bool correct) { if (f.reader) f.reader->feedback(block, correct); };
         set_lesson_view_hooks(f.view, std::move(hooks));
-        f.reader = std::make_unique<LessonReader>(f.view, f.environment, backend, [] {});
+        f.reader = make_qa_reader(f.view, f.environment, backend, [] {});
         f.ready();
     };
 
@@ -1703,7 +1710,7 @@ void current_inline_feedback_reader(const std::shared_ptr<windows::NarrationWork
             hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
             hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(f.reader)f.reader->feedback(block,correct);};
             set_lesson_view_hooks(f.view,std::move(hooks));
-            f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+            f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
         };
         const auto submit=[&]{check(IsWindowEnabled(control(3)),"A completed inline draft cannot be checked");
             SendMessageW(control(3),BM_CLICK,0,0);f.reader->pause();f.ready();
@@ -1719,15 +1726,30 @@ void current_inline_feedback_reader(const std::shared_ptr<windows::NarrationWork
             check(region!=regions.end()&&region->source_text==source&&region->target==control(4)
                 &&region->correct==correct&&region->solved==correct,
                 "The actual inline feedback region lost its complete source, verdict or target");
-            const auto plan=backend->plan(source,"es");const auto value=f.snapshot();std::vector<std::size_t> indices;
+            // The oracle uses the actual authored role, reading mode and voice
+            // of the verified complete region, not the obsolete default
+            // untyped speech plan. Source slicing is still independent below.
+            const auto plan=backend->plan(source,"es",{},region->reading_context,region->math_mode,
+                windows::NarrationOutputDataPolicy::current,region->text_semantics,
+                windows::NarrationSemanticPolicy::current,false,"ef_dora");
+            const auto value=f.snapshot();std::vector<std::size_t> indices;
             double nominal_ms=0;
             for(std::size_t index=0;index<value.segments.size();++index){const auto& part=value.segments[index];
                 if(part.block!=1||!part.feedback)continue;
                 const auto at=indices.size();
-                check(at<plan.size()&&part.region==region->key&&part.correct==correct&&part.target==region->target
-                    &&part.source==plan[at].text&&part.start==plan[at].start&&part.end==plan[at].end
-                    &&wide(source).substr(part.start,part.end-part.start)==wide(part.source),
-                    "Actual inline narration truncated, replaced or reordered an authored feedback sentence");
+                const bool matches=at<plan.size()&&part.region==region->key&&part.correct==correct&&part.target==region->target
+                    &&part.source==plan[at].text&&part.spoken==plan[at].spoken&&part.start==plan[at].start&&part.end==plan[at].end
+                    &&part.start<=part.end&&part.end<=wide(source).size()
+                    &&wide(source).substr(part.start,part.end-part.start)==wide(part.source);
+                if(!matches){
+                    std::cerr<<"INLINE_FEEDBACK_DIAGNOSTIC case="<<number+1<<" part="<<at
+                        <<" context="<<region->reading_context<<" mode="<<region->math_mode
+                        <<" authored="<<region->text_semantics.has_value()
+                        <<" actual=["<<part.start<<','<<part.end<<"] "<<part.source<<'\n';
+                    if(at<plan.size())std::cerr<<" expected=["<<plan[at].start<<','<<plan[at].end<<"] "<<plan[at].text
+                        <<" expected_spoken="<<plan[at].spoken<<" actual_spoken="<<part.spoken<<'\n';
+                }
+                check(matches,"Actual inline narration truncated, replaced or reordered an authored feedback sentence");
                 recordings.push_back({part.recording,verify_feedback_recording(part),std::filesystem::last_write_time(part.recording)});
                 nominal_ms+=part.duration_ms;
                 if(part.source.find("9 / 2")!=std::string::npos){
@@ -2155,7 +2177,7 @@ void extended_reader_playback_rates(const std::shared_ptr<windows::NarrationWork
     for(const auto expected:{2.5,3.,.5}){
         update_lesson_preferences(f.view,[expected](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=expected;});f.reader->settings_changed();
         const auto history=narration::read_history(read_lesson_state(f.view));
-        f.reader.reset();f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+        f.reader.reset();f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
         check(f.snapshot().rate==expected&&!f.snapshot().playing&&!f.snapshot().allocated&&
             narration::read_history(read_lesson_state(f.view))==history,"Recreating the reader changed its selected cyclic speed or paused bookmark");
         f.reader->toggle();wait([&]{const auto value=f.snapshot();return value.playing&&value.playback_rate==expected;},"the selected fast rate reaches the actual media session");
@@ -2510,7 +2532,7 @@ void curricular_colors_reader_at(const std::shared_ptr<windows::NarrationWorker>
             f.view=create_lesson_view(f.host,f.environment,lesson);check(f.view!=nullptr,"Cannot reopen the exact QA curricular source");MoveWindow(f.view,0,0,980,720,TRUE);
             LessonViewHooks hooks;hooks.before_page_change=[&](HWND){if(f.reader)f.reader->pause();};hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
             set_lesson_view_hooks(f.view,std::move(hooks));before_reader(f.view);
-            f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});
+            f.reader=make_qa_reader(f.view,f.environment,backend,[]{});
             wait([&]{const auto value=f.snapshot();return value.planned&&!value.segments.empty()&&value.segments[value.index].available;},"real selected curricular fragment preparation");
         };
         const auto plan=f.snapshot();const auto part=std::ranges::find_if(plan.segments,[&](const auto& value){return value.target==frame.target&&value.start<=raw_glyph&&raw_glyph<value.end;});
@@ -2731,7 +2753,7 @@ void current_cpp_numeric_context_reader(const std::shared_ptr<windows::Narration
         LessonViewHooks hooks;hooks.before_page_change=[&](HWND){if(f.reader)f.reader->pause();};
         hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
         hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(f.reader)f.reader->feedback(block,correct);};set_lesson_view_hooks(f.view,std::move(hooks));
-        f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+        f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
     };
     reopen();const auto restored=f.snapshot();
     check(restored.key==paused.key&&restored.index==paused.index&&restored.offset==paused.offset
@@ -2789,7 +2811,7 @@ void current_cpp_numeric_context_reader(const std::shared_ptr<windows::Narration
 
     const auto open_legacy_reader=[&]{
         f.reader.reset();auto probe=std::make_unique<LegacyAutoReadingProbe>(f.view);
-        f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();return probe;
+        f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();return probe;
     };
     // A genuine paused AUTO recording whose prepared sentence did not change
     // keeps its exact position/file when a different passage changes the key.
@@ -2952,10 +2974,10 @@ void current_cpp_parenthesis_context_reader(const std::shared_ptr<windows::Narra
         LessonViewHooks hooks;hooks.before_page_change=[&](HWND){if(f.reader)f.reader->pause();};
         hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
         hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(f.reader)f.reader->feedback(block,correct);};set_lesson_view_hooks(f.view,std::move(hooks));
-        f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+        f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
     };
     const auto old_reader=[&]{f.reader.reset();auto probe=std::make_unique<LegacyAutoReadingProbe>(f.view,"cpp_previous_parentheses");
-        f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();return probe;};
+        f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();return probe;};
     struct RecordingEvidence{LessonReaderSegmentSnapshot part;std::string hash;std::filesystem::file_time_type stamp;};
     const auto recordings=[&](const LessonReaderSnapshot& snapshot,std::string_view phase){std::vector<RecordingEvidence> result;
         check(snapshot.index<snapshot.segments.size()&&!snapshot.playing&&!snapshot.allocated&&snapshot.offset>0,
@@ -3536,7 +3558,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
                 history=narration::checkpoint(std::move(history),old_key,"owner-c",terminal);narration::write_history(data,history);
             });
             for(int reopen=0;reopen<2;++reopen){
-                f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();const auto terminal=f.snapshot();
+                f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();const auto terminal=f.snapshot();
                 check(terminal.key==paused.key&&terminal.finished&&terminal.index+1==terminal.segments.size()&&!terminal.playing&&!terminal.allocated,
                     "A formerly completed page ending before its restored code label lost its valid final bookmark on migration/reopen");
                 const auto terminal_history=narration::read_history(read_lesson_state(f.view));
@@ -3647,7 +3669,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
             f.reader->set_controls_visible(false);
             check(read_lesson_state(f.view)==hidden_state&&f.snapshot().offset==hidden.offset,
                 "An idempotent visibility request rewrote state or advanced the paused recording");
-            f.reader.reset();f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();
+            f.reader.reset();f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();
             const auto restored_hidden=f.snapshot();
             check(!f.reader->controls_visible()&&!IsWindowVisible(f.reader->bar())&&!restored_hidden.allocated&&!restored_hidden.playing
                 &&restored_hidden.key==hidden.key&&restored_hidden.index==hidden.index&&restored_hidden.offset==hidden.offset,
@@ -3716,7 +3738,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
                     if(finished)history=narration::checkpoint(std::move(history),old_key,"owner-c",position);
                     narration::write_history(data,history);
                 });
-                f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();const auto restored=f.snapshot();
+                f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();const auto restored=f.snapshot();
                 check(restored.key==current.key&&restored.index+1==current.segments.size()&&restored.offset==300
                     &&restored.finished==finished&&!restored.allocated&&!restored.playing&&restored.heard_through==0,
                     "Removing only the old repeated title lost the exact paused/final position");
@@ -3753,7 +3775,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
                     if(old.finished)history=narration::checkpoint(std::move(history),old_key,"owner-c",old);
                     narration::write_history(data,history);
                 });
-                f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();const auto restored=f.snapshot();
+                f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();const auto restored=f.snapshot();
                 check(restored.key==current.key&&!restored.playing&&!restored.allocated,"An exact legacy script migration started playback or failed to select the new script");
                 check(restored.segments.size()==current.segments.size()&&std::ranges::equal(restored.segments,current.segments,[](const auto& a,const auto& b){
                     return a.recording==b.recording&&a.duration_ms==b.duration_ms&&a.source==b.source;
@@ -3865,7 +3887,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
             for(const auto& region:historical->regions){const auto sentences=backend->plan(region.source_text,"es");old_script.insert(old_script.end(),sentences.begin(),sentences.end());}
             check(backend->identity(historical->page_identity,"es","ef_dora",old_script)==old.key,
                 "The archived script cannot prove the exact real pre-retirement bookmark key");
-            f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();const auto migrated=f.snapshot();
+            f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();const auto migrated=f.snapshot();
             check(migrated.key!=old.key&&migrated.offset==0&&!migrated.finished&&!migrated.playing&&migrated.heard_through==0,
                 "Retiring an editor invented playback, listening credit or a timing offset");
             const auto history=narration::read_history(read_lesson_state(f.view));
@@ -4007,7 +4029,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
                 "authored P5 compiler feedback continues through Modificar into its following instructions despite an unheard solved prefix");
             f.reader->pause();const auto continued=f.snapshot();
             check(continued.heard_through<=unheard_edge,"Prioritized compiler continuation credited the skipped solved prediction as heard");
-            f.reader.reset();f.reader=std::make_unique<LessonReader>(f.view,f.environment,backend,[]{});f.ready();const auto restored=f.snapshot();
+            f.reader.reset();f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.ready();const auto restored=f.snapshot();
             check(restored.key==continued.key&&restored.index==continued.index&&restored.offset==continued.offset&&restored.heard_through==continued.heard_through&&
                 !restored.playing&&!restored.allocated&&narration::read_history(read_lesson_state(f.view)).entries.size()<=3,
                 "Reopening a prioritized position changed its exact pause, credited earlier feedback or created another bookmark");

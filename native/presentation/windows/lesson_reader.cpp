@@ -1833,6 +1833,7 @@ void LessonReader::feedback(std::size_t block,bool correct){impl_->feedback(bloc
 void LessonReader::toggle(){impl_->toggle();}
 void LessonReader::pause(){impl_->pause();}
 void LessonReader::set_qa_playback_muted(bool muted){impl_->player.set_muted(muted);}
+void LessonReader::set_qa_playback_volume(double volume){impl_->player.set_volume(volume);}
 void LessonReader::set_controls_visible(bool show){impl_->set_controls_visible(show);}
 void LessonReader::toggle_controls(){impl_->set_controls_visible(!impl_->visible);}
 bool LessonReader::controls_visible()const{return impl_->enabled&&impl_->visible;}

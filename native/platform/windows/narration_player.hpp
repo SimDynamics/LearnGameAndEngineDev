@@ -32,6 +32,9 @@ public:
     // Instance-local output only; does not change Windows/session volume.
     // Muted QA playback still uses the real decoder, clock and end events.
     void set_muted(bool);
+    // Per-player gain; survives decoder recreation without changing cached PCM.
+    void set_volume(double);
+    [[nodiscard]] double volume()const;
     // The actual MediaPlaybackSession rate once playback has started.
     [[nodiscard]] double playback_rate()const;
     [[nodiscard]] double position()const;

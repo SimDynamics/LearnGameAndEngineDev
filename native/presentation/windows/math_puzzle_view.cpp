@@ -884,7 +884,11 @@ struct MathPuzzleView::Impl {
     HWND label(std::string value,std::string key = {},RichTextRole role = RichTextRole::body,bool passive = true,std::string_view math_mode="auto",const curriculum::TextSemantics* semantics=nullptr) {
         const auto item = make(MSFTEDIT_CLASS,"",ES_MULTILINE | ES_READONLY);
         if(!reader_theme::palette(item).high_contrast)reader_theme::set_text_color(item,RGB(235,239,245));
-        set_rich_text(item,value,{},false,role,locale,{}, {},semantics); regions.push_back({key.empty() ? "text/" + std::to_string(regions.size()) : std::move(key),std::move(value),item});
+        set_rich_text(item,value,{},false,role,locale,{}, {},semantics);
+        // Own the authored descriptor alongside the original field rather
+        // than relying on recovering it from a transformed RichEdit story.
+        regions.push_back({key.empty() ? "text/" + std::to_string(regions.size()) : std::move(key),
+            std::move(value),item,semantics?std::optional(*semantics):std::nullopt});
         const auto& original = regions.back().source_text;
         label_formats[item]={std::string(math_mode),role};
         if(semantics)(void)set_original_math_text(item,original,math_mode,callbacks.expression_request,{},role,locale,semantics);
@@ -2362,7 +2366,7 @@ void MathPuzzleView::set_expression_request(std::function<std::string(std::strin
     for(const auto& region:impl_->regions){const auto format=impl_->label_formats.find(region.target);if(format==impl_->label_formats.end()||!IsWindow(region.target))continue;
         CHARRANGE selection{};POINT scroll{};SendMessageW(region.target,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selection));SendMessageW(region.target,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&scroll));
         CHARFORMAT2W original{};original.cbSize=sizeof(original);SendMessageW(region.target,EM_SETSEL,0,1);SendMessageW(region.target,EM_GETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&original));
-        const auto semantics=rich_text_semantics(region.target);
+        const auto semantics=region.text_semantics?region.text_semantics:rich_text_semantics(region.target);
         (void)set_original_math_text(region.target,region.source_text,format->second.first,impl_->callbacks.expression_request,{},format->second.second,impl_->locale,semantics?&*semantics:nullptr);
         CHARFORMAT2W size{};size.cbSize=sizeof(size);size.dwMask=CFM_SIZE;size.yHeight=original.yHeight;SendMessageW(region.target,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&size));
         PARAFORMAT2 paragraph{};paragraph.cbSize=sizeof(paragraph);paragraph.dwMask=PFM_LINESPACING;paragraph.bLineSpacingRule=5;paragraph.dyLineSpacing=20;SendMessageW(region.target,EM_SETPARAFORMAT,0,reinterpret_cast<LPARAM>(&paragraph));

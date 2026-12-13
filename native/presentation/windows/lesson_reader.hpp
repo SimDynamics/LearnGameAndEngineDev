@@ -57,6 +57,8 @@ public:
     // Test-owned readers can silence their own MediaPlayer output while
     // retaining real Kokoro PCM decoding/timing. No preference is persisted.
     void set_qa_playback_muted(bool);
+    // Test-owned reader gain, independent of real learner preferences.
+    void set_qa_playback_volume(double);
     // Header action: hide pauses/releases through the existing pause policy;
     // showing controls never starts or restarts playback.
     void set_controls_visible(bool);

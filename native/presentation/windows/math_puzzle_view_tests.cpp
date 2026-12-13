@@ -1378,7 +1378,7 @@ void mathematical_labels_keep_their_content_locale(HWND host){
         std::map<std::string,lgaed::curriculum::TextSemantics> descriptors;
         if(marked){
             for(const auto& [path,source]:std::vector<std::pair<std::string,std::string>>{
-                    {"/prompt",prompt},{"/label",label},{"/representations/0/text",formula}}){
+                    {"/prompt",prompt},{"/responses/0/label",label},{"/representations/0/text",formula}}){
                 const auto start=source.find("std::cout");
                 lgaed::curriculum::TextSemantics field{source,{{start,start+9,"std::cout",lgaed::curriculum::SemanticRole::cpp}}};
                 if(source==formula){const auto first=source.find("\\("),last=source.find("\\)")+2;
@@ -1390,7 +1390,11 @@ void mathematical_labels_keep_their_content_locale(HWND host){
         const auto fields=edits(view.window());require(fields.size()==1,"The locale fixture did not create its original numeric answer");
         const auto input=fields.front();replace(input,"12.5");CHARRANGE answer_selection{1,3};SendMessageW(input,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&answer_selection));
         std::vector<std::pair<HWND,std::string>> labels;
-        for(const auto& source:{prompt,label,formula}){HWND target=nullptr;for(const auto& region:view.reading_regions())if(region.source_text==source)target=region.target;
+        for(const auto& source:{prompt,label,formula}){HWND target=nullptr;for(const auto& region:view.reading_regions())if(region.source_text==source){
+            target=region.target;
+            require(region.text_semantics.has_value()==marked&&(!marked||region.text_semantics->source==source),
+                "The localized field did not carry its exact authored descriptor");
+            }
             require(target,"A locale-sensitive mathematical prompt/label lost its reading region");labels.emplace_back(target,source);}
         const auto inline_mapping=native_math_text_mapping(labels.back().first,formula);
         require(inline_mapping&&inline_mapping->built_up,"The locale fixture did not exercise its actual inline native formula");
@@ -1399,6 +1403,10 @@ void mathematical_labels_keep_their_content_locale(HWND host){
             require((main.dwEffects&CFE_AUTOBACKCOLOR)&&main.crTextColor==plain.crTextColor&&std::wstring_view(main.szFaceName)==plain.szFaceName,
                 "English/French ordinary main prose acquired a Spanish technical background, ink or font");
             const bool high_contrast=reader_theme::palette(target).high_contrast;
+            if(((code.dwEffects&CFE_AUTOBACKCOLOR)!=0)!=(!marked||high_contrast))
+                std::cerr<<"MATH_ROLE_DIAGNOSTIC locale="<<locale<<" marked="<<marked
+                    <<" automatic_backdrop="<<((code.dwEffects&CFE_AUTOBACKCOLOR)!=0)
+                    <<" source="<<source<<'\n';
             require(((code.dwEffects&CFE_AUTOBACKCOLOR)!=0)==(!marked||high_contrast),
                 "A localized std::cout reference did not follow its authored/unmarked role");
             if(marked&&!high_contrast)require(code.crBackColor==reader_theme::reference_background(target),
