@@ -149,7 +149,8 @@ inline constexpr UINT lesson_options_action_message = WM_APP + 190;
 // multiline editors keep their normal newline behavior.
 [[nodiscard]] bool dispatch_lesson_enter(MSG& message);
 // Dispatch before dialog/translation using actual keyboard focus, never hover.
-// A held Shift+Ctrl+Alt digit sequence commits once on modifier release.
+// Ctrl+Windows+Numpad digits commit once on modifier release; Alt+Left/Right
+// moves one page outside text editors, using the ordinary prerequisite gates.
 [[nodiscard]] bool dispatch_lesson_navigation(HWND lesson,const MSG& message);
 void cancel_lesson_navigation(HWND lesson);
 [[nodiscard]] std::vector<LessonReadingRegion> lesson_reading_regions(HWND window);

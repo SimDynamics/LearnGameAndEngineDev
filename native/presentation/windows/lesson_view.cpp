@@ -394,7 +394,7 @@ struct LessonView {
     std::map<HWND,HWND> choice_labels;
     std::optional<std::size_t> selected_puzzle;
     bool enter_held=false;
-    bool page_number_active=false,page_number_invalid=false,page_number_alt_release=false;
+    bool page_number_active=false,page_number_invalid=false;
     std::size_t page_number=0;
     std::optional<std::size_t> fullscreen_block;
     std::optional<int> fullscreen_lesson_scroll;
@@ -4426,7 +4426,7 @@ struct LessonView {
         scroll_to(scroll - MulDiv(delta, px(100), WHEEL_DELTA));
     }
     void cancel_page_number(){
-        page_number_active=page_number_invalid=page_number_alt_release=false;page_number=0;
+        page_number_active=page_number_invalid=false;page_number=0;
     }
     bool navigation_input_focus(HWND focused) const {
         // Only actual input fields own these keys. Readonly RichEdit prose,
@@ -4463,29 +4463,29 @@ struct LessonView {
         const bool shift=key==VK_SHIFT||key==VK_LSHIFT||key==VK_RSHIFT;
         const bool ctrl=key==VK_CONTROL||key==VK_LCONTROL||key==VK_RCONTROL;
         const bool alt=key==VK_MENU||key==VK_LMENU||key==VK_RMENU;
-        const bool modifier=shift||ctrl||alt;
+        const bool win=key==VK_LWIN||key==VK_RWIN;
+        const bool modifier=shift||ctrl||alt||win;
         const auto pressed=[](int vk){return (GetKeyState(vk)&0x8000)!=0;};
-        const bool chord=pressed(VK_SHIFT)&&pressed(VK_CONTROL)&&pressed(VK_MENU)&&
-            !pressed(VK_LWIN)&&!pressed(VK_RWIN);
+        const bool windows_key=pressed(VK_LWIN)||pressed(VK_RWIN);
+        const bool chord=pressed(VK_CONTROL)&&windows_key&&!pressed(VK_SHIFT)&&!pressed(VK_MENU);
         const auto focused=GetFocus();
         const auto root=GetAncestor(window,GA_ROOT);
         if(focused&&focused!=root&&focused!=window&&!IsChild(window,focused)){
             cancel_page_number();return false;
         }
-        if(up&&modifier&&page_number_active){
-            // Releasing ANY of the three modifiers submits the whole number,
-            // not its first digit. An invalid/out-of-range chord is atomic.
+        if(page_number_active&&down&&(shift||alt)){
+            cancel_page_number();return false;
+        }
+        if(up&&(ctrl||win)&&page_number_active){
+            // Commit the entire number only on release of Ctrl or Windows.
+            // A second physical digit, not autorepeat, extends the number.
             const auto requested=page_number;
             const bool valid=!page_number_invalid&&requested>0&&requested<=lesson.pages.size();
             cancel_page_number();
             if(valid&&can_visit(requested-1))(void)change_page(requested-1);
-            // Alt's later release must not activate a native menu.
-            page_number_alt_release=!alt&&pressed(VK_MENU);
             return true;
         }
-        if(up&&alt&&page_number_alt_release){page_number_alt_release=false;return true;}
-        const int digit=key>='0'&&key<='9'?static_cast<int>(key-'0'):
-            key>=VK_NUMPAD0&&key<=VK_NUMPAD9?static_cast<int>(key-VK_NUMPAD0):-1;
+        const int digit=key>=VK_NUMPAD0&&key<=VK_NUMPAD9?static_cast<int>(key-VK_NUMPAD0):-1;
         if(digit>=0&&chord){
             if(down&&!(message.lParam&(LPARAM{1}<<30))){
                 if(!page_number_active){page_number_active=true;page_number_invalid=false;page_number=0;}
@@ -4493,10 +4493,22 @@ struct LessonView {
                 if(value>limit||page_number>(limit-value)/10)page_number_invalid=true;
                 else if(!page_number_invalid)page_number=page_number*10+value;
             }
-            // Do not send a shifted digit to an editor, dialog or menu.
+            // Keep the modified keypad digit out of native text controls.
             return true;
         }
         if(page_number_active&&down&&!modifier)cancel_page_number();
+        // Alt+Left/Right navigates exactly one page, respecting the same
+        // exercise and prerequisite gates as the Pages menu. It never
+        // invokes lesson completion at the last page.
+        if((key==VK_LEFT||key==VK_RIGHT)&&pressed(VK_MENU)&&
+            !pressed(VK_SHIFT)&&!pressed(VK_CONTROL)&&!windows_key){
+            if(navigation_input_focus(focused))return false;
+            if(down&&!(message.lParam&(LPARAM{1}<<30))){
+                if(key==VK_LEFT&&page>0)(void)change_page(page-1);
+                if(key==VK_RIGHT&&page+1<lesson.pages.size())(void)change_page(page+1);
+            }
+            return true;
+        }
         if(!down||pressed(VK_SHIFT)||pressed(VK_CONTROL)||pressed(VK_MENU)||
             pressed(VK_LWIN)||pressed(VK_RWIN))return false;
         const bool keypad_scroll=key==VK_NUMPAD8||key==VK_NUMPAD5;

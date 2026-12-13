@@ -238,7 +238,9 @@ struct ExecutionVisualView::Impl {
     int height(std::size_t index,int width){
         auto child=cells.at(index).hwnd;measuring=child;measured=0;
         SetWindowPos(child,nullptr,0,0,std::max(1,width),sp(30),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
-        SendMessageW(child,EM_REQUESTRESIZE,0,0);measuring=nullptr;
+        SendMessageW(child,EM_SETRECTNP,0,0);
+        SendMessageW(child,EM_SETTARGETDEVICE,0,0);
+        measured=0;SendMessageW(child,EM_REQUESTRESIZE,0,0);measuring=nullptr;
         return std::max(sp(cells[index].size+5),measured+2);
     }
     void place(std::size_t i,int x,int y,int width,int h){
@@ -337,16 +339,60 @@ struct ExecutionVisualView::Impl {
         }
         y+=sp(4);panels.push_back({{0,0,w,y},Surface::table,true});return y;
     }
+    int preferred_line_width(std::size_t index) const {
+        const auto& cell=cells.at(index);
+        const auto text=wide(cell.text);
+        const auto dc=GetDC(host.hwnd);
+        const auto font=CreateFontW(-sp(cell.size),0,0,0,cell.bold?FW_BOLD:FW_NORMAL,FALSE,FALSE,FALSE,
+            DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,DEFAULT_QUALITY,DEFAULT_PITCH,
+            cell.mono?reader_theme::code_font_face():L"Segoe UI");
+        const auto old=SelectObject(dc,font);
+        int preferred=0;
+        for(std::size_t first=0;first<text.size();){
+            const auto end=text.find_first_of(L"\r\n",first);
+            const auto last=end==text.npos?text.size():end;
+            SIZE extent{};GetTextExtentPoint32W(dc,text.data()+first,static_cast<int>(last-first),&extent);
+            preferred=std::max(preferred,static_cast<int>(extent.cx));
+            first=last+1;
+        }
+        SelectObject(dc,old);DeleteObject(font);ReleaseDC(host.hwnd,dc);
+        return preferred+sp(10);
+    }
     int output_layout(int w){
-        const int outer=sp(12),gap=sp(6),inset=sp(8);
+        const int outer=std::min(sp(12),std::max(0,(w-1)/4)),gap=sp(6),inset=sp(8);
         const int x=outer,width=std::max(1,w-2*outer);
-        int y=grid(tiles.size(),w,sp(85),gap,outer,[&](std::size_t idx,int left,int top,int tw){
-            const auto& tile=tiles[idx];
-            const int usable=std::max(1,tw-2*inset);
-            int h=inset+whole(tile.value,left+inset,top+inset,usable)+sp(3);
-            h+=whole(tile.label,left+inset,top+h,usable)+inset;
-            panels.push_back({{left,top,left+tw,top+h},tile.fill});return h;
-        });
+        std::vector<int> preferred;preferred.reserve(tiles.size());
+        for(const auto& tile:tiles)
+            preferred.push_back(std::min(width,std::max(sp(85),
+                std::max(preferred_line_width(tile.value),preferred_line_width(tile.label))+2*inset)));
+        int y=outer;
+        for(std::size_t first=0;first<tiles.size();){
+            std::size_t last=first+1;
+            int used=preferred[first];
+            while(last<tiles.size()&&preferred[last]<=width-used-gap){used+=gap+preferred[last];++last;}
+            const int count=static_cast<int>(last-first),extra=width-used;
+            struct Placement {int x,w,value,label;};
+            std::vector<Placement> row;row.reserve(static_cast<std::size_t>(count));
+            int left=x,value_height=0,label_height=0;
+            for(int col=0;col<count;++col){
+                const auto& tile=tiles[first+col];
+                const int tw=preferred[first+col]+extra*(col+1)/count-extra*col/count;
+                const int usable=std::max(1,tw-2*inset);
+                const int vh=height(tile.value,usable),lh=height(tile.label,usable);
+                row.push_back({left,tw,vh,lh});
+                value_height=std::max(value_height,vh);label_height=std::max(label_height,lh);
+                left+=tw+gap;
+            }
+            const int h=2*inset+value_height+sp(3)+label_height;
+            for(int col=0;col<count;++col){
+                const auto& tile=tiles[first+col];const auto& box=row[col];
+                const int usable=std::max(1,box.w-2*inset);
+                place(tile.value,box.x+inset,y+inset,usable,box.value);
+                place(tile.label,box.x+inset,y+inset+value_height+sp(3),usable,box.label);
+                panels.push_back({{box.x,y,box.x+box.w,y+h},tile.fill});
+            }
+            y+=h+gap;first=last;
+        }
         const int top=y,usable=std::max(1,width-2*inset);
         y+=inset+whole(console_label,x+inset,y+inset,usable)+sp(4);
         y+=whole(console_value,x+inset,y,usable)+inset;

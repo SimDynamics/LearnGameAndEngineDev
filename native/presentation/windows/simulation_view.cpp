@@ -2307,7 +2307,7 @@ struct SimulationView::Impl {
         layout_valid=false;
         width=std::max(1,requested);
         int margin=std::min(px(16),std::max(0,(width-1)/4));
-        if(execution_visual)margin=std::max(margin,(width-px(940))/2);
+        if(execution_visual&&spec.view!=SimulationViewMode::outputTiles)margin=std::max(margin,(width-px(940))/2);
         if(spec.view==SimulationViewMode::stepCard)margin=std::max(margin,(width-std::min(width,sp(880)))/2);
         const auto available=std::max(1,width-2*margin);int top=px(16);
         const auto place=[&](int id,int x,int y,int w,int h,bool shown){const auto child=item(id);if(!child)return;

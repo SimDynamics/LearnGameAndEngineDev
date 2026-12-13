@@ -758,7 +758,7 @@ struct Canvas {
 struct MathPuzzleView::Impl {
     struct Cell { HWND window; int width = 0; bool text = false;int inset_x=0,inset_y=0; bool code_scope_line=false; };
     struct Row { std::vector<Cell> cells; int height = 42; int gap_after=8; int indent=0; };
-    struct Content {HWND window=nullptr;std::vector<Row> rows;bool horizontal=false,natural_columns=false,code_scope=false;bool diagram_frame=false,diagram_flow=false,diagram_memory=false,diagram_connector=false,diagram_labeled=false;reader_theme::Surface surface=reader_theme::Surface::card;int padding_x=0,padding_y=0,gap=0,minimum_column=0,scroll=0,extent=0;POINT drag_origin{};int drag_scroll=0;bool dragging=false,moved=false;};
+    struct Content {HWND window=nullptr;std::vector<Row> rows;bool horizontal=false,natural_columns=false,code_scope=false,stretch_fields=false,field_caption=false;bool diagram_frame=false,diagram_flow=false,diagram_memory=false,diagram_connector=false,diagram_labeled=false;reader_theme::Surface surface=reader_theme::Surface::card;int padding_x=0,padding_y=0,gap=0,minimum_column=0,scroll=0,extent=0;POINT drag_origin{};int drag_scroll=0;bool dragging=false,moved=false;};
     HWND host = nullptr,parent = nullptr;
     std::string locale; JsonObject block,answers,initial;
     MathPuzzleCallbacks callbacks;
@@ -1294,9 +1294,38 @@ struct MathPuzzleView::Impl {
                     columns[index]=std::max(columns[index],preferred);}}
             for(auto& row:content.rows)for(std::size_t index=0;index<row.cells.size();++index)row.cells[index].width=MulDiv(columns[index],96,static_cast<int>(GetDpiForWindow(host)));
         }
-        int extent=width;for(const auto& row:content.rows){int natural=px(content.padding_x*2+row.indent+content.gap*std::max(0,static_cast<int>(row.cells.size())-1));for(const auto& cell:row.cells)natural+=px(cell.width);extent=std::max(extent,natural);}
+        int extent=width;int table_columns=0;
+        for(const auto& row:content.rows){
+            int natural=px(content.padding_x*2+row.indent+content.gap*std::max(0,static_cast<int>(row.cells.size())-1));
+            for(const auto& cell:row.cells)natural+=px(cell.width);
+            extent=std::max(extent,natural);
+            if(content.stretch_fields)table_columns=std::max(table_columns,static_cast<int>(row.cells.size()));
+        }
+        if(table_columns){
+            // Use the same column edges for the header and every body row.
+            // Match the actual caption heights before laying out their input
+            // controls: a wrapped label must not move just one input down.
+            const int inner=std::max(table_columns,extent-px(content.padding_x*2)-px(content.gap)*(table_columns-1));
+            for(const auto& row:content.rows){
+                int caption_height=26;
+                std::vector<Content*> captions;
+                for(std::size_t col=0;col<row.cells.size();++col){
+                    const auto nested=contents.find(row.cells[col].window);
+                    if(nested==contents.end()||!nested->second->field_caption)continue;
+                    auto& field=*nested->second;
+                    field.rows.front().height=26;
+                    const int cw=inner*static_cast<int>(col+1)/table_columns-inner*static_cast<int>(col)/table_columns;
+                    const int measured=arrange_rows({field.rows.front()},field.window,cw,false,0,0,field.gap);
+                    const int required=std::max(0,measured-px(field.rows.front().gap_after));
+                    const auto dpi=static_cast<int>(GetDpiForWindow(host));
+                    caption_height=std::max(caption_height,(required*96+dpi-1)/dpi);
+                    captions.push_back(&field);
+                }
+                for(auto* field:captions)field->rows.front().height=caption_height;
+            }
+        }
         content.extent=extent;content.scroll=std::clamp(content.scroll,0,std::max(0,extent-width));
-        const auto height=arrange_rows(content.rows,content.window,extent,move,content.padding_x,content.padding_y,content.gap,-content.scroll);
+        const auto height=arrange_rows(content.rows,content.window,extent,move,content.padding_x,content.padding_y,content.gap,-content.scroll,table_columns);
         if(move){SCROLLINFO info{sizeof(info),SIF_RANGE|SIF_PAGE|SIF_POS,0,std::max(0,extent-1),static_cast<UINT>(std::max(1,width)),content.scroll};SetScrollInfo(content.window,SB_HORZ,&info,TRUE);ShowScrollBar(content.window,SB_HORZ,content.horizontal&&extent>width);reader_theme::refresh_scrollbars(content.window);}
         return height+(content.horizontal&&extent>width?GetSystemMetricsForDpi(SM_CYHSCROLL,GetDpiForWindow(content.window)):0);
     }
@@ -1737,6 +1766,7 @@ struct MathPuzzleView::Impl {
             if(inline_fields&&!unit.empty()){const auto unit_label=label(unit,id+"/field/"+key+"/unit",RichTextRole::body,true,"auto",semantics_for(config,L"unit"));const auto unit_width=std::max(1,MulDiv(intrinsic_text_width(unit_label),96,static_cast<int>(GetDpiForWindow(host))));control_row.cells.push_back({unit_label,unit_width,true});inline_width+=unit_width;}
             rows.push_back(std::move(control_row));if(!inline_fields)add_text(unit,id+"/field/"+key+"/unit",RichTextRole::body,semantics_for(config,L"unit"));
             const auto column=group_content(first,false,false,0,0,inline_fields?0:8);
+            contents.at(column)->field_caption=!inline_fields&&!caption.empty();
             rows.pop_back();
             // Android preserves the semantic hole on its field column without
             // narrating the editable value, its hint or a selected dropdown.
@@ -1761,7 +1791,10 @@ struct MathPuzzleView::Impl {
                 if (value.ValueType() == JsonValueType::Object){auto cell=field(text(value.GetObject(),L"field"));cell.width=150;row.cells.push_back(cell);}
                 else row.cells.push_back({label(value.ValueType() == JsonValueType::String ? winrt::to_string(value.GetString()) : stringify(value),{},RichTextRole::body,true,"auto",semantics_at(path)),150,true});}
                 if (!row.cells.empty()) rows.push_back(std::move(row));++row_index; }
-            group_content(first,true,false,0,0,0);
+            // Field tables fill the available lesson width. The existing
+            // minimum remains the lower bound for narrow scrolling layouts.
+            const auto table_content=group_content(first,true,false,0,0,8);
+            contents.at(table_content)->stretch_fields=true;
         } else for (const auto& value : array(spec,L"fields")) rows.push_back({{field(text(value.GetObject(),L"id"))},0});
         // A partial inline/table template does not hide the remaining authored
         // fields. Preserve source order and their own labels and units.
@@ -1823,7 +1856,7 @@ struct MathPuzzleView::Impl {
         }
         return measured;
     }
-    int arrange_rows(const std::vector<Row>& content_rows,HWND container,int width,bool move,int padding_x=8,int padding_y=8,int spacing=8,int offset_x=0) {
+    int arrange_rows(const std::vector<Row>& content_rows,HWND container,int width,bool move,int padding_x=8,int padding_y=8,int spacing=8,int offset_x=0,int table_columns=0) {
         width=std::max(1,width);const auto gap=px(spacing);int y=px(padding_y);
         const auto format_coordinate=[](HWND item,int pixel){int numerator=0,denominator=0;SendMessageW(item,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
             return numerator>0&&denominator>0?MulDiv(pixel,denominator,numerator):pixel;};
@@ -1832,7 +1865,10 @@ struct MathPuzzleView::Impl {
             int fixed = 0,flex = 0; for (const auto& cell : row.cells) if (cell.width) fixed += px(cell.width); else ++flex;
             const auto flexible = std::max(px(30),(width-px(padding_x*2)-px(row.indent)-fixed-gap*(static_cast<int>(row.cells.size())-1))/std::max(1,flex));
             const auto cell_width_for=[&](const Cell& cell){
-                const auto available=cell.width?px(cell.width):flexible;
+                const int index=static_cast<int>(&cell-row.cells.data());
+                const int inner=std::max(table_columns,width-px(padding_x*2)-px(row.indent)-gap*std::max(0,table_columns-1));
+                const auto available=table_columns?inner*(index+1)/table_columns-inner*index/table_columns:
+                    cell.width?px(cell.width):flexible;
                 const auto content=contents.find(cell.window);
                 return content!=contents.end()&&content->second->code_scope
                     ?std::min(available,code_scope_intrinsic_width(*content->second)):available;
@@ -1858,7 +1894,11 @@ struct MathPuzzleView::Impl {
                     const auto measuring_height=std::max(px(48),height);
                     SetWindowPos(cell.window,nullptr,0,0,cell_width,measuring_height,SWP_NOMOVE | SWP_NOACTIVATE | SWP_NOZORDER | SWP_NOREDRAW | SWP_NOCOPYBITS);
                     if(cell.code_scope_line||choice_labels.contains(cell.window)||cell.inset_x||cell.inset_y){RECT content{px(cell.inset_x),0,cell_width-px(cell.inset_x),measuring_height};SendMessageW(cell.window,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&content));}
-                    if(cell.code_scope_line)requested_heights.erase(cell.window);
+                    // The request belongs to the current width, not a
+                    // previous 1px provisional or narrow table column.
+                    if(!cell.code_scope_line&&!choice_labels.contains(cell.window)&&!cell.inset_x&&!cell.inset_y)
+                        SendMessageW(cell.window,EM_SETRECTNP,0,0);
+                    requested_heights.erase(cell.window);
                     SendMessageW(cell.window,EM_REQUESTRESIZE,0,0);
                     if (const auto found = requested_heights.find(cell.window); found != requested_heights.end()) {
                         const auto required=cell.code_scope_line?code_scope_text_height(cell.window,found->second):

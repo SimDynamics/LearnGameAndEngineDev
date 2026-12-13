@@ -6832,12 +6832,13 @@ void lesson_keyboard_navigation(){
     std::array<BYTE,256> original{};
     require(GetKeyboardState(original.data()),"Cannot read the isolated keyboard state");
     struct Restore{std::array<BYTE,256>& value;~Restore(){SetKeyboardState(value.data());}} restore{original};
-    const auto modifiers=[&](bool chord,bool shift=false,bool ctrl=false,bool alt=false){
+    const auto modifiers=[&](bool chord,bool shift=false,bool ctrl=false,bool alt=false,bool win=false){
         auto keys=original;
         for(const auto key:{VK_SHIFT,VK_LSHIFT,VK_RSHIFT,VK_CONTROL,VK_LCONTROL,VK_RCONTROL,VK_MENU,VK_LMENU,VK_RMENU,VK_LWIN,VK_RWIN})keys[key]=0;
-        if(chord||shift)keys[VK_SHIFT]=keys[VK_LSHIFT]=0x80;
+        if(shift)keys[VK_SHIFT]=keys[VK_LSHIFT]=0x80;
         if(chord||ctrl)keys[VK_CONTROL]=keys[VK_LCONTROL]=0x80;
-        if(chord||alt)keys[VK_MENU]=keys[VK_LMENU]=0x80;
+        if(alt)keys[VK_MENU]=keys[VK_LMENU]=0x80;
+        if(chord||win)keys[VK_LWIN]=0x80;
         require(SetKeyboardState(keys.data()),"Cannot set isolated shortcut modifiers");
     };
     modifiers(false);
@@ -6847,18 +6848,18 @@ void lesson_keyboard_navigation(){
             vk,static_cast<LPARAM>(1)|(up?(LPARAM{1}<<31)|(LPARAM{1}<<30):repeat?(LPARAM{1}<<30):0)};
         return dispatch_lesson_navigation(f.view,event);
     };
-    const auto jump=[&](Fixture& f,std::string_view digits,UINT release=VK_SHIFT){
+    const auto jump=[&](Fixture& f,std::string_view digits,UINT release=VK_LWIN){
         const auto before=f.page();modifiers(true);
         for(char digit:digits){
-            require(key(f,static_cast<UINT>(digit),false,false,true),"A page digit escaped the held chord");
-            require(key(f,static_cast<UINT>(digit),false,true,true),"A repeated digit escaped the chord");
-            require(key(f,static_cast<UINT>(digit),true,false,true)&&f.page()==before,
+            const auto vk=static_cast<UINT>(VK_NUMPAD0+digit-'0');
+            require(key(f,vk),"A page digit escaped the held chord");
+            require(key(f,vk,false,true),"A repeated digit escaped the chord");
+            require(key(f,vk,true)&&f.page()==before,
                 "A partial page number navigated before releasing its modifiers");
         }
-        modifiers(false,release!=VK_SHIFT,release!=VK_CONTROL,release!=VK_MENU);
-        require(key(f,release,true,false,true),"Modifier release did not consume the page chord");
+        modifiers(false,false,release!=VK_CONTROL,false,release!=VK_LWIN);
+        require(key(f,release,true),"Modifier release did not consume the page chord");
         modifiers(false);
-        if(release!=VK_MENU)(void)key(f,VK_MENU,true,false,true);
         pump(f.host);
     };
     {
@@ -6981,6 +6982,13 @@ void lesson_keyboard_navigation(){
             "An unfocused puzzle stole the editor's numeric key");
         check_focus(radio);jump(f,"2");
         require(f.page()==0&&!lesson_page_state(f.view).can_next,"A keyboard jump bypassed the unfinished activities");
+        modifiers(false,false,false,true);
+        require(key(f,VK_RIGHT,false,false,true)&&f.page()==0,
+            "Alt+Right bypassed an unfinished exercise");
+        check_focus(answer);
+        require(!key(f,VK_LEFT,false,false,true)&&!key(f,VK_RIGHT,false,false,true),
+            "Alt+arrows stole the real input's native keys");
+        modifiers(false);
     }
     {
         int finished=0;
@@ -6994,19 +7002,26 @@ void lesson_keyboard_navigation(){
         for(int i=1;i<23;++i)f.next();
         SetFocus(f.view);jump(f,"1");require(f.page()==0,"Page 1 was not selected");
         SetFocus(f.view);jump(f,"11",VK_CONTROL);require(f.page()==10,"Two physical 1 presses did not select page 11");
-        SetFocus(f.view);jump(f,"23",VK_MENU);require(f.page()==22,"Two different digits did not select page 23");
-        SetFocus(f.view);modifiers(true);
-        require(key(f,VK_NUMPAD8,false,false,true)&&key(f,VK_NUMPAD8,true,false,true)&&f.page()==22,
-            "Numpad 8 scrolled or jumped before the numeric chord was released");
-        modifiers(false,false,true,true);require(key(f,VK_SHIFT,true,false,true),"Numeric chord release was lost");
-        modifiers(false);(void)key(f,VK_MENU,true,false,true);pump(f.host);
-        require(f.page()==7,"The existing page chord did not retain Numpad 8");
-        SetFocus(f.view);jump(f,"23",VK_MENU);require(f.page()==22,"Cannot return to page 23");
+        SetFocus(f.view);jump(f,"23",VK_LWIN);require(f.page()==22,"Two different digits did not select page 23");
+        SetFocus(f.view);jump(f,"8",VK_CONTROL);require(f.page()==7,"Ctrl+Windows+Numpad 8 did not select page 8");
+        SetFocus(f.view);modifiers(false,false,false,true);
+        require(key(f,VK_LEFT,false,false,true)&&f.page()==6,"Alt+Left did not select the preceding page");
+        require(key(f,VK_LEFT,false,true,true)&&f.page()==6,"Holding Alt+Left skipped another page");
+        require(key(f,VK_RIGHT,false,false,true)&&f.page()==7,"Alt+Right did not select the following page");
+        modifiers(false);
+        SetFocus(f.view);modifiers(false,true,true,true);
+        require(!key(f,VK_NUMPAD8)&&f.page()==7,"The removed Ctrl+Alt+Shift chord remains active");
+        modifiers(true);require(!key(f,'8')&&f.page()==7,"A top-row digit was treated as a keypad jump");
+        modifiers(false);
+        SetFocus(f.view);jump(f,"23",VK_LWIN);require(f.page()==22,"Cannot return to page 23");
+        modifiers(false,false,false,true);
+        require(key(f,VK_RIGHT,false,false,true)&&f.page()==22&&finished==0,"Alt+Right finished the last page");
+        modifiers(false);
         for(const auto invalid:{"0","24","9999999999999999999999999999"}){
             SetFocus(f.view);jump(f,invalid);require(f.page()==22&&finished==0,"An invalid page jumped or finished the lesson");
         }
-        SetFocus(f.view);modifiers(true);require(key(f,'1',false,false,true),"Cannot begin a cancelable chord");
-        cancel_lesson_navigation(f.view);modifiers(false);(void)key(f,VK_MENU,true,false,true);
+        SetFocus(f.view);modifiers(true);require(key(f,VK_NUMPAD1),"Cannot begin a cancelable chord");
+        cancel_lesson_navigation(f.view);modifiers(false);(void)key(f,VK_LWIN,true);
         require(f.page()==22,"A canceled chord navigated on release");
         jump(f,"2");require(f.page()==1&&finished==0,"A new chord inherited canceled digits");
         require(flush_lesson_view(f.view),"The selected page did not persist");

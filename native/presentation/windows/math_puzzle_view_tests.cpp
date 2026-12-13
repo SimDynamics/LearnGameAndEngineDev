@@ -896,6 +896,18 @@ void field_column_parity_tests(HWND host){
     if(GetFocus()==a)SetFocus(b);SetFocus(a);CHARRANGE selection{};SendMessageW(a,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selection));require(GetFocus()==a&&complete.cpMin==0&&complete.cpMax>=static_cast<LONG>(wide(value).size())&&selection.cpMin==complete.cpMin&&selection.cpMax==complete.cpMax&&edit_text(a)==value&&view.answers_json()==original,"Entering a mathematical field did not select its existing value without modifying the answer");
     HWND table=nullptr;for(const auto panel:class_targets(view.window(),L"LearnGameAndEngineDev.MathContent")){SCROLLINFO scroll{sizeof(scroll),SIF_ALL};if(GetScrollInfo(panel,SB_HORZ,&scroll)&&scroll.nMax+1>static_cast<int>(scroll.nPage)){table=panel;break;}}
     require(table,"A150dp field table compressed its columns instead of allowing real horizontal scrolling");SendMessageW(table,WM_HSCROLL,SB_LINERIGHT,0);RECT shifted{};GetWindowRect(a,&shifted);require(shifted.left<first.left&&view.answers_json()==original,"Scrolling a field table changed its data or failed to move the same input");
+    for(const int width:{850,1650,330,1650}){
+        view.layout(0,0,width);
+        RECT ra{},rb{},rc{};GetWindowRect(a,&ra);GetWindowRect(b,&rb);GetWindowRect(c,&rc);
+        if(width>=850){
+            require(ra.top==rb.top&&rb.top==rc.top&&ra.bottom==rb.bottom&&rb.bottom==rc.bottom,
+                "Wide field table inputs do not share one row baseline");
+            require(ra.right-ra.left>MulDiv(150,static_cast<int>(GetDpiForWindow(host)),96)&&
+                rb.left>ra.right&&rc.left>rb.right&&rc.right-ra.left>=width*8/10,
+                "Wide field table did not use the available viewport");
+        }
+        require(view.answers_json()==original,"Responsive field-table layout changed saved answers");
+    }
     const auto inline_block=simple_block(R"({"id":"equation","type":"math_equation_fill_blanks","segments":[{"text":"12 + "},{"field":"n"},{"text":" = 20"}],"fields":[{"id":"n","label":"Sumando","unit":"cm"}]})");MathPuzzleView inline_view(host,winrt::to_string(inline_block.Stringify()),"es","");inline_view.layout(0,0,200);
     const auto input=edits(inline_view.window()).front();require(!caption_target(inline_view.window(),L"Sumando")&&caption_target(inline_view.window(),L"cm"),"An inline field displayed its accessibility label or dropped its unit");
     const auto anchor=region_target(inline_view,"equation/field/n");require(anchor&&GetParent(input)==anchor,"An inline hole lost its original semantic narration anchor");
