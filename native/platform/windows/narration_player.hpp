@@ -7,6 +7,9 @@
 #include <string>
 
 namespace lgaed::windows {
+// Only explicit, isolated QA playback uses this gain. Normal readers keep
+// the native player default; cached PCM and listening timing are unchanged.
+inline constexpr double qa_narration_gain = 0.01;
 // Only values actually obtained from MediaPlayerFailedEventArgs are present.
 // Empty ErrorMessage and a zero HRESULT remain distinct from unavailable data.
 struct NarrationPlayerFailure {

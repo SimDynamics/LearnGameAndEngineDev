@@ -215,12 +215,12 @@ curriculum::Lesson compiler_model(bool required=false){
     auto tail=lesson.pages.front().blocks.front();tail.stable_id="after_compiler";tail.text="La lectura continúa después.";tail.address={0,2,{},{}};
     lesson.pages.front().blocks.push_back(std::move(tail));return lesson;
 }
-// All readers in this executable are test-owned. Lower only their real
-// MediaPlayer gain, including reopened readers, not the device/session.
+// The isolated QA environment now applies the common gain at reader
+// construction, including direct constructors used by other regressions.
 std::unique_ptr<LessonReader> make_qa_reader(HWND view,const WindowsEnvironment& environment,
         std::shared_ptr<windows::NarrationWorker> backend,std::function<void()> settings){
-    auto reader=std::make_unique<LessonReader>(view,environment,std::move(backend),std::move(settings));
-    reader->set_qa_playback_volume(.25);return reader;
+    check(environment.options.qa_instance.has_value(),"A test reader needs an isolated QA profile");
+    return std::make_unique<LessonReader>(view,environment,std::move(backend),std::move(settings));
 }
 struct Fixture{
     WindowsEnvironment environment;HWND host=nullptr,view=nullptr;std::unique_ptr<LessonReader> reader;

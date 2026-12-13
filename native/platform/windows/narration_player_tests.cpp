@@ -122,14 +122,14 @@ void qa_path_playback(){
     const auto utf8=[](const std::filesystem::path& path){const auto text=path.u8string();return std::string(reinterpret_cast<const char*>(text.data()),text.size());};
     std::cout<<"INFO silent QA URI requested="<<utf8(file)<<"\nINFO verified WAV physical="<<utf8(actual)
         <<"\nINFO redirected="<<redirected<<" pinned_cache="<<bool(cache_lease)<<" wav_sha256="<<original_hash<<'\n';
-    NarrationPlayer first;first.set_volume(.25);first.play(file,300,1.);
-    require(std::abs(first.volume()-.25)<1e-6,"QA gain was not applied to the actual MediaPlayer");
+    NarrationPlayer first;first.set_volume(lgaed::windows::qa_narration_gain);first.play(file,300,1.);
+    require(std::abs(first.volume()-.01)<1e-6,"QA gain was not applied to the actual MediaPlayer");
     wait(first,[&]{return first.ready()&&first.position()>450;});
     require(!first.ended(),"The silent logical URI ended before a real playback position was observed");
     const auto pause=first.release();require(!first.allocated()&&pause>450&&pause<3000,"Closing the initial decoder lost its real pause position");
     const auto paused_position=first.position();first.tick();require(first.position()==paused_position,"A released decoder kept advancing its clock");
-    NarrationPlayer reopened;reopened.set_volume(.25);reopened.play(file,pause,1.);
-    require(std::abs(reopened.volume()-.25)<1e-6,"The reopened QA decoder lost its reduced gain");
+    NarrationPlayer reopened;reopened.set_volume(lgaed::windows::qa_narration_gain);reopened.play(file,pause,1.);
+    require(std::abs(reopened.volume()-.01)<1e-6,"The reopened QA decoder lost its reduced gain");
     wait(reopened,[&]{return reopened.ready()&&reopened.position()>pause+100;});
     reopened.seek(3000);wait(reopened,[&]{return reopened.ready()&&reopened.position()>3150;});
     const auto released=reopened.release();require(!reopened.allocated()&&released>=3150&&released<6000,
@@ -156,7 +156,7 @@ void failure_diagnostic(){
             "Cannot write the new QA's complete invalid-media fixture");
     }
     const auto original_hash=state::sha256(state::read_bytes(file));
-    NarrationPlayer player;player.set_volume(.25);player.play(file,750,2.5);
+    NarrationPlayer player;player.set_volume(lgaed::windows::qa_narration_gain);player.play(file,750,2.5);
     std::optional<NarrationPlayerFailure> observed;
     try{wait(player,[]{return false;},"The real invalid-media attempt did not deliver a MediaFailed event before the timeout");}
     catch(const NarrationPlayerError& error){
@@ -195,14 +195,14 @@ int main(int argc,char** argv){
         require(!std::filesystem::exists(root),"Playback QA may not replace an existing directory");std::filesystem::create_directories(root);
         const auto file=root/"silent-playback.wav";const auto bytes=silent_wav();
         {std::ofstream output(file,std::ios::binary);output.write(reinterpret_cast<const char*>(bytes.data()),static_cast<std::streamsize>(bytes.size()));require(static_cast<bool>(output),"Cannot save the private silent PCM fixture");}
-        windows::NarrationPlayer player;player.set_volume(.25);player.play(file,1000,2.5);
-        require(std::abs(player.volume()-.25)<1e-6,"Initial MediaPlayer did not retain the QA gain");
+        windows::NarrationPlayer player;player.set_volume(lgaed::windows::qa_narration_gain);player.play(file,1000,2.5);
+        require(std::abs(player.volume()-.01)<1e-6,"Initial MediaPlayer did not retain the QA gain");
         wait(player,[&]{return player.ready()&&player.position()>1250;});observe_clock(player,2.5);
         player.set_rate(3.);const auto changed=player.position();wait(player,[&]{return player.position()>changed+250;});observe_clock(player,3.);
         for(const auto value:narration::playback_rates){player.set_rate(value);require(std::abs(player.playback_rate()-value)<1e-6,"Changing a live rate did not reach MediaPlaybackSession");}
         const auto offset=player.release();require(!player.allocated()&&offset>1000,"Rate changes lost the actual released playback offset");
         player.play(file,offset,3.);wait(player,[&]{return player.ready()&&player.position()>offset+150;});
-        require(std::abs(player.volume()-.25)<1e-6,"Recreating the MediaPlayer lost the QA gain");
+        require(std::abs(player.volume()-.01)<1e-6,"Recreating the MediaPlayer lost the QA gain");
         require(player.playback_rate()==3.&&player.release()>=offset,"A resumed recording lost its selected3X rate or saved media position");
         require(state::read_bytes(file)==bytes,"Playback speed changed or regenerated the original silent recording");
         std::cout<<"PASS six playback rates: real2.5X/3X media clocks, live native rates, exact released/resumed recording and unchanged PCM; no Kokoro synthesis\n";return 0;

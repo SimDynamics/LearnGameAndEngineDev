@@ -1826,7 +1826,12 @@ std::string current_lesson_reader_step_card(HWND bar){
     if(IsWindow(bar))SendMessageW(bar,current_step_card_message,0,reinterpret_cast<LPARAM>(&key));
     return key;
 }
-LessonReader::LessonReader(HWND view,const WindowsEnvironment& env,std::shared_ptr<windows::NarrationWorker> worker,std::function<void()> settings):impl_(std::make_unique<Impl>(view,env,std::move(worker),std::move(settings))){impl_->initialize();}
+LessonReader::LessonReader(HWND view,const WindowsEnvironment& env,std::shared_ptr<windows::NarrationWorker> worker,std::function<void()> settings):impl_(std::make_unique<Impl>(view,env,std::move(worker),std::move(settings))){
+    // Apply before initialization, including readers created by other QA
+    // executables or recreated on reopen. Never set gain for a real profile.
+    if(env.options.qa_instance)impl_->player.set_volume(windows::qa_narration_gain);
+    impl_->initialize();
+}
 LessonReader::~LessonReader()=default;
 void LessonReader::content_changed(){impl_->changed();}
 void LessonReader::feedback(std::size_t block,bool correct){impl_->feedback(block,correct);}
