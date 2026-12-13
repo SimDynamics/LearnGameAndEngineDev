@@ -1086,14 +1086,14 @@ int main(int argc,char** argv) {
                 reader_theme::set_text_color(editor.value,std::nullopt);
             }
             const std::string source="𐐀 Lee `std::cout` y continúa con C++. El operador es << y conserva. No añadas ; a cualquier línea; luego lee.";
-            const std::string projected="𐐀 Lee std::cout y continúa con C++. El operador es << y conserva. No añadas ; a cualquier línea; luego lee.";
+            const std::string projected_prose="𐐀 Lee std::cout y continúa con C++. El operador es << y conserva. No añadas ; a cualquier línea; luego lee.";
             const std::array<lgaed::curriculum::Emphasis,2> emphasis{{{"std::cout",0,"bold_italic"},{"C++",0,"bold_italic"}}};
-            const auto original=wide(source),visible=wide(projected);
+            const auto original=wide(source),visible=wide(projected_prose);
             lgaed::curriculum::TextSemantics declared{source,{}};
             for(const auto token:{L"std::cout",L"<<",L";"}){const auto at=original.find(token);
                 declared.spans.push_back({at,at+std::wstring_view(token).size(),utf8(token),lgaed::curriculum::SemanticRole::cpp});}
             set_rich_text(editor.value,source,emphasis,false,RichTextRole::body,"es",{},{},&declared);
-            check(edit_text(editor.value)==projected,"The semantic backdrop changed visible text beyond the authored inline delimiters");
+            check(edit_text(editor.value)==projected_prose,"The semantic backdrop changed visible text beyond the authored inline delimiters");
             const auto projection=rich_text_reading_projection(editor.value,source);
             check(projection&&projection->size()==original.size()+1&&projection->back()==visible.size(),
                 "The exact renderer projection lost authored Unicode or inline delimiter ownership");
