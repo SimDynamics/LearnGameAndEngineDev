@@ -113,7 +113,7 @@ Cuando haya defectos comunicados directamente por el usuario, investígalos y co
 
 Antes de editar, revisa encargo, commit más reciente pertinente, código actual, fichas y pruebas existentes. Resuelve la siguiente necesidad REAL sin rehacer lo correcto. Examina las ubicaciones vigentes, pues las rutas históricas podrían haber cambiado. Implementa de forma incremental, sin perder cambios ajenos.
 
-Después de cada reparación o grupo de cambios publicado, indica explícitamente al usuario si debe compilar/sincronizar y qué comprobaciones debe ejecutar. Usa un estado inequívoco: «¿Debes compilar? Sí / No / Solo regenerar configuración o ejecutar comprobaciones», con el SHA probado o pendiente. Si hace falta compilar en su PC, entrega en esa misma respuesta el bloque PowerShell completo conforme al apartado 3; nunca des por compilado un cambio solo porque se publicó. Al recibir los resultados distingue compilación aprobada, fallida o pendiente, y pruebas aprobadas, fallidas o pendientes. Esta regla no autoriza CI remoto ni exige repetir compilaciones y pruebas independientes ya acreditadas.
+Al terminar un encargo o una reparación, indica al usuario únicamente si necesita volver a compilar la aplicación para utilizar los cambios: «¿Debes compilar la app? Sí / No».
 
 Ejecuta pruebas focalizadas y regresiones pertinentes a cada modificación. Reutiliza resultados válidos; no repitas baterías completas ni lances trabajos remotos por costumbre. Comprueba, según el cambio, carga e índices, persistencia y progreso, validador y respuestas alternativas, compilación/enlace C++ y CMake, presentación, interacción, colores, lectura/audio y compatibilidad Windows. Mantén aislados datos de prueba y perfiles personales.
 
