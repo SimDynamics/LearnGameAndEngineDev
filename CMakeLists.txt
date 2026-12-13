@@ -782,6 +782,8 @@ function(lgaed_add_course_edition_tests)
     set(_publication_outputs)
     foreach(_fixture v1.json v2.json v3.json math-v1.json math-v2.json math-v3.json
             math-copy.json math-copy-update.json
+            choice-v1.json choice-v2.json choice-v3.json choice-v4.json choice-reused.json
+            u4l10-choice-v1.json u4l10-choice-v2.json u4l10-choice-v3.json
             images/cajas/inicial/capacidad.png images/cajas/revisada/capacidad.png)
         list(APPEND _publication_outputs "${_publication_fixture_dir}/${_fixture}")
     endforeach()
@@ -797,7 +799,8 @@ function(lgaed_add_course_edition_tests)
             "${CMAKE_SOURCE_DIR}/scripts/curriculum/publication_history_fixture.py"
             "${_publication_fixture_dir}"
         DEPENDS ${_publication_sources}
-        COMMENT "Preparing three isolated curricular publications and their physical resources"
+            "${CMAKE_SOURCE_DIR}/app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json"
+        COMMENT "Preparing isolated curricular publications, choice histories and their physical resources"
         VERBATIM)
     add_custom_target(lgaed_publication_history_fixtures DEPENDS ${_publication_outputs})
     add_dependencies(lgaed_course_edition_tests lgaed_publication_history_fixtures)

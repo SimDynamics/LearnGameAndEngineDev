@@ -1,12 +1,14 @@
 """A three-publication course lesson for Python authoring and Win32 profile tests."""
 from copy import deepcopy
 import json
+import hashlib
 from pathlib import Path
 import sys
 import struct
 import zlib
 
 import course_edition
+import exact_math_json
 import publication_history
 import stable_state_layout as state
 
@@ -80,6 +82,80 @@ def revisions():
     return first,second,third
 
 
+def choice_revisions():
+    """Old positional reorder, explicit adoption, then removal and regrading."""
+    raw = {"id": "qa_identidades_opciones", "title": "Colores",
+           "pages": [{"blocks": [{"type": "multiple_choice", "question": "¿Qué color es azul?",
+                                  "options": ["Azul", "Roja", "Verde"], "correctIndex": 0,
+                                  "explanation": "Selecciona el color solicitado."}]}]}
+    first = state.prepare_v2(raw, "es", {"es": raw})
+    def revise(previous, fields):
+        source = deepcopy(previous)
+        source["pages"][0]["blocks"][0].update(fields)
+        return publication_history.revise(previous, source, previous["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+    second = revise(first, {"options": ["Roja", "Verde", "Azul"], "correctIndex": 2})
+    third = revise(second, {"options": ["Caja azul", "Caja verde", "Caja roja"],
+                           "optionIds": ["legacy_option_2", "legacy_option_1", "legacy_option_0"], "correctIndex": 0})
+    fourth = revise(third, {"question": "¿Qué caja es verde?",
+                           "options": ["La caja de color verde", "La caja de color azul", "La caja amarilla"],
+                           "optionIds": ["legacy_option_1", "legacy_option_2", "amarilla"], "correctIndex": 0})
+    for before, after in zip((first, second, third), (second, third, fourth)):
+        state.validate_publication_transition(before, after)
+    state.validate_publication_transition(first, fourth)
+    reused = revise(fourth, {"optionIds": ["legacy_option_1", "legacy_option_2", "legacy_option_0"]})
+    return first, second, third, fourth, reused
+
+
+U4L10_ASSET = (Path(__file__).resolve().parents[2] /
+    "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json")
+
+
+def u4l10_choice_revisions():
+    """QA-only rewordings/permutations of every currently authored U4L10 quiz."""
+    first = state.load(U4L10_ASSET)
+    state.validate(first)
+    def revise(previous, prefix):
+        source = deepcopy(previous)
+        fields = source.get("textSemantics", {}).get("fields", [])
+        changed = 0
+        for page, layout in zip(source["pages"], source["stateLayout"]["current"]):
+            for block, owner in zip(page["blocks"], layout["blocks"]):
+                if block["type"] != "multiple_choice":
+                    continue
+                options = block["options"]
+                ids = block.get("optionIds", [publication_history.legacy_option_id(i) for i in range(len(options))])
+                # A rotation moves every original index, not just a distractor.
+                order = list(range(1, len(options))) + [0]
+                block["options"] = [prefix + options[i] for i in order]
+                block["optionIds"] = [ids[i] for i in order]
+                block["correctIndex"] = order.index(block["correctIndex"])
+                if isinstance(block.get("reviewFeedback"), list):
+                    block["reviewFeedback"] = [block["reviewFeedback"][i] for i in order]
+                for field in fields:
+                    if field["block"] != owner:
+                        continue
+                    path = field["path"].split("/")
+                    if len(path) != 3 or path[1] not in {"options", "reviewFeedback"}:
+                        continue
+                    index = order.index(int(path[2]))
+                    field["path"] = f"/{path[1]}/{index}"
+                    if path[1] == "options":
+                        units = len(prefix.encode("utf-16-le")) // 2
+                        for span in field["spans"]:
+                            span["start"] += units
+                            span["end"] += units
+                    field["sourceSha256"] = hashlib.sha256(block[path[1]][index].encode("utf-8")).hexdigest()
+                changed += 1
+        assert changed >= 4, "The reported U4L10 needs its four published choice exercises"
+        result = publication_history.revise(previous, source, source["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+        state.validate_publication_transition(previous, result)
+        return result
+    second = revise(first, "Se propone: ")
+    third = revise(second, "Alternativa: ")
+    state.validate_publication_transition(first, third)
+    return first, second, third
+
+
 def math_revisions():
     def measurement(name, expected):
         return {"type": "math_puzzle", "id": name, "prompt": "Escribe la medida.",
@@ -112,6 +188,12 @@ if __name__ == "__main__":
     write_resources(target)
     for index,doc in enumerate(revisions(),1):
         (target/f"v{index}.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+    choices = choice_revisions()
+    for index,doc in enumerate(choices[:4],1):
+        (target/f"choice-v{index}.json").write_text(exact_math_json.dumps(doc,indent=2)+"\n",encoding="utf-8")
+    (target/"choice-reused.json").write_text(exact_math_json.dumps(choices[4],indent=2)+"\n",encoding="utf-8")
+    for index,doc in enumerate(u4l10_choice_revisions(),1):
+        (target/f"u4l10-choice-v{index}.json").write_text(exact_math_json.dumps(doc,indent=2)+"\n",encoding="utf-8")
     math_versions = math_revisions()
     for index,doc in enumerate(math_versions,1):
         (target/f"math-v{index}.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")

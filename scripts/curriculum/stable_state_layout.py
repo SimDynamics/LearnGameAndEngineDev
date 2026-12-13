@@ -8127,6 +8127,9 @@ def validate(document: dict) -> dict[tuple[int, int], tuple[int, int]]:
             document, validate_source=validate, canonical_fingerprint=fingerprint)
     if "compilerPuzzlesRequired" in document:
         require(type(document["compilerPuzzlesRequired"]) is bool, "compilerPuzzlesRequired must be boolean")
+    for page in _pages(document):
+        for block in page["blocks"]:
+            publication_history.option_ids(block)
     mapping = _validate_state_layout(document)
     _validate_order_visual_separators(document)
     _validate_order_equivalence_groups(document)

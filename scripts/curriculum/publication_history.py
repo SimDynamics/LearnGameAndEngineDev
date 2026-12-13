@@ -15,6 +15,55 @@ def require(value, message):
         raise ValueError(message)
 
 
+def option_ids(block):
+    """Validate the optional, authored identity list; None means legacy."""
+    if "optionIds" not in block:
+        return None
+    ids = block["optionIds"]
+    require(block.get("type") == "multiple_choice", "optionIds requiere multiple_choice")
+    options = block.get("options")
+    require(isinstance(options, list) and isinstance(ids, list) and bool(ids)
+            and len(ids) == len(options)
+            and all(isinstance(i, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", i) for i in ids)
+            and len(set(ids)) == len(ids),
+            "optionIds debe identificar todas las opciones con IDs válidos y únicos")
+    return ids
+
+
+def legacy_option_id(index):
+    return f"legacy_option_{index}"
+
+
+def observe_option_history(histories, blocks):
+    """Check each exact source snapshot, including the first ID adoption."""
+    for owner, (_, block) in blocks.items():
+        ids = option_ids(block)
+        choice = block.get("type") == "multiple_choice"
+        if not choice and owner not in histories:
+            continue
+        history = histories.setdefault(owner, {"explicit": False, "legacy": None, "active": set(), "seen": set()})
+        if not choice:
+            history["active"] = set()
+            history["legacy"] = None
+            continue
+        if ids is None:
+            require(not history["explicit"], f"{owner}: optionIds publicado no puede desaparecer")
+            history["legacy"] = len(block["options"])
+            continue
+        if not history["explicit"] and history["legacy"] is not None:
+            history["active"] = {legacy_option_id(i) for i in range(history["legacy"])}
+            history["seen"].update(history["active"])
+        for identity in ids:
+            require(identity in history["active"] or identity not in history["seen"],
+                    f"{owner}: no se puede reutilizar un optionIds retirado")
+            require(not identity.startswith("legacy_option_") or identity in history["active"],
+                    f"{owner}: identidad de opción ajena a la publicación anterior")
+        history["explicit"] = True
+        history["legacy"] = None
+        history["active"] = set(ids)
+        history["seen"].update(ids)
+
+
 def published(document):
     result = deepcopy(document)
     result["stateLayout"].pop(FIELD, None)
@@ -44,6 +93,7 @@ def inventory(document):
             name = identity(name)
             require(name not in blocks and isinstance(block, dict) and isinstance(block.get("type"),str),
                     f"Bloque duplicado o sin tipo: {name}")
+            option_ids(block)
             blocks[name] = (page_id, block)
     require(len(blocks) <= 100000, "Demasiados bloques curriculares")
     return page_ids, blocks
@@ -113,8 +163,11 @@ def validate(document, validate_baseline, state_fingerprint):
     owners = {b["id"]:(p,n) for p, page in enumerate(initial["origin"]) for n,b in enumerate(page["blocks"])}
     old_ids = set(owners) | {a["id"] for a in initial["additions"]}
     slots = {(a["storage"]["page"],a["storage"]["block"]) for a in initial["additions"]}
+    option_history = {}
+    observe_option_history(option_history, inventory(first)[1])
     for old,new,edge in zip(sources, sources[1:]+[document],history):
         check_edge(old,new,edge,page_ids,old_ids,slots,state_fingerprint)
+        observe_option_history(option_history, inventory(new)[1])
     owners.update({a["id"]:(a["storage"]["page"],a["storage"]["block"]) for a in layout["additions"]})
     return {(p,b):owners[name] for p,page in enumerate(layout["current"]) for b,name in enumerate(page["blocks"])}
 

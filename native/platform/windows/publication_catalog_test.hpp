@@ -36,8 +36,129 @@ void publication_math_numbers(const fs::path& versions){
         changed.pages.at(0).blocks.at(0).previous_assessments.size()==1,
         "Dos respuestas enteras adyacentes a 2^53 recibieron la misma identidad.");
 }
+void publication_choice_options(const fs::path& versions){
+    const auto load=[&](std::string_view stem,int revision,bool metadata=false){
+        const auto raw=bytes(versions/(std::string(stem)+std::to_string(revision)+".json"));
+        return metadata?windows::parse_lesson_progress_metadata(raw,"es"):windows::parse_lesson_json(raw,"es");
+    };
+    const auto choice=[](const curriculum::Lesson& lesson)->const curriculum::Block&{
+        const auto& block=lesson.pages.at(0).blocks.at(0);
+        require(block.type==curriculum::BlockType::multiple_choice,"La actividad QA debe ser de selección.");
+        return block;
+    };
+    const std::array<curriculum::Lesson,4> lessons{load("choice-v",1),load("choice-v",2),
+        load("choice-v",3),load("choice-v",4)};
+    const std::array<std::array<int,3>,4> positions{{{{0,1,2}},{{2,0,1}},{{0,2,1}},{{1,-1,0}}}};
+    for(std::size_t start=0;start<3;++start)for(int option=0;option<3;++option)for(bool submitted:{false,true}){
+        Profile profile(L"options-"+std::to_wstring(start)+L"-"+std::to_wstring(option)+L"-"+std::to_wstring(submitted));
+        state::StateData baseline;state::prepare_lesson_state(baseline,lessons[start]);
+        const auto& original=choice(lessons[start]);
+        state::Response answer;answer.selected=positions[start][option];
+        answer.correct=submitted&&option==0;
+        if(submitted)state::mark_response_reviewed(answer,original);
+        state::put_response(baseline,lessons[start],original,answer);
+        const auto owner=state::response_storage_key(lessons[start],original);
+        const auto saved_receipt=baseline.preferences.at("learning_progress").at(owner);
+        for(bool staged:{false,true}){
+            profile.save(baseline);
+            for(std::size_t revision=staged?start+1:3;revision<lessons.size();++revision){
+                const auto& lesson=lessons[revision];const auto& active=choice(lesson);
+                auto data=profile.load();state::prepare_lesson_state(data,lesson);
+                const auto check=[&](const state::StateData& value,const curriculum::Lesson& model){
+                    const auto& block=choice(model);
+                    const auto recovered=state::get_response(value,model,block);
+                    const auto selected=positions[revision][option];
+                    const bool correct=submitted&&selected>=0&&option==(revision==3?2:0);
+                    require(recovered&&recovered->selected==selected&&recovered->correct==correct,
+                        "Una revisión de opción perdió la identidad o acreditó otra respuesta.");
+                    require(state::response_reviewed(*recovered,block)==(submitted&&selected>=0&&!correct),
+                        "La migración cambió un borrador en intento o perdió la revisión compatible.");
+                    require(value.preferences.at("learning_progress").at(owner)==saved_receipt,
+                        "La migración reescribió la respuesta de origen.");
+                };
+                check(data,lesson);
+                const auto catalog=load("choice-v",static_cast<int>(revision+1),true);
+                check(data,catalog);
+                profile.save(data);
+                check(profile.load(),lesson);
+                require(active.option_ids.empty()==(revision<2),"El cargador perdió la declaración de identidades.");
+            }
+        }
+    }
+    // Reject malformed identities in both loaders, including resurrection
+    // of a retired option after the fourth publication removed it.
+    const auto reject_both=[&](const std::string& raw,std::string_view message){
+        rejects([&]{(void)windows::parse_lesson_json(raw,"es");},message);
+        rejects([&]{(void)windows::parse_lesson_progress_metadata(raw,"es");},message);
+    };
+    reject_both(bytes(versions/"choice-reused.json"),"Se reutilizó una opción retirada.");
+    const auto fourth=bytes(versions/"choice-v4.json");
+    const auto edit_ids=[&](auto action){
+        return changed(fourth,[&](JsonObject root){
+            auto block=root.GetNamedArray(L"pages").GetObjectAt(0).GetNamedArray(L"blocks").GetObjectAt(0);
+            action(block);
+        });
+    };
+    reject_both(edit_ids([](JsonObject block){block.Remove(L"optionIds");}),"Se retiró la identidad publicada.");
+    reject_both(edit_ids([](JsonObject block){auto ids=block.GetNamedArray(L"optionIds");ids.SetAt(1,ids.GetAt(0));}),
+        "Se aceptó una identidad duplicada.");
+    reject_both(edit_ids([](JsonObject block){auto ids=block.GetNamedArray(L"optionIds");ids.RemoveAtEnd();}),
+        "Se aceptó una lista de identidades incompleta.");
+    reject_both(edit_ids([](JsonObject block){auto ids=block.GetNamedArray(L"optionIds");
+        ids.SetAt(2,JsonValue::CreateStringValue(L"legacy_option_99"));}),"Se inventó una opción histórica.");
+
+    // Real active U4L10: reword and rotate its published alternatives in
+    // two QA-only revisions, retaining the saved choice receipts on disk.
+    const std::array<curriculum::Lesson,3> actual{load("u4l10-choice-v",1),
+        load("u4l10-choice-v",2),load("u4l10-choice-v",3)};
+    const auto by_id=[](const curriculum::Lesson& model,std::string_view id)->const curriculum::Block&{
+        const auto position=curriculum::stable_block_position(model,id);
+        require(position.has_value(),"Desapareció una actividad de U4L10.");
+        return model.pages.at(position->page).blocks.at(position->block);
+    };
+    for(const bool submitted:{true,false}){
+        Profile profile(submitted?L"u4l10-solved-options":L"u4l10-choice-drafts");
+        state::StateData baseline;state::prepare_lesson_state(baseline,actual[0]);
+        std::map<std::string,std::string> selected_ids;
+        for(const auto& page:actual[0].pages)for(const auto& block:page.blocks)
+            if(block.type==curriculum::BlockType::multiple_choice){
+                require(block.correct_index.has_value(),"Falta el criterio de U4L10.");
+                const auto selected=*block.correct_index;
+                selected_ids.emplace(block.stable_id,block.option_ids.empty()?curriculum::legacy_choice_option_id(selected):block.option_ids.at(selected));
+                state::Response answer;answer.selected=static_cast<std::int64_t>(selected);answer.correct=submitted;
+                if(submitted)state::mark_response_reviewed(answer,block);
+                state::put_response(baseline,actual[0],block,answer);
+            }
+        require(selected_ids.size()>=4,"La regresión U4L10 necesita sus cuatro preguntas originales.");
+        for(const bool staged:{false,true}){
+            profile.save(baseline);
+            for(std::size_t revision=staged?1:2;revision<actual.size();++revision){
+                auto data=profile.load();state::prepare_lesson_state(data,actual[revision]);
+                const auto check=[&](const state::StateData& value,const curriculum::Lesson& model){
+                    for(const auto& [owner,id]:selected_ids){
+                        const auto& block=by_id(model,owner);
+                        const auto found=std::ranges::find(block.option_ids,id);
+                        require(found!=block.option_ids.end(),"Se perdió una identidad de opción de U4L10.");
+                        const auto response=state::get_response(value,model,block);
+                        require(response&&response->selected==found-block.option_ids.begin()&&response->correct==submitted
+                            &&!state::response_reviewed(*response,block),
+                            "U4L10 perdió un acierto o acreditó un borrador tras reformular varias opciones.");
+                        const auto old_key=state::response_storage_key(actual[0],by_id(actual[0],owner));
+                        require(value.preferences.at("learning_progress").at(old_key)==baseline.preferences.at("learning_progress").at(old_key),
+                            "Se reescribió un recibo histórico de U4L10.");
+                    }
+                };
+                check(data,actual[revision]);
+                check(data,load("u4l10-choice-v",static_cast<int>(revision+1),true));
+                profile.save(data);check(profile.load(),actual[revision]);
+            }
+        }
+    }
+    std::cout<<"PASS opciones persistentes: migración directa/escalonada, retiro, criterio, borradores y cuatro preguntas reales de U4L10; ambos cargadores, StateStore y reapertura. Sin ejecución de código del alumno.\n";
+}
 void publication_catalog_test(const fs::path& versions){
     publication_math_numbers(versions);
+    publication_choice_options(versions);
     Profile files(L"catalog-layout");
     const auto root=files.environment.paths.root/"content";
     fs::create_directories(root);

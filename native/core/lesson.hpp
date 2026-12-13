@@ -417,7 +417,15 @@ struct Block {
     // published editions. The original response and later attempts remain
     // separately addressable even when the current options are reordered.
     std::vector<std::shared_ptr<const Block>> previous_assessments;
+    // Optional author-declared identities of the visible multiple-choice options.
+    // Empty denotes a legacy representation, never implicit positional consent.
+    std::vector<std::string> option_ids;
 };
+// Reserved IDs refer to the exact options of the publication immediately
+// preceding the first explicit identity declaration for this block.
+[[nodiscard]] inline std::string legacy_choice_option_id(std::size_t index) {
+    return "legacy_option_"+std::to_string(index);
+}
 // Both templates come from the authenticated loader. Admit a saved pre-format
 // source without rewriting its bytes or relaxing the permitted repair.
 [[nodiscard]] inline bool assertion_source_allowed(const Block& block,

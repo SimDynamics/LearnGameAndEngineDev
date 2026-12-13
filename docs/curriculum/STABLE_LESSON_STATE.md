@@ -90,6 +90,42 @@ se demuestra esa correspondencia, se conserva la posición anterior sin inventar
 un tiempo de reproducción para un audio distinto. Este mecanismo no amplía la
 cuota de posiciones ni borra audios.
 
+## Identidades persistentes de opciones en una revisión de publicación
+
+En una revisión general con `stable_state_layout.py revise`, un bloque
+`multiple_choice` puede declarar `optionIds`, una lista de IDs únicos y
+estables en exactamente el mismo orden que `options`. La evaluación sigue
+usando el `correctIndex` vigente; el identificador no revela la respuesta.
+
+Para adoptar IDs en una actividad ya publicada que todavía no los tiene,
+`legacy_option_0`, `legacy_option_1`, etc. designan las opciones de la
+publicación inmediatamente anterior, en sus posiciones de entonces. Work
+debe declarar la correspondencia real al reformular o mover cada opción.
+Por ejemplo, si se permutan tres opciones existentes y se reescribe su texto:
+
+```json
+{
+  "options": ["Texto revisado de C", "Texto revisado de A", "Texto revisado de B"],
+  "optionIds": ["legacy_option_2", "legacy_option_0", "legacy_option_1"],
+  "correctIndex": 1
+}
+```
+
+La lista de guías `reviewFeedback` y el marcado `textSemantics` se
+reordenan con sus opciones. Las huellas históricas y las respuestas
+originales no se editan. Las nuevas opciones reciben IDs propios, fuera
+del prefijo reservado `legacy_option_`. Una vez declarados, los IDs
+se conservan al cambiar redacción y orden; una opción retirada no puede
+recuperar su ID para representar una respuesta distinta. No se permite
+retirar la lista de una actividad que conserva su tipo y propietario.
+
+El cargador y la herramienta de autoría verifican las identidades y su
+historial; el motor vuelve a evaluar la selección recuperada con el criterio
+actual, sin dar por enviado un borrador ni acreditar una opción retirada.
+Las publicaciones antiguas sin esta declaración conservan su política de
+correspondencia por texto: no se presupone que una reformulación ambigua
+histórica conservó la posición.
+
 ## Idiomas en v1
 
 Todos los archivos de idioma que se distribuyan para una misma lección deben

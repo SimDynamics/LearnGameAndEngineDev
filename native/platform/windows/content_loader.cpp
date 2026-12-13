@@ -134,6 +134,44 @@ bool valid_id(std::string_view id) {
         return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-';
     });
 }
+std::vector<std::string> read_choice_option_ids(const JsonObject& block) {
+    if(!block.HasKey(L"optionIds"))return {};
+    require(text(block,"type")=="multiple_choice","optionIds requires a multiple_choice block");
+    const auto ids=strings(array(block,"optionIds"),true,false);
+    require(ids.size()==array(block,"options").Size(),"optionIds must identify every option");
+    std::set<std::string> unique;
+    for(const auto& id:ids)
+        require(valid_id(id)&&unique.insert(id).second,"Invalid or repeated optionIds identity");
+    return ids;
+}
+// Once the author declares identities, never silently return to positional
+// options or recycle a removed choice under the same stable block owner.
+struct ChoiceOptionHistory {
+    bool explicit_seen=false;
+    std::optional<std::size_t> legacy_count;
+    std::set<std::string> active,seen;
+    void observe(const JsonObject& block){
+        const auto ids=read_choice_option_ids(block);
+        if(text(block,"type")!="multiple_choice"){
+            active.clear();legacy_count.reset();return;
+        }
+        if(ids.empty()){
+            require(!explicit_seen,"Published optionIds cannot disappear");
+            legacy_count=array(block,"options").Size();return;
+        }
+        if(!explicit_seen&&legacy_count)
+            for(std::size_t i=0;i<*legacy_count;++i){
+                auto id=legacy_choice_option_id(i);active.insert(id);seen.insert(std::move(id));
+            }
+        for(const auto& id:ids){
+            require(active.contains(id)||!seen.contains(id),"Cannot reuse a retired optionIds identity");
+            require(!id.starts_with("legacy_option_")||active.contains(id),
+                "A legacy option identity must belong to the preceding publication");
+        }
+        explicit_seen=true;legacy_count.reset();
+        active.clear();active.insert(ids.begin(),ids.end());seen.insert(ids.begin(),ids.end());
+    }
+};
 bool valid_hash(std::string_view hash) {
     return hash.size() == 64 && std::ranges::all_of(hash, [](char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); });
 }
@@ -3340,6 +3378,16 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
         return hashes;
     };
     const auto initial_payloads=payloads(source_slice,result.current);
+    std::map<std::string,ChoiceOptionHistory> choice_history;
+    const auto original_pages=array(first,"pages");
+    for(std::size_t p=0;p<result.current.size();++p){
+        const auto blocks=array(original_pages.GetObjectAt(static_cast<unsigned>(p)),"blocks");
+        for(std::size_t b=0;b<result.current[p].blocks.size();++b){
+            const auto value=blocks.GetObjectAt(static_cast<unsigned>(b));
+            if(text(value,"type")=="multiple_choice"||value.HasKey(L"optionIds"))
+                choice_history[result.current[p].blocks[b]].observe(value);
+        }
+    }
     for(unsigned epoch=0;epoch<history.Size();++epoch){
         const auto edge=history.GetObjectAt(epoch);
         allowed_keys(edge,{"source","pageSuccessors","blockSuccessors"},true);
@@ -3375,6 +3423,9 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
             for(std::size_t b=0;b<page.blocks.size();++b){
                 const auto& id=page.blocks[b];
                 new_blocks.insert(id);
+                const auto value=values.GetObjectAt(static_cast<unsigned>(b));
+                if(choice_history.contains(id)||text(value,"type")=="multiple_choice"||value.HasKey(L"optionIds"))
+                    choice_history[id].observe(value);
                 if(!old_blocks.contains(id)){
                     require(block_ids.insert(id).second,"Cannot reuse a retired block");
                     added.emplace(id,NewBlock{page.id,values.GetObjectAt(static_cast<unsigned>(b)),next_blocks.at(p).at(b)});
@@ -5050,6 +5101,7 @@ Block read_block(const JsonObject& value,std::string_view original,
         {"inline_fill_code",BlockType::inline_fill_code}, {"drag_fill_code",BlockType::drag_fill_code}, {"image",BlockType::image}, {"simulation",BlockType::simulation}, {"concept_diagram",BlockType::concept_diagram}};
     require(types.contains(type) || math_block_type(type), "Unsupported block type: " + type);
     result.type = math_block_type(type) ? BlockType::math_puzzle : types.at(type);
+    result.option_ids=read_choice_option_ids(value);
     if(result.type==BlockType::simulation) {
         result.simulation=read_simulation(value);
         if(result.simulation->view==SimulationViewMode::stepCard)
@@ -9390,7 +9442,7 @@ bool same_assessment(const Lesson& lesson,const Block& a,const Block& b) {
         return before.ordered_frame(before.root())==after.ordered_frame(after.root());
     }
     return a.type==b.type && a.choice_revision.has_value()==b.choice_revision.has_value() &&
-        a.order_refinement.has_value()==b.order_refinement.has_value() && a.options==b.options && a.correct_index==b.correct_index &&
+        a.order_refinement.has_value()==b.order_refinement.has_value() && a.options==b.options && a.option_ids==b.option_ids && a.correct_index==b.correct_index &&
         a.answers==b.answers && a.answer_comparison==b.answer_comparison &&
         a.output_comparison==b.output_comparison && a.answer_alternatives==b.answer_alternatives &&
         a.fragments==b.fragments && a.correct_order==b.correct_order &&

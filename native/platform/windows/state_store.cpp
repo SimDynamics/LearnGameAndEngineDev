@@ -387,6 +387,22 @@ std::vector<std::int64_t> published_indices(const std::vector<std::string>& befo
     }
     return mapping;
 }
+std::vector<std::int64_t> published_choice_indices(const curriculum::Block& before,const curriculum::Block& after){
+    if(after.option_ids.empty()){
+        if(!before.option_ids.empty())return std::vector<std::int64_t>(before.options.size(),-1);
+        return published_indices(before.options,after.options);
+    }
+    // The loader authenticates identities against the entire publication
+    // chain. Only the first explicit edge may name a legacy positional ID.
+    std::map<std::string,std::size_t> positions;
+    for(std::size_t i=0;i<after.option_ids.size();++i)positions.emplace(after.option_ids[i],i);
+    std::vector<std::int64_t> result(before.options.size(),-1);
+    for(std::size_t i=0;i<before.options.size();++i){
+        const auto id=before.option_ids.empty()?curriculum::legacy_choice_option_id(i):before.option_ids.at(i);
+        if(const auto match=positions.find(id);match!=positions.end())result[i]=static_cast<std::int64_t>(match->second);
+    }
+    return result;
+}
 std::int64_t published_index(std::int64_t index,const std::vector<std::int64_t>& mapping){
     return index>=0&&static_cast<std::uint64_t>(index)<mapping.size()?mapping[static_cast<std::size_t>(index)]:-1;
 }
@@ -397,7 +413,7 @@ ProjectedAnswer project_answer(const Response& saved,const curriculum::Block& be
     auto& result=output.response;result.correct=false;result.historical_choice=false;clear_response_review(result);
     if(before.type!=after.type)return {};
     if(after.type==BlockType::multiple_choice){
-        result.selected=published_index(saved.selected,published_indices(before.options,after.options));
+        result.selected=published_index(saved.selected,published_choice_indices(before,after));
         output.complete=result.selected>=0;
         output.accepted=output.complete&&evaluate_choice(after,static_cast<std::size_t>(result.selected)).correct;
     }else if(after.type==BlockType::fill_code||after.type==BlockType::output_prediction){
@@ -495,6 +511,22 @@ std::optional<Response> get_response(const StateData& data, const curriculum::Le
                 // Mathematical evidence is authenticated asynchronously by the
                 // math engine before its result can open a page or a catalog item.
                 if(block.type==curriculum::BlockType::math_puzzle||block.type==curriculum::BlockType::cpp_compiler)return saved;
+                if(block.type==curriculum::BlockType::multiple_choice&&!block.option_ids.empty()&&old.option_ids.empty()){
+                    // Do not apply today's implicit legacy indices to a more
+                    // remote, possibly reordered historical representation.
+                    // First recover by the existing label-based policy into
+                    // the actual predecessor of the first explicit ID edge.
+                    const auto& versions=block.previous_assessments;
+                    auto bridge=index;
+                    while(bridge+1<versions.size()&&versions[bridge+1]->type==block.type&&versions[bridge+1]->option_ids.empty())
+                        ++bridge;
+                    if(bridge+1<versions.size()&&versions[bridge+1]->type!=block.type)
+                        return {}; // A replaced activity cannot inherit another choice's legacy indices.
+                    if(bridge>index){
+                        const auto projected=revalidate_answer(*saved,old,*versions[bridge]);
+                        return revalidate_answer(projected,*versions[bridge],block);
+                    }
+                }
                 return revalidate_answer(*saved,old,block);
             }
         }

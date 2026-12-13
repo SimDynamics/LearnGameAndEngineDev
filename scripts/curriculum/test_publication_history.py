@@ -6,7 +6,7 @@ import unittest
 from copy import deepcopy
 
 import stable_state_layout as state
-from publication_history_fixture import revisions, write_resources
+from publication_history_fixture import revisions, write_resources, choice_revisions, u4l10_choice_revisions
 import validar_json_programacion as validator
 from unittest.mock import patch
 
@@ -32,6 +32,42 @@ class PublicationHistoryTest(unittest.TestCase):
         self.assertEqual(len(added),1)
         self.assertTrue(all("publicationHistory" not in edge["source"]["stateLayout"]
                             for edge in self.third["stateLayout"]["publicationHistory"]))
+
+    def test_explicit_option_ids_across_rewrites_moves_and_removal(self):
+        first, second, third, fourth, reused = choice_revisions()
+        for before, after in ((first, third), (first, fourth), (second, fourth), (third, fourth)):
+            state.validate_publication_transition(before, after)
+        with self.assertRaisesRegex(ValueError, "optionIds retirado"):
+            state.validate(reused)
+        for bad in (None, [], ["a", "a", "b"], ["a", "b", "../c"],
+                    ["a", "b"], [1, "b", "c"], ["legacy_option_99", "a", "b"]):
+            broken = deepcopy(third)
+            block = broken["pages"][0]["blocks"][0]
+            if bad is None:
+                # Dropping IDs after adoption, not before the first declaration.
+                broken = deepcopy(fourth)
+                broken["pages"][0]["blocks"][0].pop("optionIds")
+            else:
+                block["optionIds"] = bad
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                state.validate(broken)
+
+    def test_u4l10_all_published_choices_reword_and_reorder(self):
+        first, second, third = u4l10_choice_revisions()
+        for before, after in ((first, second), (second, third), (first, third)):
+            state.validate_publication_transition(before, after)
+            originals = state._blocks(before)
+            revised = state._blocks(after)
+            for owner, block in originals.items():
+                if block["type"] != "multiple_choice":
+                    self.assertEqual(block, revised[owner])
+                    continue
+                other = revised[owner]
+                identities = block.get("optionIds", [state.publication_history.legacy_option_id(i)
+                                                       for i in range(len(block["options"]))])
+                self.assertEqual(identities[block["correctIndex"]], other["optionIds"][other["correctIndex"]])
+                self.assertEqual(set(identities), set(other["optionIds"]))
+                self.assertTrue(set(block["options"]).isdisjoint(other["options"]))
 
     def test_authoring_preserves_exact_math_numbers_across_three_files(self):
         import sys

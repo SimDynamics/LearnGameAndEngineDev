@@ -65,7 +65,7 @@ FIELDS = {
     "image": set(_state_layout.image_resources.FIELDS),
     "simulation": set(_state_layout.simulation.FIELDS),
     "concept_diagram": set(_state_layout.concept_diagram.FIELDS),
-    "multiple_choice": {"type", "id", "question", "options", "correctIndex", "explanation", "reviewFeedback"},
+    "multiple_choice": {"type", "id", "question", "options", "optionIds", "correctIndex", "explanation", "reviewFeedback"},
     "fill_code": {"type", "id", "question", "language", "code", "answers", "explanation", "answerComparison", "reviewFeedback"},
     "output_prediction": {"type", "id", "question", "language", "code", "answers", "explanation", "outputComparison", "reviewFeedback"},
     "order_code": {"type", "id", "question", "language", "fragments", "correctOrder", "explanation", "reviewFeedback"},
@@ -2126,6 +2126,10 @@ def _validate_cpp_fundamentals(base_commit):
                 if kind not in FIELDS:
                     continue
                 require(set(block) <= FIELDS[kind], where, "campo ajeno al contrato comprobado")
+                try:
+                    _state_layout.publication_history.option_ids(block)
+                except (ValueError, KeyError, TypeError) as error:
+                    require(False, where, str(error))
                 validate_review_feedback_contract(block, where)
                 validate_code_presentation_contract(block, where)
                 validate_paragraph_emphasis_contract(block, where)
