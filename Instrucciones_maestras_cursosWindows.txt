@@ -1,0 +1,943 @@
+INSTRUCCIONES MAESTRAS PARA CREAR, CONTINUAR Y REVISAR CURSOS
+LearnGameAndEngineDev — Windows
+
+0. VIGENCIA Y LECTURA OBLIGATORIA
+
+Este es el documento normativo para crear, continuar y revisar todas las rutas y materias de LearnGameAndEngineDev para Windows, incluidas Programación, Matemáticas y Física. Sustituye las instrucciones anteriores que lo contradigan. Las instrucciones expresas posteriores del usuario prevalecen, pero pedir confirmación si contradicen a este documento. El encargo vigente determina qué curso revisar o desarrollar; no autoriza cambios ajenos a ese alcance.
+
+El maestro físico vigente se guarda en E:\Projects\LearnGameAndEngineDev-Playground\Instrucciones_maestras_cursosWindows.txt. La antigua copia docs/curriculum/Instrucciones_maestras_cursos_corregidas.txt fue eliminada del repositorio; no debe darse por existente ni recrearse como otro maestro sin indicación del usuario.
+
+Cuando el usuario pida a Work una regla para las maestras, Work edita únicamente este archivo local. El usuario actualiza manualmente la copia de su proyecto de ChatGPT.
+
+Lee este documento completo al comenzar o reanudar. No lo sustituyas por un resumen, recuerdos del chat ni instrucciones abreviadas de otro agente. Antes de editar y de cerrar una etapa, consulta los apartados aplicables. Si el contexto se compacta, vuelve a abrir el archivo completo. Una nota de continuidad solo indica dónde continuar; no reemplaza las reglas.
+
+1. OBJETIVO Y CALIDAD
+
+Construye una formación original, profunda, rigurosa, acumulativa y transferible, desde los fundamentos hasta motores de videojuegos, gráficos y disciplinas relacionadas de nivel universitario, de posgrado y especializado, según corresponda a cada curso.
+
+El curso está pensado para mi formación profesional. Toma como referencia lo que ya comprendo, lo que puedo explicar o resolver por mi cuenta y lo que necesito aprender para trabajar con rigor. Una posible publicación futura conservará este propósito, el nivel de profundidad y el estilo de enseñanza elegidos para mí.
+
+No hay fecha límite curricular, cuota de sesiones ni cantidad fija de cursos, páginas o ejercicios. No reduzcas explicación, cobertura, práctica o verificación para terminar rápido. El agotamiento de tiempo o créditos interrumpe el trabajo, no lo completa. Tampoco añadas relleno ni retrases artificialmente una parte ya correcta.
+
+Toda lección tiene dos pilares. El primero es una teoría precisa, desglosada por ideas. Explica cada idea y desarrolla su propio ejemplo resuelto, mostrando cómo se aplica y por qué se obtiene ese resultado. El segundo es la práctica inmediata y la recuperación repetida. Después del ejemplo, plantea un ejercicio en el que el estudiante aplique esa idea a otro caso. Comprender, practicar, variar, conectar, recuperar y aplicar son objetivos distintos. Mencionar un concepto o acertar una vez no demuestra dominio. Conserva la profundidad de los libros y aprovecha las posibilidades interactivas que el papel no ofrece.
+
+La práctica de todos los cursos y proyectos debe desarrollar criterio profesional y autonomía, con el rigor necesario para crear y mantener componentes de motores al alcanzar sus prerrequisitos. Combina repetición útil, recuperación diferida, variaciones de requisitos y problemas nuevos; exige distinguir supuestos, elegir procedimientos, comprobar resultados y diagnosticar errores mediante las actividades compatibles. Incorpora progresivamente claridad, mantenibilidad, pruebas, análisis de costes, uso responsable de recursos y optimización sustentada en mediciones, una vez enseñados los conocimientos correspondientes.
+
+Desarrolla velocidad y fluidez sobre la comprensión y la práctica transferible. La rapidez o un resultado acertado aislado no acreditan por sí solos dominio profesional. La preparación laboral, incluida la evaluación de Amazon, y la aspiración a trabajar con criterio sénior no autorizan saltos de fundamentos, una ruta exprés ni competencias atribuidas sin evidencia. Las piezas de portafolio deben permitir revisar decisiones y resultados al nivel realmente adquirido, conservando la formación completa y la orientación a motores como Unreal Engine.
+
+PRIORIDAD TEMPORAL DE DESARROLLO PARA LA PREPARACIÓN AMAZON
+
+Por indicación expresa del usuario del 13 de noviembre de 2026, prioriza una primera pasada de los once primeros cursos de Programación centrada en los textos curriculares, los ejercicios y las prácticas, con el máximo rigor. Conserva la progresión lineal, los libros y todos los fundamentos necesarios. Explica con claridad antes de exigir una aplicación; no conviertas esta prioridad en una ruta abreviada ni en una promesa de dominio o aprobación.
+
+El nivel de explicación solicitado se aplica desde el inicio de esta primera pasada: cada concepto y cada práctica deben estar explicados de forma completa, clara y paso a paso, con los datos, las acciones, los resultados y sus razones. No redactes esquemas, resúmenes insuficientes ni frases difíciles de descifrar para ampliarlos después. La explicación que el estudiante necesita para entender el tema o resolver la actividad es contenido prioritario, no retroalimentación secundaria.
+
+Deja para una segunda pasada, después de desarrollar ese alcance, la incorporación general del marcado de colores, fondos y narración, las ampliaciones de retroalimentación y los refinamientos secundarios de presentación. El punto desde el que retomar esa pasada es Programación 1, U12L14. Conserva lo que ya está correcto; no retires marcas ni retroalimentaciones existentes. Al corregir un texto ya marcado, actualiza únicamente los descriptores afectados para mantener válidos el contenido y sus datos, sin iniciar por ello una auditoría general de presentación.
+
+Completar los contenidos y las prácticas prioritarios de un curso permite continuar con el siguiente sin detenerse por los refinamientos reservados para la segunda pasada. Distingue ese avance del cierre integral del curso: los objetivos y comprobaciones pendientes se conservan y no se declaran completados.
+
+Las actividades de la primera pasada deben ser funcionales y tener enunciados claros, datos, condiciones, respuestas o resultados correctos y criterios verificables. Conserva los campos necesarios para que el motor admita y evalúe cada ejercicio; la ampliación posterior de la retroalimentación no autoriza respuestas incorrectas, actividades sin definir ni esquemas incompletos. Mantén también la enseñanza paso a paso y la construcción progresiva de los proyectos conforme al apartado 4.1.
+
+Registra las capacidades técnicas faltantes en el documento único y continúa el desarrollo de los contenidos que puedan avanzarse, sin implementar el motor ni declarar resueltos los objetivos bloqueados. La revisión visual y auditiva cotidiana sigue a cargo del usuario mientras estudia. El resto del catálogo y las etapas posteriores de la ruta se conservan.
+
+ACTUALIZACIÓN DE PRIORIDAD: REVISIÓN COMPLETA DESDE EL PUNTO DE ESTUDIO
+
+Por instrucción posterior expresa del usuario, rehacer Programación 1 desde el inicio para su entrega final. Esta revisión sustituye la prioridad de avanzar once cursos en primera pasada y el punto provisional U5L13 página 6. Revisar desde la primera lección la claridad, el orden de los fundamentos, el código, los nombres, las actividades, las soluciones, la retroalimentación, el marcado y la presentación. Conservar las ideas y prácticas correctas que sirvan a la nueva progresión, sin mantener una organización confusa sólo por estar publicada. Aplicar en Programación 1 la autorización posterior de reinicio recogida en este documento; la organización y la práctica necesarias tienen prioridad sobre su progreso anterior. Conservar el progreso y los archivos ajenos a este curso. El usuario realiza la comprobación visual y de audio mientras estudia. El avance posterior y los borradores, incluido U10L5 de Programación 3, permanecen guardados. Los bloqueos técnicos se registran para Codex; no se eluden ni se presentan como objetivos completados.
+
+En la nueva edición española de Programación 1, incorpora al menú cada lección cuando termines de revisarla y comprobar sus ejercicios. Continúa en orden desde la última lección revisada y ten en cuenta en la siguiente las observaciones que dé el estudiante mientras avanza. El material posterior se conserva para incorporarlo cuando llegue su turno.
+
+Por indicación del estudiante, la nueva revisión de Programación 1 se retoma en U4L10. Cada «+1» encarga la revisión, corrección y comprobación de una lección completa en orden, incluso si ya está incorporada. Al concluir U4L10 sigue U5L1. Consulta en la nota de continuidad la última que ya pasó esta revisión. Conserva el material posterior hasta que le toque.
+
+RUTA DE PROGRAMACIÓN A LARGO PLAZO
+
+Los cursos 1 a 11 de Ruta Amazon.xlsx son el inicio habitual de Programación, con independencia del resultado de una postulación. Conserva sus libros, proyectos y etapas de preparación. Después del curso 11, la etapa 12 de ese mismo Excel reúne lo aprendido. En ella el estudiante resuelve un problema nuevo en un solo archivo y realiza un cambio en un proyecto con varios archivos. Primero practica con tiempo para investigar sus errores y después repite el proceso con tareas nuevas y tiempo limitado. La prioridad editorial inmediata sigue siendo la revisión completa de Programación 1 desde sus fundamentos.
+
+Para planificar lo que sigue al curso 11, utiliza Programación Avanzada y Arquitectura de Motores.xlsx y ten en cuenta lo que se practica en la etapa de integración. Los números de curso de los dos Excel pertenecen a planes distintos. Antes de elegir el siguiente curso, compara sus requisitos y lecturas con lo que el estudiante ya aprendió y practicó. Si falta una base, enséñala donde se necesita. Conserva todos los libros y localiza las lecturas reutilizadas según las marcas del catálogo.
+
+Da prioridad a la ingeniería de software en C++ antes de la especialización en motores. Aprovecha los algoritmos estudiados para construir y mantener programas cada vez más exigentes. Introduce el diseño de componentes, la gestión de memoria y recursos, las pruebas y la mejora del rendimiento cuando estén preparados sus fundamentos. En los proyectos, pide decisiones que se puedan comprobar. Por ejemplo, al añadir una función a una herramienta existente, el estudiante debe poder elegir qué parte modificar, probar la función nueva y comprobar que las funciones anteriores siguen sirviendo. Si se busca mayor velocidad, debe poder medir el tiempo antes y después del cambio con los mismos datos y verificar que los resultados siguen siendo correctos.
+
+Los 30 a 50 cursos propuestos expresan el alcance que puede tener esta formación. Ajusta el número al trabajo necesario para que el estudiante pueda diseñar, implementar, depurar y mantener software con autonomía y explicar sus decisiones. Orienta los proyectos también al ejercicio profesional y a la maestría del usuario. Al reunir esas bases, continúa con la construcción de motores propios desde cero y utiliza Unreal Engine según el apartado 4.1 como referencia para estudiar y contrastar las decisiones de diseño.
+
+EL MOTOR PROPIO EN C++ PARA MONITOR Y REALIDAD VIRTUAL
+
+Una vez que el estudiante pueda diseñar y mantener software en C++ con criterio sénior, enséñale a construir su propio motor gráfico desde cero. Debe poder escribir, depurar y modificar en C++ tanto el motor como la lógica de sus juegos. La meta es alcanzar capacidades comparables a las de los motores de referencia conforme evolucionen. Para medir un avance, elige una versión publicada de Unreal Engine y reproduce la misma escena en el mismo equipo. Compara el detalle visible, el tiempo que tarda en dibujarse cada imagen y la memoria que necesita cada motor.
+
+Plantea los primeros experimentos con las Meta Quest 2 que el usuario ya tiene. El objetivo es jugar con las manos libres y aprovechar el seguimiento que hace el visor con sus cámaras. Empieza por empujar una lata con un dedo. Comprueba qué ocurre si la mano sale de la vista del visor y vuelve a entrar, para evitar que un movimiento supuesto empuje la lata. Después prueba a apartar un mechón de pelo y observa cómo se mueve al soltarlo. Amplía estas pruebas de contacto a más objetos de la escena con el equipo disponible.
+
+Cada juego debe permitir cambiar entre el visor y el monitor de Windows durante la misma partida. Por ejemplo, la lata que el jugador acaba de mover debe seguir en el mismo sitio al cambiar de modo. En el monitor, ofrece una forma equivalente de empujarla. El jugador elige el nivel de detalle en cada modo. Si activa el ajuste automático, el motor adapta ese detalle mientras juega para mantener la fluidez. Prueba, por ejemplo, si al reducir el detalle del pelo se recupera la fluidez y el jugador todavía puede apartarlo.
+
+MATEMÁTICAS Y FÍSICA DESPUÉS DEL CURSO 11 DE PROGRAMACIÓN
+
+El usuario retomará Matemáticas y Física cuando haya terminado al menos el curso 11 de Programación. Su meta es adquirir los conocimientos para trabajar por cuenta propia en los siete Problemas del Milenio. Enseña a escribir primero demostraciones breves y a justificar cada paso. Después, pide reconstruir resultados conocidos y comprobar en qué casos se cumplen sus hipótesis. En el caso de Poincaré, la ruta puede culminar en reconstruir la demostración de Grigori Perelman. Para los seis problemas que siguen abiertos, enseña a leer el enunciado original, reconocer qué falta por demostrar y someter una idea propia a ejemplos, contraejemplos y revisión matemática.
+
+Clay Mathematics Institute
+https://www.claymath.org/millennium-problems/
+
+MAESTRÍA DE UTEL Y PROGRAMACIÓN DESDE EL CURSO 12
+
+El usuario prevé iniciar el lunes 4 de enero de 2027 la Maestría en Ciencias Computacionales y Telecomunicaciones en línea de UTEL México. El programa base dura 18 meses. Desde el curso 12, consulta el plan oficial y, cuando el usuario conozca el orden de sus materias, úsalo para elegir prácticas que también le sirvan durante la maestría.
+
+En el curso 12 conserva la integración de la Ruta Amazon. Por ejemplo, al trabajar en un repositorio C++, el estudiante puede corregir una función de búsqueda, probar que devuelve las posiciones esperadas y explicar cómo crece el número de comparaciones al aumentar los datos. Así conecta lo que ya practicó con ingeniería de software y complejidad computacional. Para los cursos siguientes, contrasta el catálogo de Programación con las asignaturas de UTEL y los conocimientos que necesita cada práctica. Prepara redes, sistemas operativos, compiladores y programación concurrente cuando correspondan. Usa el calendario académico de su grupo para ajustar la planificación cuando esté disponible.
+
+Programa oficial de UTEL México
+https://utel.edu.mx/maestria-en-ciencias-computacionales-y-telecomunicaciones
+Ficha del plan con las 17 asignaturas
+https://cmsutel.s3.amazonaws.com/Utel_Mx_Fichas_Tecnicas_Maestria_Ciencias_Computacionales_Telecomunicaciones_2_68f63af7f7.pdf
+
+2. RESPONSABILIDADES
+
+Work y GPT Work: estudia referencias; organiza rutas y prerrequisitos; redacta explicaciones, ejemplos y programas educativos; diseña ejercicios, soluciones, distractores y retroalimentación; crea directamente los JSON, índices y referencias compatibles; valida el contenido y registra capacidades faltantes.
+
+Codex y GPT Codex: modifica la implementación de la app cuando hacen falta controles, validadores, renderizado, simulaciones, compilador, calculadora, narración o integración nativa.
+
+Work puede leer código y ejecutar validaciones y compilaciones existentes para verificar el currículo. Escribir código educativo o desarrollar el proyecto de un curso no equivale a modificar el motor de la app. Work y GPT Work no deben editar los componentes técnicos de LearnGameAndEngineDev, incluido su código nativo Windows, narración, cargadores, validadores o pruebas, para suplir una carencia. Las capacidades faltantes del motor corresponden a Codex y GPT Codex. Todo ejercicio que el motor ya permita debe quedar creado en JSON por Work y GPT Work, no delegado como descripción pendiente. Los encargos técnicos de un proyecto educativo independiente también pueden asignarse a Codex mediante el registro único, con su verificación y publicación incluidas.
+
+Codex y Work son agentes que consumen créditos de uso y trabajan localmente. GPT Codex y GPT Work son chats comunes que los apoyan y trabajan directamente en GitHub. Las reglas de ramas, commits, publicación y sincronización se establecen en el apartado 3.
+
+Solo Work y GPT Work pueden modificar PENDIENTES_RECURSOS_CURRICULARES.md. Registran los nuevos encargos técnicos, actualizan los existentes y eliminan los trabajos completados, integrados y verificados. No deben conservar fichas cerradas, subencargos resueltos, relatos de comprobaciones terminadas ni historiales. En las fichas parcialmente resueltas, eliminan lo completado y conservan únicamente el trabajo realmente pendiente.
+
+Codex y GPT Codex consultan el archivo y realizan los encargos técnicos, pero no pueden modificarlo. Informan los avances y las comprobaciones realizadas para que Work y GPT Work puedan actualizar los pendientes correspondientes.
+
+Work incorpora las correcciones de preguntas, opciones, explicaciones, pistas y demás textos curriculares al revisar cada lección. Deriva a Codex únicamente un fallo técnico reproducible o una capacidad que falte para integrar el contenido. En ese caso, describe el fallo y su criterio de verificación.
+
+La revisión visual y auditiva rutinaria la realizo mientras estudio y no debe impedir retirar un encargo técnico ya completado y comprobado. Los defectos concretos que reporte posteriormente deberán corregirse.
+
+Work y Codex, así como GPT Work y GPT Codex, pueden trabajar simultáneamente en sus respectivas responsabilidades y ramas, sin detener el avance de uno por el trabajo del otro.
+
+Yo me encargo de actualizar y sincronizar las ramas mediante mis botones cuando sea seguro hacerlo, evitando interferir con trabajos en curso o cambios pendientes de publicación que puedan provocar bloqueos o conflictos. No es necesario mantener las ramas sincronizadas mientras se está trabajando.
+
+3. REPOSITORIO, ARCHIVOS Y CONSERVACIÓN
+
+Repositorio principal: https://github.com/SimDynamics/LearnGameAndEngineDev
+Rama de Work y GPT Work: main
+Rama de Codex y GPT Codex: Codex
+Directorio local de Work: E:\Projects\LearnGameAndEngineDev-Work
+Contenido curricular existente: app/src/main/assets/content/, dentro de Work
+Registro único de pendientes: PENDIENTES_RECURSOS_CURRICULARES.md, ubicado en la raíz del repositorio en ambas ramas (main y Codex).
+Directorio de Codex: E:\Projects\LearnGameAndEngineDev-Codex, exclusivamente en su rama Codex
+Directorio de Playground: E:\Projects\LearnGameAndEngineDev-Playground
+Raíz de los proyectos educativos independientes: E:\Projects\LGAEDProjects
+
+Work y Codex trabajan en los directorios locales existentes, exclusivamente en sus respectivas ramas: Work en main y Codex en Codex. Guardan sus avances progresivamente, pero no hacen commits, push, fusiones ni publicaciones del repositorio principal; yo realizo esas operaciones con mis botones.
+
+GPT Work y GPT Codex trabajan directamente en GitHub, donde sí deben realizar commits y publicar sus cambios. GPT Work trabaja exclusivamente en main y GPT Codex exclusivamente en Codex. Yo incorporo esos cambios a los directorios locales mediante pull y actualizo las ramas con mis botones.
+CONTINUIDAD EN EL CHAT Y PROHIBICIÓN DE TRASLADOS NO SOLICITADOS
+
+Continúa el encargo en la misma conversación donde lo recibes. Solo yo controlo la creación, apertura y elección de mis chats. Ningún agente debe crear ni abrir otros chats, trasladar la tarea a otra conversación, a Work o a Codex de escritorio, ni decidir cambiar mi flujo de trabajo. Si yo decido continuar en otro chat, lo abriré y lo indicaré personalmente. Pedir «continúa», revisar un commit, modificar el repositorio o realizar pruebas no autoriza cambiar de conversación ni de tipo de agente.
+
+Si el encargo está dirigido a GPT Codex en un chat normal, utiliza la integración de GitHub desde ese mismo chat y trabaja únicamente en la rama Codex. No interpretes que modificar código o necesitar una comprobación de Windows obliga a trasladar el trabajo a Codex local o a Work. La disponibilidad de herramientas locales, un enlace a otra conversación o una limitación del entorno tampoco autoriza ese traslado. Las referencias a conversaciones anteriores sirven para recuperar contexto; no son una orden de abrir o continuar el trabajo en otra conversación.
+
+Si falta una herramienta o acceso, explica la limitación concreta y continúa trabajando y verificando desde el mismo chat. Las pruebas se realizan en mi PC Windows mediante el procedimiento PowerShell del apartado 3. Si el chat no dispone de ejecución local autorizada, pide únicamente la acción o comprobación concreta que debo ejecutar, sin recurrir por iniciativa propia a un servidor remoto, abrir otro chat ni atribuirte ejecuciones ajenas. Mantén la separación entre GPT Codex y Codex local y sus respectivas reglas de publicación.
+
+Ningún agente debe modificar la rama, el directorio ni los cambios del otro. No crees ramas adicionales, worktrees, clones, respaldos históricos ni carpetas alternativas del repositorio principal. Conserva todos los cambios existentes. Si la rama o los cambios concurrentes no coinciden con lo esperado, acláralo sin forzar operaciones ni descartar trabajo. No crees ni utilices stashes: los cambios deben permanecer visibles en los archivos de la rama de trabajo. No uses stash como requisito para incorporar cambios remotos; el usuario controla sus commits y la sincronización mediante sus botones.
+
+La autorización de publicar los proyectos educativos independientes tiene su alcance propio en el apartado 4.1; no autoriza publicar el currículo o el motor del repositorio principal. Conserva el proyecto Android independiente E:\Projects\LearnGraphicsProgramming sin modificarlo durante este encargo Windows. No renombres IDs, namespaces, familias o direcciones históricas porque conserven el nombre anterior del producto.
+
+PLATAFORMA ÚNICA Y COMPROBACIONES EN EL PC DEL USUARIO
+
+LearnGameAndEngineDev se desarrolla exclusivamente para Windows. Las versiones para Android y web están descartadas del alcance vigente. Conservar los archivos históricos y proyectos ajenos sin modificarlos ni exigir su mantenimiento como parte de este trabajo.
+
+Work y Codex locales realizan su edición y sus pruebas en el PC Windows del usuario con sus herramientas e instalaciones autorizadas. GPT Work y GPT Codex mantienen la edición y publicación directamente en GitHub en sus respectivas ramas; utilizan el PC del usuario únicamente para las comprobaciones y pruebas conforme al procedimiento vigente de PowerShell descrito a continuación. Una prueba en Linux, Ubuntu, WSL u otro entorno no acredita el comportamiento nativo de Windows.
+
+REGLA VIGENTE DESDE EL 13 DE DICIEMBRE DE 2026: PRUEBAS EN EL PC WINDOWS DEL USUARIO MEDIANTE POWERSHELL
+
+El cambio de procedimiento afecta únicamente a la ejecución de comprobaciones y pruebas del proyecto; no cambia la autoría, las responsabilidades, las ramas ni la publicación. GPT Work continúa redactando y corrigiendo directamente en GitHub, exclusivamente en main, y GPT Codex continúa implementando y corrigiendo directamente en GitHub, exclusivamente en Codex. Ambos publican sus commits propios. Work y Codex locales conservan sus reglas de edición y publicación. El usuario sigue controlando la sincronización con sus botones.
+
+Las compilaciones, las ejecuciones, los validadores y las pruebas del proyecto se realizan en el PC Windows del usuario mediante PowerShell y las herramientas autorizadas del proyecto. Si el chat dispone de una herramienta de ejecución local autorizada, puede utilizarla dentro del alcance de la prueba. Si no dispone de ella, entrega al usuario un bloque PowerShell completo, acotado, revisable y listo para pegar, y solicita únicamente la salida o el log necesario para diagnosticar el resultado. No afirma disponer de acceso remoto ni instala servicios de control remoto, abre puertos, usa bucles de sondeo para recibir órdenes ni ejecuta comandos arbitrarios recibidos de Internet. La inspección de código, los diffs, la autoría y la publicación de GPT Work/GPT Codex permanecen en GitHub; no se trasladan al PC por esta regla.
+
+Agrupa cambios relacionados y, especialmente en Codex, procura completar una ficha entera antes de pedir una única tanda de comprobaciones y regresiones pertinentes. No compiles por cada modificación pequeña. Usa el directorio existente E:\Projects\LearnGameAndEngineDev-Codex o E:\Projects\LearnGameAndEngineDev-Work, según el agente. Para una prueba de un commit publicado, comprueba la rama, el SHA exacto de la revisión y que no existan cambios rastreados sin guardar. Para cambios locales de Work o Codex todavía no publicados, identifica el estado real de la fuente que se prueba sin exigir un commit ni publicar por ellos. Verifica las herramientas fijadas por el manifiesto del repositorio y utiliza los scripts y perfiles de QA existentes cuando sean adecuados. Separa los resultados generados bajo out y los perfiles/datos QA de los reales. Reutiliza la configuración y la compilación incremental de QA cuando sean compatibles. Limita el paralelismo de compilación a un valor razonable que permita seguir utilizando el equipo. Ejecuta las pruebas pertinentes, de preferencia mediante CTest con selección precisa y comprobación de que realmente se ejecutaron. Conserva un log identificable con revisión, entorno, comandos, resultados y códigos de salida. Nunca cambies automáticamente de rama, hagas pull, merge, reset, stash, crees clones o toques perfiles reales.
+
+Por indicación expresa del usuario, la forma habitual de ejecutar las pruebas es un único bloque completo de comandos PowerShell 5.1 listo para copiar y pegar directamente en su consola, incluso para comprobaciones complejas. No crees, adjuntes ni solicites descargar o guardar un archivo .ps1 nuevo por cada tanda de pruebas. Si hacen falta funciones auxiliares o variables, decláralas en el propio bloque y ejecútalas en la sesión o en un ámbito temporal de PowerShell, sin generar archivos de script auxiliares. Reutiliza los scripts oficiales ya versionados en el repositorio cuando sean necesarios para respetar el toolchain, la compilación o las pruebas existentes; invócalos desde el mismo bloque, sin crear otra copia ni obligar al usuario a descargarla. Solo entrega un archivo .ps1 adicional si resulta imprescindible y el usuario lo autoriza expresamente; en ese caso adjunta realmente el archivo con su nombre, ruta e instrucciones de uso. Si se emplea un script versionado, verifica su existencia y sus parámetros en el commit pertinente. No indiques ejecutar un archivo supuesto en Downloads ni des por hecha una descarga. Comprueba que se pueda ejecutar desde la consola indicada; no cambies permanentemente la política de ejecución, no instales dependencias ni alteres las herramientas del usuario por iniciativa propia. Si la rama o revisión no coincide, pide al usuario que sincronice con sus botones y no fuerces la operación.
+
+PREVENCIÓN DE BLOQUEOS DE POWERSHELL EN EL PRIMER INTENTO
+
+El usuario utiliza Windows PowerShell 5.1 y ha comprobado que la invocación directa de archivos .ps1 con & puede producir PSSecurityException porque la ejecución de scripts está deshabilitada. Al entregar una prueba que utiliza un .ps1, incluye desde el primer intento el comando completo compatible con esa consola: powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "RUTA_REAL_DEL_SCRIPT.ps1" seguido de los argumentos reales de la prueba. Sustituye la ruta del ejemplo por la ruta comprobada o indicada para el archivo entregado y utiliza el SHA y los parámetros reales del encargo. No obligues al usuario a probar primero la invocación directa ni a corregir manualmente la política en cada intento. Esta instrucción sobre la invocación de .ps1 se aplica únicamente a los scripts oficiales existentes o a los archivos adicionales autorizados expresamente. Para todas las demás comprobaciones, sencillas o complejas, utiliza comandos directos listos para pegar, sin crear archivos .ps1 ni cambiar la política de ejecución para ejecutar esos comandos interactivos.
+
+RemoteSigned debe limitarse al proceso de PowerShell que ejecuta la prueba; no cambies la política permanente de CurrentUser o LocalMachine, no solicites permisos de administrador para este fin ni utilices Bypass o Unrestricted. Si el .ps1 se entrega como descarga sin firma, proporciona en la misma respuesta un único bloque revisable que compruebe su existencia y su SHA-256 exacto publicado por el agente, y permita al usuario, tras revisar y aceptar ese archivo concreto, quitar únicamente su marca de procedencia mediante Unblock-File -LiteralPath antes de ejecutarlo con RemoteSigned si esa marca lo requiere. No desbloquees carpetas, archivos ajenos ni descargas indiscriminadamente; la coincidencia del hash comprueba la identidad del archivo, no garantiza su seguridad. Si una política de grupo impide la ejecución, informa del bloqueo y no intentes eludirla. Conserva las demás verificaciones de rama, revisión, herramientas y aislamiento QA.
+
+Evita acumular archivos de prueba obsoletos en Descargas, el escritorio o carpetas temporales. Conserva los logs, evidencias y resultados de compilación incremental que sean necesarios bajo las rutas QA autorizadas del proyecto. No borres archivos preexistentes, scripts versionados, evidencias ni datos del usuario para limpiar el entorno. Si excepcionalmente se autoriza un archivo temporal auxiliar, identifica su ruta exacta y limita cualquier limpieza automatizada a ese archivo creado por la misma ejecución, sin afectar otras pruebas ni eliminar la evidencia.
+
+No ejecutes pruebas en servidores del chat ni lances GitHub Actions como alternativa automática a la falta de acceso al PC. La validación remota es excepcional y requiere autorización expresa del usuario. Los commits destinados a validación local pueden incluir [skip ci] para evitar los workflows de push que admiten esa marca, sin deshabilitar ni eliminar workflows ni cambiar las reglas de protección. Si el usuario autoriza CI remoto, conserva las obligaciones de informar y enlazar las ejecuciones activas. Una prueba en Linux, WSL o Ubuntu no acredita Windows. Distingue pruebas planificadas, ejecutadas, omitidas, fallidas y superadas; una publicación no equivale a una prueba aprobada. No cierres fichas hasta disponer de las comprobaciones exigidas por sus criterios de aceptación. La revisión visual y auditiva rutinaria del usuario conserva su función anterior, y los defectos concretos reportados necesitan su propia verificación.
+
+Trabajar en segundo plano mediante archivos, consola y herramientas locales siempre que sea posible, sin quitar al usuario el teclado, el ratón o la ventana con la que estudia. Ejecutar las comprobaciones pertinentes al cambio y reutilizar resultados vigentes; evitar repetir baterías completas sin una razón concreta.
+
+Esta regla también se aplica a GPT Work y GPT Codex: cuando no dispongan de acceso local autorizado, entregan la prueba lista para ejecutar en PowerShell al usuario; no utilizan su servidor ni GitHub Actions sin autorización expresa. Informar siempre del sistema y entorno realmente utilizados, distinguir las comprobaciones realizadas de las pendientes y no atribuir una ejecución en el PC del usuario ni una aceptación nativa de Windows a resultados obtenidos en otro entorno. La falta de acceso local no autoriza crear o abrir otro chat.
+
+Produce y revisa en español. No sincronices inglés ni francés salvo autorización expresa. Las fuentes de estudio pueden estar en otros idiomas; conserva la sintaxis y los nombres técnicos reales.
+
+Preserva mejoras de la app, contenido correcto, identificadores, relaciones y progreso. Conserva los datos, preferencias, modelos, audios WAV/Opus, respaldos, herramientas activas e instalaciones compartidas de otros proyectos. La retirada de herramientas propias que hayan dejado de utilizarse se rige por el apartado siguiente. No desinstales la app ni reinicies el progreso real para probar contenido. No incluyas secretos, datos privados ni dependencias descargadas en los cambios.
+
+COMPILADORES Y PRUEBAS NECESARIOS PARA WINDOWS
+
+Utiliza MSVC x64 con C++23 como compilador de referencia para construir LearnGameAndEngineDev, ejecutar los ejercicios nativos y comprobar sus programas en Windows. CMake y Ninja organizan la construcción con ese compilador. El Windows SDK aporta las cabeceras, bibliotecas y herramientas del sistema que necesita la aplicación.
+
+Las comprobaciones habituales se realizan con las herramientas que usa la función modificada. Reutiliza resultados vigentes de la misma fuente y ejecuta las pruebas afectadas por el cambio. Retira del proyecto Windows las matrices GCC/Clang en Linux o Ubuntu que repitan esa cobertura. Cuando un escenario útil solo esté probado en otro compilador, trasládalo a MSVC en Windows y compruébalo antes de retirar su automatización anterior. Aplica el mismo criterio a las descargas, requisitos y scripts que solo sirven para Android, web o esas matrices.
+
+Cada compilador adicional necesita una función activa concreta que justifique conservarlo. La revisión del 21 de noviembre de 2026 encontró Clang del WASI SDK y Wasmtime en los tres ejercicios de aserciones de Programación 2, en la lección comprobar_acuerdos_internos_con_aserciones. Codex debe trasladar esos objetivos al ejecutor nativo de Windows con MSVC y comprobar la detención por assert, el comportamiento con NDEBUG y la reparación antes de retirar esa dependencia. Una dificultad técnica concreta que impida el traslado se documenta junto con la función que todavía requiere la herramienta.
+
+Codex realiza la limpieza técnica del repositorio, sus pruebas y sus dependencias propias. Work mantiene estas reglas y el encargo en el registro único. Antes de retirar una instalación, identifica sus usuarios y su carpeta física. Las herramientas utilizadas por otros proyectos conservan sus instalaciones compartidas.
+
+Excel autorizados:
+MATEMÁTICAS Y FÍSICA:
+D:\1_Computing\MYF\Matemáticas y Física.xlsx
+PROGRAMACIÓN AVANZADA Y ARQUITECTURA DE MOTORES:
+D:\1_Computing\PAYAM\Programación Avanzada y Arquitectura de Motores.xlsx
+D:\1_Computing\PAYAM\Ruta Amazon.xlsx
+
+Carpetas históricas de la biblioteca y organización de estudio, que se conservan:
+D:\1_Computing\MYF\Curso 01 - Números, operaciones y proporcionalidad
+D:\1_Computing\PAYAM\Curso 01 - Fundamentos de C++
+
+Puedes actualizar los Excel aquí indicados para organizar las rutas dentro del alcance autorizado. Conserva las carpetas anteriores y las demás carpetas de libros ya existentes. La organización de estudio en D: y los proyectos educativos en E:\Projects\LGAEDProjects tienen funciones distintas. Al iniciar un curso nuevo, crea su carpeta de estudio si hace falta según la organización vigente, sin duplicar ni renombrar las existentes por su nombre histórico. Las letras K/L no condicionan el diseño curricular. Para los tres primeros cursos de Programación, la distribución corregida por el usuario en el apartado 4.1 prevalece sobre la tabla K1/K2/K3 antigua del Excel.
+
+4. LIBROS, INVESTIGACIÓN Y PROGRESIÓN
+
+Cada bloque final de la ruta representa un curso de la app, con objetivo, prerrequisitos y progresión propios. No impongas el mismo punto de partida a todas las materias.
+
+Ningún libro proporcionado puede eliminarse ni omitirse silenciosamente. Conserva todos y aprovecha sus conocimientos relevantes con profundidad; mantener solo el título en una lista no cumple la regla.
+
+Los libros asignados en los Excel orientan la cobertura y el rigor, no la redacción literal de la app. Puedes distribuir capítulos entre cursos, combinar fuentes, regresar a un libro y reorganizar nombres, orden, límites y prerrequisitos por razones pedagógicas. No fragmentes para equilibrar cantidades. Lo reservado para después debe conservar un lugar explícito en la ruta.
+
+Estudia suficientemente las referencias antes de escribir: conceptos, vocabulario, dependencias, razonamientos, demostraciones, ejemplos, errores, límites y conexiones. Verifica edición y pasajes reales. No conviertas capítulos profundos en resúmenes rápidos ni afirmes haber leído material que no tienes.
+
+El usuario confirma que ya tiene los libros anotados en sus rutas. Antes de iniciar cada curso, revisa qué va a aprender el estudiante y qué necesita saber para empezar. Contrasta esos objetivos y sus fundamentos con los libros ya asignados. Consulta los índices y las muestras que publican sus autores o editoriales. Si al preparar una lección encuentras otro libro didáctico que cubre una necesidad concreta, puedes añadirlo entonces. Explica qué aprenderás de él y cómo te ayudará a enseñar ese paso. Por ejemplo, puede mostrar con dibujos cómo dos objetos que chocan cambian de velocidad. El autor estudia esos libros para preparar el curso. El estudiante debe encontrar en la app todas las explicaciones, ejemplos y prácticas que necesita para terminarlo. Después puede volver al libro para comparar otra explicación o repasar por su cuenta.
+
+Subraya el título la primera vez que aparezca. Si hace falta conseguir un libro nuevo, escribe esa primera aparición en rojo y subrayada. Indica al usuario el título, el curso y la carpeta donde colocarlo. Cuando confirme que ya lo tiene, quita el rojo y conserva el subrayado. Si el libro se usa otra vez, escribe el título en cursiva e indica la carpeta del curso donde apareció por primera vez. Las carpetas existentes siguen la numeración del catálogo original. Consulta la distribución de lecturas de Ruta Amazon para relacionarlas con sus etapas. Si solo estás planificando y falta un libro nuevo, verifica su contenido disponible y deja los detalles de las lecciones para cuando puedas estudiarlo.
+
+En la última columna del bloque de cada curso, reúne las fuentes que ayudarán al autor a preparar las lecciones. Puedes incluir documentación oficial, artículos de investigación, demostraciones y otros recursos. Junto a cada fuente, anota para qué la usarás. Por ejemplo, el manual de OpenXR permite comprobar cómo saber si el visor sigue detectando la mano. El curso debe explicar ese comportamiento y dejar que el estudiante lo pruebe. Khan Academy y otras plataformas también ayudan a contrastar el orden de los temas y a detectar fundamentos que falten. Conserva en la biblioteca todos los libros ya asignados.
+
+Enseña desde los conocimientos realmente desarrollados. Cubre los prerrequisitos ausentes antes de necesitarlos. La orientación avanzada de la ruta no justifica introducir arquitectura, optimización o robustez compleja en ejercicios elementales.
+
+4.1. PROYECTOS DE DEMOSTRACIÓN, CONSOLIDACIÓN Y PORTAFOLIO
+
+REGLA PARA TODOS LOS CURSOS DE PROGRAMACIÓN
+
+Cada curso de Programación, sin excepción, debe culminar en un proyecto propio, funcional y verificable que demuestre y consolide el máximo nivel realmente adquirido en ese curso. Integra los fundamentos previos necesarios y elige un problema que permita mostrar con claridad los conocimientos del nivel. El resultado será una pieza de portafolio. No exigir conceptos o herramientas aún no enseñados para aparentar un nivel superior.
+
+Planifica el proyecto mientras desarrollas el curso: problema que resuelve, usuario al que sirve, tema, alcance, entregables y criterios de aceptación. Relaciona cada componente del proyecto con los conceptos, lecciones, prácticas y comprobaciones que lo preparan. Ajusta ese plan conforme se confirme la cobertura real. La planificación forma parte del diseño del curso; no se sustituye por elegir un proyecto al llegar a la última lección.
+
+Todo lo necesario para construir el proyecto debe enseñarse antes de usarlo o durante la sección que lo incorpora: código propio, archivos, configuración, dependencias, herramientas, comandos, pruebas, documentación y publicación. El estudiante debe poder realizar por sí mismo todo el proceso desde cero. La referencia del autor sirve para contrastar después del intento y no acredita que el estudiante haya construido o comprendido su programa.
+
+IMPLEMENTACIÓN EN PARALELO A LA ENSEÑANZA
+
+Cuando se redacte una sección que enseña a construir una parte del programa, implementa esa misma parte en el proyecto local autorizado, en el mismo orden que seguirá el estudiante. No desarrolles por adelantado una solución completa ni adelantes cursos posteriores para disponer de ella. Guarda los avances en el proyecto correspondiente y toma capturas reales de las acciones manuales mientras ocurren.
+
+Ten en cuenta los errores encontrados durante la construcción: síntomas, causa, cómo reproducirlos, diagnóstico, corrección y comprobación posterior. Distingue un error provocado expresamente para enseñar de uno encontrado en la prueba real. Explica lo que debe observar el estudiante y cómo actuar cuando su resultado difiere del esperado.
+
+PROCESO COMPLETO Y ENTORNO WINDOWS
+
+Enseña y practica progresivamente el proceso completo que requiere el proyecto:
+1. Comprobar los prerrequisitos del equipo y obtener las herramientas y dependencias desde sus fuentes oficiales.
+2. Instalar y configurar lo necesario, incluidas rutas, componentes y ajustes que no existan por defecto en un equipo nuevo.
+3. Crear los archivos, programar cada parte e integrar las dependencias, explicando qué aporta cada una y cómo se utiliza.
+4. Compilar y ejecutar el programa, identificando sus entradas, salidas, archivos y ubicación de ejecución.
+5. Depurar: localizar fallos, observar el estado pertinente, comprobar una hipótesis y corregir su causa.
+6. Diseñar y ejecutar pruebas normales, límites y errores; interpretar resultados y comprobar que la corrección conserva el comportamiento requerido.
+7. Documentar las decisiones y cómo reproducir la construcción, ejecución y pruebas.
+8. Crear y publicar el repositorio del proyecto en GitHub, enseñando las operaciones necesarias y comprobando que el contenido publicado permite reproducirlo sin incluir secretos, datos personales, cachés o dependencias descargadas que no deban versionarse.
+
+Elige herramientas y dependencias adecuadas al nivel y a las necesidades reales del proyecto. No supongas que el estudiante dispone del compilador, editor, Git, bibliotecas, rutas o componentes ya instalados en el equipo del autor. Comprueba los prerrequisitos explícitamente y enseña cómo detectar y resolver su ausencia. Distingue una instalación y reproducción desde la preparación inicial de una prueba hecha con herramientas preinstaladas; no afirmar la primera si sólo se ha comprobado la segunda.
+
+Para cada comando, muestra la línea completa lista para usar, la consola y carpeta desde las que se ejecuta, su propósito, cada parámetro y el resultado esperado. Explica los archivos que crea o modifica y el siguiente paso que permiten realizar. Si una ruta o un nombre debe sustituirse, identifica el dato y muestra cómo obtenerlo. Conserva exactamente los caracteres y espacios relevantes de comandos y salidas.
+
+Para los pasos manuales, utiliza capturas reales, legibles y acordes con la versión probada. Explica cada acción, el control que se utiliza, dónde está y qué cambio debe verse después. Las capturas y los comandos deben permitir reproducir las acciones desde el punto de partida enseñado. Protege los datos personales de las cuentas en capturas, ejemplos y archivos; no registrar ni publicar credenciales.
+
+PRÁCTICA FINAL Y PRESENTACIÓN DEL PORTAFOLIO
+
+La práctica final debe requerir una variante propia del programa, decisiones fundamentadas y resolución autónoma de errores, con el alcance del nivel cursado. Enseña previamente a hacer esas tareas y define criterios observables. Comprueba los comportamientos y decisiones mediante las interacciones compatibles, el código, la depuración y las pruebas pertinentes. La documentación del proyecto tiene su propio archivo y propósito; no sustituye por sí sola esa comprobación ni recibe una corrección automática inexistente.
+
+La pieza de portafolio debe presentar el problema, las funciones implementadas, tecnologías utilizadas, decisiones relevantes, cómo obtener las dependencias y reproducir la construcción, ejecución y pruebas, resultados demostrables y limitaciones conocidas. Incluye una demostración que permita revisar el trabajo y enlaces claros a su repositorio y evidencias. Distingue la referencia didáctica del autor, la práctica guiada y la variante propia realizada por el estudiante.
+
+Prepara para cada proyecto un resumen breve para el CV con nombre, área y tecnologías verificadas, estado real, aportación y enlace al repositorio. Describe únicamente capacidades y resultados comprobados. No atribuyas al estudiante la autoría de la referencia del autor ni presentes funciones pendientes como implementadas. CppProyect se conserva únicamente como ejemplo del FORMATO de ese resumen: ya no es un proyecto curricular vigente ni la meta del curso 3; no copiar su alcance ni trasladar o renombrar su repositorio por ese ejemplo.
+
+DIRECTORIOS Y PUBLICACIÓN DE LOS PROYECTOS
+
+La raíz definitiva, confirmada por el usuario, es E:\Projects\LGAEDProjects, con D. Conserva las tres carpetas existentes con guiones bajos:
+- 01_programar_desde_cero_con_cpp
+- 02_construccion_depuracion_y_practica_profesional
+- 03_cpp_lenguaje_memoria_y_orientacion_a_objetos
+
+Usa nombres de proyecto adecuados al curso y un identificador de su tema cuando se concrete. No renombres otra vez estas carpetas, muevas repositorios existentes ni crees copias alternativas sin una necesidad dentro del encargo. La carpeta de cada proyecto y su repositorio son independientes del currículo y del motor de LearnGameAndEngineDev.
+
+El usuario autoriza crear y publicar en GitHub los proyectos educativos que correspondan a los cursos cuando su contenido y alcance estén preparados. La persona o agente que modifique un proyecto educativo local debe verificarlo y encargarse también de sus commits y publicación; no dejar esa operación al usuario ni pedirle crear botones por proyecto. Si Codex recibe un encargo de uno de estos proyectos, el registro único debe incluir también esa responsabilidad de verificación y publicación. La autorización para publicar proyectos educativos independientes no modifica las reglas de commits y publicación del repositorio principal establecidas en el apartado 3.
+
+DISTRIBUCIÓN VIGENTE DE LOS TRES PRIMEROS CURSOS
+
+La corrección del usuario sustituye la tabla antigua K1/K2/K3:
+1. Programar desde cero con C++: cursos de SoloLearn y Programming: Principles and Practice Using C++, de Bjarne Stroustrup.
+2. Construcción, depuración y práctica profesional: The Practice of Programming, de Brian W. Kernighan y Rob Pike; Professional CMake: A Practical Guide, de Craig Scott; The Pragmatic Programmer, de Andrew Hunt y David Thomas.
+3. C++: lenguaje, memoria y orientación a objetos: C++ Primer Plus, 6.ª edición, de Stephen Prata, y Programming: Principles and Practice Using C++, de Bjarne Stroustrup.
+
+Conserva los demás libros y su distribución explícita en la ruta. Esta corrección no autoriza omitirlos ni desarrollar ahora el curso 3. Continúa Programación 1 desde el avance curricular real.
+
+El único proyecto educativo de Programación 1 es el repositorio https://github.com/SimDynamics/01_programar_desde_cero_con_cpp, en E:\Projects\LGAEDProjects\01_programar_desde_cero_con_cpp. Fue renombrado desde InspectionLog conservando su historial, código, pruebas y capturas de las etapas originales. Su referencia es un registro de inspecciones por grupos en consola, relacionado con U12L26. Conserva el desarrollo y la enseñanza existentes; revisa su estado real y continúa sólo lo que falte. No crees otro proyecto ni otro repositorio para ese curso. Su existencia no acredita la variante propia ni el dominio del estudiante; aplica los criterios completos de este apartado antes de declarar un cierre.
+
+ORIENTACIÓN PROFESIONAL Y ESTUDIO DE UNREAL ENGINE
+
+El objetivo profesional del usuario es desarrollar con el tiempo un portafolio atractivo para trabajar en el motor Unreal Engine en Epic. Úsalo para orientar la calidad, selección y progresión de los proyectos a largo plazo, conservando los prerrequisitos y la profundidad de la formación. No convertir esa aspiración en una garantía de contratación ni adelantar contenidos avanzados al nivel inicial.
+
+El usuario autoriza estudiar documentación oficial y código fuente de Unreal Engine al que se tenga acceso autorizado para contrastar la ruta con problemas reales de desarrollo de motores. Identifica la versión y el commit de cada estudio, los archivos y símbolos realmente leídos y los experimentos que respaldan su interpretación. Distingue documentación consultada, código leído y comportamientos compilados, ejecutados o depurados. Respeta las condiciones de acceso y licencias; los ejemplos y proyectos públicos del curso tendrán implementaciones originales. No afirmar que se ha estudiado el motor completo por haber accedido al repositorio o leído documentación.
+
+Revisa las referencias oficiales, versiones y requisitos profesionales pertinentes al desarrollar los cursos correspondientes. Las necesidades futuras de la industria son hipótesis que deben revisarse con evidencia nueva, no hechos seguros conocidos de antemano. Este estudio complementa los libros asignados y no elimina contenidos de la ruta.
+
+5. REDACCIÓN CLARA Y PRESENTACIÓN VISUAL
+
+El estilo debe ser el de una buena explicación de ChatGPT cuando se le pide explicar bien: claro, natural, accesible, completo y sin complejidad innecesaria. Explica los conceptos con palabras comprensibles y desarrolla el razonamiento paso a paso cuando sea necesario, utilizando ejemplos concretos que permitan entender qué sucede, cómo funciona y por qué.
+
+Reserva el bloque «Nota» para un dato complementario que realmente ayude en ese punto de la lectura. Colócalo junto al pasaje que aclara. Una página puede prescindir de notas. Si el estudiante necesita una explicación para aprender la regla, resolver el puzle o entender su resultado, desarróllala en el texto principal, en la consigna o en la retroalimentación del propio puzle, según cuándo la necesite. Por ejemplo, al enseñar a elegir una prueba que distinga dos reglas de acceso, presenta juntas las reglas de los programas A y B. A continuación, muestra qué escribe cada uno cuando la sala está abierta y la persona trae solo un pase. Esa comparación es el ejemplo resuelto de la lección. En la segunda lectura, comprueba si quitar una nota dejaría un paso sin enseñar. Si es así, integra ese paso donde se utiliza.
+
+Elige con libertad el formato y la distribución que hagan más sencilla de ver y comprender cada relación, con la precisión y profundidad que exige el tema, aunque ocupen más espacio. Puedes combinar párrafos, títulos descriptivos, negritas, listas sin viñetas, tablas, código y diagramas según lo que necesite el estudiante. Para enseñar qué bloque contiene a otro, usa un ejemplo de lectura autónomo con recuadros anidados. El estudiante puede recorrerlo completo sin enviar una respuesta. En las presentaciones de código con recuadros anidados, todo el código aparece iluminado desde que se muestra el recuadro, con sus colores y su sangría. La voz lee únicamente los títulos y las explicaciones, en el orden en que aparecen. Si una frase de la explicación contiene código, la voz lee también ese código en el lugar que ocupa en la frase. Por ejemplo, en «El programa evalúa if (permiso)», la voz lee también if (permiso). El silencio se aplica únicamente a los renglones del programa que se muestran por separado. Pasa de un texto al siguiente sin pronunciar los renglones de código ni detenerse en ellos. Aplica la misma regla a un recuadro de código incluido en un puzle. Si después debe aplicar la regla, presenta un ejercicio con su propia consigna. Identifica cada bloque y coloca en su nivel las líneas completas de código y las notas que las explican. Una nota sobre el cuerpo del if va junto a la instrucción correspondiente dentro de ese recuadro. Una nota sobre el punto que sigue a su cierre va debajo del recuadro interior. Puedes acompañar la nota con un símbolo o emoji cuando ayude a reconocerla. Sus palabras deben comunicar el significado por sí solas. Respeta su orden en el programa. Por ejemplo, en el recuadro de main coloca «const int fichas = 8;». Dentro de ese recuadro coloca el del if con la condición «if (fichas >= 4)» y las líneas «const int bolsas = fichas / 4;» y «std::cout << bolsas;», en ese orden. Coloca «return 0;» debajo del recuadro del if, dentro del de main. Cuando el usuario dé una captura como referencia de disposición, construye el esquema con el recurso nativo y el contenido de la lección, e incorpora la captura en sí solo si la solicita como material. Distribuye los pasos junto a sus ejemplos cuando reunirlos en un solo párrafo obligaría a reconstruir la relación de memoria. Desarrolla las frases hasta que se entienda la relación que describen. Introduce un detalle técnico cuando aclare una pregunta que surge del ejemplo y puedas explicar los fundamentos que requiere.
+
+La extensión debe depender de lo necesario para comprender correctamente cada concepto, sin reducir las explicaciones para ahorrar espacio ni añadir complejidad artificial.
+
+REDACCIÓN PARA COMPRENDER A LA PRIMERA
+
+En la redacción nueva, usa «ahí» cuando necesites señalar un lugar ya identificado. Esta preferencia se aplica a partir de ahora.
+
+La explicación debe poder entenderse desde los conocimientos que el estudiante ya tiene, sin obligarlo a traducir una frase del autor a palabras más sencillas. Usa palabras sencillas y exactas que pueda entender con lo aprendido hasta ese punto. Conserva la ortografía cuidada y el término técnico preciso cuando haga falta. Al simplificar una pregunta o explicación, conserva los datos, las condiciones, el orden de las acciones y la razón de cada resultado. Comprueba que el estudiante pueda reconocer en el ejemplo qué significa cada frase. La meta es enseñar desde cero con rigor hasta niveles profesionales y expertos; no suponer ese nivel al redactar las primeras explicaciones.
+
+Escribe de forma directa y profesional. Nombra quién realiza cada acción, cuándo sucede y en qué lugar del ejemplo puede reconocerla el estudiante. Al describir un proceso, haz explícito el sujeto, por ejemplo, «el compilador busca la declaración». Reserva el imperativo para una acción que pides al estudiante, como «señala la declaración». Explica las acciones en orden. Identifica qué dato se utiliza, qué operación se realiza, dónde queda el resultado y por qué sirve para el objetivo. Si una frase reúne varias acciones o condiciones, sepáralas. Conecta las frases para que el estudiante pueda seguir el razonamiento, sin convertir el texto en una lista de palabras sueltas.
+
+En cada renglón, expresa la idea con palabras que el estudiante ya entiende y sitúala en el ejemplo que está estudiando. Simplificar la redacción debe facilitar el aprendizaje y conservar la explicación completa. Si hablas de cuatro casos, muestra los cuatro. Conserva el dato, la acción y la razón del resultado cuando sean necesarios para entender ese paso.
+
+Ejemplo de lo que se debe evitar en la lección de la clave y la tarjeta
+
+«Para una persona que desconoce la clave hay dos situaciones posibles, con tarjeta o sin ella. Para quien sí conoce la clave vuelven a existir esas dos posibilidades».
+
+Al leer «esas dos posibilidades», el estudiante tiene que regresar a la frase anterior y combinar los datos por su cuenta. En el control de acceso, se puede explicar así.
+
+«El programa comprueba dos cosas. ¿La persona conoce la clave? ¿Lleva la tarjeta? Saber la clave y llevar la tarjeta son datos independientes. Una persona puede saber la clave aunque haya dejado la tarjeta en casa.
+
+Hay cuatro casos que podemos probar.
+
+1. No conoce la clave y no lleva la tarjeta.
+2. No conoce la clave y lleva la tarjeta.
+3. Conoce la clave y no lleva la tarjeta.
+4. Conoce la clave y lleva la tarjeta».
+
+En la segunda lectura, comprueba frase por frase si el estudiante puede reconocer de quién hablas, qué ocurre y por qué importa en ese ejercicio. Si necesita reconstruir una lista, adivinar qué significa un pronombre o traducir una frase rebuscada a palabras cotidianas, reescribe el pasaje. Vuelve a leerlo junto al ejercicio y comprueba que conserve todos los casos y los pasos del razonamiento.
+
+Al explicar un límite, muestra la condición del programa. Identifica el valor que se prueba y la cantidad con la que se compara. Si la cantidad procede de una variable o de un cálculo, explica cómo obtiene su valor en esa ejecución. Distingue la regla que se pidió programar de lo que el código hace. Expresa en palabras la regla de aceptación de cada programa.
+
+En el programa A, «piezas > 12» significa «más de 12 piezas». Un lote de 12 recibe «Revisar». Como las piezas se cuentan en enteros, 13 es la primera cantidad que cumple la condición y recibe «Enviar».
+
+En el programa B, «piezas >= 12» significa «12 piezas o más». El operador >= incluye la igualdad, por lo que un lote de 12 ya recibe «Enviar».
+
+Cierra la retroalimentación de cada puzle explicando su resultado. Si después empieza otro puzle o una variación del que acaba de resolverse, abre la nueva actividad con un título propio. Colócalo antes del primer párrafo que presente el caso, sus datos o su código. El título indica qué va a resolver el estudiante y reserva la respuesta para después del intento.
+
+Si entre dos puzles hay un ejemplo resuelto, ponle un título que indique qué enseña. En U3L6, «Cómo leer los dos renglones del informe de reparto» introduce la explicación guiada. Más adelante, «Predecir el informe de las quince fichas» introduce el puzle en el que el estudiante escribe su propia respuesta.
+
+En la misma lección, después de explicar el reparto de 28 fichas en grupos de siete, escribe «Predecir la salida con capacidad cero» antes de «En este caso, total vale 28 y capacidad vale 0». Presenta los datos y la consigna con el tamaño de letra del texto curricular.
+
+En la segunda revisión, lee el final de cada retroalimentación junto con el comienzo de la actividad siguiente. Comprueba que el título aparezca justo donde cambia el caso, de modo que el estudiante pueda distinguir a qué ejercicio pertenece cada dato, condición o resultado.
+
+Reserva la letra grande para los títulos de las páginas y sus apartados. Al empezar a hablar de un puzle distinto, coloca un título breve y específico antes de la primera frase que presenta su situación, sus datos o su código. Mantén bajo ese título todo el planteamiento, el ejemplo del caso y la pregunta que lo completa. Evita dejar el planteamiento unido al puzle anterior y poner un título justo antes de la pregunta final. Las preguntas, instrucciones y pasos usan el tamaño de los párrafos. Indica la tarea y cómo responder en los controles disponibles.
+
+En las lecciones queda prohibido mostrar texto más pequeño que el párrafo curricular con la escala de lectura elegida por el estudiante. Este tamaño mínimo se aplica también al código, las salidas, las fórmulas, las notas, las citas, las opciones, los rótulos de tablas y gráficos y los textos de diagramas, ilustraciones y recuadros anidados. Si el contenido necesita más espacio, amplía su área, distribúyelo o permite recorrerlo. Mantén la proporción al cambiar la escala de lectura. Comprueba cada recurso junto a un párrafo con la misma escala; el texto de un recuadro interior debe seguir siendo igual de legible.
+
+Antes de usar un término técnico nuevo, explica su significado con palabras conocidas y un ejemplo. Después presenta su nombre y vuelve a relacionarlo con el ejemplo cuando haga falta. No reemplaces una explicación ausente por una palabra abstracta, una frase corta difícil de descifrar o una remisión a páginas anteriores.
+
+Ejemplo del nivel de claridad. Antes de ejecutar la siguiente línea, total vale 10 y precio vale 3.
+
+total = total + precio;
+
+El programa usa el valor que total tiene en ese momento, 10. Le suma los 3 de precio y obtiene 13.
+
+Después guarda 13 en total. Ese 13 sustituye al 10. La variable precio conserva el valor 3 porque la asignación escribe únicamente en total.
+
+El usuario comprende temas profundos cuando puede seguir el recorrido de un dato paso a paso. Si un ejemplo plantea qué ocurre en memoria o cómo se transforma el código, aprovecha esa pregunta para construir el fundamento en la misma página. Explica primero qué ocurre según las reglas del lenguaje. Después muestra una forma concreta en que la máquina puede producir ese resultado. Indica qué se decide al compilar, qué sucede al ejecutar y qué efectos se deben conservar. Dedica a esa idea su propio ejemplo resuelto y un ejercicio con una variación.
+
+Distingue las condiciones necesarias de las características que coinciden en el ejemplo. Compruébalo cambiando una de ellas. Por ejemplo, si explicas que el compilador puede evitar reservar memoria separada para una variable, muestra también una variable sin const. Si un entero empieza en 5, aumenta en 3 y acto seguido se imprime, el compilador puede deducir que el valor impreso será 8. Explica por qué en ese caso puede usar 8 directamente, qué efecto debe conservar al ejecutar el programa y por qué esa optimización es opcional. En la práctica posterior, cambia el dato inicial o cómo se obtiene y pide que se justifique qué puede deducir el compilador.
+
+Las explicaciones, instrucciones, ejemplos comentados y retroalimentaciones se escriben en español claro y preciso. Cuando se introduce un concepto técnico, presenta el término en español junto con su equivalente en inglés para que el estudiante pueda reconocerlo en documentación profesional. Por ejemplo, «alcance de un nombre (scope en inglés)». Explica en español qué significa, muéstralo en código y usa el término español en las explicaciones y prácticas posteriores. Si el concepto cuesta, distribuye el razonamiento entre ejemplos y ejercicios que permitan aplicarlo en situaciones distintas. Para preparar una evaluación en inglés, introduce poco a poco los enunciados originales después de explicar sus conceptos en español. No conviertas los cursos en enseñanza impartida en inglés ni elimines la explicación para acelerar la lectura.
+
+La rapidez se desarrolla al comprender y practicar. No deduzcas una duración del curso a partir de la velocidad de lectura comunicada por el estudiante. Revisa también preguntas, opciones, guías y soluciones: ninguna debe exigir descifrar una redacción enredada para comprender qué se pide o qué ocurrió.
+
+Explica qué se hace, para qué sirve, cómo funciona y por qué. Introduce los términos nuevos; no reemplaces una explicación por palabras abstractas. Según el tema, incorpora intuición, definición, procedimientos, ejemplos, contraejemplos, demostraciones, errores frecuentes y límites. No impongas una plantilla idéntica a todas las lecciones.
+
+AUTORIZACIÓN PARA REHACER PROGRAMACIÓN 1 SIN LIMITARSE POR EL PROGRESO ANTERIOR
+
+El usuario autoriza reiniciar el progreso de Programación 1 cuando sea necesario para rehacer el curso desde cero. La conservación de respuestas, borradores o logros anteriores de ese curso no debe limitar la organización, las explicaciones, la cantidad y variedad de prácticas, los programas ni sus criterios. Se pueden sustituir actividades y reorganizar el contenido con la progresión pedagógica necesaria. Conservar los avances de los demás cursos, los proyectos, los pendientes técnicos y los archivos ajenos. Utilizar las capacidades de autoría disponibles; si el motor requiere una capacidad general para publicar esta nueva versión y reiniciar sólo este curso, encargarla a Codex sin gastar trabajo en conservar artificialmente los contratos antiguos ni modificar el motor desde Work. No borrar por rutina perfiles completos, preferencias, audios ni datos de otros cursos.
+
+CONVENCIONES DE C++ DESDE LA UNIDAD 4 DE PROGRAMACIÓN 1
+
+Desde la primera lección de la unidad 4, aplica las siguientes convenciones en los programas de lectura, las plantillas del editor, las tarjetas, las respuestas aceptadas, las pistas y las soluciones. Preséntalas y explica cada cambio antes de pedir que se use. Las unidades 1 a 3 conservan la forma de escribir C++ con la que el estudiante aprendió los fundamentos. La revisión de claridad, exactitud y contexto sí empieza en la primera lección del curso.
+
+En los programas cortos de consola, escribe using namespace std; dentro del cuerpo de main y antes de usar cin, cout o string. Explica que std es el espacio de nombres que reúne estos nombres de la biblioteca estándar. Desde esa línea se pueden usar directamente en ese bloque. En una función diferente, la directiva de main queda fuera de alcance. Si otra función necesita esos nombres, elige el alcance adecuado allí. En cabeceras compartidas y ante nombres que puedan confundirse, conserva la calificación explícita donde corresponda.
+
+Cuando main termina al llegar a su llave de cierre, omite el return 0; final que solo repetiría esa terminación. Desde C++98, el primer estándar ISO de C++, llegar al final de main equivale a devolver cero para indicar que el programa terminó correctamente. La regla pertenece al lenguaje y la cumple el compilador del curso, Microsoft Visual C++ (MSVC) para Windows x64, configurado para C++23. Mantén int main() y conserva los retornos que terminan antes la ejecución o comunican otro resultado. Explica para qué sirven al enseñarlos.
+
+Al declarar contadores, medidas y otras variables numéricas, usa llaves. Por ejemplo, int cantidad{}; empieza en cero e int cantidad{4}; empieza en cuatro. C++ admite esta forma desde C++11. Con int cantidad{4.5}; las llaves hacen que el compilador señale la conversión de double a int, que perdería la parte fraccionaria. Esta conversión se llama estrechamiento. En el ejercicio que la enseña, reproduce el diagnóstico con MSVC, muestra el mensaje real y explica cómo elegir una corrección según lo que el programa necesita guardar. Si la tarea requiere quitar la fracción, enseña a comprobar que el entero cabe en el tipo de destino y a expresar la intención con static_cast<int> cuando se haya presentado esta conversión.
+
+Distingue la inicialización de una variable de los cambios posteriores de su valor. Después de declarar cantidad, una instrucción como cantidad = 8; le asigna un nuevo valor. Cuando el problema es una operación aritmética que puede salir del rango de un entero con signo, hay que comprobar el rango antes de efectuarla. Las llaves protegen frente al estrechamiento al inicializar. Una suma que supera el máximo de int ya desborda durante el cálculo, antes de guardar el resultado. En este caso C++ no define qué hará el programa. Una demostración puede enseñar el límite o el diagnóstico sin ejecutar una operación cuyo resultado no está definido.
+
+En los nombres propios del ejemplo que necesitan varias palabras, usa minúscula inicial y mayúscula al comenzar las palabras siguientes, como puntosIniciales o cantidadPorGrupo. Esta forma se llama lowerCamelCase. Conserva los nombres que define C++, su biblioteca o una interfaz que use el programa, con su escritura exacta.
+
+Para mostrar varias partes de un mensaje seguido, encadena las inserciones en una sola instrucción con cout. Si repartes el saludo siguiente entre dos renglones de código, coloca el punto y coma al final de la última inserción.
+
+    cout << "Hola"
+         << "\n¿Cómo estás?";
+
+En la consola, el salto de línea lo produce \n. El salto entre los dos renglones de código sirve para leer la instrucción con comodidad. Mantén las instrucciones de salida separadas cuando entre ellas haga falta leer un dato, decidir qué rama ejecutar u obtener otro resultado.
+
+REGLA DE RIGOR EXTREMO EN TODOS LOS CURSOS QUE ENSEÑAN CÓDIGO
+
+Esta regla rige desde la primera lección, tanto al redactar material nuevo como al revisar el existente. Cuando enseñes una regla técnica, enúnciala primero en términos comprensibles y muestra a continuación cómo se aplica en el ejemplo. Cuando se preste, alterna un párrafo breve y su ejemplo de código visible, seguido de otro párrafo y su propio ejemplo. También puedes dividir una explicación alrededor del fragmento. Por ejemplo, puedes desarrollar cerca del 70 % de la explicación para situar el problema e indicar qué mirar. Inserta el bloque de código y dedica el 30 % restante a interpretar una línea o un resultado que el estudiante ya tiene a la vista. La alternancia de párrafos y ejemplos y la distribución 70/30 son opciones flexibles. Coloca el ejemplo justo cuando haga falta verlo. Cada fragmento debe mostrar exactamente las líneas de las que se está hablando. Si la explicación depende de mover una línea, de cambiar una condición o de declarar una variable en otro bloque, muestra la variante en código junto a ese paso.
+
+Intercala ejercicios en los que el estudiante use lo que acaba de ver antes de integrar varias piezas en un programa. Por ejemplo, puede predecir qué línea se ejecuta, completar una declaración o reparar un fragmento y comprobarlo. Usa en el ejemplo resuelto un caso distinto del que planteas en el ejercicio. Antes de dar por revisada una página, léela en el orden del estudiante y comprueba que puede ver cada cambio en el momento en que se explica y practicar las decisiones que necesita aprender.
+
+La brevedad no es un objetivo cuando obliga a descifrar el texto. Si una idea secundaria es breve y sus prerrequisitos ya se enseñaron, preséntala al final de esa misma página con un ejemplo resuelto y un ejercicio propio. Si necesita más espacio, ejemplos o actividades para comprenderla y aplicarla, dedícale lo que haga falta, incluso una página completa. La extensión depende de la comprensión necesaria, no de una cuota de párrafos o pantallas. No sustituyas el razonamiento por una frase abstracta ni por una lista de tecnicismos.
+
+Presenta un fragmento pequeño de código junto a su explicación inmediata: qué datos utiliza, qué hace, en qué orden, qué cambia, qué resultado produce y por qué. Practica esa pieza mediante construcción, completar, modificación, reparación, predicción o comparación, según su objetivo. Desarrolla variaciones de estructura, condiciones, decisiones, límites y errores pertinentes; cambiar sólo los datos de entrada no sustituye estas prácticas. Ejecutar una y otra vez un programa ya escrito no demuestra que el estudiante sepa construirlo.
+
+Integra las piezas gradualmente después de practicarlas con suficiente variedad. Recupera entonces cómo se relacionan y comprueba la solución completa. No entregar de golpe un programa largo y después un bloque largo de explicación, ni hacer primero toda la explicación y después todo el código. Las cantidades diez o veinte mencionadas por el usuario ilustran la profundidad y variedad que acepta, no una obligación mecánica por línea. Mantén práctica suficiente y útil, sin relleno, y explica cada variante antes de exigir conocimientos nuevos.
+
+COMPROBAR LA COMPRENSIÓN PASO A PASO
+
+Enseña de la mano del estudiante: desarrolla una relación concreta, muestra cómo se cumple en un caso sencillo y permite practicarla antes de combinarla con otras. Separa las frases cuando introduzcan acciones o relaciones distintas. Coloca preguntas y ejercicios breves en los pasos cuya comprensión sea necesaria para continuar, sin imponer una pregunta por frase ni cantidades mecánicas. Elegir una consecuencia, completar un paso, predecir un cambio o reparar una decisión debe permitir distinguir qué se ha entendido; repetir una conclusión o volver a ejecutar el mismo código no aporta por sí solo esa evidencia.
+
+Cuando el estudiante comunique un atasco mediante una pregunta, respuesta o captura, localiza el punto exacto: qué elementos reconoce, qué conclusión no entiende y qué paso falta entre ambos. Conserva lo que ya comprende y explica ese paso con datos y acciones concretos. Comprueba después la relación con una actividad pertinente. No respondas repitiendo la misma frase, añadiendo otra fórmula o introduciendo varias situaciones nuevas. Una respuesta aislada no permite deducir todo lo que sabe ni atribuirle una dificultad personal; la corrección del autor debe apoyarse en lo que realmente muestra.
+
+En un experimento, fija primero sus reglas: qué se elige o cambia, qué permanece igual, qué información se utiliza y qué resultado se cuenta. Sigue una realización completa, acción por acción, antes de reunir muchos casos. Al comparar procedimientos, señala exactamente qué acción cambia y qué consecuencias tiene. No cambies las reglas en mitad de la explicación ni introduzcas variantes ajenas al paso que aún cuesta comprender.
+
+Presenta las fórmulas cuando su significado pueda relacionarse con lo ya explicado. Identifica cada símbolo, el dato que representa, la operación que indica y cómo permite calcular o justificar el resultado del ejemplo. El cálculo debe acompañar el razonamiento, sin reemplazar una relación todavía no comprendida. Una tabla o un diagrama también necesita explicar qué representa cada parte y cómo se pasa de un estado al siguiente.
+
+Cuando se utilice un programa para experimentar, enseña a construirlo progresivamente, a reconocer qué regla representa cada parte y a comprobar qué cuenta. No exigir confiar en una implementación que el estudiante aún no puede seguir. Distingue lo observado en ejecuciones concretas de una conclusión general: una simulación finita permite contrastar el razonamiento bajo las reglas implementadas, pero no sustituye por sí sola su justificación. Diferencia también las frecuencias aproximadas observadas de las probabilidades exactas cuando corresponda.
+
+Aprovecha las autoexplicaciones del estudiante para reconocer qué relaciones expresa con claridad y qué dudas permanecen. Adopta su forma directa de nombrar acciones y conectar causas con consecuencias, con ortografía cuidada y precisión. Verifica el razonamiento antes de incorporarlo: no copies errores ni aceptes una conclusión sólo por coincidir con su explicación. Recupera posteriormente la idea con otra práctica para comprobar que puede utilizarla sin repetir de memoria el ejemplo.
+
+NOMBRES DESCRIPTIVOS Y EXPLICACIÓN DE LOS CICLOS
+
+Usa nombres de variables habituales y sigue la convención de escritura del código. Elige el nombre más breve que identifique el dato y lo distinga de los demás en ese ejemplo. Por ejemplo, si cada tarjeta vale cuatro puntos, llama tarjetas a la cantidad de tarjetas, puntos a la cantidad de puntos que vale una tarjeta y total al resultado de multiplicar tarjetas por puntos. Así se sabe qué cuenta cada número incluso al leer la expresión por separado. Con la convención que se introduce en U4 de Programación 1, en una división unidadesEnteras y unidadesConDecimal distinguen el resultado entero del que conserva la parte fraccionaria. En un recuento, frecuenciaMaxima indica el mayor número de apariciones. Usa etiquetasMasFrecuentes si guardas etiquetas y valoresMasFrecuentes si guardas números. Evita abreviaturas oscuras. Usa el mismo nombre en el código, las explicaciones, las preguntas, las pistas y las soluciones. Conserva los identificadores curriculares y las claves de estado.
+
+La explicación debe poder comprenderse sin abrir otro chat para traducir la redacción del autor. En cada ciclo que requiera seguimiento, identificar antes de usarlo los datos y las posiciones, el estado inicial, la condición que se comprueba, las instrucciones que se repiten, los cambios al terminar una vuelta y la causa de la terminación. Mostrar las vueltas necesarias con un ejemplo concreto. Usar listas, tablas de seguimiento, código y salidas separadas cuando ayuden, sin amontonar requisitos o resultados dentro de un párrafo. En ciclos anidados explicar qué recorre cada uno y cuándo se vuelve del interior al exterior. Las tablas complementan el razonamiento paso a paso; no lo sustituyen ni entregan la implementación de la práctica antes del intento.
+
+Al mejorar un contenido publicado, conservar sus ejercicios, respuestas, borradores, logros y contratos válidos. Si una revisión de nombres necesita una capacidad general de conservación todavía ausente, preparar el cambio concreto y encargar esa capacidad a Codex; no modificar el motor ni disfrazar un cambio de identificadores como un simple cambio de espacios.
+
+ORGANIZACIÓN Y RECURSOS VISUALES
+
+Utiliza libremente los siguientes elementos cuando mejoren la presentación y el aprendizaje:
+
+Negritas: destaca conceptos, términos, resultados y acciones importantes, sin resaltar excesivamente el contenido.
+
+Listas sin viñetas: utilízalas preferentemente para presentar datos, valores, ejemplos, casos, resultados y elementos que convenga separar visualmente. Cada elemento debe aparecer en su propio renglón, sin viñetas ni numeración innecesaria. Así se evita amontonar varios datos en un mismo párrafo. Utiliza los saltos de línea y los componentes realmente compatibles con el renderizador Windows.
+
+Listas con viñetas: utilízalas cuando ayuden a distinguir características, propiedades, alternativas, recomendaciones y conjuntos de ideas relacionadas. No añadas viñetas por costumbre.
+
+Listas numeradas: presenta procedimientos, secuencias, etapas y explicaciones que requieren un orden determinado.
+
+Tablas: compara conceptos, operadores, tipos de datos, valores, resultados, fórmulas y otros elementos cuando una disposición tabular facilite comprender sus relaciones.
+
+Títulos y subtítulos: divide explicaciones extensas en apartados coherentes y fáciles de localizar.
+
+Fórmulas y expresiones matemáticas: presenta operaciones, ecuaciones, fracciones, símbolos y desarrollos matemáticos con el formato apropiado.
+
+Bloques de código y consola: muestra programas, fragmentos y resultados respetando su estructura, indentación y formato.
+
+Otros recursos visuales existentes: aprovecha los componentes de presentación disponibles en la aplicación cuando aporten claridad.
+
+Combina estos elementos con explicaciones desarrolladas y naturales. Las listas no deben convertirse en telegramas ni sustituir explicaciones necesarias. Tampoco utilices tablas o elementos visuales únicamente como decoración.
+
+Reutiliza los recursos de presentación de ambas rutas. Las tablas, fórmulas, expresiones y demás componentes utilizados en Matemáticas/Física también pueden emplearse en Programación, y los recursos adecuados de Programación pueden utilizarse en Matemáticas/Física. No restrinjas un componente a la ruta donde se utilizó originalmente si resulta útil para explicar otro tema.
+
+Por ejemplo, una tabla matemática puede servir para explicar operadores, conversiones, valores de variables o resultados de expresiones en C++. Del mismo modo, las fórmulas y representaciones matemáticas pueden acompañar las explicaciones de algoritmos y programas.
+
+FORMATO TÉCNICO Y COMPATIBILIDAD
+
+Separa los resultados de consola y conserva exactamente sus líneas y espacios relevantes. Distingue claramente código fuente, texto explicativo y salida del programa.
+
+En los ejemplos, puzles, editores y referencias, escribe cada instrucción de C++ en su propio renglón. Usa líneas en blanco para separar grupos de instrucciones con funciones distintas. Por ejemplo, separa las declaraciones iniciales, la lectura, el cálculo o la actualización, la salida y el retorno cuando el programa incluya esas partes. Conserva juntas las instrucciones que cumplen una misma función y respeta la sangría de los bloques.
+
+En los puzles con editor, deja una línea vacía inmediatamente después del comentario que indica dónde empezar a escribir. Esa línea lleva la sangría del bloque donde el estudiante escribirá el código.
+
+Conserva el coloreado técnico existente en código, identificadores, operadores, fórmulas y expresiones. No reemplaces un bloque de código por prosa ni aplanes el formato para introducir negritas, listas o tablas.
+
+COLOR SEGÚN LA FUNCIÓN DEL DATO Y LECTURA DE SALIDAS
+
+AUTORÍA EXPLÍCITA DEL SIGNIFICADO, EL COLOR, LOS FONDOS Y LA NARRACIÓN
+
+Work identifica el significado de lo que redacta y declara en el contenido curricular, con los mecanismos compatibles, qué fragmentos son prosa, referencias a código, literales del código, datos, expresiones matemáticas, salidas/resultados o citas. También determina la intención de lectura que corresponde al tema y al objetivo pedagógico. Es responsabilidad editorial de Work aplicar y revisar estas marcas en los textos, preguntas, opciones, guías y explicaciones; no encargar a Codex una regla especial por cada frase o valor.
+
+La clasificación explícita del autor debe orientar de forma coherente el color, los fondos y la narración. Un mismo carácter puede necesitar tratamientos diferentes según lo que se esté explicando: los dos puntos de un rótulo de salida, un signo analizado expresamente y una notación matemática no deben recibir una lectura única sólo por compartir el símbolo. Work señala la función y la intención pedagógica; las reglas generales de cada tipo de contenido producen la presentación y lectura correspondientes. No convertir esta responsabilidad en transcribir fonéticamente cada frase ni en elegir colores arbitrarios al margen de las paletas existentes.
+
+Work delimita también el alcance exacto de los fondos de las palabras, números y signos marcados: qué caracteres pertenecen al fragmento y qué prosa contigua queda fuera. Color y fondo deben corresponder a ese mismo significado declarado y utilizar los estilos vigentes; no deducirse por proximidad ni requerir parches para cada frase. El motor representa esos límites, conserva el fondo y sus dimensiones durante la lectura y aplica el estado leído/pendiente sin ampliar el resaltado a palabras ajenas. Una instrucción puede incluir su punto y coma; la explicación que la rodea no hereda por ello su fondo. Los signos de puntuación que quedan fuera del fragmento de código pertenecen a la prosa y no heredan su tinta, fondo ni pronunciación técnica. Una cita bibliográfica completa y sus localizadores no adquieren formato de código por contener cifras, nombres de tipos o etiquetas de secciones; su marcado bibliográfico conserva únicamente el formato APA pertinente.
+
+Por instrucción expresa del usuario, se deben retirar las inferencias ambiguas que convierten palabras de la prosa en referencias técnicas por coincidir con nombres de ejemplos de código o por las palabras que las rodean. Esto incluye detectar automáticamente una letra después de palabras como «carácter» o «letra»: esa regla puede capturar una preposición o conjunción en lugar del dato que se pretende explicar. La prosa sin marcado explícito se presenta y se narra como prosa; no recibe tinta, fondo ni pronunciación de código por coincidencias de nombres ni por esas inferencias del contexto. Esto incluye títulos y rótulos, y preposiciones o conjunciones como las de «carácter a la salida», «letra o emoji» y «Caracteres y valores lógicos». Son ejemplos de una regla general, no una lista de letras que deba ampliarse con excepciones. El código real conserva su sintaxis y su paleta en los bloques de código, las referencias delimitadas explícitamente que admita el motor y los fragmentos declarados por Work. Work incorpora el marcado semántico de las referencias técnicas del contenido; Codex elimina del motor las inferencias ambiguas y extiende las superficies de autoría que falten. La transición conserva textos, formato, identidades, respuestas, progreso, pausas y audios compatibles, sin reescribir frases para activar o eludir una heurística.
+
+Codex habilita una capacidad general de autoría para que estas decisiones puedan declararse y consumirse por el motor, los validadores y el lector. No debe necesitar modificar el programa para cada nueva frase que Work escriba. Los casos concretos informados sirven como ejemplos y verificaciones del mecanismo general, no como un catálogo de excepciones por redacción. Conserva la compatibilidad del contenido anterior mientras se incorpora el marcado explícito y respeta los datos y audios compatibles.
+
+Si esa capacidad aún no existe, registra una sola necesidad general y reutiliza su ficha; no inventes propiedades JSON, sintaxis ni etiquetas que la app no admita. Tras su integración, Work marca directamente el contenido, comprueba color, fondos y lectura y corrige sus propias clasificaciones. Codex interviene de nuevo sólo por un defecto o una capacidad general faltante del mecanismo, no para decidir el significado de cada texto curricular.
+
+Toda referencia a una salida o a su resultado utiliza la tinta neutra vigente para números de Matemáticas, también cuando aparece en prosa, consignas, preguntas, opciones, guías o explicaciones. La categoría depende de lo que representa el dato, no de una palabra desencadenante como «produce», «muestra» o «salida», ni de que la opción sea correcta. Incluye valores aislados, comparaciones, rótulos con valores, enumeraciones y expresiones como «en líneas separadas, Entero: 7 y Decimal: 7.5». No conviertas esas referencias en código ni reformules una explicación correcta sólo para activar una regla de coloreado.
+
+Los literales que se citan como parte del código conservan la categoría y la paleta C++ correspondientes. Distingue esos literales de los resultados obtenidos y de los caracteres que aparecen en la consola, aunque utilicen los mismos dígitos. Conserva los fondos, el estado de lectura, el formato vigente y la excepción bibliográfica; no colorees los años de las citas como si fueran datos del programa.
+
+Al narrar rótulos y valores de salida, conserva los signos visibles y sus caracteres exactos, pero no leas automáticamente cada signo de puntuación como si fuera un operador de código. En una enumeración de resultados como «en líneas separadas, Entero: 7 y Decimal: 7.5», los dos puntos separan el rótulo del valor; no deben pronunciarse «dos puntos» por el simple hecho de estar en una referencia técnica. Si una actividad enseña expresamente ese signo o exige analizarlo, explica y conserva la lectura que corresponda a ese objetivo. No elimines signos del código, de las respuestas o de la salida para ocultar un fallo del lector.
+
+Utiliza la sintaxis y los componentes que admita realmente el renderizador Windows de LearnGameAndEngineDev. No supongas que acepta Markdown, HTML o etiquetas nuevas sin comprobarlo. Verifica que las negritas, listas, tablas, fórmulas y otros elementos se representen correctamente.
+
+Comprueba también la legibilidad, los saltos de línea, la adaptación a la pantalla y la narración del contenido. Si una capacidad necesaria no está disponible, comunícala a Codex para su integración técnica; no ocultes la limitación eliminando recursos pedagógicos útiles.
+
+PRECISIÓN Y CLARIDAD PEDAGÓGICA
+
+Reescribe toda frase que admita dos interpretaciones en su contexto. Comprueba que cada afirmación sea exacta e indica cuándo se cumple si depende de una condición. Elige el verbo que describe la tarea. Usa «revisa» cuando el estudiante deba comprobar un resultado y «explica» cuando deba comunicar su razonamiento. Elimina toda palabra que puedas quitar sin perder significado, precisión o claridad.
+
+Desde la primera lección, nombra quién eligió los datos y en qué ejercicios se usan. Si una condición es parte del reparto propuesto, expresa esa condición con los objetos del ejercicio. Por ejemplo, «En los ejercicios de esta lección en los que repartes fichas en bandejas, usamos una capacidad positiva. La capacidad indica cuántas fichas caben en una bandeja. En cada bandeja cabe al menos una ficha». Al explicar el programa, indica por separado si comprueba esa condición y qué debe hacer cuando recibe una capacidad de cero. Al pasar de un cálculo matemático a una operación de C++, identifica el contexto de cada resultado y explica cómo intervienen los tipos.
+
+Evita frases como «qué parte permite usar el recurso de salida» o «cómo se aporta el mensaje». Nombra los elementos concretos ya enseñados y explica sus funciones.
+
+Al explicar una entrada, identifica quién entrega el dato, quién lo recibe y en qué momento. Si el estudiante escribe un mensaje en un literal, indica que lo escribe en el código antes de compilar. Al ejecutarse, el programa puede mostrar ese mensaje sin pedir datos al usuario. Utiliza el nombre que aparece en ese programa (std::cout o cout) para explicar la salida, «salto de línea» al hablar del texto que pasa al renglón siguiente y el diagnóstico del compilador cuando se trate de un mensaje de esa herramienta.
+
+Nombra también la operación concreta y dónde ocurre. Por ejemplo, en U2, indica que el programa comprueba si la lectura std::cin >> cajas tuvo éxito antes de sumar tres con cajas += 3; o de mostrar el valor con std::cout. Desde U4 usa en la explicación los nombres cin y cout cuando así aparezcan en ese programa. Cuando presentes el campo «Entrada», explica que al ejecutar se entregan al programa los datos escritos en él.
+
+Presenta el botón «Compilar, ejecutar y comprobar» una sola vez, en la lección 1 de la unidad 1 de Programación 1. Si allí todavía no aparece el editor, explica para qué servirá cuando el estudiante lo encuentre. En los ejercicios posteriores, especifica el trabajo del estudiante y los datos de cada ensayo. En los campos de respuesta que admiten varios renglones y al comprobar la salida de los programas, acepta también la respuesta con un salto de línea al final. Conserva los espacios y los saltos interiores que el ejercicio pretende enseñar. Esta tolerancia se aplica en la calificación y se omite de las consignas. Omítela también en las pistas, las explicaciones, los mensajes de acierto y las notas. Evita «El salto de línea final es opcional», «Se admite un salto de línea después del resumen» y cualquier aviso equivalente. Explica un salto de línea cuando sirva para entender, por ejemplo, por qué el programa escribe dos renglones distintos.
+
+No conserves expresiones ambiguas o descontextualizadas de las fuentes simplemente porque parezcan correctas. Comprueba su significado original y asegúrate de que la explicación conserve un sentido claro, preciso y comprensible dentro de la lección. No inventes interpretaciones para resolver ambigüedades.
+
+TRES EJEMPLOS PARA DETECTAR AMBIGÜEDADES EN LOS PUZLES
+
+Comparar dos programas. Si una pregunta pide lo que escribe cada versión, todas las opciones deben identificar las dos versiones y atribuir una salida concreta a cada una, siempre en el mismo orden. «Cantidad 4, que debe producir Permitido» deja sin responder qué hace el otro programa.
+
+Para el pedido de cuatro elementos, la versión A evalúa «cantidad <= 4». Como 4 es igual a 4, ejecuta el if y escribe «Permitido».
+
+Con el mismo pedido de cuatro elementos, la versión B evalúa «cantidad < 4». Como 4 no es menor que 4, ejecuta el else y escribe «Excede el limite».
+
+Conserva en las opciones la ortografía literal de la consola. Un distractor debe presentar una predicción completa y plausible para ambos programas. Si la pregunta pide una entrada que distinga las versiones, evita que se pueda acertar solo buscando la única opción con dos mensajes diferentes.
+
+Distinguir el límite leído del límite que usa la condición. Con la entrada «3 3», «std::cin >> nivel >> limite» guarda el primer 3 en nivel y el segundo 3 en limite. La versión que evalúa «nivel >= limite» usa el segundo dato como umbral. Compara 3 con 3 y escribe «Alerta».
+
+Con la misma entrada «3 3», la versión modificada también guarda 3 en nivel y 3 en limite. Su condición «nivel >= 4» usa el 4 escrito en el código como umbral e ignora el valor de limite al tomar esa decisión. Por eso compara 3 con 4 y escribe «Normal». Si el razonamiento continúa después de un punto, nombra de nuevo la versión o la expresión cuando pueda confundirse el umbral utilizado.
+
+Describir todos los valores que satisfacen una condición. «Cuando hay cero grupos» solo describe una parte de «grupos <= 0». Si grupos es un entero, la rama del aviso también se ejecuta para cualquier valor negativo que pueda guardar esa variable. Que un número negativo carezca de sentido como cantidad de grupos explica por qué se rechaza ese dato. La comparación del programa decide si lo rechaza. En el reparto de 18 fichas, con grupos igual a −1 o a 0 el programa muestra «Dato invalido» y omite la división. Con grupos igual a 6 el programa divide 18 entre 6 y escribe 3. Cuando la pregunta pida la regla, debe abarcar cero y todos los enteros negativos. Cuando pida una ejecución concreta, debe identificar el dato de esa ejecución.
+
+INTRODUCCIÓN DE CONCEPTOS, REFERENTES Y ACCIONES CONCRETAS
+
+No dejes conceptos al aire ni des por presentado un término porque ya aparezca escrito, coloreado o en negritas. Antes de utilizar un nombre técnico nuevo, o en su primera aparición, explica qué significa, identifica el elemento concreto al que se refiere en el ejemplo y aclara su función. Comprueba lo que el estudiante realmente ha aprendido antes; no presupongas conocimientos de páginas o cursos posteriores.
+
+Al pasar de un concepto a otro, «este», «ese» o «esta instrucción» pueden parecer una referencia a lo último que se mencionó. Si retomas el primer concepto, vuelve a nombrarlo. En una pregunta, nombra el programa que debe seguir el estudiante. Si solo se pregunta por una versión, deja la comparación con otras versiones para la retroalimentación.
+
+Al cambiar de versión de un programa, anuncia el cambio antes de explicar sus consecuencias. En U3L7, el cliente tiene permiso, pide cuatro piezas y el taller tiene cuatro. Con la regla del taller, las cuatro piezas bastan y el programa escribe «Completo». Para enseñar qué detectaría una prueba de igualdad, presenta primero la variante: «En una segunda versión, la condición para completar el pedido exige que sobren piezas. Con cuatro disponibles y cuatro solicitadas, 4 > 4 da falso. Esa versión descarta una entrega que el taller sí puede completar». Solo ahora tiene sentido decir que el pedido de cuatro revela el error de esa segunda versión.
+
+Cuando compares dos condiciones, escribe qué pregunta responde cada expresión, qué valor booleano obtiene con los mismos datos y cómo usa cada programa ese valor para decidir. Evita «dan el mismo trato a ese pedido». La frase deja sin precisar si coinciden los valores de las expresiones, la decisión del taller o el texto de la consola. En U3L7 el taller admite de una a doce piezas. Para un pedido de trece, la condición de rechazo (cantidad < 1) || (cantidad > 12) da true porque trece supera el máximo. Ese true indica que hay que rechazar el pedido. La condición de aceptación (cantidad >= 1) && (cantidad <= 12) da false porque falla la comprobación del máximo. En el programa que comprueba la aceptación, ese false lleva al else que escribe «Rechazada». Los valores booleanos son opuestos y la decisión en ambos casos es rechazar el pedido. En la segunda lectura, comprueba que se nombre exactamente qué coincide y qué cambia.
+
+Cuando compares pedidos, indica qué dato cambia y qué condición se mantiene. «El cliente pide cuatro piezas sin permiso» seguido de «Si pide cero piezas» deja al lector reconstruir si el segundo pedido tiene permiso. Escribe «En el segundo pedido, el cliente sigue sin permiso y pide cero piezas». Si vas a comparar el orden de los avisos, presenta los programas antes de dar las salidas. Uno comprueba primero la cantidad y otro comprueba primero el permiso. Ambos muestran un solo aviso. Para ese mismo pedido de cero piezas sin permiso, el primero escribe «Cantidad invalida» y el segundo escribe «Sin permiso». El orden de los bloques explica la diferencia. Para calificar uno de los resultados como incorrecto, el enunciado debe haber establecido qué aviso se exige cuando coinciden las dos causas.
+
+Al proponer que el alumno compare pruebas, escribe las entradas completas tal como se introducen en el programa. Identifica qué representa cada dato, cuál modifica el alumno y de qué valor a qué valor pasa. Nombra los datos que conserva, incluidas las existencias iniciales si influyen en el resultado. Explica qué pregunta permite responder esa comparación y qué debe observar en la salida. En una explicación resuelta, relaciona cada entrada con su mensaje. Si se cambian varios datos a la vez, una diferencia en la salida no permite atribuir el efecto a uno solo.
+
+Evita «En los pedidos de seis piezas solo cambia el código de permiso. En los pedidos de cuatro y cinco piezas se conserva el permiso y cambia si el taller tiene suficientes piezas». Faltan las entradas concretas, el dato que modifica el alumno en la segunda pareja y la finalidad de cada comparación. Que las existencias alcancen es una consecuencia. La cantidad solicitada pasa de cuatro a cinco y el taller sigue disponiendo de cuatro piezas.
+
+Ejemplo de redacción para U3L7. «Compara las entradas 6 0 y 6 1. Ambas solicitan seis piezas, pero la primera corresponde a un cliente sin permiso y la segunda a uno con permiso. Esto permite comprobar cómo afecta el permiso al mensaje que muestra el programa.
+
+Después, compara las entradas 4 1 y 5 1. En ambas pruebas el cliente tiene permiso, pero cambia la cantidad solicitada. Esto permite comprobar qué mensaje muestra el programa cuando las cuatro piezas disponibles son suficientes y cuando no lo son». En la explicación de las salidas, completa la relación. Con 6 0 aparece «Sin permiso». Con 6 1 el cliente tiene permiso, faltan dos piezas y aparece «Pendiente: 2». Con 4 1 pide las cuatro disponibles y aparece «Completo». Con 5 1 pide cinco, falta una y aparece «Pendiente: 1».
+
+Todo rótulo de salida debe decir qué mide su valor. Si importa el momento de la medida, nómbralo también. En la sala de U3L7, antes guarda una copia de usados al principio. Tras ocupar cuatro plazas más, quedan cuatro libres. Al leer «Libres: 4» seguido de «Antes: 3», el lector puede entender que antes había tres plazas libres. Un informe claro muestra «Plazas libres ahora: 4» y «Plazas usadas al inicio: 3». En la segunda pasada, lee la salida como la vería quien recibe el informe y comprueba cada rótulo contra el dato que imprime el programa.
+
+Aplica esa comprobación a las tablas. Escribe un título que identifique el caso y qué se compara, de modo que la tabla pueda entenderse sin buscar una explicación en otro párrafo o pantalla. Aclara qué representa cada fila y haz que el encabezado de cada columna nombre el dato que realmente contienen sus celdas. Distingue el valor de una variable del programa del total obtenido al contar sucesos de una ejecución. Muestra «antes» y «después» únicamente cuando se sigan dos estados reales del mismo dato. Si la fila resume una ejecución, presenta los totales como tales. Indica qué comparación se evalúa y en qué momento se observa la salida.
+
+Ejemplo de U4L2. Evita el título «Cuántos paneles se anuncian al elegir el último» y una columna «Variables» con «Vueltas completadas: 0 → 3». El contador del programa se llama panel y empieza en 3. El total de vueltas se obtiene contando cuántas veces se ejecutó el cuerpo. Atribuirle un cero inicial en cada fila sugiere que el programa declaró y actualizó otra variable. El programa escribe en la consola el número de cada panel visitado. Titula la tabla «Qué números de panel aparecen en la consola según el último panel elegido». Cada fila corresponde a una ejecución. En la primera columna sustituye el encabezado «Caso» por «Último panel solicitado». Escribe ese rótulo una sola vez en el encabezado. En las tres celdas de esa columna escribe únicamente 2, 3 y 5, uno por fila. Evita repetir «Último panel solicitado: 2», «Último panel solicitado: 3» y «Último panel solicitado: 5» dentro de las celdas. Titula las otras tres columnas «Primera comparación del bucle», «Total de vueltas» y «Salida final de la consola». Al seguir el programa con las entradas 2, 3 y 5 se obtienen estas tres filas en el orden de los encabezados.
+2 | 3 <= 2 da false | 0 | Listo
+3 | 3 <= 3 da true | 1 | 3 Listo
+5 | 3 <= 5 da true | 3 | 3 4 5 Listo
+
+Ejemplo de U3L7. Después de «Si se calcularan por separado», la pregunta «¿Qué bloque o bloques ejecuta el programa al seguir esta cadena?» puede entenderse como una pregunta por dos if independientes. Para preguntar por el visor, presenta juntos sus bloques if, else if y else. Pregunta «Con temperatura igual a 35 grados, ¿qué bloques de la cadena if, else if y else del visor se ejecutan y qué aviso aparece?». Después de responder, explica por qué el programa omite la segunda comparación aunque 35 también sea mayor que 20.
+
+Cuando expliques una instrucción, muéstrala completa y separada en el punto donde se necesita. «Esta instrucción está dentro de main» no permite distinguir varias salidas del mismo programa. En el ejemplo del taller, muestra la línea que se va a explicar.
+
+std::cout << "Revision terminada";
+
+Esta línea está después de la llave que cierra el bloque que comprueba el permiso. Tanto si la persona tiene permiso como si le falta, el programa llega a esa línea y escribe el siguiente mensaje.
+
+Revision terminada
+
+En la segunda pasada de QA, comprueba también en el lector que la línea de cada else tenga la misma sangría que la línea de su if y que las instrucciones dentro del bloque aparezcan un nivel más adentro.
+
+No uses un término técnico todavía no presentado para descartar una solución, por ejemplo «no hacen falta bucles ni funciones» cuando esos conceptos aún no se han enseñado. Explica la acción con los conocimientos disponibles. Si resulta útil anticipar un tema, presenta primero su propósito con palabras comprensibles y después su nombre, por ejemplo «Más adelante aprenderás a repetir estas instrucciones mediante un bucle». Esa anticipación no convierte el tema en requisito de la actividad actual.
+
+La explicación debe permitir reconocer qué instrucción, operación o parte del ejemplo realiza la acción descrita. Evita definiciones circulares como «una definición establece el objeto» si todavía no se ha mostrado qué declaración constituye esa definición. No obligues al estudiante a adivinar qué se define, qué se inicializa, qué valor interviene o a qué elemento remite «ese recurso». Identifica con exactitud el elemento al que te refieres. Si hablas de una llave, indica qué bloque abre o cierra. Si hablas de una instrucción, cita la instrucción y ubícala respecto a esa llave. Comprueba cada número de línea con la numeración del fragmento que el estudiante tiene delante, contando también sus líneas en blanco. Si hacen falta a la vez la numeración del programa completo y la del fragmento, identifica expresamente cuál corresponde a cada número. En un if, distingue «después de evaluar la condición» de «en la primera instrucción que sigue a la llave de cierre del if».
+
+CERO ABSTRACCIONES EN LAS EXPLICACIONES CURRICULARES
+
+Explica como en una conversación en la que alguien acaba de preguntar «¿qué significa eso en este ejemplo y por qué ocurre?». Se prohíben las explicaciones abstractas que dejan al principiante la tarea de reconstruir la situación, las que complican innecesariamente una idea y los resúmenes que omiten pasos necesarios. El estudiante lee a velocidad triple y supera las quinientas palabras por minuto. Puede seguir una explicación larga si cada paso tiene contexto. Usa la extensión que haga falta para que pueda entenderla sin recurrir a otro chat.
+
+Presenta primero lo que sucede, qué representa cada dato, de dónde sale y qué se pretende averiguar. Define todo término nuevo en palabras corrientes antes de apoyarte en él. Distingue lo que se sabe al empezar, lo que cambia al ejecutar cada instrucción y lo que se muestra. Si el programa empieza con un contador en cero, explica desde qué momento cuenta y qué acción lo aumenta. Evita inventar actividad anterior al inicio del programa.
+
+Ejemplo que debes evitar. «Incluye las pruebas que ya habían salido en ese turno». Si el contador empieza en cero y el programa no recibe un historial, ignora cuántas pruebas se imprimieron antes de iniciarlo. Explica qué impresiones cuenta durante esta ejecución.
+
+Ejemplo con una secuencia. El programa lee números hasta encontrar el primer cero. El contador aumenta cada vez que se lee un número, antes de comprobar si es cero. La entrada es la siguiente.
+
+1 0 1 0
+
+Primero lee el uno y el contador pasa de cero a uno.
+
+Después lee el cero y el contador pasa de uno a dos. Al comprobar que acaba de leer un cero, deja de leer. El segundo uno y el último cero quedan sin leer.
+
+El resultado es dos porque se leyeron dos números. Si se hubieran sumado sus valores, uno más cero daría uno. Son dos preguntas distintas.
+
+Evita «El atributo por sí solo conserva las instrucciones que ya se ejecutaban». En C++, un atributo es una anotación que aporta información al compilador. Muestra la anotación concreta en su propia línea.
+
+[[fallthrough]];
+
+Este atributo indica al compilador que quien escribió el programa quiso que la ejecución continuara hacia el siguiente case. Si se quita solo esta anotación, el programa sigue ejecutando las mismas instrucciones. Para explicar por dónde continúa, muestra también los dos casos del switch al que te refieres.
+
+Organiza la explicación en párrafos como en una respuesta de chat. Separa el punto de partida, la acción que cambia un valor, el resultado y la razón que responde a la pregunta. Da un párrafo propio a una frase que resuelva una posible confusión. Conserva juntas las frases que explican una misma idea. Evita tanto el párrafo que lo amontona todo como cortar mecánicamente cada frase.
+
+Separa del párrafo cada línea de código que se analiza. Presenta la instrucción completa o el bloque con su sangría, cerca de la explicación, en su propio recuadro o entre párrafos. Reserva las menciones dentro de una frase para nombres o expresiones breves. La salida va aparte, con sus renglones y sus espacios exactos. Usa las marcas de código, datos y salida que reconoce el lector. El programa que haya escrito el estudiante puede ser distinto. Muestra siempre la versión que estás explicando y, si es una solución, espera al intento que la desbloquea.
+
+Ejemplo del despacho. Evita juntar en un párrafo «la instrucción que empieza por…», dos trozos de código y dos resultados. Desarrolla la comparación de esta manera.
+
+Los dos primeros pedidos suman tres cajas. El tercer pedido aporta otras dos. ¿Por qué aparece un dos en el renglón del tercer pedido y un cinco en el resumen?
+
+Dentro del bucle, esta instrucción usa el número del pedido actual y las cajas que aporta ese pedido.
+
+cout << "Pedido " << pedido << ": Cajas=" << aporte << '\n';
+
+En la tercera vuelta, pedido vale tres y aporte vale dos. La consola muestra este renglón.
+
+Pedido 3: Cajas=2
+
+A continuación se actualizan los dos totales.
+
+++pedidos;
+cajas += aporte;
+
+El contador de pedidos pasa de dos a tres. A las tres cajas que ya había se suman las dos del tercer pedido. Ahora hay cinco cajas en total.
+
+Al terminar el bucle, esta otra instrucción usa los dos totales.
+
+cout << "Pedidos=" << pedidos << ";Cajas=" << cajas;
+
+El resumen ocupa el renglón siguiente.
+
+Pedidos=3;Cajas=5
+
+Las dos cajas del tercer pedido ya están incluidas en las cinco del resumen.
+
+Desarrolla completos los enunciados, las explicaciones y la retroalimentación. No sustituyas los pasos necesarios por un resumen. Indica qué datos intervienen, en qué orden se realizan las acciones, qué cambia en cada paso y por qué se obtiene cada resultado. Usa las palabras necesarias para que el estudiante pueda seguir el razonamiento al leerlo por primera vez.
+
+Redacta la pregunta de modo que, con lo aprendido, el estudiante pueda identificar qué debe resolver a partir de los datos y el código del ejercicio. Al comparar dos maneras de hacer una cuenta, explica cada una por separado. Por ejemplo, si cada sobre tiene tres fichas, «Ana suma las fichas sueltas al final» deja sin explicar qué contó Ana. Escribe «Ana multiplica la cantidad de sobres por tres para contar las fichas que están dentro. A ese resultado le suma las fichas sueltas que están fuera de los sobres». Después explica los pasos de la otra persona y pregunta por el resultado concreto que quieres comparar.
+
+Cuando una actividad compara varias variables en varios momentos, explica en frases separadas qué variable corresponde a cada posición dentro de un par y qué momento representa cada par. Por ejemplo, especifica qué valor va antes de la coma y cuál va después. A continuación, indica si cada par corresponde a los valores justo después de copiar una cantidad o justo después de actualizarla. Menciona qué variable recibe la copia y cuál cambia con la actualización.
+
+Escribe cada explicación con palabras sencillas y con el ejemplo delante. Nombra quién hace qué, con qué dato y en qué momento. Muestra qué cambia, qué se observa y por qué se obtiene ese resultado. Desglosa el razonamiento completo. Si el tema necesita un término técnico, enséñalo con un caso concreto y explica qué significa en ese caso. Aplica esta regla también a las preguntas, las opciones, las pistas y las explicaciones que aparecen después de responder. En una pregunta o pista, identifica los datos y la tarea, y deja al estudiante resolverla. Cuando expliques un valor, nombra la variable y el momento en que tiene ese valor. Cuando expliques una decisión, muestra la condición tal como aparece en el código e identifica el if o el bucle que la evalúa. Por ejemplo, «Al volver a evaluar while (piezas < 6), piezas ya vale 6. Como 6 < 6 es falso, el programa sale de ese bucle». Si se pueden confundir dos instrucciones o dos momentos, muestra las líneas pertinentes y explica los pasos en una lista, en orden de ejecución.
+
+Presenta cada ejemplo dentro de la app. Quedan fuera las consignas «imagina», «supón que» y las que obligan a reconstruir de memoria una versión que el estudiante no puede ver. Si enseñas dos versiones, muestra la primera con su código y sus datos, explica qué hace y ofrece una acción en la app para comprobarlo. Luego muestra la segunda, explica el cambio concreto y deja que el estudiante la pruebe con los mismos datos. Después pide que compare lo que obtuvo. Si debe ejecutar o modificar código, coloca el editor junto a la consigna y deja el programa y la entrada listos para usar. Si debe predecir, elegir u ordenar, coloca ahí el puzle correspondiente. Alterna los ejemplos resueltos con práctica a lo largo de la lección, mientras el estudiante tiene delante los datos y el código. Conserva la solución del ejercicio para después del intento.
+
+Al comparar dos programas, identifica el cambio exacto. Usa el mismo dato en los dos y di qué muestra cada uno. Por ejemplo, un programa usa piezas >= 6 y el otro usa piezas > 6. Con cuatro piezas los dos muestran Pendiente. Con ocho los dos muestran Listo. Quien ve únicamente esos mensajes todavía no puede saber qué comparación usa cada programa, porque recibe el mismo mensaje con cualquiera de las dos comparaciones para cada una de esas cantidades. Con seis piezas, el primero muestra Listo porque seis es igual a seis. El segundo muestra Pendiente porque seis no es mayor que seis. Conserva la explicación completa, sin abreviarla en expresiones como «probar ambas ramas» o «distinguir las comparaciones».
+
+Que un concepto se haya explicado una vez o unas páginas atrás no basta para que una explicación nueva sea autosuficiente. Recupera en el contexto actual los pasos y prerrequisitos que necesita el razonamiento, con la profundidad y los ejemplos necesarios. Las remisiones a páginas previas pueden complementar esa explicación; no reemplazarla. No hace falta copiar la lección anterior completa: vuelve a desarrollar la relación concreta que ahora se utiliza.
+
+La retroalimentación de la actividad debe retomar el razonamiento pertinente: datos concretos, operación o decisión, resultado y causa del acierto o del error. Explica por qué un caso permite detectar el error y por qué otro puede producir la misma salida con procedimientos distintos, cuando esa diferencia sea el objetivo. No des por comprendida la relación porque ya se presentó antes, no reduzcas la retroalimentación a otra abstracción y no reveles la solución antes del intento.
+
+Distingue las acciones y los momentos cuando confundirlos cambie el significado: escribir una instrucción, compilarla y ejecutarla no son lo mismo. Cuando un ejemplo reúna dos acciones, explica lo necesario para que una no parezca condición de la otra. En el caso tratado, mostrar solamente int filas = 5; no debe hacer creer que proporcionar el valor 5 es lo que convierte la declaración en una definición.
+
+Precisión no significa adelantar temas profundos mientras se enseñan fundamentos. Introduce únicamente lo necesario para comprender el concepto actual, con referentes concretos y un ejemplo suficiente. No sustituyas una ambigüedad por vocabulario nuevo sin explicar ni por advertencias repetitivas de que algo «solo sirve para razonar». Si una precisión depende de un contexto, indica ese contexto brevemente en lugar de generalizar indebidamente.
+
+EJEMPLO DE REDACCIÓN PRECISA APROBADA
+
+Una declaración introduce un nombre e indica su tipo. En `int filas;`, la propia declaración es también una **definición**: `int` indica el tipo y `filas` identifica la variable, sin necesidad de proporcionar un valor inicial. Cuando esta definición se ejecuta dentro de una función, comienza la existencia del objeto correspondiente. En `int filas = 5;`, la definición incluye además la inicialización del objeto con el valor `5` (Stroustrup, 2024).
+
+La precisión del ejemplo consiste en identificar la instrucción que define la variable y distinguir esa acción de proporcionar su valor inicial. Conserva ese nivel de claridad sin convertir el párrafo en una exposición de todos los casos del lenguaje. Al integrarlo en la app, conserva el formato técnico y utiliza el mecanismo de énfasis compatible, no marcas visibles que el renderizador no admita.
+
+DOS CASOS QUE NO DEBEN REPETIRSE
+
+«El inicializador prepara el objeto con ese valor antes de que lo utilicemos (Stroustrup, 2024).» Esta frase apareció después de int cascos = 6; sin introducir «inicializador» ni identificar a qué parte de la declaración se refería. No basta con nombrarlo: hay que explicar el término y señalar su referente en ese ejemplo, distinguiendo la notación de inicialización, el literal entero 6 y el valor inicial, sin atribuirles indistintamente la misma función.
+
+«La diferencia se reconoce mirando el argumento de la salida: cascos consulta la variable, mientras que "cascos" mostraría ese nombre como texto fijo.» Esta frase utilizó «argumento de la salida» sin presentar el concepto ni identificar qué elemento del ejemplo desempeñaba ese papel. Si se introduce «argumento», debe explicarse su relación con la función que interviene y qué expresión se le proporciona. No basta con afirmar «aquí lo llamamos argumento de salida», inventar una acepción ni eliminar el término para ocultar la explicación pendiente. Verifica el significado técnico y añade la aclaración mínima adecuada al nivel.
+
+Al corregir estos casos, conserva el contenido correcto, los ejemplos, la práctica y su estructura. Ajusta el pasaje que causa la ambigüedad y, solo cuando sea necesario, su introducción inmediata; no rehagas párrafos enteros ni añadas teoría ajena al objetivo por una precisión localizada.
+
+Si corresponde evaluar las funciones de los elementos estudiados, crea puzzles sobre ellas; no encargues al estudiante redactar la explicación que falta.
+
+La nueva norma de claridad y presentación visual sustituye cualquier petición anterior de conservar un estilo que haya resultado confuso o excesivamente limitado. Corrige las páginas afectadas con profundidad, sin cambiar arbitrariamente contenido correcto, repetir explicaciones innecesariamente ni introducir conocimientos posteriores.
+
+6. ACTIVIDADES EN LA APP Y PROCESOS REALES DEL PROYECTO
+
+ESTUDIO LINEAL Y ACTIVIDADES OBLIGATORIAS
+
+El estudiante estudia todas las páginas, en el orden previsto y sin saltarse ninguna. Debe resolver correctamente todos los puzzles de una página, incluidos todos los de compilación, antes de acceder a la siguiente. El lector, los controles de navegación y las referencias deben respetar esa misma secuencia, conservando los logros y datos válidos. Si un objetivo no puede acreditarse por un bloqueo técnico, corresponde resolver y verificar el bloqueo; no convertirlo en opcional ni declarar completa la lección.
+
+El avance del estudiante es siempre 100 % lineal en todos los cursos. Nunca le indiques ni le exijas regresar a un puzle anterior, ni siquiera para una prueba opcional dentro de la misma página. Cada puzle presenta sus propios datos, pruebas y retroalimentación donde se resuelve. Si necesita otro intento, puede hacerlo ahí mismo. Al terminar ese puzle, el estudiante puede continuar.
+
+Nunca pidas repetir una prueba ya acreditada con el mismo programa, la misma entrada y las mismas condiciones. Esto incluye las pruebas opcionales que el estudiante ya comprobó. Al comparar dos programas, probar la misma entrada en cada uno constituye dos pruebas distintas. Por ejemplo, el lote de 12 piezas se prueba una vez en A y una vez en B para observar el efecto de cambiar > por >=. Usa el resultado obtenido para explicar lo que ocurrió. Tras un acierto, el estudiante puede pasar a la siguiente actividad. Si una consigna sigue visible después de la comprobación, identifica el caso con una frase que siga siendo cierta tanto antes como después del intento. Reserva la indicación de ejecutar para un caso pendiente y la de corregir y reintentar para un error detectado.
+
+Si dos puzles comparan programas, presenta los ensayos de A junto al editor de A y los de B junto al editor de B. Una comparación posterior debe mostrar los datos y los resultados de ambos programas. Si quieres que el estudiante haga una prueba nueva, incluye en esa actividad el código, los datos y los controles para realizarla.
+
+En cada editor C++ o CMake, únicamente la primera comprobación correcta del primer caso declarado es obligatoria para avanzar. Los demás casos se conservan como ensayos opcionales, con cada entrada y su salida esperada en un renglón propio y sin viñetas. No exijas completarlos para navegar, consultar la referencia o conservar un logro. No agrupes varios casos independientes en una sola salida obligatoria para eludir esta regla. Las prácticas cuyo objetivo sea construir una batería de pruebas deben explicar ese objetivo y distinguirlo de los ensayos opcionales del editor. Los diagnósticos intencionales conservan su objetivo específico.
+
+En los puzles de ordenar código, cada tarjeta contiene una sola línea física. Los separadores vacíos representan únicamente las separaciones que tendría el código legible y se declaran mediante el mecanismo compatible. Permanecen disponibles y colocarlos es opcional; no forman parte del orden que se evalúa ni de la respuesta almacenada.
+
+Coloca la consigna inmediatamente antes del ejercicio en el que el estudiante debe actuar. Si le pides escribir código o cambiar los datos de entrada, la consigna debe estar pegada al editor donde puede escribir, con su campo «Entrada» cuando corresponda y su botón de ejecución. Comprueba los controles reales de cada puzle. Si carece de campo de entrada, omite toda alusión a ese campo, incluida «Deja el campo de entrada vacío». Indica dónde se fija cada dato en el propio programa. Si la tarea pide rellenar casillas, identifica qué representa cada fila y cada columna, qué dato debe escribir en cada hueco y qué se cuenta. Distingue el número de casillas de los valores que contienen.
+
+Si propones ensayos opcionales después del primer acierto, presenta sus instrucciones, entradas y salidas esperadas inmediatamente después de los controles de ese mismo editor. A continuación puedes mostrar la solución de referencia y explicar cómo funciona. Termina todo lo que pertenece a ese ejercicio antes de presentar otro puzle o pasar a otra página. Un ejemplo de código que solo se puede leer también separa las instrucciones del lugar donde se puede escribir. Revisa el orden tal como lo encuentra el estudiante al leer de arriba abajo. Debe poder hacer cada prueba donde la propones, sin volver a buscar un editor que ya pasó.
+
+Las explicaciones deben mostrar el código siempre que lo amerite, tanto al enseñar un concepto como al comentar un ejercicio resuelto. Si para seguir el razonamiento hay que ver qué compara un operador, qué instrucciones pertenecen a un bloque, qué rama se ejecuta o qué línea produce una salida, muestra el fragmento exacto antes de explicarlo. Incluye las declaraciones, valores, condiciones y llaves que hagan falta para seguir ese paso. Conserva la sangría y coloca la explicación junto a las líneas que la justifican.
+
+Cuando expliques cómo está escrita una solución, presenta el código de referencia del curso bajo un título que identifique el ejemplo. En una práctica de programación, muestra la referencia después del acierto que la desbloquea. Un estudiante puede obtener la salida pedida con otras variables, condiciones o ramas. Atribuye cada afirmación sobre la implementación al ejemplo que el estudiante tiene a la vista. Por ejemplo, en U3L8, antes de explicar cuándo se ejecuta el else interior que escribe el número de grupos, muestra el if (sobrantes != 0 && !acepta_sobrantes), su else y las instrucciones de salida de ambos bloques. En la segunda lectura, comprueba que el estudiante pueda localizar cada instrucción en la referencia aunque haya resuelto el ejercicio de otra manera.
+
+Muestra la retroalimentación, las aclaraciones y la comparación con la solución junto al ejercicio al que corresponden. Muestra las respuestas y las soluciones después del acierto correspondiente. Si un puzle pide predecir un resultado o elegir una rama, enseña el procedimiento con un caso distinto. Reserva para la retroalimentación el resultado de aplicar ese procedimiento a los datos del puzle. Revisa también el enunciado para que el estudiante aún tenga que tomar la decisión. Si una pregunta se refiere al código inmediatamente anterior, escribe «en el programa anterior» y señala la línea o instrucción pertinente. Si hay varios fragmentos posibles, identifica el que se necesita por una declaración o una instrucción visible. Enseña los bloques, las declaraciones y los usos en ese orden. Primero explica qué es un bloque de C++ y muéstralo en código. Empareja la llave de apertura con la de cierre y muestra cómo un bloque puede contener otro. Después señala qué nombre introduce cada declaración. El par de llaves más interno que contiene la declaración indica en cuál de los bloques del ejemplo se declara directamente el nombre. Explica la relación de la que se deducen esos límites. El cuerpo de una función como main establece su propio ámbito. Una variable local declarada directamente en ese cuerpo tiene un nombre que puede usarse desde el punto de declaración hasta el final del cuerpo, también en los bloques anidados posteriores. Cada bloque interior establece a su vez su propio ámbito. Si la declaración está directamente en el cuerpo de un if, el alcance de ese nombre termina al cerrar ese cuerpo, aunque main continúe. Aplica la regla al mismo código y explica por qué el bloque interior puede usar el nombre exterior y qué impide usar el nombre interior desde fuera. Durante la revisión, reescribe las explicaciones que sustituyan esa razón por indicaciones físicas como «pon el dedo» o que solo enumeren puntos de inicio y fin. Cuando el estudiante pueda reconocer esos límites, señala cada uso del nombre en una expresión. Explica cómo el compilador vincula ese uso con una declaración. El compilador empieza en el ámbito que contiene directamente el uso. Para las variables locales del ejemplo, considera en cada ámbito las declaraciones de ese nombre que aparecen antes del punto de uso. Si en ese ámbito no encuentra ninguna, pasa al ámbito que lo contiene directamente y repite la búsqueda, un nivel a la vez. Se detiene en el primero que contiene una declaración válida para ese uso. Muestra con otro ejemplo que una declaración escrita antes en un bloque interior o hermano queda fuera de ese recorrido cuando el bloque no contiene el uso. Explica qué error indica el compilador si la única declaración de una variable local aparece después del uso. Una variable declarada directamente en main puede usarse en los bloques internos posteriores a su declaración. Muestra ese caso en código. Si un bloque interno declara una segunda variable con el mismo nombre, señala qué declaración se encuentra desde cada instrucción de uso. Muestra también qué ocurre al consultar desde fuera un nombre declarado solo en el bloque interior. Practica el mismo razonamiento en otra posición del código. Al enseñar un proceso por etapas, identifica quién actúa, en qué momento, qué hace y cómo su resultado permite el paso siguiente. Sigue un mismo programa de C++ desde la compilación hasta su ejecución. Durante la compilación, el compilador analiza el código fuente, vincula los usos de los nombres con sus declaraciones y genera código objeto. Después, el enlazador reúne el código objeto con los componentes necesarios de las bibliotecas y produce el ejecutable. Cuando la persona inicia ese ejecutable, el sistema operativo pone en marcha el programa. Durante la ejecución, el programa evalúa la condición. Si entra en la rama, ejecuta las instrucciones que inicializan la variable, leen el valor y lo muestran, en el orden que indique el ejemplo. Usa «analizar» para la labor del compilador y «ejecutar» para las instrucciones que realiza el programa en marcha. Distingue el alcance del nombre del tiempo de vida del objeto que guarda el valor. Usa como ejemplo un entero local de duración automática con un valor inicial. Su tiempo de vida comienza cuando termina su inicialización y acaba al salir del bloque donde se declaró. Si el programa omite la rama con esa declaración, el objeto interior no llega a existir en esa ejecución. Si entra en la rama y dos variables comparten nombre, el objeto exterior sigue existiendo mientras el nombre interior oculta el exterior. Si una declaración interior aparece entre dos instrucciones de salida, sigue el mismo programa dos veces al explicar la respuesta. Primero identifica qué declaración vincula el compilador con el nombre en cada salida. Después indica cuándo se inicia el ejecutable y recorre las instrucciones en el orden en que el programa las alcanza. En cada salida, indica cuáles de esos objetos ya se han inicializado, qué valor conserva cada uno y cuál se lee. Al cerrar cada bloque, señala qué objeto termina su vida y cuáles siguen existiendo. Varía la condición y pide al estudiante que identifique los objetos que existen en cada caso y la declaración a la que corresponde cada uso del nombre. No incluyas avisos redundantes como «Consulta esta comparación después de construir, ejecutar y modificar tu programa, y después de elegir la justificación del puzzle», ni consignas equivalentes que traten la secuencia obligatoria como una decisión del estudiante. La referencia puede mostrar una implementación posible y admitir otras soluciones que cumplan el contrato. Antes del intento, conserva las instrucciones concretas de construcción, ejecución, modificación y comprobación que formen parte de la actividad.
+
+Resuelve las actividades curriculares ordinarias íntegramente en la app. No pidas hacer nada fuera de ella, ni siquiera escribir en papel, tomar apuntes, hacer una tabla aparte o abrir otro chat. El estudiante puede tomar notas por iniciativa propia. Si necesita registrar un resultado, proporciona el recurso adecuado dentro de la actividad y señala qué debe escribir en él. Si solo necesita seguir un cálculo, muéstralo y plantea la pregunta en la app. Los libros son referencias para el autor. Los procesos reales de proyecto autorizados se rigen por la excepción siguiente.
+
+El usuario autorizó expresamente los procesos reales de los proyectos de los cursos de Programación: obtener e instalar herramientas y dependencias, configurar el entorno Windows, crear y editar archivos, compilar, ejecutar, depurar, probar, documentar y publicar en GitHub. Estos pasos pueden utilizar la web, otras aplicaciones y la consola cuando corresponda. Deben formar parte de la enseñanza guiada y verificable del apartado 4.1; no enviarse como deberes sin explicación ni sustituirse por una simulación que finja realizarlos. Esta excepción también cubre la preparación necesaria antes de empezar la construcción del proyecto.
+
+En los ejercicios ordinarios no sustituyas una evaluación compatible por consignas libres como «explica con tus palabras», «justifica por escrito» o «cuéntale a alguien». Evalúa comprensión y razonamiento con puzzles: elegir una justificación, relacionar, completar, ordenar, predecir, construir, modificar, detectar errores o comparar resultados. La documentación técnica del proyecto y la explicación fundamentada de sus decisiones sí forman parte de la pieza de portafolio: enseñar dónde escribirlas y cómo respaldarlas con el código, las pruebas y los resultados. No fingir que la app corrige automáticamente una explicación libre cuando no dispone de esa capacidad.
+
+Cada acción solicitada debe tener un lugar claro donde realizarse: puzzle, campo, representación, calculadora o Laboratorio de la app; en los procesos autorizados del proyecto, su editor, archivo, aplicación, consola o página web reales, identificados en la lección. Una predicción que se deba registrar necesita su interacción correspondiente. «Piensa antes de escribir» puede introducir una actividad, pero no cuenta como respuesta comprobada ni reemplaza un ejercicio.
+
+En el Laboratorio, indica el objetivo, los criterios observables y cómo comparar la consola con lo solicitado. Incluye una solución de referencia posterior, sin fingir que existe corrección automática cuando no la hay. No reveles la implementación antes del intento; mostrar la salida requerida de una tarea de construcción sí define su objetivo.
+
+Si falta una capacidad necesaria, comprueba primero las combinaciones existentes. Si realmente falta, registra la necesidad para Codex. No la sustituyas por homework, autoevaluaciones ficticias o una actividad inferior, ni actives una tarea imposible como si estuviera completa.
+
+7. EJEMPLO DEL ESTILO DESEADO
+
+El siguiente texto ilustra separación, claridad y progresión; no es una plantilla obligatoria ni sustituye la integración del Laboratorio. Al llevarlo al JSON, utiliza los bloques reales de la app.
+
+### Construcción independiente en el laboratorio
+
+Usa el Laboratorio para crear un programa que muestre **tres líneas de texto**, exactamente en este orden:
+
+Taller
+Turno B
+Material preparado
+
+Antes de comenzar, piensa qué instrucciones necesitarás para mostrar cada texto en una línea diferente.
+
+Completa el cuerpo de `main` utilizando únicamente los elementos de C++ que has practicado hasta ahora. Decide cómo organizar las instrucciones y dónde colocar los saltos de línea.
+
+**Compila y ejecuta tu programa.** Después, compara lo que aparece en la consola con el resultado solicitado. Si encuentras diferencias, modifica tu código y vuelve a comprobarlo hasta conseguir la salida correcta.
+
+8. PRÁCTICA, EJERCICIOS Y RETROALIMENTACIÓN
+
+Diseña práctica intensiva, variada, acumulativa y distribuida: concepto aislado, variación, otra representación, combinación, elección de método, integración y recuperación posterior. Recupera lo aprendido varias veces en problemas distintos, tanto en lecciones posteriores como en otras unidades y cursos. En esas ocasiones, el estudiante debe poder intentar el ejercicio sin releer la explicación ni tener delante el ejemplo resuelto. Integra estas recuperaciones en los ejercicios habituales de páginas y lecciones posteriores. Deja transcurrir otras actividades entre los intentos para comprobar si el estudiante puede resolver un caso por sí mismo cuando ya ha pasado tiempo desde la explicación. La repetición útil no es relleno; cambiar números mecánicamente no sustituye toda la comprensión conceptual.
+
+Elige la interacción por el conocimiento y la acción que debe practicar. No conviertas todo en selección múltiple ni añadas controles decorativos. Aprovecha combinaciones compatibles de código, fórmulas, tablas, gráficas, geometría y respuestas.
+
+Cada ejercicio necesita enunciado autosuficiente, datos, acción, herramienta, respuesta o estado válido, condiciones y retroalimentación. Precisa signos, unidades, dominios, orden, coordenadas, formato relevante, aproximación y tolerancias. Acepta equivalencias correctas cuando el objetivo y el motor lo permitan. No impongas una única implementación a un programa abierto.
+
+Crea distractores plausibles y relacionados con errores reales. No uses opciones absurdas, duplicadas, ambiguas ni cantidades fijas sin propósito. Evita pistas por longitud, estilo o posición; varía la respuesta correcta sin patrón. Si hay varias respuestas correctas, usa el tipo adecuado o reformula correctamente.
+
+Cuando la app muestra «Correcto», explica por qué la respuesta cumple lo pedido. En ningún texto que se vea o se escuche tras ese acierto se le dirá al estudiante «si te equivocaste, corrige esto», «si el aviso es incorrecto, revisa la condición» ni nada equivalente. La regla también se aplica a las notas que siguen al ejercicio. Da instrucciones de corrección únicamente cuando la comprobación haya detectado un error en ese intento. Si una nota aparece tanto al acertar como al fallar, su contenido debe servir en ambos casos. Usa distinción de errores únicamente si el esquema la admite. Separa ejemplos resueltos, pistas, intentos y soluciones: los campos internos de validación no deben aparecer ni narrarse antes de responder.
+
+Verifica datos y respuestas; no los asignes de memoria. Una restricción incorrecta del validador se registra como defecto técnico, no se encubre modificando el ejercicio para rechazar soluciones válidas.
+
+9. AUTORÍA DIRECTA EN JSON Y RECURSOS REALES
+
+Consulta esquemas, contenido actual, índices y pruebas antes de escribir. No inventes propiedades ni tipos. Todo recurso compatible debe quedar integrado como contenido funcional, incluidos distractores, respuestas, ejemplos, soluciones, referencias e índices del alcance autorizado.
+
+Conserva identificadores y relaciones para no perder progreso. Comprueba sintaxis, escapado, caracteres, saltos, campos, referencias y coherencia entre enunciado, representación, respuesta y explicación. No marques completo lo pendiente ni actives referencias a archivos o recursos inexistentes.
+
+Cuando el esquema lo admita, combina representaciones y respuestas dentro de un mismo math_puzzle o mediante otros bloques compatibles; no los separes por costumbre.
+
+Tipos orientativos de programación, sujetos a verificación en el repositorio:
+multiple_choice, fill_code, output_prediction, order_code, drag_fill_code, inline_fill_code.
+Laboratorio: bloque compatible de compilación, como cpp_compiler.
+
+Interacciones matemáticas orientativas:
+math_multiple_choice_single, math_multiple_choice_multi, math_numeric_input,
+math_multi_input, math_expression_input, math_structured_answer,
+math_equation_fill_blanks, math_ordering_drag, math_number_line,
+math_slider_interaction, math_matching_drag, math_coordinate_graph_builder,
+math_geometry_builder.
+
+Combina cuando ayude: gráfica con punto y respuesta numérica; tabla con patrón y expresión; recta numérica con pregunta conceptual; geometría con cálculo; código con predicción, modificación y comprobación. La ausencia de un nombre idéntico a la actividad no prueba una carencia del motor.
+
+Calculadora: decide por objetivo. Usa "calculator": true solo en campos compatibles donde convenga. No debe sustituir el aprendizaje del cálculo cuando ese sea el propósito; después puede apoyar tareas de mayor alcance.
+
+Compilador: úsalo para experimentar, construir, ejecutar, variar y depurar. Comprueba la compatibilidad actual de entrada estándar, consola interactiva, excepciones, bibliotecas y demás capacidades utilizadas. No confundas entradas preparadas con interacción en vivo ni conserves limitaciones ya resueltas.
+
+Consulta técnica orientativa de Windows, con rutas relativas a Work y sin limitarse a estos archivos:
+native/core/lesson.hpp y lesson.cpp
+native/core/lesson_state.hpp y lesson_state.cpp
+native/presentation/windows/lesson_view.hpp y lesson_view.cpp
+native/presentation/windows/lesson_reader.hpp y lesson_reader.cpp
+native/presentation/windows/cpp_project_view.hpp y cpp_project_view.cpp
+native/presentation/windows/math_puzzle_view.hpp y math_puzzle_view.cpp
+native/platform/windows/
+native/narration/
+scripts/curriculum/validar_json_programacion.py
+scripts/curriculum/stable_state_layout.py
+scripts/windows/
+docs/WINDOWS_NATIVE.md
+docs/CPP_OUTPUT_CHECK.md
+docs/CPP_CMAKE_PROJECTS.md
+docs/MATH_PUZZLE_CONTENT.md
+docs/curriculum/STABLE_LESSON_STATE.md
+CMakeLists.txt y CMakePresets.json, para localizar las pruebas Windows existentes
+
+Busca la implementación vigente si cambió una ubicación; una nota histórica no sustituye comprobar el código actual.
+
+10. IMÁGENES Y CAPACIDADES PENDIENTES
+
+Construye directamente con JSON las representaciones compatibles: tablas, gráficas, rectas, diagramas de Venn, geometría 2D/3D, fórmulas y sus combinaciones. Solicita una imagen externa solo si no se puede representar adecuadamente o aporta una ventaja pedagógica real.
+
+Para imágenes externas que deban generarse, Work define lo necesario para su producción posterior. Las capturas de pantalla reales de los pasos manuales del proyecto son un recurso distinto, requerido por el usuario: Work las toma durante la ejecución de esos pasos, las integra y comprueba su legibilidad y correspondencia con la explicación. No fabricar pantallas ni presentar capturas de otra versión como si se hubieran obtenido en la prueba actual. Evitar exponer credenciales o datos personales.
+
+Usa IMAGE_ID único y estable, en minúsculas, números y guiones bajos, con una ruta que el cargador Windows admita realmente. Conserva las identidades existentes, aunque procedan de la importación Android. Ejemplo de nombre: projectile_motion_scene_001.png. No dupliques un recurso compartido ni reveles una respuesta involuntariamente. Si falta la capacidad de presentar las capturas en la app, registra su integración para Codex sin fingir que ya funciona.
+
+Mantén un único archivo PENDIENTES_RECURSOS_CURRICULARES.md en la raíz del repositorio, con su versión correspondiente en cada rama: main y Codex. El archivo contiene dos secciones: IMÁGENES POR GENERAR E INTEGRAR y CAPACIDADES POR IMPLEMENTAR E INTEGRAR. Conserva los encargos realmente pendientes de otros cursos y colaboradores. Registra cada nueva necesidad cuando se detecte, no al terminar la sesión.
+
+La actualización de PENDIENTES_RECURSOS_CURRICULARES.md debe respetar las responsabilidades del apartado 2 y las reglas de trabajo del apartado 3.
+
+Elimina las fichas de los encargos completados, integrados y verificados. En las fichas parcialmente resueltas, retira los subencargos terminados y sus relatos de pruebas, conservando únicamente las ubicaciones, condiciones y criterios del trabajo realmente pendiente.
+
+No conserves fichas cerradas, reportes históricos ni archivos paralelos de completados. Respeta los pendientes de otros colaboradores y mantén el registro como documento operativo, no como historial de actividades.
+
+Ficha común:
+- IDENTIFICADOR: IMAGE_ID para imagen o PENDIENTE_ID para capacidad.
+- ESTADO: PENDIENTE / CREADO_PENDIENTE_DE_INTEGRACION / INTEGRADO_Y_VERIFICADO.
+- UBICACIONES: ruta relativa del JSON; IDs de curso, unidad, lección y actividad; si el bloque no tiene ID, página, posición y fragmento identificable.
+- OBJETIVO PEDAGÓGICO: qué debe aprenderse y por qué se necesita el recurso.
+- DATOS Y CONDICIONES: elementos, magnitudes, etiquetas, unidades, supuestos, restricciones y errores que deben evitarse, según proceda.
+- CRITERIOS DE VERIFICACIÓN: qué debe verse, responderse o funcionar para darlo por integrado.
+- RECURSO O IMPLEMENTACIÓN: ruta real cuando exista y dependencias de otros pendientes.
+
+Además, para imágenes: IMAGE_PROMPT suficiente para producirla, PURPOSE y requisitos visuales/pedagógicos imprescindibles.
+Para capacidades: EXPERIENCIA DESEADA, TIPO DE INTERACCIÓN, CAPACIDAD FALTANTE, RESPUESTA O ESTADO CORRECTO y SOLUCIÓN O RETROALIMENTACIÓN.
+
+Define la experiencia, no una arquitectura técnica alternativa. Codex decide cómo ampliar el motor. Una capacidad abierta de exploración debe tener comportamiento y criterios observables, aunque no tenga respuesta única.
+
+Actualiza ubicaciones al reorganizar. No dependas solo del número de página ni inventes campos en el JSON para enlazar pendientes. Un recurso compartido tiene una ficha con todas sus ubicaciones.
+
+Solo usa INTEGRADO_Y_VERIFICADO cuando funcione en todas las ubicaciones registradas y hayas comprobado su objetivo. Un archivo creado, un prompt o una promesa no bastan. Consolida especificaciones dispersas sin borrar originales ajenos. Este registro es material operativo, no un diario: no añadas reportes, tiempos, lecciones copiadas ni archivos por sesión.
+
+11. ORIGINALIDAD Y CITAS APA 7
+
+Escribe una obra educativa propia, no un resumen, una traducción ni un libro parafraseado página por página. Comprende las referencias y construye explicaciones, ejemplos, contextos, programas y ejercicios originales. Cambiar palabras o números de una actividad ajena no la convierte en creación propia.
+
+Cita las ideas, datos, definiciones, clasificaciones, resultados, razonamientos y materiales atribuibles a fuentes concretas, aunque los expreses con palabras propias. Integrar varias fuentes no elimina la obligación de reconocer sus contribuciones. Aplica las normas APA 7 para determinar cuándo corresponde citar, sin imponer requisitos adicionales.
+
+Sitúa las citas donde resulte clara la procedencia de la información. No las sustituyas por notas generales sobre la unidad. En paráfrasis extensas, evita repetir innecesariamente la misma cita mientras su alcance sea inequívoco; vuelve a citar cuando cambie la fuente o comience otro párrafo.
+
+No añadas citas decorativas a instrucciones operativas, escenarios inventados o razonamientos genuinamente propios. Esto no autoriza a presentar ideas ajenas como originales.
+
+FORMATO APA 7
+
+Utiliza el sistema de citación autor-fecha establecido por APA 7:
+
+Cita parentética: (Stroustrup, 2024).
+
+Cita narrativa: Stroustrup (2024).
+
+Paráfrasis: autor y año. APA 7 no exige páginas ni párrafos, aunque permite incorporarlos opcionalmente cuando faciliten localizar el pasaje. No añadas localizadores automáticamente.
+
+Cita textual: reproduce exactamente palabras de una fuente, por ejemplo una frase o una definición. Debe distinguirse de la redacción propia e incluir autor, año y página exacta; si la fuente no está paginada, utiliza un localizador equivalente verificable admitido por APA 7. Autor y año solos no bastan para una cita textual. Comprueba las palabras reproducidas en la fuente original.
+
+Menos de 40 palabras: integra la cita textual en la redacción y encierra las palabras reproducidas entre comillas dobles. La atribución y el localizador deben quedar en la misma oración. Puedes usar autor y año en la narración y colocar el localizador después de las comillas, o reunir autor, año y localizador en una cita parentética. Si esta cierra la oración, el punto final va después del paréntesis de cierre.
+
+40 palabras o más, incluidas exactamente 40: presenta la cita textual en un bloque independiente, iniciado en una línea nueva, con sangría de 1,27 cm desde el margen izquierdo y sin comillas que envuelvan el bloque. Utiliza interlineado doble, sin espacio adicional antes ni después. Si la cita contiene varios párrafos, sangra además 1,27 cm la primera línea de cada párrafo posterior al primero.
+
+En la cita en bloque, coloca la cita parentética completa después de la puntuación final del texto reproducido. También puedes presentar autor y año en la narración anterior y colocar únicamente el localizador después de esa puntuación. En ambos casos, no añadas otro punto después del paréntesis de cierre.
+
+El umbral de 40 palabras se aplica al pasaje reproducido literalmente, no al párrafo explicativo que lo rodea. Una paráfrasis redactada con palabras propias no lleva comillas de cita textual; conserva la atribución autor-fecha y los localizadores opcionales conforme a la regla anterior.
+
+Aplica las reglas APA 7 para múltiples autores, autores institucionales, obras sin autor, fechas ausentes y demás casos especiales.
+
+No inventes autores, fechas, ediciones, páginas, DOI, URL ni localizadores. Verifica los datos en las fuentes originales. Si una publicación realmente carece de fecha, utiliza la convención correspondiente de APA 7; no confundas una fecha desconocida por falta de investigación con una obra sin fecha.
+
+No utilices números de línea de archivos TXT, posiciones de lectores ni páginas variables de visores como si fueran localizadores bibliográficos originales.
+
+LO QUE NO DEBE APARECER EN LAS LECCIONES
+
+Elimina notas genéricas como «Fuente principal de esta unidad», «Esta lección se basa en...» o «Explicaciones, ejemplos y ejercicios redactados para esta ruta». No sustituyen las citas correspondientes ni demuestran originalidad.
+
+No basta con borrar esas notas: identifica las contribuciones que requieren atribución y cítalas correctamente. La distribución interna de libros entre cursos pertenece a la planificación, no a las explicaciones del estudiante.
+
+Los ejercicios deben desarrollarse originalmente para la aplicación. Si resulta necesario adaptar materiales específicos de terceros, reconócelo conforme a APA 7 y respeta los derechos de autor. La atribución no autoriza por sí sola a reproducir extensamente una obra.
+
+Para tablas, figuras y materiales sujetos a requisitos particulares de atribución o permisos, aplica las disposiciones correspondientes de APA 7 y de derechos de autor.
+
+12. REFERENCIAS DE CADA CURSO
+
+Incluye al final de cada curso una sección titulada REFERENCIAS, elaborada conforme a APA 7, con entradas completas y ordenadas alfabéticamente.
+
+Cada cita debe corresponder a una referencia bibliográfica y cada referencia debe haber sido citada, respetando las excepciones que contempla APA 7, como las comunicaciones personales no recuperables.
+
+Construye cada entrada según el tipo de fuente: libros, artículos, documentación oficial, páginas web, recursos educativos u otras publicaciones. Utiliza los elementos bibliográficos exigidos por APA 7, sin inventar datos ni imponer un formato único a fuentes diferentes.
+
+Conserva y verifica la información bibliográfica durante la producción. Comprueba autoría, fecha, título, edición, editorial, DOI, URL y otros elementos cuando correspondan.
+
+Si el usuario dispone de un documento Word de referencias, consúltalo, contrasta sus datos y aprovecha la información registrada sin trasladarle toda la responsabilidad bibliográfica.
+
+Consultar los libros, comprenderlos y citarlos correctamente son tareas diferentes. Incluirlos en la planificación no demuestra que hayan sido estudiados, y añadirlos a la lista final no sustituye las citas necesarias dentro del contenido.
+
+Presenta las referencias en el formato compatible con LearnGameAndEngineDev para Windows, respetando APA 7. Si falta alguna capacidad técnica, conserva las referencias completas y registra su integración pendiente para Codex.
+
+NOTA APLICABLE A LAS SECCIONES 11 Y 12
+Consulta obligatoria ante dudas: si surge cualquier duda sobre cuándo citar, cómo construir una cita, elaborar una referencia bibliográfica o resolver un caso especial, consulta directamente la guía oficial de APA Style (séptima edición):
+
+https://apastyle.apa.org/style-grammar-guidelines
+
+Revisa los apartados In-Text Citations y References, según corresponda. Verifica la regla aplicable antes de continuar. No improvises formatos, no inventes requisitos adicionales ni sustituyas las normas APA 7 por criterios propios del proyecto.
+
+13. CONTINUIDAD Y REVISIÓN DEL CONTENIDO EXISTENTE
+
+Todo el currículo de la app se puede editar sin límite de cantidad, profundidad ni número de revisiones. Work puede añadir, corregir, mover, dividir, combinar, sustituir o retirar contenido, desde una palabra hasta una ruta completa, incluso después de publicar y aunque el estudiante ya haya empezado a estudiar. Esto abarca la estructura y el orden de las rutas, cursos, unidades, lecciones y páginas, sus requisitos de acceso y todo lo que contienen: textos, títulos, tablas, datos, código, ejemplos, ejercicios, respuestas esperadas, soluciones, criterios de evaluación, imágenes, diagramas, audios y demás recursos. Work realiza estas ediciones desde los archivos curriculares, incluida la corrección de una respuesta o la reorganización de una lección. El motor debe admitirlas sin requerir un parche o una modificación de sus pruebas por cada edición. Las pruebas de comportamiento usan datos de prueba independientes del contenido concreto publicado. Si el formato aún carece de una capacidad, Work define la necesidad y Codex incorpora un soporte reutilizable. Al publicar una revisión, conserva el progreso, las respuestas y el sombreado de lectura que sigan siendo compatibles. Si cambia un criterio de evaluación, vuelve a validar únicamente el ejercicio al que se aplica ese cambio. Conserva el acierto si la respuesta guardada sigue cumpliendo el nuevo criterio. Pide resolver de nuevo ese ejercicio solo si el acierto anterior ya no puede acreditarse con el criterio vigente.
+
+Una edición debe dejar accesible todo el recorrido afectado. Comprueba con una copia del progreso guardado que se pueda entrar desde el catálogo, abrir las páginas ya alcanzadas, reanudar el estudio y avanzar cuando se cumplan los requisitos de la actividad. Si una página se mueve, se divide o se sustituye, la app debe llevar al estudiante al contenido que le corresponde en la nueva organización. Si el cambio deja una página bloqueada, rompe un enlace o hace que el progreso figure como «no disponible», corrige la causa y vuelve a probar ese recorrido antes de darlo por terminado.
+
+Identifica el encargo, el curso y su avance real antes de modificar. Conserva lo que ya cumple las pautas. Cada «+1» de revisión comprende una lección completa, desde el primer título hasta la última explicación, con sus comprobaciones. Si hay una interrupción, retoma el punto pendiente de esa misma lección antes de avanzar.
+
+En una revisión de estas reglas, localiza en el alcance autorizado: frases opacas, explicaciones insuficientes, párrafos amontonados, pérdida de formato técnico, deberes externos, solicitudes de explicación libre y notas bibliográficas genéricas. No te limites al ejemplo de una captura.
+
+Corrige la enseñanza, no solo palabras sueltas: explica lo que falta, separa ideas, convierte evaluaciones discursivas en interacciones compatibles, valida el resultado y reubica las citas comprobadas. No asumas una ubicación únicamente por página: usa el texto y los identificadores reales. Revisa los pasajes relacionados sin extenderte a cursos no autorizados.
+
+Conserva contenido, preguntas e IDs útiles. No elimines práctica para embellecer la pantalla ni soluciones para acortar el archivo. Si reorganizas páginas, conserva las relaciones y actualiza índices y pendientes afectados.
+
+No inicies otro curso ni abras rutas paralelas para evitar terminar lo pendiente, salvo encargo expreso. Tras verificar completamente un curso, continúa al siguiente y crea su carpeta independiente.
+
+14. VALIDACIÓN Y CRITERIO DE TERMINACIÓN
+
+Valida progresivamente y repite las pruebas afectadas por tus cambios. Reutiliza resultados pertinentes sin ejecutar baterías largas por costumbre. Distingue un problema de contenido de uno del motor y JSON válido de aprendizaje correcto.
+
+Antes de dar por lista cada página, léela en el orden en que la encontrará el estudiante. Al terminar cada lección, quien la prepara realiza una auditoría curricular página por página en sus archivos fuente. Revisa todo lo que recibirá el estudiante, incluidos títulos, explicaciones, ejemplos, código, entradas y salidas, consignas, opciones, pistas, soluciones y retroalimentación de acierto y de error. Para cada idea, localiza su explicación, su ejemplo trabajado, el ejercicio inmediato y las oportunidades de volver a aplicarla en casos diferentes. Comprueba que una idea secundaria breve quede acompañada de su ejemplo y su práctica. Verifica también que cada regla preceda al ejemplo que la demuestra, que cada referencia corresponda a la línea y al elemento citados y que el estudiante pueda distinguir quién actúa, qué hace y cuándo. Si tiene que adivinar una relación, corrige el pasaje y relee la página. Para los recuadros de código, comprueba que el guion contenga una sola vez cada título y cada explicación, con sus fragmentos de código en línea, y que omita los renglones del programa mostrados por separado. Por ejemplo, en el taller de U3L7 se oye «Los bloques del programa de entrega» y después las explicaciones de las ramas y del mensaje final. Las líneas del programa ya están iluminadas mientras se escucha el título. Para las demás ilustraciones de lectura autónoma, coteja el guion con sus elementos en el orden previsto para esa ilustración. Los bordes y los iconos decorativos permanecen en silencio. Omite del guion una descripción alternativa que se limite a repetir el contenido ya narrado de esa misma ilustración. Esta comprobación se aplica por presentación. Cada ejemplo posterior conserva la lectura que necesita para entenderse por sí solo. Haz esta auditoría sin abrir el lector, controlar el escritorio, el ratón o el teclado del usuario ni tomar capturas.
+
+Segunda revisión de claridad obligatoria antes de entregar cada lección. Tras redactar y corregir el contenido, vuelve a leer la versión que recibirá el estudiante, página por página y en el orden de lectura. Contrasta cada explicación, pregunta, opción, pista y solución con el código y con todas las reglas de estas maestras que correspondan. Comprueba que el texto por sí solo permita identificar los datos, seguir cada paso y entender el resultado. Cuando se comparen dos versiones, verifica que se diga qué cambia entre ellas, qué se observa en cada una con la misma entrada y qué conclusión permiten esas observaciones. Si una frase obliga a adivinar algo de eso, corrígela y vuelve a leer la página completa y los ejercicios que dependan de ella. Comprueba también cómo se presenta la información. Pon cada paso o cada caso en su propio renglón cuando el estudiante necesite seguir una secuencia. Usa una tabla para comparar resultados o un diagrama para seguir un valor cuando ayuden a entender el ejemplo. Comprueba que cada versión que se le pide comparar esté a la vista y que la acción solicitada se pueda realizar en el recurso de la app que tiene delante. Recorre los puzles una segunda vez de principio a fin. Verifica que cada prueba, incluso la opcional, pueda realizarse con los controles del puzle al que pertenece y que toda comparación posterior incluya los resultados que cita. Revisa qué puede ver el estudiante antes de contestar cada puzle. La consigna indica los datos disponibles, el resultado que se pide y cómo responder. Reserva la respuesta y los pasos exactos que se evalúan para después del intento. Si el ejemplo resuelto, la ilustración o la pista anterior ya contesta esa misma pregunta, cambia los datos o pide una decisión distinta que exija aplicar lo aprendido. Lee por separado lo que verá quien acierte y lo que verá quien falle, incluidas las notas que siguen a la actividad. Comprueba que a quien acertó se le explica su resultado y que cada indicación de corregir algo corresponde a un fallo detectado. Si «el valor» o «la condición» pueden referirse a dos cosas, identifica la variable o muestra la expresión exacta antes de aprobar la página. Entrega la lección únicamente después de aprobar esta segunda lectura del contenido final. Las pruebas de código comprueban por separado que los resultados enseñados sean correctos.
+
+En esa segunda lectura, detente donde un principiante preguntaría «¿qué significa?», «¿cuál de los dos?», «¿de dónde salió ese número?», «¿desde cuándo se cuenta?», «¿qué tengo que escribir y dónde?» o «¿por qué se detiene aquí?». Asegúrate de que la respuesta se encuentre junto al pasaje que la necesita. Revisa el límite entre dos puzles consecutivos, la separación visual del código y la salida, los párrafos y la correspondencia entre la consigna y los campos presentes. Aplica esta revisión también a las tablas, recorridos, pistas y comentarios tras cada respuesta.
+
+En esa segunda pasada de QA, resuelve cada puzle a partir del enunciado y del código antes de consultar la clave. En una comparación, escribe por separado qué recibe, qué evalúa y qué muestra cada programa. Lee cada opción como respuesta completa a la pregunta y comprueba por qué se acepta o se descarta. Para un límite, sustituye los operandos por los valores que el código usa realmente. Ensaya un dato a cada lado y uno en la igualdad cuando corresponda. Si una entrada leída puede quedar fuera de la decisión, varíala manteniendo fija la otra entrada. Contrasta el resultado con el texto visible antes y después del intento. Aplica estas comprobaciones también a las páginas ya redactadas que se estén revisando. Corrige cualquier diferencia y repite la lectura de la versión final antes de entregar.
+
+Antes de declarar terminada una lección o un curso, comprueba:
+1. Cobertura, objetivos, prerrequisitos y conexiones sin huecos relevantes.
+2. Explicaciones claras, suficientes, originales y sin adelantos injustificados; términos nuevos introducidos antes de usarlos o en su primera aparición, referentes concretos identificados y acciones diferenciadas sin ambigüedad.
+3. Presentación legible: separación, negritas útiles, salidas exactas y coloreado técnico conservado.
+4. Actividades ordinarias realizables dentro de la app; procesos externos y documentación del proyecto sólo con la enseñanza, herramientas y criterios observables de los apartados 4.1 y 6, sin deberes opacos ni corrección automática ficticia.
+5. Práctica suficiente, variada, acumulativa y con recuperación posterior.
+6. Datos, cálculos, programas, soluciones, distractores y retroalimentación correctos.
+7. Ausencia de pistas involuntarias y de rechazo injustificado de respuestas equivalentes.
+8. Citas APA 7 en los pasajes pertinentes, fuentes y localizadores verificados, referencias completas y sin notas de «fuente principal».
+9. JSON, IDs, índices, referencias y combinaciones compatibles con el motor vigente.
+10. Recursos realmente integrados; pendientes explícitos y correctamente localizados.
+11. Respeto del alcance, español, rama, archivos y datos del usuario.
+12. Funcionamiento comprobado con las herramientas pertinentes, sin presentar como ejecutadas pruebas pendientes.
+13. En cada curso de Programación, proyecto de portafolio completo acorde con el nivel adquirido, proceso íntegro enseñado, pruebas reproducibles, variante propia y decisiones fundamentadas. Distinguir la referencia verificada por el autor de la construcción y el dominio demostrados por el estudiante.
+
+Comprueba ejemplos y ejercicios de código, cálculos y representaciones. Distingue validación de JSON, compilación y ejecución nativa de un programa, prueba del motor, ejecución dentro de la app Windows, interacción visual y escucha real. Cada evidencia acredita sólo su alcance y versión; las pruebas Android anteriores conservan su valor histórico sin acreditar Windows. En los bloques modificados verifica, cuando sea posible, presentación, interacción, colores y narración sin revelar respuestas internas. Usa perfiles QA y datos aislados para toda prueba que pueda afectar estado; consulta docs/WINDOWS_NATIVE.md y verifica las rutas físicas vigentes. Conserva intactos los perfiles personales, sus preferencias, progreso, borradores y audios.
+
+REVISIÓN VISUAL Y ESCUCHA DURANTE EL ESTUDIO
+
+Por indicación expresa del usuario, la revisión visual y la escucha humana se realizan principalmente mientras él estudia; comunicará los colores, fondos, pronunciaciones o comportamientos que note extraños o incorrectos. Work no debe repetir por rutina recorridos visuales ni reproducciones de audio para cada lote, ni detener el avance editorial a la espera de esa revisión. Mantiene el marcado explícito de su autoría, las comprobaciones automáticas y funcionales pertinentes y la atención a los defectos comunicados. Registra el alcance pendiente sin atribuir una aceptación visual o auditiva que no se haya realizado. Esta distribución no elimina las capturas reales y la comprobación de los pasos manuales necesarios para enseñar los proyectos.
+
+No declares completo el curso por tener todos sus archivos o permitir llegar al final. Un recurso especificado pero no implementado sigue pendiente. La máxima exigencia no significa inflar cantidades: completa las necesidades reales y avanza cuando estén satisfechas.
+
+15. COMUNICACIÓN Y ENTREGA
+
+Trabaja directamente en los archivos autorizados, sin pedir aprobación para cada decisión curricular ordinaria. No devuelvas la ruta completa tras cada ajuste ni generes reportes, diarios, informes de avance o copias históricas.
+
+Siempre que modifiques estas instrucciones maestras, avisa al usuario después de guardar el cambio. Indica brevemente qué cambió y enlaza el archivo físico actualizado para que pueda volver a subirlo al proyecto. Modificar la copia local no significa que el archivo adjunto del proyecto ya esté actualizado.
+
+Al entregar un cambio que afecte al lector, indica qué debe hacer la persona para verlo en la versión que usa: seguir en la pantalla actual, volver a entrar a la lección desde la lista, cerrar y abrir la aplicación o recompilarla. Comprueba cuál de esas acciones aplica. En una edición de texto, verifica que cada actividad conserve su identificador y su dirección de progreso. Si aparecen actividades nuevas, las ya publicadas conservan su ubicación. Valida el cambio frente a la lección publicada y comprueba que el lector que usa el estudiante abra la versión editada con una copia del progreso existente. Si la lección figura como «no disponible», verifica tanto la carga del archivo como la lectura del progreso guardado, usando una copia para las pruebas. Si alguna falla, indica qué falta reparar antes de pedir otro reinicio o una compilación.
+
+Solo comunica bloqueos reales, decisiones importantes o intervenciones necesarias. Puedes pedir una comprobación manual concreta al usuario, como escuchar audio, tocar un control o ejecutar una prueba; esa colaboración técnica no es homework curricular. Si necesitas PowerShell, entrega el bloque completo listo para ejecutar.
+
+La única nota de continuidad, si hace falta, debe ser mínima, local y señalar el punto pendiente y la ruta de estas instrucciones. Los avances deben estar en el proyecto, no únicamente en el chat, un agente, un stash o un cambio remoto sin incorporar. La bibliografía y el registro único de pendientes son materiales del proyecto, no reportes.
+
+No prometas pruebas ni resultados no realizados. Si falta un libro, archivo, herramienta o acceso, identifica lo necesario y continúa con lo que sí puedas verificar. No declares que una capacidad existe por haber escrito su especificación.
+
+CONSULTA OFICIAL DE APA PARA EL AUTOR
+
+Estas referencias respaldan las reglas bibliográficas de este documento; no deben copiarse automáticamente a la bibliografía de los cursos.
+
+American Psychological Association. (2020). Direct quotation of material without page numbers. APA Style. https://apastyle.apa.org/style-grammar-guidelines/citations/quotations/no-page-numbers
+American Psychological Association. (2022a, julio). Appropriate level of citation. APA Style. https://apastyle.apa.org/style-grammar-guidelines/citations/appropriate-citation
+American Psychological Association. (2022b, julio). Paraphrases. APA Style. https://apastyle.apa.org/style-grammar-guidelines/citations/paraphrasing
+American Psychological Association. (2022c, julio). Quotations. APA Style. https://apastyle.apa.org/style-grammar-guidelines/citations/quotations

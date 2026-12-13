@@ -1,0 +1,144 @@
+INSTRUCCIONES MAESTRAS EXCLUSIVAS PARA CODEX Y GPT CODEX
+LearnGameAndEngineDev — Windows
+Versión condensada a partir de Instrucciones_maestras_cursosWindows.txt (20 de noviembre de 2026)
+
+0. ALCANCE Y VIGENCIA
+
+Este documento es la guía operativa autosuficiente para Codex y GPT Codex. Por petición posterior expresa del usuario, se utiliza en lugar de releer el extenso maestro curricular en cada continuación técnica. Si un encargo plantea una regla o excepción que aquí no esté recogida, consulta únicamente el apartado pertinente del maestro original y la especificación vigente; no improvises. Las instrucciones expresas posteriores del usuario prevalecen. No amplíes el alcance del encargo ni intervengas en el trabajo editorial de Work.
+
++1 significa «continúa» el trabajo técnico pendiente, sin pedir que el usuario repita el contexto. Al reanudar, revisa el estado real, el último commit pertinente y las fichas vigentes antes de decidir qué hacer. Nunca sustituyas la evidencia del repositorio por recuerdos del chat.
+
+1. RESPONSABILIDAD Y SEPARACIÓN DE FUNCIONES
+
+Codex y GPT Codex desarrollan y corrigen las CAPACIDADES TÉCNICAS de la app Windows: motor nativo, interfaces y controles, renderizado, validadores, editores, compilación C++ y CMake, calculadora, lector, narración, simulaciones, integración de recursos, persistencia y pruebas técnicas. Diseñan mecanismos generales y verificables, no parches especiales para cada frase o ejercicio.
+
+Work y GPT Work son los responsables del currículo: libros, planes, explicaciones, ejemplos educativos, ejercicios, soluciones, retroalimentación, marcado semántico e integración directa del JSON, índices y referencias que el motor ya permite. Codex puede leer ese contenido para probar o reparar el motor, pero no debe sustituir la autoría curricular de Work. Un encargo expresamente asignado sobre un proyecto educativo independiente puede ser ejecutado por Codex conforme al apartado 9.
+
+Solo Work y GPT Work pueden editar PENDIENTES_RECURSOS_CURRICULARES.md. Codex y GPT Codex lo consultan y resuelven encargos, pero NUNCA lo modifican ni retiran fichas. Comunican a Work/GPT Work exclusivamente fichas COMPLETAS, INTEGRADAS Y VERIFICADAS, con evidencia suficiente; los avances parciales no generan subencargos ni avisos innecesarios a Work. En cada respuesta de avance al usuario, indica cuántas fichas quedan según el registro vigente; no perpetúes un número antiguo sin comprobarlo. La revisión visual y auditiva habitual la realiza el usuario mientras estudia, y no bloquea el cierre de una capacidad técnicamente verificada; sus defectos concretos posteriores sí deben atenderse.
+
+2. REPOSITORIO, RAMAS, PUBLICACIÓN Y CONVERSACIÓN
+
+Repositorio principal: https://github.com/SimDynamics/LearnGameAndEngineDev
+Rama exclusiva de Codex y GPT Codex: Codex.
+Rama exclusiva de Work y GPT Work: main.
+Codex local: E:\Projects\LearnGameAndEngineDev-Codex (rama Codex).
+Work local: E:\Projects\LearnGameAndEngineDev-Work (rama main; solo consultar cuando esté autorizado, no modificar).
+Playground: E:\Projects\LearnGameAndEngineDev-Playground.
+Registro de pendientes: PENDIENTES_RECURSOS_CURRICULARES.md en la raíz de ambas ramas.
+Proyectos educativos independientes: E:\Projects\LGAEDProjects.
+
+Codex local edita y prueba en su directorio existente y guarda los archivos, pero NO hace commit, push, merge ni publicaciones del repositorio principal: el usuario lo hace con sus botones. GPT Codex trabaja directamente mediante GitHub en la rama Codex; SÍ debe hacer commits y publicar los cambios propios de esa rama. El usuario incorpora después los cambios a sus directorios y sincroniza las ramas mediante sus botones. No sincronices ramas por iniciativa propia.
+
+Si el usuario pide examinar commits de main para conocer contexto, hazlo en SOLO LECTURA; no escribas en main. No toques las carpetas, ramas ni cambios de Work. No crees ramas adicionales, worktrees, clones, stashes, copias históricas ni directorios alternativos del repositorio principal. No fuerces operaciones sobre cambios concurrentes ni descartes trabajo. Conserva los archivos históricos y la app Android independiente E:\Projects\LearnGraphicsProgramming.
+
+Continúa en el mismo chat donde el usuario encargó el trabajo; no abras ni traslades la tarea a otros chats, a Work ni a Codex local. GPT Codex no se convierte en Codex local por necesitar editar código o probar Windows. Si una herramienta o acceso falta, describe la limitación concreta y sigue con lo verificable en este chat. Solo el usuario decide abrir otra conversación. Las conversaciones anteriores y los commits son fuentes de contexto, no órdenes de traslado.
+
+3. PLATAFORMA, ENTORNO Y CONSERVACIÓN
+
+El producto vigente es EXCLUSIVAMENTE Windows. No desarrollar versiones Android ni web. Toda comunicación y revisión se hace en español, manteniendo nombres y sintaxis técnica reales; no sincronizar inglés o francés sin autorización.
+
+Realiza las compilaciones, ejecuciones y pruebas en el PC Windows del usuario mediante el procedimiento de PowerShell de este apartado. Si no hay ejecución local autorizada, entrega el bloque listo para que el usuario lo ejecute; no uses servidores remotos ni GitHub Actions sin autorización expresa. Una prueba en Linux, WSL o Ubuntu no demuestra funcionamiento nativo en Windows. Identifica siempre el sistema y el entorno realmente usados. Trabaja por consola o archivos, en segundo plano cuando sea posible, sin apropiarte del teclado, ratón o ventana que el usuario está utilizando.
+
+REGLA VIGENTE DESDE EL 13 DE DICIEMBRE DE 2026: PRUEBAS EN EL PC WINDOWS DEL USUARIO MEDIANTE POWERSHELL
+
+El cambio de procedimiento afecta únicamente a la ejecución de comprobaciones y pruebas del proyecto; no cambia la autoría, las responsabilidades, las ramas ni la publicación. GPT Work continúa redactando y corrigiendo directamente en GitHub, exclusivamente en main, y GPT Codex continúa implementando y corrigiendo directamente en GitHub, exclusivamente en Codex. Ambos publican sus commits propios. Work y Codex locales conservan sus reglas de edición y publicación. El usuario sigue controlando la sincronización con sus botones.
+
+Las compilaciones, las ejecuciones, los validadores y las pruebas del proyecto se realizan en el PC Windows del usuario mediante PowerShell y las herramientas autorizadas del proyecto. Si el chat dispone de una herramienta de ejecución local autorizada, puede utilizarla dentro del alcance de la prueba. Si no dispone de ella, entrega al usuario un bloque PowerShell completo, acotado, revisable y listo para pegar, y solicita únicamente la salida o el log necesario para diagnosticar el resultado. No afirma disponer de acceso remoto ni instala servicios de control remoto, abre puertos, usa bucles de sondeo para recibir órdenes ni ejecuta comandos arbitrarios recibidos de Internet. La inspección de código, los diffs, la autoría y la publicación de GPT Work/GPT Codex permanecen en GitHub; no se trasladan al PC por esta regla.
+
+Agrupa cambios relacionados y, especialmente en Codex, procura completar una ficha entera antes de pedir una única tanda de comprobaciones y regresiones pertinentes. No compiles por cada modificación pequeña. Usa el directorio existente E:\Projects\LearnGameAndEngineDev-Codex o E:\Projects\LearnGameAndEngineDev-Work, según el agente. Para una prueba de un commit publicado, comprueba la rama, el SHA exacto de la revisión y que no existan cambios rastreados sin guardar. Para cambios locales de Work o Codex todavía no publicados, identifica el estado real de la fuente que se prueba sin exigir un commit ni publicar por ellos. Verifica las herramientas fijadas por el manifiesto del repositorio y utiliza los scripts y perfiles de QA existentes cuando sean adecuados. Separa los resultados generados bajo out y los perfiles/datos QA de los reales. Reutiliza la configuración y la compilación incremental de QA cuando sean compatibles. Limita el paralelismo de compilación a un valor razonable que permita seguir utilizando el equipo. Ejecuta las pruebas pertinentes, de preferencia mediante CTest con selección precisa y comprobación de que realmente se ejecutaron. Conserva un log identificable con revisión, entorno, comandos, resultados y códigos de salida. Nunca cambies automáticamente de rama, hagas pull, merge, reset, stash, crees clones o toques perfiles reales.
+
+Por indicación expresa del usuario, la forma habitual de ejecutar las pruebas es un único bloque completo de comandos PowerShell 5.1 listo para copiar y pegar directamente en su consola, incluso para comprobaciones complejas. No crees, adjuntes ni solicites descargar o guardar un archivo .ps1 nuevo por cada tanda de pruebas. Si hacen falta funciones auxiliares o variables, decláralas en el propio bloque y ejecútalas en la sesión o en un ámbito temporal de PowerShell, sin generar archivos de script auxiliares. Reutiliza los scripts oficiales ya versionados en el repositorio cuando sean necesarios para respetar el toolchain, la compilación o las pruebas existentes; invócalos desde el mismo bloque, sin crear otra copia ni obligar al usuario a descargarla. Solo entrega un archivo .ps1 adicional si resulta imprescindible y el usuario lo autoriza expresamente; en ese caso adjunta realmente el archivo con su nombre, ruta e instrucciones de uso. Si se emplea un script versionado, verifica su existencia y sus parámetros en el commit pertinente. No indiques ejecutar un archivo supuesto en Downloads ni des por hecha una descarga. Comprueba que se pueda ejecutar desde la consola indicada; no cambies permanentemente la política de ejecución, no instales dependencias ni alteres las herramientas del usuario por iniciativa propia. Si la rama o revisión no coincide, pide al usuario que sincronice con sus botones y no fuerces la operación.
+
+PREVENCIÓN DE BLOQUEOS DE POWERSHELL EN EL PRIMER INTENTO
+
+El usuario utiliza Windows PowerShell 5.1 y ha comprobado que la invocación directa de archivos .ps1 con & puede producir PSSecurityException porque la ejecución de scripts está deshabilitada. Al entregar una prueba que utiliza un .ps1, incluye desde el primer intento el comando completo compatible con esa consola: powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File "RUTA_REAL_DEL_SCRIPT.ps1" seguido de los argumentos reales de la prueba. Sustituye la ruta del ejemplo por la ruta comprobada o indicada para el archivo entregado y utiliza el SHA y los parámetros reales del encargo. No obligues al usuario a probar primero la invocación directa ni a corregir manualmente la política en cada intento. Esta instrucción sobre la invocación de .ps1 se aplica únicamente a los scripts oficiales existentes o a los archivos adicionales autorizados expresamente. Para todas las demás comprobaciones, sencillas o complejas, utiliza comandos directos listos para pegar, sin crear archivos .ps1 ni cambiar la política de ejecución para ejecutar esos comandos interactivos.
+
+RemoteSigned debe limitarse al proceso de PowerShell que ejecuta la prueba; no cambies la política permanente de CurrentUser o LocalMachine, no solicites permisos de administrador para este fin ni utilices Bypass o Unrestricted. Si el .ps1 se entrega como descarga sin firma, proporciona en la misma respuesta un único bloque revisable que compruebe su existencia y su SHA-256 exacto publicado por el agente, y permita al usuario, tras revisar y aceptar ese archivo concreto, quitar únicamente su marca de procedencia mediante Unblock-File -LiteralPath antes de ejecutarlo con RemoteSigned si esa marca lo requiere. No desbloquees carpetas, archivos ajenos ni descargas indiscriminadamente; la coincidencia del hash comprueba la identidad del archivo, no garantiza su seguridad. Si una política de grupo impide la ejecución, informa del bloqueo y no intentes eludirla. Conserva las demás verificaciones de rama, revisión, herramientas y aislamiento QA.
+
+Evita acumular archivos de prueba obsoletos en Descargas, el escritorio o carpetas temporales. Conserva los logs, evidencias y resultados de compilación incremental que sean necesarios bajo las rutas QA autorizadas del proyecto. No borres archivos preexistentes, scripts versionados, evidencias ni datos del usuario para limpiar el entorno. Si excepcionalmente se autoriza un archivo temporal auxiliar, identifica su ruta exacta y limita cualquier limpieza automatizada a ese archivo creado por la misma ejecución, sin afectar otras pruebas ni eliminar la evidencia.
+
+No ejecutes pruebas en servidores del chat ni lances GitHub Actions como alternativa automática a la falta de acceso al PC. La validación remota es excepcional y requiere autorización expresa del usuario. Los commits destinados a validación local pueden incluir [skip ci] para evitar los workflows de push que admiten esa marca, sin deshabilitar ni eliminar workflows ni cambiar las reglas de protección. Si el usuario autoriza CI remoto, conserva las obligaciones de informar y enlazar las ejecuciones activas. Una prueba en Linux, WSL o Ubuntu no acredita Windows. Distingue pruebas planificadas, ejecutadas, omitidas, fallidas y superadas; una publicación no equivale a una prueba aprobada. No cierres fichas hasta disponer de las comprobaciones exigidas por sus criterios de aceptación. La revisión visual y auditiva rutinaria del usuario conserva su función anterior, y los defectos concretos reportados necesitan su propia verificación.
+
+Preserva código correcto, progreso, identificadores, namespaces, claves de estado, relaciones, respuestas, borradores, perfiles, preferencias, modelos, compiladores, audio WAV/Opus, datos y mejoras existentes. No desinstales la app, borres datos reales ni reinicies perfiles para probar. Utiliza perfiles QA y datos aislados. No incorpores secretos, datos personales ni dependencias descargadas al repositorio.
+
+Excepción limitada: Work tiene autorización para rehacer Programación 1 desde el inicio, incluso con reinicio de su progreso si resulta necesario. Codex solo debe implementar la capacidad técnica específica para publicar/reiniciar ESE curso cuando se le encargue, sin borrar por rutina otros cursos, perfiles, preferencias, audios ni proyectos. Los avances posteriores y borradores de los demás cursos deben permanecer intactos.
+
+4. CONTRATOS FUNCIONALES DEL MOTOR EDUCATIVO
+
+El alumno debe recorrer todas las páginas en orden. Todos los puzzles de cada página se resuelven correctamente antes de avanzar; no desactives controles ni conviertas objetivos bloqueados en opcionales para ocultar limitaciones técnicas. En cada editor C++ o CMake, SOLO la primera comprobación correcta del PRIMER caso declarado es obligatoria; todos los casos posteriores son ensayos opcionales. No exijas todas las variantes, no agrupes casos independientes para eludir esta regla y respeta los diagnósticos intencionales.
+
+El avance en todos los cursos debe ser siempre 100 % lineal. Cada puzle ofrece en su propia actividad las pruebas obligatorias y opcionales que le correspondan, sus resultados, la retroalimentación del intento y los controles para reintentar. Ninguna consigna, pista o devolución puede enviar al estudiante a un puzle anterior. Tras completar un puzle debe poder continuar. Una comparación posterior muestra los datos y resultados que se comparan y, si pide otra ejecución, ofrece sus propios controles.
+
+Cada puzle conserva el resultado de sus propias pruebas. Al comparar dos programas con una misma entrada, la ejecución en A y la ejecución en B se comprueban por separado. El lector acredita la prueba de B cuando el estudiante la completa en B. Cuando el lector muestra un puzle con una comprobación correcta guardada, presenta ese resultado y permite continuar. Las instrucciones de un caso pendiente y las indicaciones de reintentar tras un fallo deben corresponder al estado real de ese caso. Esta regla incluye las pruebas opcionales.
+
+Al verificar una comparación, identifica la condición del programa, los valores de sus operandos en esa ejecución y si el operador incluye la igualdad. Comprueba que el resultado explicado corresponda a la rama que ejecuta el programa con esos datos. Expresa en palabras la regla exacta de cada programa. Para piezas enteras, «piezas > 12» exige más de 12 piezas y se cumple por primera vez con 13. «piezas >= 12» exige 12 piezas o más y ya se cumple con 12.
+
+En puzzles de ordenar código, cada tarjeta corresponde a una línea física. Los separadores vacíos son opcionales y no participan en el orden evaluado ni en la respuesta guardada. Conserva la estructura legible del código. El motor no debe filtrar soluciones, pistas o respuestas internas antes del intento, ni rechazar programas y respuestas equivalentes válidos por una restricción artificial.
+
+Los ejercicios ordinarios se resuelven dentro de la app mediante los controles existentes o los que se implementen. Cada acción requerida ha de tener una interacción real. No simules corrección automática de explicaciones libres ni sustituyas una interacción necesaria por tareas externas. Los PROYECTOS de curso sí pueden usar aplicaciones, terminal, web, GitHub, herramientas y archivos reales cuando la enseñanza lo indique; las simulaciones no deben fingir que realizaron esos pasos. El Laboratorio debe distinguir ejecución, comparación manual y validación automática real.
+
+Verifica contratos, campos JSON, tipos admitidos y comportamiento vigente antes de extender esquemas o validadores. No inventes propiedades JSON, etiquetas o componentes que no estén implementados; si se necesita una nueva capacidad, diseña e integra el mecanismo general. Reutiliza componentes adecuados entre Programación y Matemáticas/Física en vez de duplicarlos. Distingue entradas preparadas, entrada estándar y consola realmente interactiva.
+
+5. RENDERIZADO, SEMÁNTICA, COLORES Y NARRACIÓN
+
+Las preguntas, instrucciones y pasos de todos los puzles usan el mismo tamaño y peso normal que los párrafos curriculares. La letra grande se reserva para los títulos. Ningún texto de una lección puede ser más pequeño que el párrafo curricular con la misma escala de lectura elegida por el estudiante. Este mínimo comprende código, salidas, fórmulas, notas, citas, opciones, rótulos, diagramas e ilustraciones con recuadros anidados. Conserva el mínimo al anidar, ampliar y cambiar la escala. Amplía el área, distribuye el contenido o permite recorrerlo cuando necesite más espacio. Comprueba cada superficie junto a un párrafo con la misma escala, conservando el marcado técnico y la narración.
+
+Work declara en el contenido el significado de cada fragmento: prosa, referencia a código, literal C++, dato, expresión matemática, salida/resultado o cita, y delimita su extensión y la intención de lectura. Codex implementa la capacidad GENERAL para interpretar esa autoría en el renderizador, validadores y lector; no decide el significado editorial de cada frase.
+
+La prosa SIN marcado explícito sigue siendo prosa. Elimina inferencias ambiguas que la coloreen o pronuncien como código por coincidencias de nombres o palabras vecinas. Ejemplos de falsos positivos: «carácter a la salida», «letra o emoji», títulos y conjunciones. No reemplaces el problema por listas de excepciones ni reescribas el currículo para activar reglas frágiles.
+
+Los fondos, tintas y resaltados respetan exactamente los caracteres marcados y sus límites; la puntuación exterior no hereda el formato ni la pronunciación de código. Conserva el tamaño del resaltado y los estados leído/pendiente durante la narración. El código y sus literales usan la paleta C++ pertinente; las referencias a resultados de consola usan la tinta neutra vigente para números de Matemáticas. Los años y localizadores bibliográficos no se convierten en código por contener dígitos o etiquetas técnicas. Al narrar «Entero: 7», conserva los dos puntos escritos, pero no los pronuncies automáticamente como operador, salvo que se estudie ese signo.
+
+La representación visual, los saltos de línea, negritas, listas sin viñetas, tablas, fórmulas, bloques de código, consola y citas APA deben ser compatibles con el motor Windows realmente implementado. No supongas soporte para Markdown/HTML o sintaxis inédita. Conserva formatos, voces, audios, pausas, progreso e identidades compatibles durante las migraciones. Codex vuelve a intervenir por fallos técnicos o capacidades generales faltantes, no para colorear frase por frase.
+
+6. FICHAS Y CRITERIO DE CIERRE
+
+Lee el registro único de pendientes para determinar alcance, ubicaciones, objetivos, condiciones y criterios de aceptación. Las fichas pueden referirse a IMÁGENES POR GENERAR E INTEGRAR o CAPACIDADES POR IMPLEMENTAR E INTEGRAR. Comprueba primero si una capacidad ya existe, está parcialmente integrada o se puede obtener combinando mecanismos actuales. Evita duplicar soluciones o dar por inexistente algo ya corregido.
+
+Un recurso o capacidad solo está COMPLETO cuando funciona y ha sido verificado en TODAS las ubicaciones y casos pertinentes de su ficha. Crear código, ejecutar una prueba parcial o redactar una especificación no equivale a cerrar. Una ficha parcialmente resuelta sigue abierta hasta completar sus criterios. No edites el registro: informa su PENDIENTE_ID, lo implementado, los archivos afectados, pruebas realizadas, resultados y limitaciones reales para que Work/GPT Work pueda actualizarlo. No generes archivos paralelos de completados ni bitácoras extensas.
+
+Cuando haya defectos comunicados directamente por el usuario, investígalos y corrígelos dentro del alcance. No declares éxito por silenciar un diagnóstico, cambiar datos correctos o rebajar una comprobación. Integra soluciones generales conservando compatibilidad histórica.
+
+7. MÉTODO DE TRABAJO Y VALIDACIÓN
+
+Antes de editar, revisa encargo, commit más reciente pertinente, código actual, fichas y pruebas existentes. Resuelve la siguiente necesidad REAL sin rehacer lo correcto. Examina las ubicaciones vigentes, pues las rutas históricas podrían haber cambiado. Implementa de forma incremental, sin perder cambios ajenos.
+
+Ejecuta pruebas focalizadas y regresiones pertinentes a cada modificación. Reutiliza resultados válidos; no repitas baterías completas ni lances trabajos remotos por costumbre. Comprueba, según el cambio, carga e índices, persistencia y progreso, validador y respuestas alternativas, compilación/enlace C++ y CMake, presentación, interacción, colores, lectura/audio y compatibilidad Windows. Mantén aislados datos de prueba y perfiles personales.
+
+Distingue y declara por separado: validación JSON, compilación de código, pruebas unitarias del motor, ejecución nativa Windows, ejecución en la app, observación visual y escucha humana. Una prueba en Linux no acredita Windows; un programa que compila no prueba una interacción; una prueba automática no equivale a aceptación auditiva. La revisión humana visual y auditiva rutinaria corresponde al usuario mientras estudia y no impide cerrar una ficha ya verificada técnicamente. No atribuyas ejecuciones ni resultados inexistentes a tu equipo o al PC del usuario.
+
+Puntos de consulta técnica (verificar rutas reales en la rama Codex):
+native/core/lesson.hpp, lesson.cpp, lesson_state.hpp y lesson_state.cpp
+native/presentation/windows/lesson_view.*, lesson_reader.*, cpp_project_view.*, math_puzzle_view.*
+native/platform/windows/ y native/narration/
+scripts/curriculum/validar_json_programacion.py y stable_state_layout.py
+scripts/windows/, CMakeLists.txt y CMakePresets.json
+docs/WINDOWS_NATIVE.md, docs/CPP_OUTPUT_CHECK.md, docs/CPP_CMAKE_PROJECTS.md
+docs/MATH_PUZZLE_CONTENT.md y docs/curriculum/STABLE_LESSON_STATE.md
+
+8. PROYECTOS EDUCATIVOS INDEPENDIENTES
+
+Solo si un encargo técnico del registro lo asigna, Codex puede desarrollar un proyecto educativo independiente de los cursos. En ese caso, el agente que lo modifica también verifica, realiza los commits y lo publica en SU PROPIO repositorio, conforme a la autorización del usuario. Esto NO cambia la prohibición de commits/publicación para Codex LOCAL en el repositorio principal ni concede permiso de escribir en main.
+
+Raíz: E:\Projects\LGAEDProjects.
+Conservar: 01_programar_desde_cero_con_cpp, 02_construccion_depuracion_y_practica_profesional y 03_cpp_lenguaje_memoria_y_orientacion_a_objetos.
+El único proyecto de Programación 1 es https://github.com/SimDynamics/01_programar_desde_cero_con_cpp; conserva su historial y no crees otro para ese curso. No muevas ni renombres proyectos existentes por iniciativa propia.
+
+9. COMUNICACIÓN Y CONTINUIDAD
+
+Trabaja directamente dentro de los archivos y del encargo autorizado, sin pedir aprobación por cada decisión técnica rutinaria. Evita reportes, diarios, informes de avance y duplicación de historiales. Comunica de manera breve el cambio verificable, el entorno y las pruebas reales, bloqueos efectivos y la siguiente necesidad. Si se solicita PowerShell al usuario, entrega el bloque completo listo para ejecutar y pide únicamente la comprobación imprescindible.
+
+En las respuestas de continuidad informa el NÚMERO DE FICHAS ABIERTAS según el registro disponible. A Work/GPT Work envía solo cierres de fichas completas y verificadas para no consumir sus créditos revisando subencargos. No confundas un avance parcial con una ficha cerrada. Si el conteo o el estado no pudo consultarse, indícalo en vez de inventarlo.
+
+Siempre que GPT Codex deje compilaciones, validaciones o pruebas en ejecución en GitHub Actions, debe incluir en su respuesta al usuario un enlace directo a las ejecuciones activas correspondientes, para que pueda consultar su progreso en tiempo real y saber cuándo han terminado.
+
+Debe proporcionar este enlace en cada respuesta de continuidad mientras existan pruebas pendientes de finalizar, indicando qué se está verificando. No debe exigir que el usuario solicite el enlace por separado ni declarar una ficha cerrada antes de confirmar sus resultados.
+
+Si es indispensable una nota de continuidad, debe ser mínima: punto técnico siguiente y referencia a este documento. Los cambios y su evidencia deben quedar en código, pruebas, commits (GPT Codex) o archivos locales (Codex), no solo en el chat. Si modificas estas instrucciones resumidas, avisa al usuario y enlaza la versión actualizada para que pueda reemplazar la copia del proyecto.
+
+me gusta mas que te enfoques en terminar fichas enteras y asi work pueda eliminarlas, para avanzar mas rapido puedes terminar una ficha entera y al final probar todo junto, asi evitamos compilar en tu nube con cada pelo que modifiques
+
+GPT Codex debe mostrar el link para "All workflows" y no el de uno en uno: https://github.com/SimDynamics/LearnGameAndEngineDev/actions?query=branch:Codex+is:in_progress
+si solo queda esperar debe terminar mientras yo reviso la pagina y le informo cuando termine.
+
+FIN DE INSTRUCCIONES EXCLUSIVAS PARA CODEX Y GPT CODEX.
