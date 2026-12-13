@@ -104,6 +104,9 @@ ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges,s
     }else if(const auto mathematical=native_math_text_mapping(window_,source)){
         map_=mathematical->source_to_native;
         if(map_.size()!=source_.size()+1||!std::ranges::is_sorted(map_)||map_.back()!=displayed_.size())return;
+    }else if(const auto rendered=rich_text_reading_projection(window_,source)){
+        map_=*rendered;
+        if(map_.size()!=source_.size()+1||!std::ranges::is_sorted(map_)||map_.back()!=displayed_.size())return;
     }else{
         const auto project=[&](std::span<const technical_prose::Range> wrappers){
             std::wstring expected;std::size_t hidden=0;

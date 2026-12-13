@@ -355,9 +355,9 @@ private class Backend(private val resources: File, private val englishResources:
                     LessonNarrationScript.page(lesson,request.getInt("page"),
                         lang,forKokoro=MixedSpanishG2P.productionEnabled) { WindowsNarrationInstructions.resolve(it,uiLanguage) }
                 }
-                script.texts + WindowsTextSemantics.compilerGuides(lesson,request.getInt("page"),uiLanguage).flatMap { field ->
-                    planned(field.source,lang,"auto",field).map { it.second.prepared }
-                }
+                script.texts + WindowsTextSemantics.feedbackGuides(lesson,request.getInt("page"),uiLanguage).flatMap { guide ->
+                    planned(guide.source,lang,guide.mode,guide.semantics).map { it.second.prepared }
+                }.distinct()
             }
         }
         val sentences = NarrationSegments.sentences(texts)

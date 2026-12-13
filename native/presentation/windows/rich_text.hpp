@@ -63,6 +63,9 @@ void set_edit_text(HWND edit, std::string_view text);
 // presentation metadata, not a font style, and is cleared when text is edited.
 [[nodiscard]] std::vector<std::pair<std::size_t,std::size_t>> rich_text_reference_ranges(HWND edit);
 [[nodiscard]] std::optional<curriculum::TextSemantics> rich_text_semantics(HWND edit);
+// Exact native UTF-16 boundaries from the renderer that installed the text.
+// Available for nonliteral projections, and invalidated on actual edits.
+[[nodiscard]] std::optional<std::vector<std::size_t>> rich_text_reading_projection(HWND edit,std::string_view source);
 // Reapply authoritative semantic ink/background after a verified native text
 // transformation. A custom field ink colors ordinary text around editor-colored C++ spans.
 // Fonts, emphasis, text, selection and layout stay unchanged.

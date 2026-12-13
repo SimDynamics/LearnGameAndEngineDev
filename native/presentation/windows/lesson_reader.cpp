@@ -384,7 +384,7 @@ struct LessonReader::Impl {
     }
     void prepare_audio(std::vector<Part> planned,std::uint64_t current_epoch,const std::string& lang,const std::string& selected_voice,
             const std::string& selected_engine,const std::string& scope,std::stop_token stop,windows::NarrationPriorityLease page_priority,
-            std::optional<windows::NarrationPagePlan> canonical={}){
+            std::optional<windows::NarrationPagePlan> canonical={},std::optional<std::size_t> initial_feedback={}){
         const bool system=selected_engine=="WINDOWS"||selected_engine=="ANDROID";
         const auto output=system?environment.paths.cache:environment.paths.cache/L"kokoro";
         std::optional<windows::NarrationPageSession> session;
@@ -408,7 +408,7 @@ struct LessonReader::Impl {
         };
         // The visible sentence can play as soon as its own recording is ready.
         // Publishing the complete page still follows the current curriculum order.
-        const auto requested=std::min(priority.load(),planned.size()-1);
+        const auto requested=std::min(initial_feedback.value_or(priority.load()),planned.size()-1);
         if(!ready[requested])prepare_visible(requested);
         if(canonical&&session&&!stop.stop_requested()){
             std::vector<windows::NarrationAudio> recordings;recordings.reserve(canonical->segments.size());
@@ -877,7 +877,8 @@ struct LessonReader::Impl {
             previous_step_card_scripts.push_back({current_page,previous_step_card_output_lesson_reading_regions(view)});
             previous_step_card_scripts.push_back({current_page,previous_step_card_lesson_reading_regions(view)});
         }
-        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,publication=publication_pages,history,source,selected_ui,scope=recording_scope](std::stop_token stop){
+        const auto requested_feedback=feedback_target;
+        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,publication=publication_pages,history,source,selected_ui,scope=recording_scope,requested_feedback](std::stop_token stop){
             try{auto page_priority=backend->current_page_lease(stop);
                 std::optional<windows::NarrationPagePlan> canonical;
                 if(!source.raw_json.empty())canonical=backend->page_plan(source.raw_json,source.page,lang,selected_voice,selected_ui,stop,
@@ -886,7 +887,16 @@ struct LessonReader::Impl {
                 for(const auto& region:snapshot){std::map<std::string,std::size_t> occurrences;for(auto sentence:backend->plan(region.source_text,lang,stop,region.reading_context,region.math_mode,windows::NarrationOutputDataPolicy::current,region.text_semantics,
                     windows::NarrationSemanticPolicy::current,false,selected_voice)){
                     const auto occurrence=occurrences[sentence.prepared]++;sentences.push_back(sentence);planned.push_back({region,std::move(sentence),{},occurrence});} }
-                if(planned.empty())throw std::runtime_error("No hay texto narrable en esta página.");const auto resume_key=backend->identity(current_page,lang,selected_voice,sentences,stop,selected_engine=="WINDOWS"||selected_engine=="ANDROID"?"ANDROID":"KOKORO");
+                if(planned.empty())throw std::runtime_error("No hay texto narrable en esta página.");
+                // Pass the first fresh feedback index to preparation, not to
+                // the visible playback gate. Never pre-admit another answer.
+                std::optional<std::size_t> initial_feedback;
+                if(requested_feedback){
+                    const auto found=std::ranges::find_if(planned,[&](const auto& part){
+                        return part.region.feedback&&part.region.block_index==*requested_feedback;});
+                    if(found!=planned.end())initial_feedback=static_cast<std::size_t>(found-planned.begin());
+                }
+                const auto resume_key=backend->identity(current_page,lang,selected_voice,sentences,stop,selected_engine=="WINDOWS"||selected_engine=="ANDROID"?"ANDROID":"KOKORO");
                 if(canonical&&!publication.empty())retain_published_recordings(planned,publication,lang,selected_voice,
                     selected_engine=="WINDOWS"||selected_engine=="ANDROID",stop);
                 Result plan;plan.epoch=current_epoch;plan.parts=planned;plan.key=resume_key;plan.planned=true;plan.canonical=canonical;
@@ -1083,7 +1093,7 @@ struct LessonReader::Impl {
                             std::ranges::find(history.entries,second.key,&narration::Bookmark::key);});
                 }
                 push(std::move(plan));
-                prepare_audio(std::move(planned),current_epoch,lang,selected_voice,selected_engine,scope,stop,std::move(page_priority),std::move(canonical));
+                prepare_audio(std::move(planned),current_epoch,lang,selected_voice,selected_engine,scope,stop,std::move(page_priority),std::move(canonical),initial_feedback);
             }catch(const std::exception& failure){if(!stop.stop_requested()){Result result;result.epoch=current_epoch;result.error=failure.what();push(std::move(result));}}
         });update_buttons();}
     void receive(){std::vector<Result> pending;{const std::lock_guard lock(result_mutex);pending.swap(results);}if(pending.empty())return;for(auto& result:pending){if(result.epoch!=epoch)continue;
@@ -1623,11 +1633,28 @@ struct LessonReader::Impl {
         }
     }
     void paint_progress(){if(!enabled||!has_plan)return;std::map<std::string,std::size_t> ends;for(const auto& region:regions)ends[region.key]=0;
-        if(has_plan&&!parts.empty()){const auto at=current();for(std::size_t i=0;i<at;++i)ends[parts[i].region.key]=std::max(ends[parts[i].region.key],parts[i].sentence.end);
+        if(has_plan&&!parts.empty()){
+            const auto at=current();
+            // A segment can end before silent punctuation such as a closing
+            // parenthesis or pipe. Fully heard regions restore their whole
+            // original source, without changing historical sentence bounds.
+            const auto region_end=[&](std::size_t i){
+                return i+1==parts.size()||parts[i+1].region.key!=parts[i].region.key;
+            };
+            const auto complete_extent=[&](const Part& part){
+                const auto shade=shades.find(part.region.key);
+                return shade==shades.end()?part.sentence.end:shade->second->length();
+            };
+            for(std::size_t i=0;i<at;++i){
+                const auto& previous=parts[i];
+                const auto end=region_end(i)?complete_extent(previous):previous.sentence.end;
+                ends[previous.region.key]=std::max(ends[previous.region.key],end);
+            }
             const auto& part=parts[at];auto end=part.sentence.start;
             if(part.audio){const auto offset=static_cast<double>(position.milliseconds);
                 for(const auto& timing:part.audio->timings)if(timing.start_ms<=offset)end=std::max(end,part.sentence.start+timing.end);
-                if(finished||offset+1>=part.audio->duration_ms)end=part.sentence.end;}
+                if(finished||offset+1>=part.audio->duration_ms)
+                    end=region_end(at)?complete_extent(part):part.sentence.end;}
             else if(position.milliseconds>0&&shaded_part==part_id(part)&&shaded_offset==position.milliseconds)
                 if(const auto old=shaded_ends.find(part.region.key);old!=shaded_ends.end())
                 end=std::max(end,std::min(old->second,part.sentence.end));

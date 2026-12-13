@@ -71,6 +71,19 @@ class CurriculumVisibleSemanticsTest(unittest.TestCase):
             self.assertEqual(part["text"], raw[2*part["sourceStart"]:2*part["sourceEnd"]].decode("utf-16-le"))
             self.assertEqual(len(part["spokenRanges"]), len(part["displayedRanges"]))
 
+    def test_page_prepares_all_static_feedback_without_student_answer(self):
+        block = dict(type="multiple_choice", question="¿Qué valor conserva la variable?",
+                     options=["Uno","Dos","Tres"], correctIndex=1,
+                     explanation="El valor permanece en dos.",
+                     reviewFeedback=["Comprueba el primer valor.", "", "Revisa la tercera opción."])
+        lesson = self.lesson(block)
+        background = self.background(lesson)
+        for source in ("✓ Correcto\n\nEl valor permanece en dos.",
+                       "✗ Incorrecto\n\nComprueba el primer valor.",
+                       "✗ Incorrecto\n\nRevisa la tercera opción.",
+                       "✗ Incorrecto\n\nRevisa tu respuesta e inténtalo de nuevo."):
+            self.assert_prepared(source, None, background)
+
     def test_authored_case_table_matches_each_visible_header_and_cell_in_order(self):
         fixture = ROOT / "native/presentation/windows/fixtures/authored_case_table.json"
         lesson = json.loads(fixture.read_text(encoding="utf-8"))

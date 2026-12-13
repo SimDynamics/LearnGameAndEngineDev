@@ -303,6 +303,25 @@ int main(int argc,char* argv[]) {
         shade.restore(); prefix(field.edit,before,before.size());
         require(edit_text(field.edit) == displayed,"Mapping normalized or duplicated the original visible content");
     });
+    test("Parentheses and pipes retain exact native reading ownership",[] {
+        for(const auto& source:std::vector<std::string>{
+                "Primero (una prueba) | después (otra).",
+                "Consulta `f(x)` | `g(y)` y sigue.",
+                "La consola muestra `Pedido: 4 | Cajas=2`.\r\nContinúa (ahora)."}){
+            Field field(source,false,{},true);
+            const auto displayed=edit_text(field.edit);
+            const auto before=ink(field.edit);
+            ReadingShade shade(field.edit,source);
+            shade.read_through(0);prefix(field.edit,before,0);
+            const auto pipe=source.find('|');
+            shade.read_through(source_units(source,pipe+1));
+            prefix(field.edit,before,wide(displayed).find(L'|')+1);
+            shade.read_through(shade.length());prefix(field.edit,before,before.size());
+            shade.read_through(0);prefix(field.edit,before,0);
+            shade.restore();prefix(field.edit,before,before.size());
+            require(edit_text(field.edit)==displayed,"Reading parentheses or pipes modified native text");
+        }
+    });
     test("C++ tokens symbols punctuation and mathematical operators remain pending until their supplied range",[] {
         const std::string source = "C++: `#include <iostream>`; `std::cout << \"área\";` y 6 × 100 = 600. ¿Listo?";
         Field field(source); const auto displayed = edit_text(field.edit); const auto before = ink(field.edit);

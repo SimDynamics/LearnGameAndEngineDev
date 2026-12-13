@@ -31,13 +31,15 @@ struct ReferenceRanges {
     std::wstring text;
     std::vector<std::pair<std::size_t,std::size_t>> ranges;
     std::optional<curriculum::TextSemantics> semantics;
+    std::string reading_source;
+    std::vector<std::size_t> reading_projection;
     static LRESULT CALLBACK proc(HWND edit,UINT message,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR raw){
         auto* self=reinterpret_cast<ReferenceRanges*>(raw);
         if(message==WM_NCDESTROY){RemoveWindowSubclass(edit,proc,reference_ranges_subclass_id);delete self;return DefSubclassProc(edit,message,wp,lp);}
         // Read-only controls reject typing/paste/Undo without changing their
         // document. Their reference ownership must survive those attempts.
         // The getter also checks the complete current text for actual edits.
-        if(message==WM_SETTEXT||message==EM_STREAMIN||message==EM_SETTEXTEX||message==EM_REPLACESEL){self->text.clear();self->ranges.clear();self->semantics.reset();}
+        if(message==WM_SETTEXT||message==EM_STREAMIN||message==EM_SETTEXTEX||message==EM_REPLACESEL){self->text.clear();self->ranges.clear();self->semantics.reset();self->reading_source.clear();self->reading_projection.clear();}
         return DefSubclassProc(edit,message,wp,lp);
     }
 };
@@ -53,6 +55,20 @@ void publish_references(HWND edit,std::wstring_view text,std::vector<std::pair<s
         state=created.release();
     }
     if(state){state->text=text;state->ranges=std::move(ranges);if(semantics)state->semantics=*semantics;}
+}
+void publish_reading_projection(HWND edit,std::string_view source,std::wstring_view visible,
+        std::vector<std::size_t> projection){
+    DWORD_PTR attached=0;
+    ReferenceRanges* state=nullptr;
+    if(GetWindowSubclass(edit,ReferenceRanges::proc,reference_ranges_subclass_id,&attached))
+        state=reinterpret_cast<ReferenceRanges*>(attached);
+    else{
+        auto created=std::make_unique<ReferenceRanges>();
+        if(!SetWindowSubclass(edit,ReferenceRanges::proc,reference_ranges_subclass_id,reinterpret_cast<DWORD_PTR>(created.get())))
+            throw std::runtime_error("Cannot attach curricular reading projection");
+        state=created.release();
+    }
+    state->text=visible;state->reading_source=source;state->reading_projection=std::move(projection);
 }
 struct SemanticBackground {
     COLORREF color=0;
@@ -1078,6 +1094,13 @@ std::vector<std::pair<std::size_t,std::size_t>> rich_text_reference_ranges(HWND 
     if(state->ranges.empty()||state->text!=wide(edit_text(edit)))return {};
     return state->ranges;
 }
+std::optional<std::vector<std::size_t>> rich_text_reading_projection(HWND edit,std::string_view source){
+    DWORD_PTR attached=0;
+    if(!IsWindow(edit)||!GetWindowSubclass(edit,ReferenceRanges::proc,reference_ranges_subclass_id,&attached))return {};
+    const auto* state=reinterpret_cast<const ReferenceRanges*>(attached);
+    if(state->reading_projection.empty()||state->reading_source!=source||state->text!=wide(edit_text(edit)))return {};
+    return state->reading_projection;
+}
 std::optional<curriculum::TextSemantics> rich_text_semantics(HWND edit){
     DWORD_PTR attached=0;
     if(!IsWindow(edit)||!GetWindowSubclass(edit,ReferenceRanges::proc,reference_ranges_subclass_id,&attached))return {};
@@ -1287,6 +1310,24 @@ void set_rich_text(HWND edit, std::string_view text, std::span<const curriculum:
     FormatTransaction transaction(edit);
     default_format(edit, code, role);
     const auto source = wide(displayed);
+    if(displayed!=text){
+        // Convert the exact renderer byte projection to native UTF-16 once.
+        // Literal parentheses and bars are never stripped merely because
+        // the speech frontend may omit their pronunciation.
+        std::vector<std::size_t> display_units(displayed.size()+1);std::size_t units=0;
+        for(std::size_t byte=0;byte<displayed.size();){
+            const auto lead=static_cast<unsigned char>(displayed[byte]);
+            const auto count=lead<0x80?1:lead<0xe0?2:lead<0xf0?3:4;
+            for(auto end=byte+count;byte<end;++byte)display_units[byte]=units;
+            units+=count==4?2:1;display_units[byte]=units;
+        }
+        std::vector<std::size_t> projection(original_source.size()+1);
+        for(std::size_t unit=0;unit<projection.size();++unit){
+            const auto byte=byte_boundaries[unit];
+            projection[unit]=byte==std::string_view::npos?projection[unit-1]:display_units[mapping[byte]];
+        }
+        publish_reading_projection(edit,text,source,std::move(projection));
+    }
     if(semantics){
         for(const auto& range:curriculum::emphasis_ranges(text,emphasis)){
             const auto start=wide(std::string_view(displayed).substr(0,mapping[range.start])).size();
