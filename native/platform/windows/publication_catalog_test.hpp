@@ -75,6 +75,45 @@ void publication_catalog_test(const fs::path& versions){
         require(image&&image->src==path&&fs::is_regular_file(root/path),
             "La lección no abrió el recurso gráfico de la publicación correspondiente.");
     };
+    const auto check_table=[&](View& view,bool revised){
+        const auto position=curriculum::stable_block_position(view.lesson,"block_0000_0005");
+        require(position&&position->page==lesson_page_state(view.view).index,
+            "La tabla publicada no está en la página abierta.");
+        const auto& block=by_id(view.lesson,"block_0000_0005");
+        require(block.simulation&&block.simulation->case_table,
+            "Se perdió la tabla de lectura durante la revisión.");
+        const curriculum::SimulationCaseTable expected=revised
+            ?curriculum::SimulationCaseTable{
+                {{"piezas","Cantidad"},{"caja","Color"},{"zona","Zona"}},
+                {{"roja",{"5","Roja","B"}},{"azul",{"2","Azul","A"}}}}
+            :curriculum::SimulationCaseTable{
+                {{"caja","Caja"},{"piezas","Piezas"}},
+                {{"azul",{"Azul","2"}},{"roja",{"Roja","5"}}}};
+        require(*block.simulation->case_table==expected,
+            "El cargador no conservó los encabezados, celdas o el orden publicado.");
+        for(const int width:{1100,480,1100}){
+            MoveWindow(view.view,0,0,width,850,TRUE);pump();
+            const auto regions=lesson_reading_regions(view.view);
+            std::size_t cells=0;
+            for(const auto& region:regions){
+                if(region.block_index!=position->block||region.key.find("/table/")==std::string::npos)continue;
+                require(cells<expected.rows.size()*expected.columns.size(),
+                    "La vista añadió una celda de lectura no publicada.");
+                const auto row=cells/expected.columns.size(),column=cells%expected.columns.size();
+                const auto& header=expected.columns[column];
+                const auto& value=expected.rows[row];
+                const auto prefix=header.header+" · ";
+                require(!region.is_exercise&&IsWindow(region.target)&&
+                    region.key.ends_with("/table/"+value.id+"/"+header.id)&&
+                    region.source_text==prefix+value.cells[column]&&
+                    region.column_prefix_length==wide(prefix).size(),
+                    "La tabla perdió la asociación entre fila, columna y fuente narrable.");
+                ++cells;
+            }
+            require(cells==expected.rows.size()*expected.columns.size(),
+                "La vista omitió celdas al cambiar el ancho de la tabla publicada.");
+        }
+    };
     require(bytes(root/"images/cajas/inicial/capacidad.png")!=bytes(root/"images/cajas/revisada/capacidad.png"),
         "Las dos publicaciones deben presentar imágenes distintas.");
     for(const bool compatible:{true,false}){
@@ -97,6 +136,10 @@ void publication_catalog_test(const fs::path& versions){
         reserve["updated_at_programming"]=std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
         reserve["recovery_interval_programming"]=attempts::recovery_millis;
+        // Mount the original publication through the real view, without
+        // contaminating the baseline used for staged/direct comparisons.
+        profile.save(baseline);
+        {View view(profile,initial);check_table(view,false);}
         const auto old_choice_key=state::response_storage_key(initial,by_id(initial,"block_0000_0001"));
         const auto old_answer_key=state::response_storage_key(initial,by_id(initial,"block_0000_0002"));
         const auto check_evidence=[&](const state::StateData& data){
@@ -120,7 +163,7 @@ void publication_catalog_test(const fs::path& versions){
                 const auto reach=state::page_reachability(before_open,second);
                 require(reach.visited.at(0)&&!reach.reached.at(0)&&!reach.reached.at(1),
                     "La página visitada perdió su posición o dio por leído el texto nuevo de la publicación.");
-                {View view(profile,second);}
+                {View view(profile,second);check_table(view,true);}
                 auto restored=profile.load();
                 state::save_current_page(restored,second,1);
                 profile.save(restored);
@@ -158,7 +201,7 @@ void publication_catalog_test(const fs::path& versions){
             const auto scope=windows::catalog_scope(root,course);
             require(std::ranges::count(scope.lessons,initial.id)==1&&scope.lessons.size()==2,"La lección trasladada se contó dos veces.");
             for(int reopen=0;reopen<2;++reopen){
-                View view(profile,third);const auto data=view.saved();
+                View view(profile,third);check_table(view,true);const auto data=view.saved();
                 const auto saved_choice=state::get_response(data,third,by_id(third,"block_0000_0001"));
                 const auto saved_answer=state::get_response(data,third,by_id(third,"block_0000_0002"));
                 require(saved_choice.has_value()&&saved_answer.has_value(),"Una revisión descartó una respuesta guardada.");
@@ -173,5 +216,6 @@ void publication_catalog_test(const fs::path& versions){
             }
         }
     }
-    std::cout<<"PASS catálogo editable: tres publicaciones, perfiles previos y nuevo, requisitos, borradores y dos reaperturas.\n";
+    std::cout<<"PASS catálogo editable: tres publicaciones, perfiles previos y nuevo, requisitos, borradores y dos reaperturas.\n"
+        "PASS tabla publicada: dos y tres columnas, orden y encabezados revisados, fuentes de lectura a 1100/480/1100; sin reproducción de audio.\n";
 }

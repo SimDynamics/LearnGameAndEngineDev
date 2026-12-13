@@ -774,6 +774,40 @@ function(lgaed_add_course_edition_tests)
         -s "${CMAKE_SOURCE_DIR}/scripts/curriculum" -p test_course_edition.py)
     set_tests_properties(native.course_edition PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE)
     set_tests_properties(native.course_edition_authoring PROPERTIES TIMEOUT 30)
+
+    # The three-publication regression uses the existing production authoring
+    # generator and the existing --publication-history native entry point.
+    # Register it in both local ReaderBuild and the full pinned Windows build.
+    set(_publication_fixture_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/publication-history")
+    set(_publication_outputs)
+    foreach(_fixture v1.json v2.json v3.json math-v1.json math-v2.json math-v3.json
+            math-copy.json math-copy-update.json
+            images/cajas/inicial/capacidad.png images/cajas/revisada/capacidad.png)
+        list(APPEND _publication_outputs "${_publication_fixture_dir}/${_fixture}")
+    endforeach()
+    set(_publication_sources)
+    foreach(_module publication_history_fixture publication_history stable_state_layout
+            course_edition exact_math_json identifier_rename_compat output_label_revision
+            reading_code_recovery catalog_layout text_semantics image_resources simulation
+            concept_diagram bibliography_revision code_format_compat code_scope_presentations)
+        list(APPEND _publication_sources "${CMAKE_SOURCE_DIR}/scripts/curriculum/${_module}.py")
+    endforeach()
+    add_custom_command(OUTPUT ${_publication_outputs}
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/publication_history_fixture.py"
+            "${_publication_fixture_dir}"
+        DEPENDS ${_publication_sources}
+        COMMENT "Preparing three isolated curricular publications and their physical resources"
+        VERBATIM)
+    add_custom_target(lgaed_publication_history_fixtures DEPENDS ${_publication_outputs})
+    add_dependencies(lgaed_course_edition_tests lgaed_publication_history_fixtures)
+    add_test(NAME native.publication_history
+        COMMAND lgaed_course_edition_tests --publication-history "${_publication_fixture_dir}")
+    add_test(NAME native.publication_history_authoring
+        COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+            -s "${CMAKE_SOURCE_DIR}/scripts/curriculum" -p test_publication_history.py)
+    set_tests_properties(native.publication_history native.publication_history_authoring
+        PROPERTIES TIMEOUT 180 RUN_SERIAL TRUE)
 endfunction()
 
 # Real Windows loader QA for a newly authored optional explanation combined
