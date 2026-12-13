@@ -29,6 +29,7 @@
 #include <filesystem>
 #include <iostream>
 #include <map>
+#include <set>
 #include <stdexcept>
 
 namespace {
@@ -1728,7 +1729,28 @@ int main(int argc,char** argv) {
                 ++blocks;
             }
         }
-        require(examples.size() == 13,"The real composition inventory did not cover all thirteen current response types");
+        // The original sandbox covers P01-P13. Windows also supports segment
+        // transport and rigid angle copy, both present in published lessons.
+        // Compare identities, not a count: a missing family must never be
+        // hidden by an unrelated new family or a typo.
+        const std::set<std::string> expected_families{
+            "math_multiple_choice_single","math_multiple_choice_multi","math_numeric_input",
+            "math_multi_input","math_expression_input","math_structured_answer",
+            "math_equation_fill_blanks","math_ordering_drag","math_number_line",
+            "math_slider_interaction","math_matching_drag","math_coordinate_graph_builder",
+            "math_geometry_builder","math_segment_transport","math_rigid_angle_copy"
+        };
+        std::set<std::string> actual_families;
+        for(const auto& [family,example]:examples){
+            actual_families.insert(family);
+            std::cout<<"INVENTORY response="<<family<<" example="<<example<<'\n';
+        }
+        for(const auto& family:expected_families)if(!actual_families.contains(family))
+            std::cerr<<"INVENTORY missing="<<family<<'\n';
+        for(const auto& family:actual_families)if(!expected_families.contains(family))
+            std::cerr<<"INVENTORY unexpected="<<family<<'\n';
+        require(actual_families==expected_families,
+            "The real composition inventory differs from the supported Windows response families");
         std::cout << "PASS " << blocks << " original Spanish math compositions: all " << examples.size() << " response families construct and resize without curriculum mutation\n";
         std::cout << "Native math control tests PASS; construction is not a claim of complete visual or acoustical equivalence.\n";
         return 0;
