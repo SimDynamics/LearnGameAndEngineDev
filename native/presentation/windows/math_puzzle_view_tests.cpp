@@ -1369,13 +1369,24 @@ void mathematical_labels_keep_their_content_locale(HWND host){
         SendMessageW(target,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&selected));CHARFORMAT2W ink{};ink.cbSize=sizeof(ink);
         SendMessageW(target,EM_GETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&ink));SendMessageW(target,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&before));return ink;
     };
-    for(const auto locale:{"en","fr"}){
+    for(const auto locale:{"en","fr"})for(const bool marked:{false,true}){
         auto raw=simple_block(R"({"id":"number","type":"math_numeric_input","label":"The main idea calls std::cout."})");
         raw.SetNamedValue(L"prompt",JsonValue::CreateStringValue(wide(prompt)));
         JsonObject representation;representation.SetNamedValue(L"type",JsonValue::CreateStringValue(L"text"));representation.SetNamedValue(L"text",JsonValue::CreateStringValue(wide(formula)));
         JsonArray representations;representations.Append(representation);raw.SetNamedValue(L"representations",representations);
         int changes=0;MathPuzzleCallbacks callbacks;callbacks.changed=[&]{++changes;};
-        MathPuzzleView view(host,winrt::to_string(raw.Stringify()),locale,"",std::move(callbacks));view.layout(0,0,700);view.set_text_scale(125);
+        std::map<std::string,lgaed::curriculum::TextSemantics> descriptors;
+        if(marked){
+            for(const auto& [path,source]:std::vector<std::pair<std::string,std::string>>{
+                    {"/prompt",prompt},{"/label",label},{"/representations/0/text",formula}}){
+                const auto start=source.find("std::cout");
+                lgaed::curriculum::TextSemantics field{source,{{start,start+9,"std::cout",lgaed::curriculum::SemanticRole::cpp}}};
+                if(source==formula){const auto first=source.find("\\("),last=source.find("\\)")+2;
+                    field.spans.push_back({first,last,source.substr(first,last-first),lgaed::curriculum::SemanticRole::math});}
+                descriptors.emplace(path,std::move(field));
+            }
+        }
+        MathPuzzleView view(host,winrt::to_string(raw.Stringify()),locale,"",std::move(callbacks),std::move(descriptors));view.layout(0,0,700);view.set_text_scale(125);
         const auto fields=edits(view.window());require(fields.size()==1,"The locale fixture did not create its original numeric answer");
         const auto input=fields.front();replace(input,"12.5");CHARRANGE answer_selection{1,3};SendMessageW(input,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&answer_selection));
         std::vector<std::pair<HWND,std::string>> labels;
@@ -1387,16 +1398,29 @@ void mathematical_labels_keep_their_content_locale(HWND host){
             const auto plain=format(target,source,0),main=format(target,source,source.find("main")),code=format(target,source,source.find("std::cout"));
             require((main.dwEffects&CFE_AUTOBACKCOLOR)&&main.crTextColor==plain.crTextColor&&std::wstring_view(main.szFaceName)==plain.szFaceName,
                 "English/French ordinary main prose acquired a Spanish technical background, ink or font");
-            require(((code.dwEffects&CFE_AUTOBACKCOLOR)!=0)==reader_theme::palette(target).high_contrast,
-                "An English/French std::cout mention lost its actual technical background");
-            if(source==formula)require(format(target,source,source.find("\\(")+2).dwEffects&CFE_AUTOBACKCOLOR,
-                "A protected formula acquired the programming underlay");
+            const bool high_contrast=reader_theme::palette(target).high_contrast;
+            require(((code.dwEffects&CFE_AUTOBACKCOLOR)!=0)==(!marked||high_contrast),
+                "A localized std::cout reference did not follow its authored/unmarked role");
+            if(marked&&!high_contrast)require(code.crBackColor==reader_theme::reference_background(target),
+                "An authored English/French reference lost its exact technical background");
+            if(!marked)require(code.crTextColor==plain.crTextColor&&std::wstring_view(code.szFaceName)==plain.szFaceName,
+                "An unmarked English/French std::cout acquired code ink or font");
+            if(source==formula){
+                const auto math=format(target,source,source.find("\\(")+2);
+                require(((math.dwEffects&CFE_AUTOBACKCOLOR)!=0)==(!marked||high_contrast),
+                    "A mathematical formula did not follow its own declared or legacy role");
+                if(marked)require(math.crTextColor==reader_theme::foreground(target),
+                    "An authored mathematical formula acquired programming ink");
+            }
         }};
         check_labels();const auto saved=view.answers_json(),identity=view.answer_identity_json();const auto original_changes=changes;
         std::vector<CHARFORMAT2W> before;for(const auto& [target,source]:labels){before.push_back(format(target,source,source.find("std::cout")));CHARRANGE selection{1,3};SendMessageW(target,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&selection));}
         int layouts=0;view.set_expression_request([&](std::string_view request){const auto query=JsonObject::Parse(wide(request));
             require(query.GetNamedString(L"action")==L"text_layout","Installing the locale fixture requested unrelated mathematics work");++layouts;return std::string(R"({"fragments":[]})");});
-        require(layouts>=2,"The late mathematics callback did not reformat the actual prompt and label");check_labels();
+        if(!marked)require(layouts>=2,"The late mathematics callback did not reformat the actual prompt and label");
+        if(marked){const auto rebuilt=native_math_text_mapping(labels.back().first,formula);
+            require(rebuilt&&rebuilt->built_up,"Refreshing the worker replaced an explicitly authored native formula");}
+        check_labels();
         for(std::size_t index=0;index<labels.size();++index){const auto& [target,source]=labels[index];const auto after=format(target,source,source.find("std::cout"));
             CHARRANGE selection{};SendMessageW(target,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selection));int numerator=0,denominator=0;
             SendMessageW(target,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
@@ -1409,7 +1433,7 @@ void mathematical_labels_keep_their_content_locale(HWND host){
             view.answers_json()==saved&&view.answer_identity_json()==identity&&changes==original_changes,
             "Refreshing localized mathematical labels replaced an answer field or changed its original draft/caret/state");
     }
-    std::cout<<"PASS English/French mathematical prose and std::cout backgrounds retain content locale, protected formula, native inputs, caret and state after late empty-fragment support\n";
+    std::cout<<"PASS English/French authored and unmarked roles retain locale, mathematical formula, native inputs, caret and state after late empty-fragment support\n";
 }
 }
 

@@ -1067,7 +1067,11 @@ int main(int argc,char** argv) {
         {
             reader_theme::apply(editor.value,reader_theme::Surface::canvas);
             for(const auto role:{RichTextRole::body,RichTextRole::prompt,RichTextRole::heading,RichTextRole::lesson_title}){
-                set_rich_text(editor.value,"std::cout",{},false,role,"es");const auto style=character(editor.value,0);
+                set_rich_text(editor.value,"std::cout",{},false,role,"es");
+                const auto plain=character(editor.value,0);
+                check((plain.dwEffects&CFE_AUTOBACKCOLOR)&&!reference_at(editor.value,0),
+                    "Unmarked technical spelling must not acquire a curricular backdrop");
+                set_rich_text(editor.value,"`std::cout`",{},false,role,"es");const auto style=character(editor.value,0);
                 if(reader_theme::palette().high_contrast)check(style.dwEffects&CFE_AUTOBACKCOLOR,"A semantic role replaced the system high-contrast background");
                 else{
                     if(role!=RichTextRole::lesson_title)neutral_reference_background(editor.value,style);
@@ -1076,19 +1080,23 @@ int main(int argc,char** argv) {
                 check(!(style.dwEffects&CFE_UNDERLINE),"A body/prompt/heading/title introduced a typographic underline");
             }
             if(!reader_theme::palette().high_contrast){
-                reader_theme::set_text_color(editor.value,RGB(235,239,245));set_rich_text(editor.value,"std::cout");
+                reader_theme::set_text_color(editor.value,RGB(235,239,245));set_rich_text(editor.value,"`std::cout`");
                 neutral_reference_background(editor.value,character(editor.value,0));
                 check(reader_theme::foreground(editor.value)==RGB(235,239,245),"The neutral background replaced an explicit mathematics-widget foreground reference");
                 reader_theme::set_text_color(editor.value,std::nullopt);
             }
-            const std::string source="𐐀 Lee std::cout y continúa con C++. El operador es << y conserva. No añadas ; a cualquier línea; luego lee.";
-            const std::array<lgaed::curriculum::Emphasis,2> emphasis{{{"std::cout",0,"bold_italic"},{"C++",0,"italic"}}};
-            const auto visible=wide(source);
+            const std::string source="𐐀 Lee `std::cout` y continúa con C++. El operador es << y conserva. No añadas ; a cualquier línea; luego lee.";
+            const std::string projected="𐐀 Lee std::cout y continúa con C++. El operador es << y conserva. No añadas ; a cualquier línea; luego lee.";
+            const std::array<lgaed::curriculum::Emphasis,2> emphasis{{{"std::cout",0,"bold_italic"},{"C++",0,"bold_italic"}}};
+            const auto original=wide(source),visible=wide(projected);
             lgaed::curriculum::TextSemantics declared{source,{}};
-            for(const auto token:{L"std::cout",L"<<",L";"}){const auto at=visible.find(token);
+            for(const auto token:{L"std::cout",L"<<",L";"}){const auto at=original.find(token);
                 declared.spans.push_back({at,at+std::wstring_view(token).size(),utf8(token),lgaed::curriculum::SemanticRole::cpp});}
             set_rich_text(editor.value,source,emphasis,false,RichTextRole::body,"es",{},{},&declared);
-            check(edit_text(editor.value)==source,"The semantic backdrop changed source bytes or Unicode narration offsets");
+            check(edit_text(editor.value)==projected,"The semantic backdrop changed visible text beyond the authored inline delimiters");
+            const auto projection=rich_text_reading_projection(editor.value,source);
+            check(projection&&projection->size()==original.size()+1&&projection->back()==visible.size(),
+                "The exact renderer projection lost authored Unicode or inline delimiter ownership");
             std::vector<technical_prose::Range> expected;
             for(const auto token:{L"std::cout",L"<<"}){const auto at=visible.find(token);expected.emplace_back(at,at+std::wstring_view(token).size());}
             expected.emplace_back(visible.find(L';'),visible.find(L';')+1);

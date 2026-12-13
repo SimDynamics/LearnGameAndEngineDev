@@ -233,6 +233,10 @@ int main(int argc,char* argv[]) {
     test("Fenced and inline code keep original UTF16 reading offsets and native math mapping",fenced_code_keeps_original_reading_offsets);
     test("Neutral technical backgrounds survive readonly forward backward and restored narration",[]{
         const std::string source="Lee std::cout y continúa con C++.";Field field(source,false,{},true);
+        require(rich_text_reference_ranges(field.edit).empty(),"Unmarked std::cout must remain ordinary prose");
+        const auto start=wide(source).find(L"std::cout");
+        const lgaed::curriculum::TextSemantics authored{source,{{start,start+9,"std::cout",lgaed::curriculum::SemanticRole::cpp}}};
+        set_rich_text(field.edit,source,{},false,RichTextRole::body,"es",{},{},&authored);
         const auto before=ink(field.edit);const auto displayed=wide(edit_text(field.edit));
         const auto technical=displayed.find(L"std::cout"),language=displayed.find(L"C++");
         require(technical!=displayed.npos&&language!=displayed.npos,"The technical-background reading fixture changed its original terms");
@@ -496,8 +500,14 @@ int main(int argc,char* argv[]) {
     });
     test("Reclassifying identical text invalidates old reading decoration without repainting the new document",[]{
         const std::string source="El objeto contador conserva su nombre.";Field field(source);
-        set_rich_text(field.edit,source,{},false,RichTextRole::body,"es",{},RichTextContext{{},"int contador = 0;"});
-        require(!rich_text_reference_ranges(field.edit).empty(),"The visible source context did not identify its reference");
+        const RichTextContext context{{},"int contador = 0;"};
+        set_rich_text(field.edit,source,{},false,RichTextRole::body,"es",{},context);
+        require(rich_text_reference_ranges(field.edit).empty(),"Neighboring source must not infer a role for unmarked prose");
+        const auto start=wide(source).find(L"contador");
+        const lgaed::curriculum::TextSemantics authored{source,{{start,start+8,"contador",lgaed::curriculum::SemanticRole::cpp}}};
+        set_rich_text(field.edit,source,{},false,RichTextRole::body,"es",{},context,&authored);
+        require(rich_text_reference_ranges(field.edit)==std::vector<std::pair<std::size_t,std::size_t>>{{start,start+8}},
+            "The authored reference did not retain its exact extent");
         auto shade=std::make_unique<ReadingShade>(field.edit,source);shade->read_through(0);
         set_rich_text(field.edit,source);
         require(rich_text_reference_ranges(field.edit).empty()&&!shade->matches(field.edit,source),

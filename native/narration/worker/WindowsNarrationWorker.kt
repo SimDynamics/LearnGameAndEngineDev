@@ -355,9 +355,13 @@ private class Backend(private val resources: File, private val englishResources:
                     LessonNarrationScript.page(lesson,request.getInt("page"),
                         lang,forKokoro=MixedSpanishG2P.productionEnabled) { WindowsNarrationInstructions.resolve(it,uiLanguage) }
                 }
+                // Keep the ordinary script in its original order, including
+                // deliberate repetitions. Append only new prepared feedback
+                // sentences: success guides may already belong to that script.
+                val ordinary = NarrationSegments.sentences(script.texts).toHashSet()
                 script.texts + WindowsTextSemantics.feedbackGuides(lesson,request.getInt("page"),uiLanguage).flatMap { guide ->
                     planned(guide.source,lang,guide.mode,guide.semantics).map { it.second.prepared }
-                }.distinct()
+                }.distinct().filterNot { it in ordinary }
             }
         }
         val sentences = NarrationSegments.sentences(texts)

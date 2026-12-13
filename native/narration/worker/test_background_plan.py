@@ -163,19 +163,37 @@ class BackgroundPlanTest(unittest.TestCase):
     def tearDownClass(cls):
         cls.worker.close()
 
-    def test_script_excludes_validator_code_and_incorrect_feedback(self):
+    def test_anticipation_excludes_private_code_and_answers_but_prepares_authored_feedback(self):
         lesson = {"title": "Test", "pages": [{"blocks": [
             {"type": "paragraph", "text": "Une phrase continue."},
             {"type": "code", "code": "NEVER_SPEAK_CODE"},
             {"type": "multiple_choice", "question": "Choisissez une réponse.",
              "options": ["Première", "Deuxième"], "correctAnswer": "NEVER_SPEAK_ANSWER",
-             "explanation": "Une explication correcte.", "reviewFeedback": "NEVER_SPEAK_INCORRECT"}]}]}
+             "explanation": "Une explication correcte.",
+             "reviewFeedback": "Relis la condition avant de choisir."}]},
+            {"blocks": [{"type": "paragraph", "text": "NEVER_SPEAK_OTHER_PAGE"}]}]}
+        snapshot = copy.deepcopy(lesson)
         plan = self.worker.ask("curriculum_plan", lessonJson=json.dumps(lesson), page=0,
                                language="fr", voice="ff_siwis", uiLanguage="fr")
+        self.assertEqual(snapshot, lesson)
         spoken = " ".join(s["text"] for s in plan["segments"])
-        self.assertNotIn("NEVER_SPEAK", spoken)
+        self.assertNotIn("NEVER_SPEAK", json.dumps(plan["segments"]))
         self.assertLess(spoken.index("Première"), spoken.index("Deuxième"))
         self.assertIn("explication correcte", spoken)
+        self.assertIn("Relis la condition", spoken)
+        # These are cache candidates, not a visible playback queue. The
+        # exact source selected after an attempt must reuse the same PCM key.
+        keys = [s["key"] for s in plan["segments"]]
+        for source in ("✓ Correct\n\nUne explication correcte.",
+                       "✗ Incorrect\n\nRelis la condition avant de choisir.",
+                       "✗ Incorrect\n\nVérifie ta réponse et réessaie."):
+            visible = self.worker.ask("plan", text=source, language="fr",
+                                      voice="ff_siwis")["segments"]
+            self.assertTrue(visible)
+            for segment in visible:
+                self.assertIn(segment["key"], keys)
+        self.assertEqual(1, spoken.count("Une explication correcte."),
+                         "Anticipation duplicated an already prepared success sentence")
 
     def test_real_audio_cache_shared_with_visible_source_plan(self):
         for language, voice, source in [
