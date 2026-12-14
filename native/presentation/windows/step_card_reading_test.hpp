@@ -351,7 +351,8 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
 // Reproduce the actual published recharge card followed by its next heading.
 // Use isolated historic receipt fixtures so the regression exercises the
 // terminal transition rather than replaying the first 21 frames twice.
-// The final and all missing frames must use real playback, not seek offsets.
+// Test that historical gaps do not change the selected frame or fabricate
+// hearing receipts. Audio generation still owns the whole immutable page.
 void recharge_final_transition(const std::shared_ptr<windows::NarrationWorker>& backend){
     const auto path=std::filesystem::path(build::source_root)/
         "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json";
@@ -371,11 +372,13 @@ void recharge_final_transition(const std::shared_ptr<windows::NarrationWorker>& 
     const auto card_key=lesson.id+'/'+lesson.locale+'/'+lesson.pages.at(0).stable_id+'/'+owned.stable_id+"/simulation";
     const auto receipt=card_key+"/"+owned.reading_step_digest;
     check(!owned.reading_step_digest.empty(),"The isolated recharge card has no authenticated reading identity");
-    for(const bool gap:{false,true}){
-        const auto prefix=count-(gap?3:1);
+    for(const int scenario:{0,1,2}){
+        const bool gap=scenario!=0,legacy=scenario==2;
+        const auto prefix=count-(gap?6:1);
         Fixture f(backend,false,true,true,"es",lesson,false,0,true,true,{},[&](state::StateData& data){
             data.preferences["native_windows"]["ui_language"]=std::string("es");
             data.preferences["lesson_narration_steps"][receipt]=static_cast<std::int64_t>(prefix);
+            if(legacy)data.preferences["lesson_narration_steps"][receipt+"/heard/"+std::to_string(count-1)]=true;
         });
         f.reader->set_qa_playback_muted(true);
         update_lesson_preferences(f.view,[](state::StateData& data){
@@ -388,32 +391,34 @@ void recharge_final_transition(const std::shared_ptr<windows::NarrationWorker>& 
                 if(region.reading_step&&region.reading_step->card_key==card_key)return region.reading_step->index;
             throw std::runtime_error("No visible recharge step");
         };
-        check(frame()==prefix&&credits()==static_cast<std::int64_t>(prefix),"Fixture failed to restore the historic prefix");
-        if(gap){
+        check(frame()==(legacy?count-1:prefix)&&credits()==static_cast<std::int64_t>(prefix),
+            "Fixture failed to restore the historic frame and honest hearing prefix");
+        wait([&]{return f.snapshot().page_audio_complete;},"complete immutable audio inventory before changing frame",180000);
+        const auto page_revision=f.snapshot().page_audio_revision;
+        check(!page_revision.empty(),"The complete inventory has no page revision");
+        if(gap&&!legacy){
             check(show_lesson_reading_step(f.view,card_key,count-1),"Cannot select the actual terminal frame");
             f.reader->content_changed();f.ready();
             check(frame()==count-1&&credits()==static_cast<std::int64_t>(prefix),
                 "Browsing to the terminal frame falsely credited an unplayed step");
         }
-        // Ensure the first actual Play request starts in the final frame.
-        // The initial restored cursor may still belong to the lesson title.
-        // Any initial narration is allowed, but no following heading may
-        // play until the real terminal and pending frames are heard.
+        wait([&]{return f.snapshot().page_audio_complete;},"complete audio inventory at terminal frame",180000);
+        check(f.snapshot().page_audio_revision==page_revision,"Changing the displayed frame changed the page audio inventory");
+        check(frame()==count-1,"The selected final frame was rewound before Play");
         f.reader->toggle();
         bool final_played=false;
-        std::set<std::size_t> recovered;
+        const auto expected_prefix=gap?prefix:count;
         std::string last_status;
         wait([&]{
             const auto s=f.snapshot();
             if(s.status_text!=last_status){last_status=s.status_text;std::cout<<"RECHARGE status="<<last_status<<'\n';}
             if(!s.planned||s.index>=s.segments.size())return false;
             const auto& part=s.segments[s.index];
+            check(frame()==count-1,"Reader illegally returned to an earlier frame after selecting the last one");
             if(part.block==1){
-                check(credits()==static_cast<std::int64_t>(count),
-                    "Reader escaped to the following heading before earning all step receipts");
-                check(final_played,"Reader skipped the actual final frame");
-                if(gap)check(recovered.contains(prefix)&&recovered.contains(prefix+1),
-                    "Reader advanced without playing both missing frames");
+                check(credits()==static_cast<std::int64_t>(expected_prefix),
+                    "Terminal navigation fabricated listening credit or lost real credit");
+                check(final_played,"Reader skipped actual playback of the final frame");
                 if(s.playing&&s.allocated&&s.offset>0){
                     check(part.region.find("/simulation/")==std::string::npos,
                         "Reader retained a simulation region after its completion");
@@ -422,21 +427,34 @@ void recharge_final_transition(const std::shared_ptr<windows::NarrationWorker>& 
                 return false;
             }
             if(!s.playing||!s.allocated||s.offset<=0||part.region.find("/simulation/execution/")==std::string::npos)return false;
-            const auto at=frame();
-            if(at==count-1)final_played=true;
-            if(gap&&at>=prefix&&at<count-1){
-                check(final_played,"The reader never actually reached the manually selected final frame");
-                check(credits()<static_cast<std::int64_t>(count),"A recovery frame was credited before its audio ended");
-                recovered.insert(at);
-            }
+            final_played=true;
             return false;
-        },gap?"automatic recovery and passage after terminal frame":"automatic passage after the final frame",180000);
+        },"automatic passage after final frame, without any backward recovery",180000);
         wait([&]{return f.snapshot().finished;},"the actual next heading finishes");
-        check(credits()==static_cast<std::int64_t>(count)&&!f.snapshot().waiting_gate,
-            "The completed recharge card retained a terminal reading gate");
-        check(flush_lesson_view(f.view),"Cannot persist the completed isolated receipt");
-        std::cout<<"PASS U4L10 final transition at 3x: "<<(gap?"two gaps recovered without skipping":"complete prefix")
-            <<"; next heading heard: "<<heading<<'\n';
+        check(credits()==static_cast<std::int64_t>(expected_prefix)&&!f.snapshot().waiting_gate,
+            "The departed recharge card retained a gate or corrupted listening receipts");
+        const auto complete=f.snapshot();
+        check(complete.page_audio_complete&&complete.page_audio_revision==page_revision,
+            "Leaving the simulation invalidated the complete page audio inventory");
+        f.reader.reset();
+        check(flush_lesson_view(f.view),"Cannot persist isolated terminal navigation");
+        DestroyWindow(f.view);
+        f.view=create_lesson_view(f.host,f.environment,lesson);
+        check(f.view!=nullptr,"Cannot reopen the departed recharge card");
+        MoveWindow(f.view,0,0,980,720,TRUE);
+        LessonViewHooks hooks;hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
+        set_lesson_view_hooks(f.view,std::move(hooks));
+        f.reader=make_qa_reader(f.view,f.environment,backend,[]{});
+        f.reader->set_qa_playback_muted(true);
+        f.ready();
+        const auto restored=f.snapshot();
+        check(frame()==count-1&&credits()==static_cast<std::int64_t>(expected_prefix)&&
+            restored.finished&&!restored.playing&&!restored.waiting_gate&&
+            restored.segments.at(restored.index).region==complete.segments.at(complete.index).region&&
+            restored.offset==complete.offset,
+            "Reopening a departed card rewound to an earlier frame or lost the following heading");
+        std::cout<<"PASS U4L10 final transition at 3x: "<<(legacy?"legacy final receipt with gaps":gap?"earlier gaps":"complete prefix")
+            <<"; no backward transition, next heading heard: "<<heading<<'\n';
     }
 }
 
