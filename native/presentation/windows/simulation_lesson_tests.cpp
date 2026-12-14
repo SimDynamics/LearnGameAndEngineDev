@@ -518,14 +518,17 @@ int step_card_hover_wheel(const std::filesystem::path& source) {
     const auto output=std::ranges::find_if(trace.steps,[](const auto& step){return !step.output.empty();});
     check(output!=trace.steps.end(),"The recharge trace has no visible console step");
 
-    // Use the complete published block, not hard-coded narration text; add
-    // space after it so wheel movements in either direction cannot clamp.
-    std::string tail;
+    // Use the complete published block, not hard-coded narration text.
+    // Add space on both sides so even the first source row can be centered
+    // with enough scroll distance for a full notch in either direction.
+    std::string prefix,tail;
+    for(int i=0;i<14;++i)
+        prefix+=R"({"type":"paragraph","text":"Texto previo para comprobar el desplazamiento."},)";
     for(int i=0;i<35;++i)
         tail+=R"(,{"type":"paragraph","text":"Texto posterior para comprobar el desplazamiento."})";
     const auto lesson=windows::parse_lesson_json(
         std::string(R"({"id":"qa_step_card_wheel","title":"Desplazamiento","pages":[{"blocks":[)")+
-        card->raw_json+tail+R"(]}]})","es");
+        prefix+card->raw_json+tail+R"(]}]})","es");
     const auto environment=resolve_windows_environment({ProfileId::Codex,
         L"step-card-wheel-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false});
     check(!std::filesystem::exists(environment.paths.root),"Step-card wheel QA profile already exists");
@@ -564,10 +567,15 @@ int step_card_hover_wheel(const std::filesystem::path& source) {
             data.preferences["lesson_text_size_settings"]["global_scale"]=std::int64_t{scale};
         });
         MoveWindow(page.value,0,0,logical(width),logical(680),TRUE);pump();
-        const auto row=descendant(page.value,1600);
-        check(row,"Missing actual source row");
-        const auto simulation=GetParent(row),pane=GetParent(simulation);
-        check(simulation&&pane,"Missing native simulation or lesson viewport");
+        HWND simulation=nullptr;
+        EnumChildWindows(page.value,[](HWND child,LPARAM raw)->BOOL{
+            wchar_t type[96]{};GetClassNameW(child,type,96);
+            if(std::wstring_view(type)!=L"LearnGameAndEngineDev.Simulation")return TRUE;
+            *reinterpret_cast<HWND*>(raw)=child;return FALSE;
+        },reinterpret_cast<LPARAM>(&simulation));
+        check(simulation,"Missing native simulation");
+        const auto row=GetDlgItem(simulation,1600),pane=GetParent(simulation);
+        check(row&&pane,"Missing actual source row or lesson viewport");
         const auto button=GetDlgItem(simulation,112),reset=GetDlgItem(simulation,113);
         const auto explanation=GetDlgItem(simulation,107),variable=GetDlgItem(simulation,108),
             console=GetDlgItem(simulation,110);
