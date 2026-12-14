@@ -137,7 +137,7 @@ void successive_table_audio_edits(const std::shared_ptr<windows::NarrationWorker
     };
     narration::History staged_history;
     {
-        Fixture revised(backend,false,true,true,"es",second,false,0,false,true,{},seed(original_history));
+        Fixture revised(backend,false,true,true,"es",second,false,0,true,true,{},seed(original_history));
         const auto restored=revised.snapshot();
         check(restored.key!=paused.key&&!restored.playing&&!restored.allocated&&restored.index<restored.segments.size(),
             "The first table revision must restore a pause without autoplay");
@@ -148,20 +148,47 @@ void successive_table_audio_edits(const std::shared_ptr<windows::NarrationWorker
             "Editing another header/cell displaced a compatible partial reading");
         check_reused(restored);
         revised.reader->set_qa_playback_muted(true);
+        const auto comparison=std::ranges::find_if(restored.segments,[&](const auto& part){
+            return part.region.ends_with(comparison_suffix);
+        });
+        const auto target=static_cast<std::size_t>(comparison-restored.segments.begin());
+        check(comparison!=restored.segments.end()&&restored.index<target,
+            "The retained comparison must follow the paused case");
+        const auto started=GetTickCount64();
         revised.reader->toggle();
-        wait([&]{const auto snapshot=revised.snapshot();
-            return snapshot.playing&&snapshot.index<snapshot.segments.size()&&snapshot.offset>0&&
-                snapshot.segments[snapshot.index].region.ends_with(comparison_suffix);
-        },"actual playback of the retained comparison after the first table edit",120000);
+        try{
+            wait([&]{
+                const auto s=revised.snapshot();
+                check(s.key==restored.key&&s.index>=restored.index&&s.index<=target&&
+                    !s.finished&&!s.waiting_gate,"The revised table left the expected playback sequence");
+                return s.allocated&&s.playing&&s.offset>0&&s.index==target&&
+                    s.segments.at(s.index).region.ends_with(comparison_suffix)&&
+                    s.segments[s.index].recording==comparison->recording;
+            },"actual playback of the retained comparison after the first table edit",120000);
+        }catch(const std::exception&){
+            const auto s=revised.reader->snapshot();
+            std::cerr<<"TABLE_PLAY elapsed_ms="<<GetTickCount64()-started
+                <<" start="<<restored.index<<" target="<<target<<" index="<<s.index
+                <<" offset_ms="<<s.offset<<" preparing="<<s.preparing<<" allocated="<<s.allocated
+                <<" playing="<<s.playing<<" rate="<<s.playback_rate<<" suspended="<<s.preparation_suspended
+                <<" verification="<<s.waiting_verification<<" gate="<<s.waiting_gate<<" finished="<<s.finished
+                <<" status="<<s.status_text<<'\n';
+            throw;
+        }
         revised.reader->pause();
         staged_history=narration::read_history(read_lesson_state(revised.view));
-        check(std::ranges::any_of(staged_history.entries,[&](const auto& item){return item.key==restored.key&&item.semantic_plan.has_value();}),
-            "The first revision did not record its own authenticated pause");
+        const auto saved=std::ranges::find(staged_history.entries,restored.key,&narration::Bookmark::key);
+        check(saved!=staged_history.entries.end()&&saved->semantic_plan&&
+            saved->position.segment==static_cast<std::int64_t>(target)&&saved->position.milliseconds>0&&
+            saved->position.heard_prefix&&saved->position.heard_prefix->microseconds>0,
+            "The first revision did not save actual listening progress in the retained comparison");
+        std::cout<<"TABLE_PLAY resumed_ms="<<restored.offset<<" index="<<target
+            <<" comparison_ms="<<saved->position.milliseconds<<" elapsed_ms="<<GetTickCount64()-started<<'\n';
     }
     // Compare a direct v1 -> v3 update against a v1 -> v2 -> v3 update with
     // actual playback in v2. Both must stop before the changed v3 field.
     for(const auto* history:{&original_history,static_cast<const narration::History*>(&staged_history)}){
-        Fixture revised(backend,false,true,true,"es",third,false,0,false,true,{},seed(*history));
+        Fixture revised(backend,false,true,true,"es",third,false,0,true,true,{},seed(*history));
         const auto verify=[&]{
             const auto current=revised.snapshot();
             const auto first_case=std::ranges::find_if(current.segments,[&](const auto& part){return part.region.ends_with(case_suffix);});
@@ -192,7 +219,7 @@ void successive_table_audio_edits(const std::shared_ptr<windows::NarrationWorker
         revised.reader=std::make_unique<LessonReader>(revised.view,revised.environment,backend,[]{});
         revised.ready();verify();
     }
-    std::cout<<"PASS table audio publications: two authored revisions, retained WAVs, new cells pending, direct/staged update and physical reopen\\n";
+    std::cout<<"PASS table audio publications: two authored revisions, retained WAVs, new cells pending, direct/staged update and physical reopen\n";
 }
 
 void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend) {
@@ -200,7 +227,9 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
         "native/presentation/windows/fixtures/authored_case_table.json","es");
     struct Cell {HWND target;std::string source,value;std::array<CHARFORMAT2W,2> original;};
     std::vector<Cell> cells;
-    Fixture f(backend,false,true,true,"es",lesson,false,0,false,false,[&](HWND view){
+    // This test drives the reader directly. Its real RichEdit controls can be
+    // laid out and sampled without activating a window during timed playback.
+    Fixture f(backend,false,true,true,"es",lesson,false,0,true,false,[&](HWND view){
         update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=1.;});
         bool heard_comparison=false,heard_output=false;
         for(const auto& region:lesson_reading_regions(view)){
@@ -309,7 +338,7 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
         check(prior!=previous.entries.end()&&prior->semantic_plan&&prior->position.milliseconds>0,
             "A real table pause did not persist its authenticated source");
         const auto split_lesson=split_table_publication(lesson);
-        Fixture split(backend,false,true,true,"es",split_lesson,false,1,false,true,{},
+        Fixture split(backend,false,true,true,"es",split_lesson,false,1,true,true,{},
             [&](state::StateData& data){narration::write_history(data,previous);});
         if(lesson_page_state(split.view).index!=1)split.page(1);
         const auto verify_resume=[&]{
@@ -345,6 +374,9 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
           color(cells.back().target,0)==pending_color(cells.back().target,0),
           "Reading the first numeric value did not restore its ink independently of later cells");
     f.reader->seek_seconds(-600);verify(false,0);
+    // End the first reader's timers and page preparation before reopening
+    // the same page and recording cache under a new publication.
+    f.reader.reset();
     successive_table_audio_edits(backend,lesson,paused,original_history);
 }
 
@@ -458,8 +490,7 @@ void recharge_final_transition(const std::shared_ptr<windows::NarrationWorker>& 
     }
 }
 
-void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
-    case_table_shading(backend);
+void step_navigation(const std::shared_ptr<windows::NarrationWorker>& backend) {
     const auto lesson=lesson_with_card();
     Fixture f(backend,false,true,true,"es",lesson,false,0,false,true,{},[](state::StateData& data){
         data.preferences["native_windows"]["ui_language"]=std::string("es");
@@ -769,5 +800,20 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
           restored.offset==complete.offset&&!restored.waiting_gate,
           "Reopening a finished loop discarded its final narration bookmark or reopened an earned gate");
     std::cout<<"PASS stepCard: all fifteen heard steps, Next guidance, seek, revisit, partial and finished reopen and subsequent prose\n";
+}
+
+void run(const std::shared_ptr<windows::NarrationWorker>& backend){
+    // Both regressions are mandatory. A table failure must not suppress the
+    // independent Enter and final-step observations in this same CTest run.
+    std::string failures;
+    const auto exercise=[&](const char* name,auto scenario){
+        try{scenario(backend);}
+        catch(const std::exception& failure){
+            failures+=std::string(name)+": "+failure.what()+"\n";
+        }
+    };
+    exercise("Table playback",case_table_shading);
+    exercise("Step navigation",step_navigation);
+    check(failures.empty(),failures);
 }
 } // namespace step_card_reading_test
