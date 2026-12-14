@@ -388,7 +388,11 @@ struct LessonReader::Impl {
         const bool system=selected_engine=="WINDOWS"||selected_engine=="ANDROID";
         const auto output=system?environment.paths.cache:environment.paths.cache/L"kokoro";
         std::optional<windows::NarrationPageSession> session;
-        if(canonical){session=backend->begin_page(output,canonical->page_id,lang,selected_voice,system?"WINDOWS":"KOKORO",
+        bool published=false;
+        if(canonical){
+            published=backend->published_page_revision(output,canonical->page_id,lang,selected_voice,
+                system?"WINDOWS":"KOKORO")==canonical->revision;
+            session=backend->begin_page(output,canonical->page_id,lang,selected_voice,system?"WINDOWS":"KOKORO",
                 *canonical,windows::NarrationCpuClass::current_page,stop);
             if(!session)return;
             stop=session->stop_token();
@@ -412,7 +416,9 @@ struct LessonReader::Impl {
         if(!ready[requested])prepare_visible(requested);
         if(canonical&&session&&!stop.stop_requested()){
             std::vector<windows::NarrationAudio> recordings;recordings.reserve(canonical->segments.size());
-            for(auto sentence:canonical->segments){if(stop.stop_requested()||!session->current())return;
+            // A matching complete manifest already owns all finite frames.
+            // On every step change only the visible word maps need preparing.
+            if(!published)for(auto sentence:canonical->segments){if(stop.stop_requested()||!session->current())return;
                 const auto active=std::min(priority.load(),planned.size()-1);
                 if(!ready[active])prepare_visible(active);
                 sentence.cache_namespace=session->cache_namespace();
@@ -433,7 +439,7 @@ struct LessonReader::Impl {
                 if(stop.stop_requested()||!session->current())return;
                 if(!ready[n])prepare_visible(n);
             }
-            if(stop.stop_requested()||!session->commit(recordings))return;
+            if(stop.stop_requested()||!session->current()||(!published&&!session->commit(recordings)))return;
             Result completed;completed.epoch=current_epoch;completed.page_completed=true;push(std::move(completed));
         }
         while(!stop.stop_requested()){const auto requested=std::min(priority.load(),planned.size()-1);auto index=requested;

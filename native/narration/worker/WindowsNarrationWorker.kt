@@ -152,6 +152,12 @@ private class Backend(private val resources: File, private val englishResources:
     private val plans = object : LinkedHashMap<String,Segment>() {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String,Segment>?): Boolean = size > 4096
     }
+    // A full page can have more prepared utterances than the small visible
+    // word-projection LRU. Keep its authenticated audio-only plan separately.
+    // The current immutable page reply is reused on successive frame changes.
+    private var canonicalAudioPlans: Map<String,Segment> = emptyMap()
+    private var lastPagePlanKey = ""
+    private var lastPagePlan: JSONObject? = null
     private var spanish: Map<String,String>? = null
     private var french: FrenchFluidG2P? = null
     @Volatile private var english: EnglishMisakiG2P? = null
@@ -318,7 +324,7 @@ private class Backend(private val resources: File, private val englishResources:
         return JSONObject().put("key",NarrationResumePolicy.key(request.getString("page"),language(request).tag,
             engine,request.getString("voice"),(0 until texts.length()).map { texts.getString(it) }))
     }
-    fun curriculumPlan(request: JSONObject): JSONObject {
+    fun curriculumPlan(request: JSONObject, job: Request): JSONObject {
         val lang = language(request)
         val uiLanguage = request.optString("uiLanguage",lang.tag)
         val context = request.optString("readingContext","auto")
@@ -335,6 +341,10 @@ private class Backend(private val resources: File, private val englishResources:
         // parsed objects. No authored source or another page enters this proof.
         val pageSource = PageNarrationRevision.source(lesson,page)
         val pageId = PageNarrationRevision.pageId(lesson,page,contentLanguage)
+        val inputKey = pageId + "|" + request.getString("voice") + "|" +
+            PageNarrationRevision.key(pageSource,request,contentLanguage,emptyList())
+        current(job)
+        if (lastPagePlanKey == inputKey) lastPagePlan?.let { return JSONObject(it.toString()) }
         run {
             val types = setOf("multiple_choice","fill_code","inline_fill_code","output_prediction","order_code","drag_fill_code")
             val pages = lesson.optJSONArray("pages")
@@ -355,30 +365,60 @@ private class Backend(private val resources: File, private val englishResources:
                     LessonNarrationScript.page(lesson,request.getInt("page"),
                         lang,forKokoro=MixedSpanishG2P.productionEnabled) { WindowsNarrationInstructions.resolve(it,uiLanguage) }
                 }
-                // Keep the ordinary script in its original order, including
-                // deliberate repetitions. Append only new prepared feedback
-                // sentences: success guides may already belong to that script.
-                val ordinary = NarrationSegments.sentences(script.texts).toHashSet()
-                script.texts + WindowsTextSemantics.feedbackGuides(lesson,request.getInt("page"),uiLanguage).flatMap { guide ->
-                    planned(guide.source,lang,guide.mode,guide.semantics).map { it.second.prepared }
-                }.distinct().filterNot { it in ordinary }
+                // This is an audio inventory, never permission to display,
+                // read ahead or grade an unseen activity. Keep the ordinary
+                // script's order/repetitions. Insert each finite simulation's
+                // extra frames at that block, before later page material.
+                val seen = NarrationSegments.sentences(script.texts).toHashSet()
+                fun MutableList<String>.anticipate(guides: List<WindowsTextSemantics.FeedbackGuide>) {
+                    for (guide in guides.distinct()) {
+                        current(job)
+                        for ((_,segment) in planned(guide.source,lang,guide.mode,guide.semantics))
+                            if (seen.add(segment.prepared)) add(segment.prepared)
+                    }
+                }
+                val blocks = lesson.getJSONArray("pages").getJSONObject(page).getJSONArray("blocks")
+                buildList<String> {
+                    var at = 0
+                    for (owner in -1 until blocks.length()) {
+                        while (at < script.texts.size && script.origins[at].blockIndex == owner)
+                            add(script.texts[at++])
+                        if (owner >= 0) {
+                            val block = blocks.getJSONObject(owner)
+                            anticipate(WindowsTextSemantics.executionGuides(block))
+                            anticipate(WindowsTextSemantics.nativePageGuides(block,uiLanguage))
+                        }
+                    }
+                    check(at == script.texts.size) { "Page audio inventory lost a reading owner" }
+                    anticipate(WindowsTextSemantics.feedbackGuides(lesson,page,uiLanguage))
+                }
             }
         }
         val sentences = NarrationSegments.sentences(texts)
+        require(sentences.size <= 100000) { "Page audio inventory exceeds its manifest limit" }
+        val audioPlans = mutableMapOf<String,Segment>()
         val segments = sentences.map { prepared ->
+            current(job)
             // Background preparation uses the canonical already-normalized script.
             // It writes audio only. The visible reader retains its own exact
             // source projection and derives timings against that unchanged audio.
             val segment = Segment(ManualEnglishSpeech.strip(prepared),prepared,emptyList(),emptyList())
             // The canonical plan has no display ranges. Never replace a
             // matching visible plan that already owns the word projection.
-            plans.putIfAbsent(planKey(lang,segment.source,prepared),segment)
+            audioPlans.putIfAbsent(planKey(lang,segment.source,prepared),segment)
             JSONObject().put("text",segment.source).put("preparedText",prepared)
                 .put("spokenText",segment.source)
                 .put("key",KokoroNarrationCache.key(lang.tag,request.getString("voice"),prepared))
         }
-        return JSONObject().put("segments",JSONArray(segments)).put("pageId",pageId)
+        val reply = JSONObject().put("segments",JSONArray(segments)).put("pageId",pageId)
             .put("revision",PageNarrationRevision.key(pageSource,request,contentLanguage,sentences))
+        current(job)
+        canonicalAudioPlans = audioPlans
+        lastPagePlanKey = inputKey
+        lastPagePlan = reply
+        // The protocol adds request identity to its reply; do not mutate the
+        // cached immutable plan when returning it to another caller.
+        return JSONObject(reply.toString())
     }
     fun firstUnitManifest(): JSONObject = JSONObject().put("manifest",HistoricalDoraPack.manifest(assets))
     fun cancel(request: Request) {
@@ -494,7 +534,8 @@ private class Backend(private val resources: File, private val englishResources:
             val mode = readingMode(request)
             val audioOnly = request.optBoolean("audioOnly",false)
             val selected = if (request.has("preparedText")) {
-                plans[planKey(language,source,request.getString("preparedText"))]
+                val key = planKey(language,source,request.getString("preparedText"))
+                plans[key] ?: canonicalAudioPlans[key]
                     ?: error("Prepared text has no current original-source plan; request plan first")
             } else planned(source,language,mode).singleOrNull()?.second
                 ?: error("Request plan first when a block contains several sentences")
@@ -661,7 +702,7 @@ fun main(arguments: Array<String>) {
                         if (job.cancelled.get()) throw InterruptedException("Narration request cancelled")
                         val result = when (command) {
                             "plan" -> backend.plan(request)
-                            "curriculum_plan" -> backend.curriculumPlan(request)
+                            "curriculum_plan" -> backend.curriculumPlan(request,job)
                             "first_unit_manifest" -> backend.firstUnitManifest()
                             "identity" -> backend.identity(request)
                             "prepare" -> backend.prepare(request,job)

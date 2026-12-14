@@ -400,6 +400,225 @@ internal object WindowsTextSemantics {
      * or the result of a student's future execution. Both page-preparation
      * lanes use it. Runtime-dependent messages still come from the evaluator. */
     data class FeedbackGuide(val source: String, val semantics: Field?, val mode: String)
+    /** Finite, already authored execution traces are a page audio inventory,
+     * not new playback regions. Include every frame before publishing the page,
+     * even if its controls currently display only one frame. Never enumerate
+     * invented input data, evaluate an exercise, or expose a hidden solution.
+     * Match the native simulation projections, including their exact semantics. */
+    fun executionGuides(block: JSONObject): List<FeedbackGuide> {
+        if (block.optString("type") != "simulation") return emptyList()
+        val spec = block.optJSONObject("simulation") ?: return emptyList()
+        if (spec.optString("model") != "executionTraceV1") return emptyList()
+        val view = spec.optString("view", "walkthrough")
+        val mode = block.optString("mathMode", "auto")
+        val result = mutableListOf<FeedbackGuide>()
+        fun append(source: String, semantics: Field? = null, mathMode: String = mode) {
+            if (source.isNotBlank()) result += FeedbackGuide(source, semantics, mathMode)
+        }
+        fun objects(array: JSONArray?): List<JSONObject> =
+            if (array == null) emptyList() else (0 until array.length()).map { array.getJSONObject(it) }
+        fun value(variable: JSONObject, key: String): String? = variable.opt(key) as? String
+        fun nativeLines(text: String): String = text.replace("\r\n", "\n").replace('\r', '\n')
+        fun display(value: String?): String = when {
+            value == null -> "fuera de alcance"
+            value.isEmpty() -> "\"\" (cadena vacía)"
+            value.all { it == ' ' } -> JSONObject.quote(value) +
+                " (" + value.length + (if (value.length == 1) " espacio)" else " espacios)")
+            value.all { it in " \t\r\n" } -> JSONObject.quote(value)
+            else -> value
+        }
+        fun variableText(step: JSONObject): String =
+            objects(step.optJSONArray("variables")).joinToString("\n") { variable ->
+                variable.getString("name") + " · anterior: " + display(value(variable, "before")) +
+                    " · actual: " + display(value(variable, "after"))
+            }
+        fun conditionText(step: JSONObject): String = step.optJSONObject("condition")?.let {
+            it.getString("expression") + " → " + it.getBoolean("result")
+        }.orEmpty()
+        val fragments = objects(spec.optJSONArray("fragments"))
+        val byId = fragments.associateBy { it.getString("id") }
+        val steps = objects(spec.optJSONArray("steps"))
+        fun fragment(step: JSONObject): JSONObject? = byId[step.optString("fragment")]
+        fun fragmentText(step: JSONObject): String = fragment(step)?.let {
+            it.getString("label") + " · línea " + it.optInt("line", 1) + " · " + it.getString("text")
+        }.orEmpty()
+
+        when (view) {
+            "stepCard" -> for (step in steps) {
+                for (variable in objects(step.optJSONArray("variables"))) {
+                    val name = nativeLines(variable.getString("name"))
+                    val before = value(variable, "before")
+                    val after = value(variable, "after")
+                    // The painted "Variable/Contador" and "Valor actual"
+                    // captions are deliberately silent in the current reader.
+                    if (after == null) {
+                        val source = name + "\nFuera de alcance"
+                        append(source, Field(source, emptyList()), "text")
+                    } else {
+                        val shown = nativeLines(after.ifEmpty { "“”" })
+                        val prefix = name + "\n"
+                        val transition = if (before != null && before != after)
+                            "\n" + nativeLines(before.ifEmpty { "“”" }) + " → " + shown else ""
+                        val source = prefix + shown + transition
+                        val spans = if (shown.isEmpty()) emptyList() else listOf(
+                            Span(prefix.length, prefix.length + shown.length, shown, "data", "technical"))
+                        append(source, Field(source, spans), "text")
+                    }
+                }
+                append(conditionText(step))
+                val explanation = step.getString("explanation")
+                append(explanation, lookup(explanation))
+                // Step numbers, code fragments and accumulated console output
+                // are silent in the current step-card playback contract.
+            }
+            "walkthrough", "fragment", "variables" -> for ((index, step) in steps.withIndex()) {
+                val active = fragmentText(step)
+                append("Paso activo " + (index + 1) + " de " + steps.size +
+                    if (active.isEmpty()) "" else " · " + active)
+                val explanation = step.getString("explanation")
+                append(explanation, lookup(explanation))
+                if (view != "fragment") append(variableText(step))
+                if (view == "walkthrough") {
+                    val condition = conditionText(step)
+                    if (condition.isNotEmpty()) append("Condición: " + condition)
+                    val output = step.optString("output")
+                    append(if (output.isEmpty()) "Consola acumulada (vacía)" else "Consola acumulada")
+                    append(output)
+                }
+                if (index + 1 < steps.size) {
+                    val next = fragmentText(steps[index + 1])
+                    if (next.isNotEmpty()) append("Siguiente → " + next)
+                }
+            }
+            "table" -> for ((index, step) in steps.withIndex()) {
+                val active = fragment(step)
+                val caption = if (active == null) step.getString("explanation")
+                    else (index + 1).toString() + " · " + active.getString("label") + "\n" + active.getString("text")
+                append((if (fragments.isEmpty()) "Caso" else "Paso e instrucción") + " · " + caption)
+                append("Variables · " + variableText(step).ifEmpty { "—" })
+                append("Condición · " + conditionText(step).ifEmpty { "—" })
+                append("Consola acumulada · " + step.optString("output").ifEmpty { "(vacía)" })
+            }
+            "annotatedHeader" -> {
+                append(spec.optString("code"))
+                for (fragment in fragments) {
+                    append(fragment.getString("label"))
+                    append(fragment.optString("description"))
+                }
+            }
+            "iterationTable", "outputTiles" -> {
+                // Same finite loop summary as the native simulation model:
+                // the output belongs to its actual iteration, never to an
+                // inferred or hypothetical execution.
+                data class Row(val value: String, val expression: String, val result: Boolean,
+                    var written: String = "", var next: String? = null)
+                data class Tile(val iteration: Int, var text: String = "")
+                val rows = mutableListOf<Row>()
+                val tiles = mutableListOf<Tile>()
+                val counter = spec.optString("counter")
+                var iteration = 0
+                var inBody = false
+                var previous = ""
+                for (step in steps) {
+                    val role = requireNotNull(fragment(step)).getString("role")
+                    val actual = objects(step.optJSONArray("variables"))
+                        .firstOrNull { it.getString("name") == counter }?.let { value(it, "after") }
+                    when (role) {
+                        "condition" -> {
+                            val condition = step.getJSONObject("condition")
+                            inBody = condition.getBoolean("result")
+                            rows += Row(if (counter.isEmpty()) "" else requireNotNull(actual),
+                                condition.getString("expression"), inBody)
+                            if (inBody) iteration++
+                        }
+                        "update" -> {
+                            require(inBody)
+                            if (counter.isNotEmpty()) rows.last().next = requireNotNull(actual)
+                        }
+                        "body" -> require(inBody)
+                        "exit" -> inBody = false
+                    }
+                    val output = step.optString("output")
+                    require(output.startsWith(previous)) { "Non-accumulated execution output" }
+                    val added = output.substring(previous.length)
+                    if (added.isNotEmpty()) {
+                        require(role == "body" || role == "exit")
+                        if (inBody) rows.last().written += added
+                        val turn = if (inBody) iteration else 0
+                        if (tiles.lastOrNull()?.iteration != turn) tiles += Tile(turn)
+                        tiles.last().text += added
+                    }
+                    previous = output
+                }
+                if (view == "iterationTable") {
+                    for (header in listOf("Valor de " + counter, "Condición", "Escribe", "Nuevo " + counter)) append(header)
+                    for (row in rows) {
+                        append(row.value); append(row.expression); append(row.result.toString())
+                        append(row.written.ifEmpty { "Nada" }); append(row.next ?: "Sin incremento")
+                    }
+                } else {
+                    for (tile in tiles) {
+                        append(tile.text); append(if (tile.iteration == 0) "Fuera" else "Vuelta " + tile.iteration)
+                    }
+                    append("Consola"); append(previous)
+                }
+            }
+        }
+        return result.distinct()
+    }
+
+    /** Native editor prompts and static verdicts are also page-owned audio.
+     * The ordinary script already contains most captions; the caller removes
+     * only identical supplemental recordings, not the original reading order. */
+    fun nativePageGuides(block: JSONObject, uiLanguage: String): List<FeedbackGuide> {
+        val result = mutableListOf<FeedbackGuide>()
+        val type = block.optString("type")
+        val mode = block.optString("mathMode", "auto")
+        fun tr(es: String, en: String, fr: String) = when {
+            uiLanguage.startsWith("fr") -> fr
+            uiLanguage.startsWith("en") -> en
+            else -> es
+        }
+        fun append(source: String, field: Field? = null) {
+            if (source.isNotBlank()) result += FeedbackGuide(source, field, mode)
+        }
+        if (type == "cpp_compiler") {
+            val question = block.optString("question")
+            append(question, lookup(question))
+            append(tr("Editor de código C más más.", "C plus plus code editor.", "Éditeur de code C plus plus."))
+            // A case can omit its explanation; the native editor still
+            // publishes a verdict. Do not wait to generate these two words.
+            append(tr("✓ Correcto", "✓ Correct", "✓ Correct"))
+            append(tr("✗ Incorrecto", "✗ Incorrect", "✗ Incorrect"))
+        }
+        val exercise = type in setOf("fill_code", "inline_fill_code", "output_prediction", "order_code", "drag_fill_code")
+        if (type == "code" || exercise) {
+            val language = when (val authoredLanguage = block.optString("language")) {
+                "", "cpp", "c++" -> tr("C más más", "C plus plus", "C plus plus")
+                "cmake" -> "CMake"
+                else -> authoredLanguage
+            }
+            append(if (type == "code") tr("Ejemplo de código ", "Example of ", "Exemple de code ") +
+                language + tr(".", " code.", ".")
+                else tr("Ejercicio de código ", "Code exercise in ", "Exercice de code ") + language + ".")
+        }
+        if (type == "order_code") {
+            append(tr("Arrastra las líneas de código hasta dejarlas en el orden correcto.",
+                "Drag the code lines into the correct order.",
+                "Faites glisser les lignes de code dans le bon ordre."))
+            // Whether the current publication has optional blank cards is
+            // resolved by its native metadata. Both finite help variants
+            // belong to this activity and neither is an answer.
+            append(tr("Arrastra las líneas de código para ordenarlas. Puedes mover las tarjetas vacías si quieres dejar una línea en blanco.",
+                "Drag the code lines to put them in order. You can move blank cards if you want to leave an empty line.",
+                "Faites glisser les lignes de code pour les mettre dans l’ordre. Vous pouvez déplacer les cartes vides pour laisser une ligne blanche."))
+        }
+        if (type == "drag_fill_code") append(tr("Arrastra cada bloque de código hasta el espacio vacío correspondiente.",
+            "Drag each code block into its matching empty slot.",
+            "Faites glisser chaque bloc de code vers l’emplacement vide correspondant."))
+        return result.distinct()
+    }
+
     fun feedbackGuides(lesson: JSONObject, page: Int, uiLanguage: String): List<FeedbackGuide> {
         val result = mutableListOf<FeedbackGuide>()
         val defaultReview = when {

@@ -207,21 +207,80 @@ class CurriculumVisibleSemanticsTest(unittest.TestCase):
                 self.assert_prepared("Vecino inalterado.", None, reply)
                 self.assertNotIn("ESTADO_FUTURO", " ".join(part["text"] for part in reply))
 
-    def test_worked_loop_can_annotate_a_step_without_preparing_its_solution(self):
+    def test_finite_execution_trace_prepares_all_native_frames_and_marked_sources(self):
         example = json.loads((ROOT / "docs/examples/for_visual_lesson.json").read_bytes())
         block = next(block for block in example["pages"][0]["blocks"]
                      if block.get("simulation", {}).get("view") == "stepCard")
         step = block["simulation"]["steps"][3]["explanation"]
         explicit = descriptor(step, role="cpp", start=0, end=1)
-        plain = self.background(self.lesson(block))
         for view in ("walkthrough", "fragment", "variables", "stepCard"):
             with self.subTest(view=view):
                 block["simulation"]["view"] = view
                 current = self.lesson(block, [("/simulation/steps/3/explanation", step, explicit)])
-                self.assertEqual(self.background(current), plain)
-                self.assert_prepared(block["title"], None, plain)
-                self.assertNotIn("pasa de cero", " ".join(part["text"] for part in plain))
-                self.assertNotIn("0:1:2:3:Fin", " ".join(part["text"] for part in plain))
+                prepared = self.background(current)
+                self.assert_prepared(block["title"], None, prepared)
+                self.assert_prepared(step, explicit, prepared)
+                for index, frame in enumerate(block["simulation"]["steps"]):
+                    self.assert_prepared(frame["explanation"], explicit if index == 3 else None, prepared)
+                # A later frame's audio is prepared without selecting it, but
+                # the step card's silent console remains silent.
+                if view == "stepCard":
+                    self.assertNotIn("0:1:2:3:Fin", " ".join(part["text"] for part in prepared))
+                self.assertEqual(prepared, self.background(current))
+
+    def test_actual_recharge_page_anticipates_every_step_card_source(self):
+        path = (ROOT / "app/src/main/assets/content/es/programming/cpp_fundamentals"
+                / "edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json")
+        raw = path.read_text(encoding="utf-8-sig")
+        lesson = json.loads(raw)
+        page_index = next(i for i, page in enumerate(lesson["pages"])
+                          if any(b.get("id") == "aporte_final_de_la_recarga" for b in page["blocks"]))
+        block_index, block = next((i, b) for i, b in enumerate(lesson["pages"][page_index]["blocks"])
+                                  if b.get("id") == "aporte_final_de_la_recarga")
+        owner = lesson["stateLayout"]["current"][page_index]["blocks"][block_index]
+        fields = {field["path"]: {"spans": field["spans"]}
+                  for field in lesson.get("textSemantics", {}).get("fields", []) if field["block"] == owner}
+        reply = self.worker.ask("curriculum_plan", lessonJson=raw, page=page_index,
+                                language="es", voice="ef_dora", uiLanguage="es", readingContext="cpp")
+        keys = {part["key"] for part in reply["segments"]}
+        checked = set()
+        def assert_region(source, semantics=None, mode="auto"):
+            fingerprint = (source, json.dumps(semantics, sort_keys=True), mode)
+            if fingerprint in checked:
+                return
+            checked.add(fingerprint)
+            request = dict(text=source, language="es", voice="ef_dora", mathMode=mode, readingContext="auto")
+            if semantics is not None:
+                request["textSemantics"] = semantics
+            actual = self.worker.ask("plan", **request)["segments"]
+            self.assertTrue(actual, source)
+            for item in actual:
+                self.assertIn(item["key"], keys, (source, item["preparedText"]))
+        steps = block["simulation"]["steps"]
+        self.assertEqual(len(steps), 24)
+        self.assertIn("Al sumar tres a la unidad que ya había", steps[6]["explanation"])
+        for index, step in enumerate(steps):
+            assert_region(step["explanation"], fields.get(f"/simulation/steps/{index}/explanation"))
+            if step.get("condition"):
+                condition = step["condition"]
+                assert_region(condition["expression"] + " → " + str(condition["result"]).lower())
+            for variable in step.get("variables", []):
+                name, before, after = variable["name"], variable.get("before"), variable.get("after")
+                if after is None:
+                    assert_region(name + "\nFuera de alcance", {"spans": []}, "text")
+                    continue
+                shown = after or "“”"
+                prefix = name + "\n"
+                transition = "\n" + (before or "“”") + " → " + shown if before is not None and before != after else ""
+                source = prefix + shown + transition
+                semantic = descriptor(source, role="data", reading="technical",
+                                      start=units(prefix), end=units(prefix + shown))
+                assert_region(source, semantic, "text")
+        self.assertGreater(len(checked), 35)
+        again = self.worker.ask("curriculum_plan", lessonJson=raw, page=page_index,
+                                language="es", voice="ef_dora", uiLanguage="es", readingContext="cpp")
+        self.assertEqual(reply["revision"], again["revision"])
+        self.assertEqual(reply["segments"], again["segments"])
 
     def test_flowchart_reads_each_branch_at_its_source(self):
         block = json.loads((ROOT / "docs/examples/for_flow_diagram.json").read_bytes())

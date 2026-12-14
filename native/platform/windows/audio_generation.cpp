@@ -332,7 +332,10 @@ struct AudioGeneration::Impl {
                         if(std::ranges::all_of(done->second.artifacts,[](const auto& artifact){return artifact.unchanged();}))continue;
                         complete.erase(done);std::lock_guard lock(mutex);--progress.completed;
                     }
-                    if(retry.contains(id)&&retry.at(id).at>std::chrono::steady_clock::now())continue;
+                    // A page with missing audio is not complete. Keep its
+                    // place in the selected schedule until the retry succeeds,
+                    // instead of generating the following page over the gap.
+                    if(retry.contains(id)&&retry.at(id).at>std::chrono::steady_clock::now())break;
                     {std::lock_guard lock(mutex);if(revision!=epoch)break;progress.running=true;progress.page=id;progress.voice=voice;progress.error.clear();}
                     try{
                         const auto raw=read_json_source(page.asset);
@@ -386,12 +389,12 @@ struct AudioGeneration::Impl {
                     }catch(const std::exception& error){
                         if(stop.stop_requested())break;
                         retry[id]={std::chrono::steady_clock::now()+20s,error.what(),page.source_revision};
-                        std::lock_guard lock(mutex);progress.error=error.what();
+                        std::lock_guard lock(mutex);progress.error=error.what();break;
                     }catch(const winrt::hresult_error& error){
                         if(stop.stop_requested())break;
                         const auto message=winrt::to_string(error.message());
                         retry[id]={std::chrono::steady_clock::now()+20s,message,page.source_revision};
-                        std::lock_guard lock(mutex);progress.error=message;
+                        std::lock_guard lock(mutex);progress.error=message;break;
                     }
                 }
                 {std::unique_lock lock(mutex);progress.running=false;
