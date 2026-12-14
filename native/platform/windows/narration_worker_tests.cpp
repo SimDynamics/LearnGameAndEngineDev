@@ -12,6 +12,7 @@
 #include <fstream>
 #include <limits>
 #include <map>
+#include <set>
 #include <stdexcept>
 
 namespace {
@@ -321,8 +322,78 @@ void page_revision_cache(lgaed::windows::NarrationWorker& worker,const std::file
             (move_puzzle?tail+","+puzzle:puzzle+","+tail)+R"(]}],"stateLayout":{"version":2,"current":[{"id":"page","blocks":["intro",)"+
             (move_puzzle?R"("tail","puzzle")":R"("puzzle","tail")")+R"(]}]}})";
     };
+    // The ordered ordinary script and the supplemental page-owned recordings
+    // are different contracts. The final curricular paragraph need not be
+    // the last item of the complete audio inventory: default rejection
+    // guidance is also generated before publishing this page.
+    // Independently plan the fixture's known regions, not the returned page
+    // inventory. Keep exact order, membership and per-recording cache checks.
+    const auto verify_inventory=[&](NarrationWorker& backend,const NarrationPagePlan& plan,
+            std::string_view ending,bool moved,bool revised=false){
+        std::size_t cursor=0;
+        std::set<std::string> prepared,keys;
+        const auto fail=[&](std::string_view expected){
+            std::cerr<<"PAGE_INVENTORY mismatch index="<<cursor<<" expected="<<expected
+                <<" actual_size="<<plan.segments.size()<<'\n';
+            for(std::size_t i=0;i<plan.segments.size();++i)
+                std::cerr<<"  ["<<i<<"] "<<plan.segments[i].text
+                    <<" key="<<plan.segments[i].recording_key<<'\n';
+            throw std::runtime_error("Page revision lost, reordered or added an unexpected narration region");
+        };
+        const auto accept=[&]{
+            const auto& item=plan.segments.at(cursor++);
+            prepared.insert(item.prepared);keys.insert(item.recording_key);
+        };
+        const auto region=[&](std::string_view source,bool supplemental=false){
+            const auto expected=backend.plan(source,"es",{},"auto","auto",
+                NarrationOutputDataPolicy::current,{},NarrationSemanticPolicy::current,false,"ef_dora");
+            check(!expected.empty(),"Independent page-region plan is empty");
+            for(const auto& item:expected){
+                // Canonical planning preserves the ordinary script even when
+                // two prepared payloads share PCM. Only supplemental payloads
+                // identical to an existing prepared sentence are omitted.
+                if(supplemental&&prepared.contains(item.prepared))continue;
+                if(cursor>=plan.segments.size()||
+                    plan.segments[cursor].recording_key!=item.recording_key)
+                    fail(source);
+                if(supplemental&&plan.segments[cursor].prepared!=item.prepared)
+                    fail(source);
+                accept();
+            }
+        };
+        const auto option_label=[&](std::string_view text){
+            // These captions enter the canonical extractor as literal
+            // UI labels, without passing through the ordinary prose frontend.
+            if(cursor>=plan.segments.size()||plan.segments[cursor].text!=text)
+                fail(text);
+            accept();
+        };
+        const auto tail=[&]{
+            region("El ejemplo termina.");
+            region(ending);
+        };
+        const auto success=std::string("✓ Correcto\n\nEl aro refleja la luz. ")+
+            (revised?"Sigue brillando.":"Conserva ese brillo.");
+        region("La puerta está aquí.");
+        if(moved)tail();
+        region("¿Qué objeto brilla?");
+        option_label("Opción 1.");
+        region("Un aro.");
+        option_label("Opción 2.");
+        region(revised?"Una llave.":"Una caja.");
+        region(success);
+        if(!moved)tail();
+        const auto ordinary_count=cursor;
+        region(success,true);
+        region("✗ Incorrecto\n\nRevisa tu respuesta e inténtalo de nuevo.",true);
+        if(cursor!=plan.segments.size())fail("end of complete page inventory");
+        check(cursor>ordinary_count,"The complete page omitted its default rejection guidance");
+        std::cout<<"PAGE_INVENTORY ordinary="<<ordinary_count<<" supplemental="<<cursor-ordinary_count
+            <<" unique_pcm="<<keys.size()<<" total="<<cursor<<'\n';
+        return keys.size();
+    };
     using FileSeal=std::pair<std::string,std::filesystem::file_time_type>;
-    std::map<std::string,NarrationAudio> by_source;
+    std::map<std::string,NarrationAudio> by_key;
     std::map<std::filesystem::path,FileSeal> seals;
     const auto seal=[](const auto& path){return FileSeal{state::sha256(state::read_bytes(path)),std::filesystem::last_write_time(path)};};
     const auto prepare=[&](NarrationWorker& backend,const auto& plan,const auto& session){
@@ -331,12 +402,14 @@ void page_revision_cache(lgaed::windows::NarrationWorker& worker,const std::file
             sentence.cache_namespace=session.cache_namespace();
             auto result=backend.prepare(sentence,"es","ef_dora",output,2,session.stop_token());
             check(result.cache_hit==(result.synthesis_threads==0),"Cache status disagrees with actual Kokoro inference");
-            if(const auto known=by_source.find(sentence.text);known!=by_source.end()){
+            check(result.key==scoped_narration_pcm_key(session.cache_namespace(),sentence.recording_key),
+                "Synthesized PCM has the wrong page-scoped recording identity");
+            if(const auto known=by_key.find(sentence.recording_key);known!=by_key.end()){
                 check(result.cache_hit&&result.key==known->second.key&&result.wav==known->second.wav,
-                    "An unchanged sentence was synthesized or copied to a new cache key");
+                    "An unchanged recording was synthesized or copied to a new cache key");
             }else{
-                check(result.synthesis_threads>0,"A genuinely new sentence did not run Kokoro in the private cache");
-                by_source.emplace(sentence.text,result);seals.emplace(result.wav,seal(result.wav));
+                check(result.synthesis_threads>0,"A genuinely new recording did not run Kokoro in the private cache");
+                by_key.emplace(sentence.recording_key,result);seals.emplace(result.wav,seal(result.wav));
             }
             audio.push_back(std::move(result));
         }
@@ -344,12 +417,12 @@ void page_revision_cache(lgaed::windows::NarrationWorker& worker,const std::file
     };
     const auto misses=[](const auto& results){return std::ranges::count_if(results,[](const auto& item){return item.synthesis_threads>0;});};
     const auto before=worker.page_plan(lesson("Guarda el aro.",false),0,"es","ef_dora","es");
+    const auto baseline_count=verify_inventory(worker,before,"Guarda el aro.",false);
     auto original=worker.begin_page(output,before.page_id,"es","ef_dora","KOKORO",before,NarrationCpuClass::background);
     check(original.has_value(),"Cannot begin the original page generation");
     const auto initial=prepare(worker,before,*original);
-    check(initial.size()==10&&misses(initial)==10&&by_source.contains("¿Qué objeto brilla?")&&
-        by_source.contains("Correcto El aro refleja la luz.")&&by_source.contains("Conserva ese brillo.")&&initial.back().source=="Guarda el aro.",
-        "The initial page must narrate the question, options, feedback and final paragraph");
+    check(initial.size()==before.segments.size()&&static_cast<std::size_t>(misses(initial))==baseline_count&&
+        by_key.size()==baseline_count,"The initial page must synthesize each independently verified PCM recording exactly once");
     check(original->commit(initial),"Original complete page was not committed");
     original.reset();
     // Recreate the exact layout of this same page under the previous app:
@@ -378,12 +451,17 @@ void page_revision_cache(lgaed::windows::NarrationWorker& worker,const std::file
     check(before.page_id==after.page_id&&before.revision!=after.revision,"The final edit did not revise the page script");
     check(reopened.published_page_revision(output,after.page_id,"es","ef_dora","KOKORO")==before.revision&&
         !reopened.published_page_revision(output,after.page_id,"es","em_santa","KOKORO"),"Legacy publication lost its page or voice owner");
+    check(verify_inventory(reopened,after,"Empieza otro turno.",false)==baseline_count,
+        "Editing one sentence changed the number of independent PCM recordings");
     auto edited=reopened.begin_page(output,after.page_id,"es","ef_dora","KOKORO",after,NarrationCpuClass::background);
     check(edited.has_value(),"Cannot begin the edited page generation");
     const auto changed=prepare(reopened,after,*edited);
-    check(misses(changed)==1&&changed.back().source=="Empieza otro turno."&&!changed.back().cache_hit&&edited->commit(changed),
-        "Editing the final sentence must synthesize precisely that sentence");
+    check(misses(changed)==1&&std::ranges::any_of(changed,[](const auto& item){
+            return item.source=="Empieza otro turno."&&!item.cache_hit&&item.synthesis_threads>0;
+        })&&edited->commit(changed),"Editing the final curricular sentence must synthesize precisely that sentence");
     const auto reordered=reopened.page_plan(lesson("Empieza otro turno.",true),0,"es","ef_dora","es");
+    check(verify_inventory(reopened,reordered,"Empieza otro turno.",true)==baseline_count,
+        "Moving the puzzle changed its PCM inventory");
     auto latest=reopened.begin_page(output,reordered.page_id,"es","ef_dora","KOKORO",reordered,NarrationCpuClass::current_page);
     check(latest&&edited->stop_token().stop_requested()&&!edited->current()&&after.revision!=reordered.revision,
         "A new foreground order did not supersede the background session");
@@ -391,8 +469,8 @@ void page_revision_cache(lgaed::windows::NarrationWorker& worker,const std::file
         "Foreground and background acquired the same page simultaneously");
     reopened.set_storage_budget(0);
     const auto ordered=prepare(reopened,reordered,*latest);
-    check(ordered.size()==10&&ordered[2].source=="Empieza otro turno."&&ordered.back().source=="Conserva ese brillo."&&misses(ordered)==0,
-        "Moving the puzzle must update the narrated order with zero syntheses");
+    check(ordered.size()==reordered.segments.size()&&misses(ordered)==0,
+        "Moving the puzzle must update the independently verified narrated order with zero syntheses");
     check(latest->commit(ordered)&&!edited->commit(changed),"An obsolete completion overwrote the current ordered script");
     const auto proof=read_manifest();
     check(proof.GetNamedNumber(L"format")==2&&proof.GetNamedString(L"revision")==winrt::to_hstring(reordered.revision)&&
@@ -406,20 +484,30 @@ void page_revision_cache(lgaed::windows::NarrationWorker& worker,const std::file
     check(incomplete_rejected,"An incomplete generation published a complete page manifest");
     reopened.set_storage_budget(std::numeric_limits<std::uint64_t>::max());
     const auto quiz=reopened.page_plan(lesson("Empieza otro turno.",true,true),0,"es","ef_dora","es");
+    check(verify_inventory(reopened,quiz,"Empieza otro turno.",true,true)==baseline_count,
+        "Editing an option and feedback changed the number of PCM recordings");
     auto quiz_session=reopened.begin_page(output,quiz.page_id,"es","ef_dora","KOKORO",quiz,NarrationCpuClass::current_page);
     check(quiz_session.has_value()&&quiz.revision!=reordered.revision,"The revised option and feedback did not change the script");
     const auto corrected=prepare(reopened,quiz,*quiz_session);
-    check(corrected.size()==10&&misses(corrected)==2&&by_source.contains("Una llave.")&&by_source.contains("Sigue brillando.")&&quiz_session->commit(corrected),
+    const auto new_recording=[&](std::string_view source){
+        return std::ranges::any_of(corrected,[&](const auto& item){
+            return item.source==source&&!item.cache_hit&&item.synthesis_threads>0;
+        });
+    };
+    check(corrected.size()==quiz.segments.size()&&misses(corrected)==2&&
+        new_recording("Una llave.")&&new_recording("Sigue brillando.")&&quiz_session->commit(corrected),
         "Editing one option and one feedback sentence must synthesize exactly those two utterances");
     reopened.set_storage_budget(0);
     const auto visual=reopened.page_plan(lesson("Empieza otro turno.",true,true,true),0,"es","ef_dora","es");
+    check(verify_inventory(reopened,visual,"Empieza otro turno.",true,true)==baseline_count,
+        "Visual emphasis changed the independently verified PCM inventory");
     auto visual_session=reopened.begin_page(output,visual.page_id,"es","ef_dora","KOKORO",visual,NarrationCpuClass::current_page);
     check(visual_session.has_value()&&visual.revision!=quiz.revision,"The visual source change must be detected");
     const auto emphasized=prepare(reopened,visual,*visual_session);
-    check(emphasized.size()==10&&misses(emphasized)==0&&visual_session->commit(emphasized),
+    check(emphasized.size()==visual.segments.size()&&misses(emphasized)==0&&visual_session->commit(emphasized),
         "Changing only the paragraph's visual emphasis must not run the synthesizer");
     for(const auto& [path,original_seal]:seals)check(seal(path)==original_seal,"Editing or reordering rewrote surviving audio");
-    std::cout<<"PASS real Kokoro: 10 baseline syntheses, 1 for an edited final sentence after legacy reopen, 0 after moving the puzzle, 2 for a changed option and feedback, 0 for visual emphasis; WAV hashes, timestamps and ordered manifest verified\n";
+    std::cout<<"PASS real Kokoro: "<<baseline_count<<" baseline unique syntheses including default rejection guidance, 1 for an edited final sentence after legacy reopen, 0 after moving the puzzle, 2 for a changed option and feedback, 0 for visual emphasis; exact inventory, WAV hashes, timestamps and ordered manifest verified\n";
 }
 }
 
