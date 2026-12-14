@@ -348,6 +348,98 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
     successive_table_audio_edits(backend,lesson,paused,original_history);
 }
 
+// Reproduce the actual published recharge card followed by its next heading.
+// Use isolated historic receipt fixtures so the regression exercises the
+// terminal transition rather than replaying the first 21 frames twice.
+// The final and all missing frames must use real playback, not seek offsets.
+void recharge_final_transition(const std::shared_ptr<windows::NarrationWorker>& backend){
+    const auto path=std::filesystem::path(build::source_root)/
+        "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json";
+    const auto published=windows::load_lesson(path,"es");
+    const auto& blocks=published.pages.at(2).blocks;
+    const auto card=std::ranges::find_if(blocks,[](const auto& b){return b.id=="aporte_final_de_la_recarga"&&
+        b.simulation&&b.simulation->view==curriculum::SimulationViewMode::stepCard;});
+    check(card!=blocks.end()&&card+1!=blocks.end()&&(card+1)->type==curriculum::BlockType::heading,
+        "Missing the published U4L10 card and its following heading");
+    const auto count=card->simulation->execution->steps.size();
+    check(count>=4,"Recharge transition needs at least four frames");
+    const auto heading=(card+1)->text;
+    const auto lesson=windows::parse_lesson_json(
+        std::string(R"({"id":"qa_recharge_final_transition","title":"Recarga","pages":[{"blocks":[)")+
+        card->raw_json+","+ (card+1)->raw_json+R"(]}]})","es");
+    const auto& owned=lesson.pages.at(0).blocks.at(0);
+    const auto card_key=lesson.id+'/'+lesson.locale+'/'+lesson.pages.at(0).stable_id+'/'+owned.stable_id+"/simulation";
+    const auto receipt=card_key+"/"+owned.reading_step_digest;
+    check(!owned.reading_step_digest.empty(),"The isolated recharge card has no authenticated reading identity");
+    for(const bool gap:{false,true}){
+        const auto prefix=count-(gap?3:1);
+        Fixture f(backend,false,true,true,"es",lesson,false,0,true,true,{},[&](state::StateData& data){
+            data.preferences["native_windows"]["ui_language"]=std::string("es");
+            data.preferences["lesson_narration_steps"][receipt]=static_cast<std::int64_t>(prefix);
+        });
+        f.reader->set_qa_playback_muted(true);
+        update_lesson_preferences(f.view,[](state::StateData& data){
+            data.preferences["lesson_narration_settings"]["rate"]=3.;
+        });
+        f.reader->settings_changed();
+        const auto credits=[&]{return state::integer_value(read_lesson_state(f.view),"lesson_narration_steps",receipt);};
+        const auto frame=[&]{
+            for(const auto& region:lesson_reading_regions(f.view))
+                if(region.reading_step&&region.reading_step->card_key==card_key)return region.reading_step->index;
+            throw std::runtime_error("No visible recharge step");
+        };
+        check(frame()==prefix&&credits()==static_cast<std::int64_t>(prefix),"Fixture failed to restore the historic prefix");
+        if(gap){
+            check(show_lesson_reading_step(f.view,card_key,count-1),"Cannot select the actual terminal frame");
+            f.reader->content_changed();f.ready();
+            check(frame()==count-1&&credits()==static_cast<std::int64_t>(prefix),
+                "Browsing to the terminal frame falsely credited an unplayed step");
+        }
+        // Ensure the first actual Play request starts in the final frame.
+        // The initial restored cursor may still belong to the lesson title.
+        // Any initial narration is allowed, but no following heading may
+        // play until the real terminal and pending frames are heard.
+        f.reader->toggle();
+        bool final_played=false;
+        std::set<std::size_t> recovered;
+        std::string last_status;
+        wait([&]{
+            const auto s=f.snapshot();
+            if(s.status_text!=last_status){last_status=s.status_text;std::cout<<"RECHARGE status="<<last_status<<'\n';}
+            if(!s.planned||s.index>=s.segments.size())return false;
+            const auto& part=s.segments[s.index];
+            if(part.block==1){
+                check(credits()==static_cast<std::int64_t>(count),
+                    "Reader escaped to the following heading before earning all step receipts");
+                check(final_played,"Reader skipped the actual final frame");
+                if(gap)check(recovered.contains(prefix)&&recovered.contains(prefix+1),
+                    "Reader advanced without playing both missing frames");
+                if(s.playing&&s.allocated&&s.offset>0){
+                    check(part.region.find("/simulation/")==std::string::npos,
+                        "Reader retained a simulation region after its completion");
+                    return true;
+                }
+                return false;
+            }
+            if(!s.playing||!s.allocated||s.offset<=0||part.region.find("/simulation/execution/")==std::string::npos)return false;
+            const auto at=frame();
+            if(at==count-1)final_played=true;
+            if(gap&&at>=prefix&&at<count-1){
+                check(final_played,"The reader never actually reached the manually selected final frame");
+                check(credits()<static_cast<std::int64_t>(count),"A recovery frame was credited before its audio ended");
+                recovered.insert(at);
+            }
+            return false;
+        },gap?"automatic recovery and passage after terminal frame":"automatic passage after the final frame",180000);
+        wait([&]{return f.snapshot().finished;},"the actual next heading finishes");
+        check(credits()==static_cast<std::int64_t>(count)&&!f.snapshot().waiting_gate,
+            "The completed recharge card retained a terminal reading gate");
+        check(flush_lesson_view(f.view),"Cannot persist the completed isolated receipt");
+        std::cout<<"PASS U4L10 final transition at 3x: "<<(gap?"two gaps recovered without skipping":"complete prefix")
+            <<"; next heading heard: "<<heading<<'\n';
+    }
+}
+
 void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
     case_table_shading(backend);
     const auto lesson=lesson_with_card();

@@ -2558,6 +2558,8 @@ if(BUILD_TESTING)
     lgaed_add_concept_diagram_tests()
     add_test(NAME native.lesson_reader COMMAND lgaed_lesson_reader_tests)
     add_test(NAME native.reader_page_synthesis_order COMMAND lgaed_lesson_reader_tests --synthesis-order)
+    add_test(NAME native.reader_recharge_final_transition COMMAND lgaed_lesson_reader_tests --recharge-final-transition)
+    set_tests_properties(native.reader_recharge_final_transition PROPERTIES TIMEOUT 480 RUN_SERIAL TRUE LABELS "real_audio;reader_revision")
     add_test(NAME native.reader_published_cold_play COMMAND lgaed_lesson_reader_tests --published-cold-play 3)
     set_tests_properties(native.reader_published_cold_play
         PROPERTIES TIMEOUT 300 RUN_SERIAL TRUE LABELS "real_audio;streaming")

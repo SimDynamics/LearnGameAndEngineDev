@@ -263,7 +263,10 @@ struct LessonReader::Impl {
         if(before.left!=point.x||before.top!=point.y||before.right-before.left!=width||before.bottom-before.top!=height)
             SetWindowPos(window,HWND_TOP,point.x,point.y,width,height,SWP_NOACTIVATE|SWP_NOCOPYBITS);
         else SetWindowPos(window,HWND_TOP,0,0,0,0,SWP_NOACTIVATE|SWP_NOMOVE|SWP_NOSIZE);
-        MoveWindow(status,point.x,std::max<LONG>(available.top,point.y-px(32)),width,px(28),FALSE);
+        // The lesson pane can be raised during a reflow. Keep the status
+        // immediately behind the floating bar, never behind that pane.
+        SetWindowPos(status,window,point.x,std::max<LONG>(available.top,point.y-px(32)),
+            width,px(28),SWP_NOACTIVATE);
         ShowWindow(status,visible&&enabled&&!status_text.empty()?SW_SHOWNOACTIVATE:SW_HIDE);}
     void paint(){PAINTSTRUCT update{};const auto dc=BeginPaint(window,&update);RECT area{};GetClientRect(window,&area);const auto palette=reader_theme::palette(window);
         const auto fill=CreateSolidBrush(palette.card);const auto border=GetStockObject(NULL_PEN);
@@ -717,6 +720,17 @@ struct LessonReader::Impl {
         entries[key]=static_cast<std::int64_t>(prefix);
         if(prefix==step.count)remember_completed_frame(preferences,step);
         return prefix;
+    }
+    // A receipt for the last frame can coexist with an earlier gap, e.g.
+    // when Next was pressed during its predecessor's last recording. The
+    // final frame has no enabled Next button. Its receipt is a recovery
+    // signal, not permission to credit any missing frame.
+    static bool has_final_step_receipt(const state::StateData& preferences,const LessonReadingStep& step){
+        if(heard_steps(preferences,step)==step.count)return true;
+        if(!step.count)return false;
+        const auto key=step.card_key+"/"+step.source_digest+"/heard/"+std::to_string(step.count-1);
+        const auto value=state::find(preferences,"lesson_narration_steps",key);
+        return value&&std::get_if<bool>(value)&&std::get<bool>(*value);
     }
     void bind_steps(const state::StateData& preferences) {
         step_groups.clear();
@@ -1574,11 +1588,27 @@ struct LessonReader::Impl {
             found->heard=saved;
         }
         if(found->heard==step.count)return false;
-        wanted=false;
         const bool last=step.index+1==step.count;
-        step_prompt=(last?tr("Vuelve al paso ","Return to step ","Revenez à l’étape "):
-            tr("Pulsa Siguiente","Press Next","Appuyez sur Suivant")+" · "+tr("Paso ","Step ","Étape "))+
-            std::to_string(last?found->heard+1:step.index+2)+
+        if(last||has_final_step_receipt(data(),step)){
+            // Once the final frame really played, close any earlier holes
+            // automatically. Each missing frame must still play in full.
+            // Copy the destination before changed() replaces the plan/groups.
+            auto target=step;target.index=found->heard;
+            if(target.index!=step.index&&show_lesson_reading_step(view,target.card_key,target.index)){
+                step_target=target;
+                deferred_step.reset();manual_step.reset();step_prompt.clear();
+                changed();
+                return true;
+            }
+            // A rejected native frame change must not leave Play as a no-op
+            // at the terminal, disabled Next button. Report the failure and
+            // allow explicit recovery instead of granting synthetic credit.
+            error=tr("No se pudo volver al paso pendiente.","Could not return to the pending step.","Impossible de revenir à l’étape en attente.");
+            step_prompt.clear();wanted=false;save(false);return true;
+        }
+        wanted=false;
+        step_prompt=tr("Pulsa Siguiente","Press Next","Appuyez sur Suivant")+" · "+tr("Paso ","Step ","Étape ")+
+            std::to_string(step.index+2)+
             tr(" de "," of "," sur ")+std::to_string(step.count);
         save(false);return true;
     }
