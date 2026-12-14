@@ -44,6 +44,8 @@ class CmakeSelectiveRecoveryTrace;
 // the exact current program, stdin, target and objective, never as console data.
 [[nodiscard]] std::string compiler_puzzle_review(const state::StateData&, const curriculum::Lesson&,
     const curriculum::Block&, const CppRunRequest& current);
+// The first authored input/target is the sole compulsory execution case.
+[[nodiscard]] bool compiler_input_is_optional(const curriculum::Block&, const CppRunRequest&);
 struct CompilerFeedback { std::string text; bool correct = false; std::string source_path; };
 // Resolve earned success and its authored origin without a live editor request.
 // Historical reading uses its own block version and never guesses a case path

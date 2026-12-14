@@ -125,7 +125,7 @@ struct ReloadEditorSession {
 };
 constexpr int pages_menu_base = 40000;
 constexpr int lesson_heading_id = 990;
-constexpr int lesson_header_height = 80;
+constexpr int lesson_header_height = 40;
 constexpr int import_prompt_id = 200, import_path_id = 201, import_browse_id = 202;
 constexpr int import_review_id = 203, import_summary_id = 204, import_commit_id = 205, import_cancel_id = 206;
 constexpr int import_label_id = 207;
@@ -158,6 +158,7 @@ struct Row {
 };
 struct BlockControls {
     HWND answer = nullptr, source = nullptr, input = nullptr, feedback = nullptr;
+    HWND optional_feedback = nullptr;
     HWND console = nullptr, compile = nullptr, status = nullptr;
     HWND simulated_code = nullptr;
     std::unique_ptr<CodeEditor> answer_editor, source_editor, input_editor;
@@ -1655,8 +1656,8 @@ struct LessonView {
         auto bounds = item.rcItem;
         if(item.hwndItem==attempts) {
             const auto ink=colors.accent;
-            const int side=MulDiv(px(43),4,5);const int x=bounds.left+(bounds.right-bounds.left-side)/2;
-            const RECT glyph{x,bounds.top+px(12),x+side,bounds.top+px(12)+side};
+            const int side=MulDiv(px(43),2,5);const int x=bounds.left+(bounds.right-bounds.left-side)/2;
+            const RECT glyph{x,bounds.top+px(6),x+side,bounds.top+px(6)+side};
             const auto route_icon=route=="math_physics"?Icon::attempt_math:Icon::terminal;
             const auto progress=attempt_state.premium?1.:std::clamp(attempt_state.progress,0.,1.);
             attempt_indicator::draw(item.hDC,glyph,route_icon,ink,
@@ -1664,17 +1665,17 @@ struct LessonView {
             if(attempt_state.premium){
                 // The original 30x26dp ImageView sits at (8,-1) inside the
                 // 80%-scaled Android attempt indicator; it replaces both labels.
-                const int left=bounds.left+MulDiv(px(8),4,5),top=bounds.top-MulDiv(px(1),4,5);
-                const RECT infinity{left,top,left+MulDiv(px(30),4,5),top+MulDiv(px(26),4,5)};
+                const int left=bounds.left+MulDiv(px(8),2,5),top=bounds.top-MulDiv(px(1),2,5);
+                const RECT infinity{left,top,left+MulDiv(px(30),2,5),top+MulDiv(px(26),2,5)};
                 draw_icon(item.hDC,infinity,Icon::infinity_premium,colors.high_contrast?colors.text:ink);
                 return true;
             }
-            const auto badge=CreateFontW(-px(12),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Roboto");
+            const auto badge=CreateFontW(-px(8),0,0,0,FW_BOLD,FALSE,FALSE,FALSE,DEFAULT_CHARSET,OUT_DEFAULT_PRECIS,CLIP_DEFAULT_PRECIS,CLEARTYPE_QUALITY,DEFAULT_PITCH,L"Roboto");
             const auto old=SelectObject(item.hDC,badge);SetBkMode(item.hDC,TRANSPARENT);SetTextColor(item.hDC,ink);
-            auto left=bounds;left.left+=MulDiv(px(12),4,5);left.right=left.left+MulDiv(px(22),4,5);left.bottom=left.top+px(15);
+            auto left=bounds;left.left+=px(3);left.right=left.left+px(15);left.bottom=left.top+px(9);
             const auto count=std::to_wstring(attempt_state.available);
             DrawTextW(item.hDC,count.c_str(),-1,&left,DT_CENTER|DT_SINGLELINE);
-            auto right=bounds;right.right-=MulDiv(px(4),4,5);right.bottom=right.top+px(15);
+            auto right=bounds;right.right-=px(2);right.bottom=right.top+px(9);
             const auto percent=std::to_wstring(static_cast<int>(std::round(attempt_state.progress*100)))+L"%";
             DrawTextW(item.hDC,percent.c_str(),-1,&right,DT_RIGHT|DT_SINGLELINE);
             auto remaining=attempt_indicator::recovery_bounds(bounds,glyph);
@@ -1683,7 +1684,7 @@ struct LessonView {
             SelectObject(item.hDC,old);DeleteObject(badge);return true;
         }
         const bool header=GetParent(item.hwndItem)==window;
-        const int inset=header?(item.hwndItem==language?5:4):10;
+        const int inset=header?(item.hwndItem==language?3:2):10;
         InflateRect(&bounds,-px(inset),-px(inset));
         auto ink=colors.high_contrast?colors.text:RGB(170,174,183);
         if(item.itemState&ODS_DISABLED){
@@ -2598,6 +2599,7 @@ struct LessonView {
             ++vm.revision;clear_reference_completion(index);if(running_block==index)worker.request_stop();
             const auto current=program_snapshot(index);
             windows::invalidate_compiler_puzzle_attempt(data,lesson,block(index),current);
+            feedback(index,"",false,false,false,{},nullptr,true);
             // An earned objective does not keep a rejection for an old draft
             // visible or available to the reader after its capture expires.
             if(!windows::compiler_puzzle_completed(data,lesson,block(index))||
@@ -3188,15 +3190,18 @@ struct LessonView {
     }
     void feedback(std::size_t index, std::string_view text, bool correct,
                   bool generated_verdict = false, bool uses_default_review = false,
-                  std::string_view field_path={},const curriculum::TextSemantics* composed=nullptr) {
-        if(laboratory())return;
+                  std::string_view field_path={},const curriculum::TextSemantics* composed=nullptr,
+                  bool optional_case=false) {
+        if(laboratory()||(optional_case&&!controls.at(index).optional_feedback))return;
         const auto previous_update = updating; updating = true;
         std::string formatted(text);
         const auto verdict=verdict_text(correct);
         if(generated_verdict&&formatted.starts_with(verdict)) {
             auto explanation=formatted.substr(verdict.size());
             while(!explanation.empty()&&(explanation.front()=='\n'||explanation.front()=='\r'))explanation.erase(explanation.begin());
-            formatted=(correct?"✓ ":"✗ ")+verdict+(explanation.empty()?"":"\n\n"+explanation);
+            formatted=(correct?"✓ ":"✗ ")+verdict+
+                (optional_case?ui(" (prueba opcional)"," (optional test)"," (essai facultatif)"):"")+
+                (explanation.empty()?"":"\n\n"+explanation);
         }
         text=formatted;
         auto& vm=controls.at(index);const auto& current=block(index);
@@ -3208,34 +3213,41 @@ struct LessonView {
                 path="/reviewFeedback/"+std::to_string(vm.response.selected);
             else path="/reviewFeedback";
         }
-        vm.feedback_field_path=path;vm.feedback_semantics.reset();
+        std::optional<curriculum::TextSemantics> local_semantics;
+        auto& annotations=optional_case?local_semantics:vm.feedback_semantics;
+        if(!optional_case)vm.feedback_field_path=path;
+        annotations.reset();
         if(composed){
             if(composed->source!=text)throw std::invalid_argument("Feedback annotations refer to a different source");
-            vm.feedback_semantics=*composed;
+            annotations=*composed;
         }else if(generated_verdict&&!uses_default_review){
             const auto found=current.text_semantics.find(path);
-            vm.feedback_semantics=verdict_text_semantics(text,(correct?"✓ ":"✗ ")+verdict,
+            annotations=verdict_text_semantics(text,(correct?"✓ ":"✗ ")+verdict+
+                (optional_case?ui(" (prueba opcional)"," (optional test)"," (essai facultatif)"):""),
                 found==current.text_semantics.end()?nullptr:&found->second);
         }
-        const auto* semantics=vm.feedback_semantics?&*vm.feedback_semantics:nullptr;
+        const auto* semantics=annotations?&*annotations:nullptr;
+        if(!optional_case){
         controls.at(index).feedback_source = std::string(text); controls.at(index).feedback_correct = correct;
         if(controls.at(index).compile&&curriculum::has_compiler_objective(block(index)))
             reader_theme::completed_control(controls.at(index).compile,correct&&!text.empty());
         controls.at(index).feedback_generated_verdict = generated_verdict;
         controls.at(index).feedback_default_review = uses_default_review;
+        }
+        const auto feedback_target=optional_case?vm.optional_feedback:vm.feedback;
         const auto colors = reader_theme::palette(window);
-        const auto bg = reader_theme::background(controls.at(index).feedback);
+        const auto bg = reader_theme::background(feedback_target);
         const bool dark = GetRValue(bg) + GetGValue(bg) + GetBValue(bg) < 384;
         const auto ink = colors.high_contrast ? colors.text
             : correct ? (dark ? RGB(180,220,190) : RGB(20,112,48))
                       : (dark ? (block(index).type==BlockType::math_puzzle?RGB(240,166,166):RGB(240,150,150))
                               : RGB(160,35,35));
-        reader_theme::set_text_color(controls.at(index).feedback,ink);
-        set_rich_text(controls.at(index).feedback, text,{},false,RichTextRole::body,lesson.locale,{},semantics);
-        if(route=="math_physics")(void)set_original_math_text(controls.at(index).feedback,text,math_mode(index),hooks.math_editor_request,{},RichTextRole::body,lesson.locale,semantics);
-        else (void)set_native_math_inline_text(controls.at(index).feedback,text,{},RichTextRole::body,lesson.locale,semantics);
+        reader_theme::set_text_color(feedback_target,ink);
+        set_rich_text(feedback_target, text,{},false,RichTextRole::body,lesson.locale,{},semantics);
+        if(route=="math_physics")(void)set_original_math_text(feedback_target,text,math_mode(index),hooks.math_editor_request,{},RichTextRole::body,lesson.locale,semantics);
+        else (void)set_native_math_inline_text(feedback_target,text,{},RichTextRole::body,lesson.locale,semantics);
         if(block(index).type!=BlockType::math_puzzle){
-            const auto target=controls.at(index).feedback;
+            const auto target=feedback_target;
             CHARRANGE previous{};SendMessageW(target,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&previous));
             SendMessageW(target,EM_SETSEL,0,-1);
             // Android feedback keeps native single spacing, unlike lesson
@@ -3267,7 +3279,7 @@ struct LessonView {
                 if(formatted[body]=='\r'&&body+1<formatted.size()&&formatted[body+1]=='\n')++body;
                 ++body;
                 if(body<formatted.size()&&formatted[body]!='\r'&&formatted[body]!='\n') {
-                    const auto target=controls.at(index).feedback;
+                    const auto target=feedback_target;
                     CHARRANGE previous{};SendMessageW(target,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&previous));
                     CHARRANGE heading{0,static_cast<LONG>(wide(std::string_view(formatted).substr(0,boundary)).size())};
                     SendMessageW(target,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&heading));
@@ -3278,7 +3290,9 @@ struct LessonView {
                 }
             }
         }
-        updating = previous_update; update_navigation(); reflow(); notify_content();
+        updating = previous_update;
+        if(optional_case){reflow();return;}
+        update_navigation(); reflow(); notify_content();
     }
     bool can_advance(std::size_t index) const {
         if(deferred_entry.waiting())return false;
@@ -3356,9 +3370,9 @@ struct LessonView {
             SendMessageW(title,EM_SETPARAFORMAT,0,reinterpret_cast<LPARAM>(&paragraph));
             CHARFORMAT2W format{};format.cbSize=sizeof(format);format.dwMask=CFM_BOLD|CFM_COLOR|CFM_SIZE;
             const auto colors=reader_theme::palette(title);
-            format.dwEffects=CFE_BOLD;format.yHeight=18*15;format.crTextColor=colors.high_contrast?colors.text:RGB(255,255,255);
+            format.dwEffects=CFE_BOLD;format.yHeight=16*15;format.crTextColor=colors.high_contrast?colors.text:RGB(255,255,255);
             SendMessageW(title,EM_SETSEL,0,static_cast<LPARAM>(wide(label).size()));SendMessageW(title,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&format));
-            format.dwEffects=0;format.yHeight=15*15;format.crTextColor=colors.high_contrast?colors.text:RGB(174,180,190);
+            format.dwEffects=0;format.yHeight=14*15;format.crTextColor=colors.high_contrast?colors.text:RGB(174,180,190);
             SendMessageW(title,EM_SETSEL,wide(label).size(),-1);SendMessageW(title,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&format));SendMessageW(title,EM_SETSEL,0,0);
             SendMessageW(page_status,PBM_SETPOS,page + 1,0);
             if(ready&&caption_changed)resize();
@@ -3563,10 +3577,25 @@ struct LessonView {
         // bottomMargin. The contour below closes after only the inner 12dp.
         rows.back().padding_before=12;rows.back().padding_after=mathematical?36:24;
         if(block(index).type==BlockType::cpp_compiler){
-            if(const auto restored=windows::compiler_puzzle_current_feedback(data,lesson,block(index),program_snapshot(index))){
-                const auto body=restored->text.find_first_of("\r\n");
-                auto text=verdict_text(restored->correct);if(body!=std::string::npos)text+=restored->text.substr(body);
-                feedback(index,text,restored->correct,true,false,restored->source_path);
+            const auto& current=block(index);
+            if(current.output_check&&current.output_check->cases.size()>1){
+                // Optional trials have visual feedback independent of the narrated objective.
+                vm.optional_feedback=rich("",control_id(index,46));
+                rows.push_back({{vm.optional_feedback},{0},0,true});
+                rows.back().padding_after=12;
+            }
+            const auto request=program_snapshot(index);
+            const auto present=[&](const windows::CompilerFeedback& value,bool optional_case){
+                const auto body=value.text.find_first_of("\r\n");
+                auto text=verdict_text(value.correct);if(body!=std::string::npos)text+=value.text.substr(body);
+                feedback(index,text,value.correct,true,false,value.source_path,nullptr,optional_case);
+            };
+            if(const auto restored=windows::compiler_puzzle_current_feedback(data,lesson,current,request)){
+                if(!restored->correct&&windows::compiler_input_is_optional(current,request)){
+                    if(const auto earned=windows::compiler_puzzle_success_feedback(data,lesson,current))
+                        present(*earned,false);
+                    present(*restored,true);
+                }else present(*restored,false);
             }
         } else if (vm.response.correct) {
             const auto& current=block(index);
@@ -3980,31 +4009,31 @@ struct LessonView {
         int header_right = static_cast<int>(area.right) - margin;
         for (const auto item : {settings,attempts,language}) {
             if(item==attempts&&attempt_state.premium)continue;
-            const int width=item==attempts?px(69):px(48);
+            const int width=item==attempts?px(52):px(28);
             header_right-=width;
-            MoveWindow(item,header_right,px(4),width,item==attempts?px(64):px(56),TRUE);
+            MoveWindow(item,header_right,px(2),width,item==attempts?px(32):px(28),TRUE);
         }
         // Measure the complete breadcrumb at its real wrapped width. Narrow
         // windows give it a full row below the actions instead of clipping it.
-        const bool stacked=header_right-px(28)<px(440);
-        const int title_left=px(16);
-        const int title_top=stacked?px(68):px(4);
-        const int title_width=std::max(px(60),stacked?static_cast<int>(area.right)-px(32):header_right-px(28));
-        SetWindowPos(title,nullptr,title_left,title_top,title_width,px(64),SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOREDRAW);
+        const bool stacked=header_right-px(14)<px(440);
+        const int title_left=px(8);
+        const int title_top=stacked?px(34):px(2);
+        const int title_width=std::max(px(60),stacked?static_cast<int>(area.right)-px(16):header_right-px(14));
+        SetWindowPos(title,nullptr,title_left,title_top,title_width,px(30),SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOREDRAW);
         RECT title_content{};GetClientRect(title,&title_content);
         SendMessageW(title,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&title_content));
         header_requested_height=0;
         SendMessageW(title,EM_REQUESTRESIZE,0,0);
         const int text_height=std::max(edit_line_height(title,100),header_requested_height);
-        const int title_height=std::max(stacked?px(24):px(64),text_height);
+        const int title_height=std::max(stacked?px(20):px(30),text_height);
         MoveWindow(title,title_left,title_top,title_width,title_height,TRUE);
         GetClientRect(title,&title_content);
         title_content.top=std::max(0L,(title_content.bottom-text_height)/2);
         SendMessageW(title,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&title_content));
         InvalidateRect(title,nullptr,FALSE);
-        const int next_header_height=std::max(px(lesson_header_height),title_top+title_height+px(12));
+        const int next_header_height=std::max(px(lesson_header_height),title_top+title_height+px(8));
         if(header_height!=next_header_height){header_height=next_header_height;InvalidateRect(window,nullptr,TRUE);}
-        MoveWindow(page_status,0,header_height-px(8),static_cast<int>(area.right),px(5),TRUE);
+        MoveWindow(page_status,0,header_height-px(4),static_cast<int>(area.right),px(3),TRUE);
         auto fixed_header=fixed_header_row();
         int fixed_header_height=0;
         if(fixed_header){
@@ -4755,6 +4784,7 @@ struct LessonView {
                 capture_draft(index);
                 const auto current=program_snapshot(index);
                 windows::invalidate_compiler_puzzle_attempt(data,lesson,block(index),current);
+                feedback(index,"",false,false,false,{},nullptr,true);
                 if(!windows::compiler_puzzle_completed(data,lesson,block(index))||
                     (!vm.feedback_source.empty()&&!vm.feedback_correct&&
                         windows::compiler_puzzle_review(data,lesson,block(index),current).empty()))feedback(index, "", false);
@@ -4796,8 +4826,9 @@ struct LessonView {
         }
         running_block = index; running_input = request.stdin_utf8;running_program=request;refresh_project_actions(index);
         EnableWindow(vm.compile, FALSE);
-        // The earned objective remains stored; this run needs its own verdict.
-        feedback(index, "", false);
+        // Optional trials must not invalidate the required narration source.
+        feedback(index,"",false,false,false,{},nullptr,true);
+        if(!windows::compiler_input_is_optional(block(index),request))feedback(index, "", false);
         if(laboratory()){laboratory_status=LaboratoryStatus::running;refresh_laboratory_status();}
         updating = true;set_rich_text(vm.console,"");updating = false;
         if(block(index).cmake&&vm.status)set_rich_text(vm.status,action==windows::CppRunRequest::Action::configure?ui("Configurando y generando el proyecto…","Configuring and generating the project…","Configuration et génération du projet…")
@@ -5269,7 +5300,10 @@ struct LessonView {
                 if(!correct&&windows::record_compiler_puzzle_review(data,lesson,block(index),running_program,fresh,text)){
                     mark_dirty();flush();
                 }
-                if(!correct||objective_completed){
+                if(windows::compiler_input_is_optional(block(index),running_program)){
+                    feedback(index,text,correct,true,false,evaluation.feedback_path,nullptr,true);
+                    if(correct&&vm.status)set_rich_text(vm.status,compiler_progress_text(index,true));
+                }else if(!correct||objective_completed){
                     feedback(index,text,objective_completed,true,false,evaluation.feedback_path);
                     if(hooks.feedback_changed)hooks.feedback_changed(window,index,objective_completed);
                     // An earned first-case achievement already unlocks navigation.
@@ -5625,6 +5659,7 @@ struct LessonView {
         case ActionType::copy_console_selection:SendMessageW(vm.console,WM_COPY,0,0);break;
         case ActionType::select_all_console:SetFocus(vm.console);SendMessageW(vm.console,EM_SETSEL,0,-1);break;
         case ActionType::reset:
+            feedback(action.block,"",false,false,false,{},nullptr,true);
             if (running_block == action.block) cancel_run();
             windows::reset_compiler_puzzle(data,lesson,block(action.block));
             if(vm.selective_recovery)vm.selective_recovery->invalidate();

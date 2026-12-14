@@ -1681,7 +1681,11 @@ void lesson_header_context_is_complete_and_wraps() {
                 "Displaying catalog context changed the curricular lesson identity"+detail);
             return geometry;
         };
-        resize(1200);check(false,0);
+        resize(1200);const auto compact=check(false,0);
+        RECT view_bounds{};GetWindowRect(fixture.view,&view_bounds);
+        const int dpi=static_cast<int>(GetDpiForWindow(fixture.view));
+        require(compact.progress.bottom-view_bounds.top<=MulDiv(40,dpi,96),
+            "A one-line breadcrumb still occupies more than the compact header");
         set_lesson_view_hooks(fixture.view,hooks);pump(fixture.host);const auto wide=check(true,0);
         RECT free_language{},free_attempts{},settings{};
         GetWindowRect(fixture.control(112),&free_language);GetWindowRect(fixture.control(113),&free_attempts);GetWindowRect(fixture.control(107),&settings);
@@ -3607,7 +3611,7 @@ void physical_enter_and_attempt_fill(){
     SendMessageW(f.view,WM_DRAWITEM,113,reinterpret_cast<LPARAM>(&draw));GdiFlush();
     const auto colors=reader_theme::palette(button);if(!colors.high_contrast){
         const auto scale=[&](int n){return MulDiv(n,static_cast<int>(GetDpiForWindow(button)),96);};
-        const int side=MulDiv(scale(43),4,5),left=(bounds.right-side)/2,top=scale(12);
+        const int side=MulDiv(scale(43),2,5),left=(bounds.right-side)/2,top=scale(6);
         const int middle=left+static_cast<int>(std::lround(side*.5));
         int left_accent=0,right_white=0,right_accent=0;
         for(int y=top;y<top+side;++y)for(int x=left;x<left+side;++x){const auto ink=GetPixel(dc,x,y);
@@ -3657,10 +3661,10 @@ void premium_attempt_indicator(){
             const auto free_half=paint(.5,false),free_full=paint(1.,false),premium=paint(.25,true);
             require(!(GetWindowLongPtrW(button,GWL_STYLE)&WS_VISIBLE),"Premium still displays the attempts action in the lesson header");
             const auto colors=reader_theme::palette(button);
-            const int side=MulDiv(scale(43),4,5),left=(bounds.right-side)/2,top=scale(12);
+            const int side=MulDiv(scale(43),2,5),left=(bounds.right-side)/2,top=scale(6);
             const RECT route_glyph{left,top,left+side,top+side};
-            const RECT infinity_glyph{MulDiv(scale(8),4,5),-MulDiv(scale(1),4,5),
-                MulDiv(scale(8),4,5)+MulDiv(scale(30),4,5),-MulDiv(scale(1),4,5)+MulDiv(scale(26),4,5)};
+            const RECT infinity_glyph{MulDiv(scale(8),2,5),-MulDiv(scale(1),2,5),
+                MulDiv(scale(8),2,5)+MulDiv(scale(30),2,5),-MulDiv(scale(1),2,5)+MulDiv(scale(26),2,5)};
             int accent=0,free_percentage=0;
             const auto background=reader_theme::background(button);
             for(int y=top;y<top+side;++y)for(int x=left;x<left+side;++x){
@@ -3670,7 +3674,7 @@ void premium_attempt_indicator(){
                 if(raster.color(premium,x,y)==colors.accent)++accent;
             }
             require(accent>0,"Premium lost its original Programming/Mathematics accent fill");
-            for(int y=0;y<scale(15);++y)for(int x=bounds.right/2;x<bounds.right;++x){
+            for(int y=0;y<scale(9);++y)for(int x=bounds.right/2;x<bounds.right;++x){
                 // Both original glyphs can cross the midpoint. Test the
                 // exposed percentage area, rather than their intended ink.
                 if(PtInRect(&infinity_glyph,POINT{x,y})||PtInRect(&route_glyph,POINT{x,y}))continue;
@@ -4692,7 +4696,7 @@ void multiple_input_compiler_first_case_unlocks_thirteen_optional_cases() {
       "id":"qa_multiple_input_compiler","title":"Trece entradas","compilerPuzzlesRequired":true,"pages":[{"blocks":[
         {"type":"cpp_compiler","question":"Comprueba la primera entrada; las otras son opcionales.","initialCode":"#include <iostream>\nint main(){int n=0;std::cin >> n;std::cout << n*2;}\n","initialStandardInput":"1","outputCheck":{"cases":[
           {"standardInput":"1","outputs":["2"]},{"standardInput":"2","outputs":["4"]},
-          {"standardInput":"3","outputs":["6"]},{"standardInput":"4","outputs":["8"]},
+          {"standardInput":"3","outputs":["999"]},{"standardInput":"4","outputs":["8"]},
           {"standardInput":"5","outputs":["10"]},{"standardInput":"6","outputs":["12"]},
           {"standardInput":"7","outputs":["14"]},{"standardInput":"8","outputs":["16"]},
           {"standardInput":"9","outputs":["18"]},{"standardInput":"10","outputs":["20"]},
@@ -4711,12 +4715,26 @@ void multiple_input_compiler_first_case_unlocks_thirteen_optional_cases() {
     f.reopen();
     require(f.text(0,4)=="✓ Correcto"&&lesson_page_state(f.view).can_next,
         "Reopening lost the first-case earned achievement and blocked progress");
+    int feedback_events=0;LessonViewHooks hooks;
+    hooks.feedback_changed=[&](HWND,std::size_t,bool){++feedback_events;};
+    set_lesson_view_hooks(f.view,hooks);
+    const auto original_script=reading_script(f.view);
     f.replace(0,15,"2");f.run(0);
     require(lesson_page_state(f.view).can_next&&descendant(f.view,id(1,0)),
         "An optional second execution blocked an already earned first-case achievement");
+    require(f.text(0,4)=="✓ Correcto"&&f.text(0,46).find("✓ Correcto (prueba opcional)")!=std::string::npos
+        &&reading_script(f.view)==original_script&&feedback_events==0,
+        "Optional success redirected or replaced mandatory narration");
+    f.replace(0,15,"3");f.run(0);
+    require(f.text(0,4)=="✓ Correcto"&&f.text(0,46).find("✗ Incorrecto (prueba opcional)")!=std::string::npos
+        &&reading_script(f.view)==original_script&&feedback_events==0,
+        "Optional failure redirected or replaced mandatory narration");
+    f.reopen();set_lesson_view_hooks(f.view,hooks);
+    require(f.text(0,4)=="✓ Correcto"&&reading_script(f.view)==original_script,
+        "Reopening promoted an optional rejection into mandatory narration");
     f.replace(0,15,"un caso no declarado");f.run(0);
-    require(lesson_page_state(f.view).can_next,
-        "An unlisted optional input revoked the first-case earned achievement");
+    require(lesson_page_state(f.view).can_next&&reading_script(f.view)==original_script&&feedback_events==0,
+        "An unlisted optional input revoked the first-case earned achievement or redirected narration");
     std::cout<<"PASS 13-case original compiler reader: first case alone unlocks next page, optional tests and reopen do not block\\n";
 }
 void prepare_stderr_visual_profile(std::string_view scenario, std::wstring_view token) {
@@ -7360,6 +7378,7 @@ int main(int argc,char* argv[]) {
     const bool text_sequence_only=argc==2&&std::string_view(argv[1])=="--texto-secuencia";
     const bool restoration_only=argc==2&&std::string_view(argv[1])=="--texto-restauracion";
     const bool compiler_puzzles_only=argc==2&&std::string_view(argv[1])=="--compiler-puzzles";
+    const bool optional_compiler_only=argc==2&&std::string_view(argv[1])=="--optional-compiler-feedback";
     const bool u11_editorial_only=argc==2&&std::string_view(argv[1])=="--u11-editorial";
     const bool stderr_objective_only=argc==2&&std::string_view(argv[1])=="--stderr-objective";
     const bool native_assertions_only=argc==2&&std::string_view(argv[1])=="--native-assertions";
@@ -7380,7 +7399,7 @@ int main(int argc,char* argv[]) {
     const bool feedback_font_only=argc==2&&std::string_view(argv[1])=="--feedback-font";
     const bool u1_editor_only=argc==2&&std::string_view(argv[1])=="--u1-compiler-edition";
     const bool main_u1_editor_only=argc==2&&std::string_view(argv[1])=="--u1-main-compiler-edition";
-    if(argc>1&&!scroll_repaint_only&&!scroll_motion_only&&!compiler_scroll_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_composed_feedback_only&&!caret_only&&!text_sequence_only&&!restoration_only&&!compiler_puzzles_only&&!u11_editorial_only&&!stderr_objective_only&&!native_assertions_only&&!dependent_puzzles_only&&!current_dependent_puzzles_only&&!editor_overflow_only&&!answer_overflow_only&&!narration_repaint_only&&!compiler_height_only&&!navigation_geometry_only&&!inline_feedback_only&&!lesson_header_only&&!puzzle_wheel_only&&!lesson_menu_only&&!keyboard_only&&!order_help_only&&!feedback_font_only&&!u1_editor_only&&!main_u1_editor_only&&!activity_fullscreen_only)return 2;
+    if(argc>1&&!scroll_repaint_only&&!scroll_motion_only&&!compiler_scroll_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_composed_feedback_only&&!caret_only&&!text_sequence_only&&!restoration_only&&!compiler_puzzles_only&&!optional_compiler_only&&!u11_editorial_only&&!stderr_objective_only&&!native_assertions_only&&!dependent_puzzles_only&&!current_dependent_puzzles_only&&!editor_overflow_only&&!answer_overflow_only&&!narration_repaint_only&&!compiler_height_only&&!navigation_geometry_only&&!inline_feedback_only&&!lesson_header_only&&!puzzle_wheel_only&&!lesson_menu_only&&!keyboard_only&&!order_help_only&&!feedback_font_only&&!u1_editor_only&&!main_u1_editor_only&&!activity_fullscreen_only)return 2;
     std::cout << std::unitbuf; std::cerr << std::unitbuf;
     const auto ole=OleInitialize(nullptr);if(FAILED(ole))return 2;
     struct OleScope{~OleScope(){OleUninitialize();}} apartment;
@@ -7420,6 +7439,7 @@ int main(int argc,char* argv[]) {
         if(stderr_objective_only){runtime_stderr_objective_keeps_legacy_history_and_requires_both_current_channels();integrated_u8l3_stderr_objective_preserves_history_and_requires_real_runtime_diagnostics();integrated_u10l4_stderr_objective_requires_its_own_constructor_and_runtime_report();return 0;}
         if(dependent_puzzles_only){dependent_puzzle_types_hide_payload_and_preserve_their_historical_responses();dependent_puzzle_bookmarks_resolve_transitive_pending_sources();authored_dependent_puzzle_locations_protect_historical_bookmarks();return 0;}
         if(current_dependent_puzzles_only){current_authored_dependent_puzzles(argc==4?std::stoul(argv[2]):0,argc==4?std::stoul(argv[3]):1);return 0;}
+        if(optional_compiler_only){multiple_input_compiler_first_case_unlocks_thirteen_optional_cases();return 0;}
         if(compiler_puzzles_only){real_retirement_pages_preserve_current_nine_editors_and_archives();integrated_u1_compilers_require_all_nine_real_executions();retired_reading_regions_are_empty_during_import_and_return_after_cancel();multiple_input_compiler_first_case_unlocks_thirteen_optional_cases();runtime_stderr_objective_keeps_legacy_history_and_requires_both_current_channels();integrated_u8l3_stderr_objective_preserves_history_and_requires_real_runtime_diagnostics();integrated_u10l4_stderr_objective_requires_its_own_constructor_and_runtime_report();compiler_puzzle_completion_and_navigation();return 0;}
         if(caret_only){simulated_exercise_code_cards(true);native_answer_end_viewport();return 0;}
         if(text_sequence_only){text_sequence_lesson_all_pages();return 0;}

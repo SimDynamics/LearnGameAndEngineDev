@@ -1853,6 +1853,16 @@ std::string compiler_puzzle_review(const state::StateData& data,const curriculum
     }else if((*rules!=review_rules(block)&&*rules!=review_rules(block,true))||*seal!=review_seal(key,*program,*input,*target,*rules,*feedback))return {};
     return *feedback;
 }
+bool compiler_input_is_optional(const curriculum::Block& block,const CppRunRequest& request) {
+    if(!block.output_check||block.output_check->cases.size()<2||block.compile_check)return false;
+    const auto& first=block.output_check->cases.front();
+    const bool matches=first.balance_three_pairs
+        ?curriculum::balance_three_pair_variation(request.stdin_utf8).has_value()
+        :block.output_check->input_comparison==curriculum::TextComparison::tokens
+            ?tokens(first.standard_input)==tokens(request.stdin_utf8)
+            :first.standard_input==request.stdin_utf8;
+    return !matches||(first.executable&&(!request.cmake||*first.executable!=request.cmake->target));
+}
 std::optional<CompilerFeedback> compiler_puzzle_success_feedback(const state::StateData& data,
         const curriculum::Lesson& lesson,const curriculum::Block& block) {
     if(!curriculum::has_compiler_objective(block))return std::nullopt;
