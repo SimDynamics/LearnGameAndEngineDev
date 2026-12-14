@@ -495,11 +495,57 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend) {
     const auto enter=[&](HWND target){
         SetFocus(target);
         check(GetFocus()==target,"Cannot focus the intended reader keyboard target");
-        MSG down{target,WM_KEYDOWN,VK_RETURN,1};
-        MSG repeat{target,WM_KEYDOWN,VK_RETURN,(LPARAM{1}<<30)|1};
-        MSG up{target,WM_KEYUP,VK_RETURN,(LPARAM{3}<<30)|1};
-        check(dispatch_lesson_enter(down)&&dispatch_lesson_enter(repeat)&&dispatch_lesson_enter(up),
-            "The step card did not own Enter, its repeat and its release");
+        const auto simulation=GetParent(child(f.view,1600));
+        const auto frame=GetDlgItem(simulation,106);
+        check(frame!=nullptr,"Missing native step caption before Enter");
+        const auto before=edit_text(frame);
+        const auto visible=lesson_reading_regions(f.view);
+        const auto step=std::ranges::find_if(visible,[](const auto& region){return region.reading_step.has_value();});
+        check(step!=visible.end()&&step->reading_step->index+1<step->reading_step->count,
+            "The Enter regression must start on a nonterminal step");
+        const auto expected="Paso "+std::to_string(step->reading_step->index+2)+" de "+std::to_string(step->reading_step->count);
+        // This long playback regression pumps the Windows queue between steps.
+        // A fabricated MSG does not itself establish GetKeyState. Inherit
+        // neither the user's modifiers nor a previous QA gesture. Use the
+        // same thread-local scope as the existing reader shortcut tests;
+        // restore it before pumping any more messages.
+        {
+            KeyboardStateScope keyboard;
+            MSG down{target,WM_KEYDOWN,VK_RETURN,1};
+            MSG repeat{target,WM_KEYDOWN,VK_RETURN,(LPARAM{1}<<30)|1};
+            MSG up{target,WM_KEYUP,VK_RETURN,(LPARAM{3}<<30)|1};
+            // Check that a modified Enter is not consumed by the ordinary
+            // step dispatcher, then exercise the complete plain-key lifecycle.
+            auto modified=keyboard.clear;
+            modified[VK_SHIFT]=modified[VK_LSHIFT]=0x80;
+            check(SetKeyboardState(modified.data())!=FALSE,"Cannot set QA Shift state");
+            check(!dispatch_lesson_enter(down)&&edit_text(frame)==before,
+                "Shift+Enter incorrectly advanced a simulation");
+            check(SetKeyboardState(keyboard.clear.data())!=FALSE,"Cannot clear QA Shift state");
+            const auto dispatch=[&](MSG& event,const char* phase){
+                const bool handled=dispatch_lesson_enter(event);
+                wchar_t name[96]{};
+                GetClassNameW(event.hwnd,name,96);
+                std::cout<<"STEP_ENTER phase="<<phase<<" handled="<<handled
+                    <<" target="<<utf8(name)<<" step="<<edit_text(frame)
+                    <<" shift="<<bool(GetKeyState(VK_SHIFT)&0x8000)
+                    <<" ctrl="<<bool(GetKeyState(VK_CONTROL)&0x8000)
+                    <<" alt="<<bool(GetKeyState(VK_MENU)&0x8000)<<'\n';
+                return handled;
+            };
+            const bool accepted=dispatch(down,"down");
+            const auto after_down=edit_text(frame);
+            const bool repeated=dispatch(repeat,"repeat");
+            const auto after_repeat=edit_text(frame);
+            const bool released=dispatch(up,"up");
+            const auto after_up=edit_text(frame);
+            check(accepted&&repeated&&released,
+                "Step Enter lifecycle failed at "+before+": down="+std::to_string(accepted)+
+                " repeat="+std::to_string(repeated)+" up="+std::to_string(released));
+            check(after_down==expected&&after_repeat==expected&&after_up==expected,
+                "A single Enter must advance exactly one step: expected "+expected+
+                "; down="+after_down+" repeat="+after_repeat+" up="+after_up);
+        }
         pump();
     };
     const auto require_frame=[&](std::size_t index){
