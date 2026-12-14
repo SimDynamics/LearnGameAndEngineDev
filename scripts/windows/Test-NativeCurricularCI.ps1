@@ -257,7 +257,7 @@ $qaSuiteConfig = switch ($Suite) {
             Tests = @('native.lesson_page_reach', 'native.lesson_page_reach_revision', 'native.catalog_lesson_reopen',
                 'native.reading_code_recovery_authoring', 'native.reading_code_recovery_reader',
                 'native.activity_fullscreen', 'native.math_activity_fullscreen',
-                'native.simulation_model', 'native.simulation_view', 'native.simulation_lesson', 'native.simulation_authoring')
+                'native.simulation_model', 'native.simulation_view', 'native.simulation_lesson', 'native.simulation_step_card_wheel', 'native.simulation_authoring')
         }
     }
     'FirstHintRevision' {
@@ -607,7 +607,7 @@ if ($Suite -eq 'ReaderBuild') {
     # Check simulations and real code gestures before compiling the other
     # historical test translation units. Failed UI iterations retain their
     # native captures and diagnostics without repeating the older suites.
-    $qaSimulationPattern = '^native\.(simulation_model|simulation_view|simulation_lesson|simulation_authoring)$'
+    $qaSimulationPattern = '^native\.(simulation_model|simulation_view|simulation_lesson|simulation_step_card_wheel|simulation_authoring)$'
     $qaGesturePattern = '^native\.(lesson_menu|lesson_scroll_render|lesson_optional_order_help)$'
     $qaCommands += @(
         "`"$qaCMake`" --build `"$qaBuild`" --target lgaed_simulation_tests lgaed_simulation_view_tests lgaed_simulation_lesson_tests --parallel 2",
@@ -731,6 +731,7 @@ if ($Suite -eq 'ReaderBuild') {
         'native.simulation_model',
         'native.simulation_view',
         'native.simulation_lesson',
+        'native.simulation_step_card_wheel',
         'native.simulation_authoring',
         'native.code_gutter_wheel',
         'native.reader_interaction',
@@ -848,6 +849,8 @@ if ($Suite -eq 'ReaderBuild') {
         'native.math_activity_fullscreen',
         'native.lesson_menu',
         'native.lesson_scroll_render',
+        'native.lesson_header_compact',
+        'native.compiler_optional_feedback',
         'native.lesson_keyboard_navigation'
     )
     $qaUiMissing = @($qaUiExpected | Where-Object { $_ -notin $qaUiNames })
@@ -899,7 +902,7 @@ if ($Suite -eq 'CotizacionesContinuity') {
 } elseif ($Suite -eq 'WindowPlacement') {
     $qaFocusedRegistration = @('-R', '^native\.window_(placement|frame|fullscreen)$')
 } elseif ($Suite -eq 'PageReachRevision') {
-    $qaFocusedRegistration = @('-R', '^native\.(lesson_page_reach(_revision)?|catalog_lesson_reopen|reading_code_recovery_(authoring|reader)|activity_fullscreen|math_activity_fullscreen|simulation_(model|view|lesson|authoring))$')
+    $qaFocusedRegistration = @('-R', '^native\.(lesson_page_reach(_revision)?|catalog_lesson_reopen|reading_code_recovery_(authoring|reader)|activity_fullscreen|math_activity_fullscreen|simulation_(model|view|lesson|step_card_wheel|authoring))$')
 } elseif ($Suite -eq 'FirstHintRevision') {
     $qaFocusedRegistration = @('-R', '^native\.general_choice_editorial(_reader)?$')
 }

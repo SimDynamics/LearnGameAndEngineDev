@@ -433,6 +433,10 @@ function(lgaed_add_simulation_tests)
         "${CMAKE_SOURCE_DIR}/docs/examples/array_runs_empty_text_simulation.json"
         "${CMAKE_SOURCE_DIR}/docs/examples/for_execution_trace_lesson.json"
         "${CMAKE_CURRENT_BINARY_DIR}/simulation-captures")
+    add_test(NAME native.simulation_step_card_wheel COMMAND lgaed_simulation_lesson_tests
+        --step-card-wheel
+        "${CMAKE_SOURCE_DIR}/app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json")
+    set_tests_properties(native.simulation_step_card_wheel PROPERTIES TIMEOUT 90 RUN_SERIAL TRUE)
     add_test(NAME native.simulation_authoring COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
         -s "${CMAKE_SOURCE_DIR}/scripts/curriculum" -p test_simulation.py)
     # Focused Windows QA: build the native model, UI and lesson tests without

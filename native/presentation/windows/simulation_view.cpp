@@ -51,7 +51,7 @@ int vertical_scroll_end(HWND child,const SCROLLINFO& range) {
         std::max(0,static_cast<int>(range.nPage)-1)-(rich_edit?1:0));
 }
 bool can_scroll_with_wheel(HWND child,int delta) {
-    if(delta==0)return false;
+    if(delta==0||!(GetWindowLongPtrW(child,GWL_STYLE)&WS_VSCROLL))return false;
     SCROLLINFO range{sizeof(range),SIF_RANGE|SIF_PAGE|SIF_POS};
     if(!GetScrollInfo(child,SB_VERT,&range)||range.nPage==0||
         range.nMax-range.nMin+1<=static_cast<int>(range.nPage))return false;
@@ -549,7 +549,11 @@ struct SimulationView::Impl {
         return child;
     }
     HWND label(int id) {
-        const bool scrolling=id==output_id||id==explanation_id||id==original_order_id||id==transition_id||id==result_comparison_id;
+        // Step cards lay out every field at its complete measured height.
+        // Giving those fields native scrolling creates a phantom inner viewport
+        // after RichEdit formatting/reflow, even for a single visible sentence.
+        const bool scrolling=spec.view!=SimulationViewMode::stepCard&&
+            (id==output_id||id==explanation_id||id==original_order_id||id==transition_id||id==result_comparison_id);
         const auto child=create(MSFTEDIT_CLASS,id,ES_READONLY|ES_MULTILINE|(scrolling?ES_AUTOVSCROLL|WS_VSCROLL:0));
         SendMessageW(child,WM_SETFONT,reinterpret_cast<WPARAM>(base_font),FALSE);
         SendMessageW(child,EM_SETTARGETDEVICE,0,0);
@@ -2877,10 +2881,12 @@ struct SimulationView::Impl {
         if((gesture.failed||gesture.owner_gone)&&message!=WM_NCDESTROY)return 0;
         if(gesture.handled&&message!=WM_NCDESTROY)return *gesture.handled;
         if(message==WM_MOUSEWHEEL){
-            // The parent's reader owns Ctrl+wheel. Ordinary wheel moves
-            // scrollable read-only text only until its actual upper/lower
-            // scroll limit; forwarding at an edge prevents a stuck page.
-            if((GET_KEYSTATE_WPARAM(wp)&MK_CONTROL)||
+            // The complete step card belongs to the page's viewport, not
+            // to independent RichEdit viewports. A transient native range
+            // must never swallow its wheel. Other bounded simulation text
+            // and the histogram retain their genuine internal scrolling.
+            if(self->spec.view==SimulationViewMode::stepCard||
+                (GET_KEYSTATE_WPARAM(wp)&MK_CONTROL)||
                 !can_scroll_with_wheel(item,GET_WHEEL_DELTA_WPARAM(wp)))
                 return SendMessageW(GetParent(item),message,wp,lp);
         }

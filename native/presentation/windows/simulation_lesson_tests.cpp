@@ -13,6 +13,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Data.Json.h>
 #include <algorithm>
+#include <array>
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -496,10 +497,186 @@ void invalid_contracts(std::string_view source) {
     simulation_block(root).GetNamedObject(L"simulation").Insert(L"scenarios",JsonArray::Parse(
         LR"([{"id":"same","label":"Uno","values":[1]},{"id":"same","label":"Dos","values":[2]}])"));rejected(root);
 }
+// Exercise the actual published U4L10 step-card contract without any
+// curricular prerequisites, audio synthesis or real student state.
+int step_card_hover_wheel(const std::filesystem::path& source) {
+    check(SUCCEEDED(OleInitialize(nullptr)),"Cannot initialize step-card wheel QA");
+    struct OleScope{~OleScope(){OleUninitialize();}} ole;
+    INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};
+    check(InitCommonControlsEx(&common)!=FALSE,"Cannot initialize native controls");
+    reader_theme::prepare_fonts();
+
+    const auto original=windows::load_lesson(source,"es");
+    const curriculum::Block* card=nullptr;
+    for(const auto& page:original.pages)for(const auto& block:page.blocks)
+        if(block.id=="aporte_final_de_la_recarga"&&block.simulation&&
+            block.simulation->view==curriculum::SimulationViewMode::stepCard)card=&block;
+    check(card&&card->simulation->execution,"The current U4L10 recharge card was not found");
+    const auto& trace=*card->simulation->execution;
+    const auto charge=std::ranges::find_if(trace.steps,[](const auto& step){return step.fragment=="carga";});
+    check(charge!=trace.steps.end(),"The recharge trace has no charge step");
+    const auto output=std::ranges::find_if(trace.steps,[](const auto& step){return !step.output.empty();});
+    check(output!=trace.steps.end(),"The recharge trace has no visible console step");
+
+    // Use the complete published block, not hard-coded narration text; add
+    // space after it so wheel movements in either direction cannot clamp.
+    std::string tail;
+    for(int i=0;i<35;++i)
+        tail+=R"(,{"type":"paragraph","text":"Texto posterior para comprobar el desplazamiento."})";
+    const auto lesson=windows::parse_lesson_json(
+        std::string(R"({"id":"qa_step_card_wheel","title":"Desplazamiento","pages":[{"blocks":[)")+
+        card->raw_json+tail+R"(]}]})","es");
+    const auto environment=resolve_windows_environment({ProfileId::Codex,
+        L"step-card-wheel-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false});
+    check(!std::filesystem::exists(environment.paths.root),"Step-card wheel QA profile already exists");
+    initialize_profile_directories(environment.paths);
+    {
+        state::StateStore store(environment.paths.root);auto data=store.load();
+        data.preferences["native_windows"]["ui_language"]=std::string("es");
+        data.preferences["qa_step_card_wheel"]["keep"]=std::string("Datos ajenos intactos.");
+        store.save(data);
+    }
+    Window host{CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_NOACTIVATE,L"STATIC",
+        L"Isolated step-card wheel QA",WS_OVERLAPPEDWINDOW,0,0,1200,850,
+        nullptr,nullptr,GetModuleHandleW(nullptr),nullptr)};
+    check(host.value,"Cannot create the isolated lesson host");
+    std::size_t notifications=0;LessonViewHooks hooks;
+    hooks.content_changed=[&](HWND){++notifications;};
+    Window page{create_lesson_view(host.value,environment,lesson,hooks)};
+    check(page.value,"Cannot open the isolated lesson view");
+    std::array<BYTE,256> previous_keys{};
+    check(GetKeyboardState(previous_keys.data())!=FALSE,"Cannot preserve QA keyboard state");
+    struct RestoreKeys{std::array<BYTE,256>& keys;~RestoreKeys(){SetKeyboardState(keys.data());}} restore{previous_keys};
+    auto keys=previous_keys;
+    for(const int key:{VK_CONTROL,VK_LCONTROL,VK_RCONTROL,VK_SHIFT,VK_LSHIFT,VK_RSHIFT,VK_MENU,VK_LMENU,VK_RMENU})keys[key]=0;
+    check(SetKeyboardState(keys.data())!=FALSE,"Cannot clear QA keyboard modifiers");
+
+    const auto script=[&]{
+        std::vector<std::pair<std::string,std::string>> result;
+        for(const auto& region:lesson_reading_regions(page.value))
+            result.emplace_back(region.key,region.source_text);
+        return result;
+    };
+    const auto logical=[&](int value){return MulDiv(value,static_cast<int>(GetDpiForWindow(page.value)),96);};
+    for(const int scale:{100,150}) {
+        const int width=scale==100?1200:640;
+        update_lesson_preferences(page.value,[scale](state::StateData& data){
+            data.preferences["lesson_text_size_settings"]["global_scale"]=std::int64_t{scale};
+        });
+        MoveWindow(page.value,0,0,logical(width),logical(680),TRUE);pump();
+        const auto row=descendant(page.value,1600);
+        check(row,"Missing actual source row");
+        const auto simulation=GetParent(row),pane=GetParent(simulation);
+        check(simulation&&pane,"Missing native simulation or lesson viewport");
+        const auto button=GetDlgItem(simulation,112),reset=GetDlgItem(simulation,113);
+        const auto explanation=GetDlgItem(simulation,107),variable=GetDlgItem(simulation,108),
+            console=GetDlgItem(simulation,110);
+        check(button&&reset&&explanation&&variable&&console,"Missing step-card controls");
+
+        const auto select_step=[&](std::size_t index){
+            if(IsWindowEnabled(reset))SendMessageW(reset,BM_CLICK,0,0);
+            for(std::size_t n=0;n<index;++n){
+                check(IsWindowEnabled(button)!=FALSE,"Cannot reach the published step");
+                SendMessageW(button,BM_CLICK,0,0);pump();
+            }
+            check(edit_text(explanation)==trace.steps[index].explanation,
+                "The visible explanation does not match the selected published step");
+            check(std::ranges::any_of(lesson_reading_regions(page.value),[&](const auto& region){
+                return region.target==explanation&&region.source_text==trace.steps[index].explanation;
+            }),"The selected explanation is missing from narration");
+        };
+        const auto position=[&]{
+            SCROLLINFO info{sizeof(info),SIF_RANGE|SIF_PAGE|SIF_POS};
+            check(GetScrollInfo(pane,SB_VERT,&info)!=FALSE,"Cannot inspect the lesson scrollbar");
+            return info;
+        };
+        const auto viewport=[&]{
+            RECT rect{};GetClientRect(pane,&rect);
+            MapWindowPoints(pane,nullptr,reinterpret_cast<POINT*>(&rect),2);return rect;
+        };
+        const auto align=[&](HWND target){
+            // Bring the actual hovered control inside the lesson viewport
+            // without clicking, moving the physical cursor or taking focus.
+            SendMessageW(page.value,WM_VSCROLL,SB_TOP,0);pump();
+            for(int pass=0;pass<500;++pass){
+                RECT bounds{};GetWindowRect(target,&bounds);const auto visible=viewport();
+                const auto center=(bounds.top+bounds.bottom)/2;
+                const auto middle=(visible.top+visible.bottom)/2;
+                if(std::abs(center-middle)<=logical(40))return;
+                const auto old=position().nPos;
+                SendMessageW(page.value,WM_VSCROLL,center>middle?SB_LINEDOWN:SB_LINEUP,0);pump();
+                if(position().nPos==old)break;
+            }
+            throw std::runtime_error("Cannot position the hovered step-card control");
+        };
+        const auto wheel=[&](HWND target,int delta){
+            RECT bounds{},visible{};GetWindowRect(target,&bounds);const auto outer=viewport();
+            check(IntersectRect(&visible,&bounds,&outer)!=FALSE,"Wheel target is outside the viewport");
+            POINT screen{(visible.left+visible.right)/2,(visible.top+visible.bottom)/2};
+            auto client=screen;ScreenToClient(target,&client);
+            SendMessageW(target,WM_MOUSEMOVE,0,MAKELPARAM(client.x,client.y));
+            SendMessageW(target,WM_MOUSEWHEEL,MAKEWPARAM(0,static_cast<WORD>(delta)),
+                MAKELPARAM(screen.x,screen.y));pump();
+        };
+        const auto test=[&](HWND target){
+            check((GetWindowLongPtrW(target,GWL_STYLE)&WS_VSCROLL)==0,
+                "A fully expanded step-card field still owns a native vertical scrollbar");
+            align(target);
+            const auto before=position().nPos,notch=logical(100);
+            const auto range=position();
+            check(before>=notch&&range.nMax-static_cast<int>(range.nPage)-before>=notch,
+                "The step-card wheel regression would be clamped");
+            const auto prior_text=edit_text(target);const auto prior_script=script();
+            const auto focus=GetFocus(),capture=GetCapture();
+            const auto prior_notifications=notifications;
+            const auto prior_page=lesson_page_state(page.value);
+            CHARRANGE selection{};POINT offset{};
+            SendMessageW(target,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selection));
+            SendMessageW(target,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&offset));
+            const auto unchanged=[&]{
+                CHARRANGE now{};POINT inner{};
+                SendMessageW(target,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&now));
+                SendMessageW(target,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&inner));
+                const auto state=lesson_page_state(page.value);
+                check(GetFocus()==focus&&GetCapture()==capture&&
+                    edit_text(target)==prior_text&&script()==prior_script&&
+                    selection.cpMin==now.cpMin&&selection.cpMax==now.cpMax&&
+                    offset.x==inner.x&&offset.y==inner.y&&
+                    notifications==prior_notifications&&state.index==prior_page.index&&state.can_next==prior_page.can_next,
+                    "Wheel movement changed the selected step, narration, selection, focus or navigation");
+            };
+            wheel(target,-WHEEL_DELTA);
+            check(position().nPos==before+notch,"A downward wheel notch was swallowed or duplicated by the step card");
+            unchanged();
+            wheel(target,WHEEL_DELTA);
+            check(position().nPos==before,"An upward wheel notch failed to return to the original lesson position");
+            unchanged();
+            wheel(target,-WHEEL_DELTA/2);wheel(target,-WHEEL_DELTA/2);
+            const auto half=MulDiv(WHEEL_DELTA/2,notch,WHEEL_DELTA);
+            check(position().nPos==before+2*half,"Two partial wheel gestures did not reach the lesson");
+            unchanged();
+        };
+        select_step(static_cast<std::size_t>(charge-trace.steps.begin()));
+        test(explanation);test(variable);test(row);
+        select_step(static_cast<std::size_t>(output-trace.steps.begin()));
+        test(console);
+        check(!IsWindowVisible(host.value),"QA exposed its hidden host");
+        std::cout<<"PASS published recharge step card, scale "<<scale
+            <<": explanation, variable, source and console forward the wheel without a click or narration change\n";
+    }
+    check(flush_lesson_view(page.value),"Cannot flush the isolated QA profile");
+    const auto saved=state::StateStore(environment.paths.root).load();
+    check(state::string_value(saved,"qa_step_card_wheel","keep")=="Datos ajenos intactos.",
+        "The unrelated QA preference changed");
+    return 0;
+}
+
 }
 
 int main(int argc,char** argv)try {
     if(argc==2&&std::string_view(argv[1])=="--preview-for")return preview_loop_lesson();
+    if(argc==3&&std::string_view(argv[1])=="--step-card-wheel")
+        return step_card_hover_wheel(std::filesystem::path(wide(argv[2])));
     check(argc==5||argc==6,"Expected array, text and execution-trace examples, stateLayout and an optional captures directory");
     const auto bytes=state::read_bytes(std::filesystem::path(wide(argv[1])));
     const std::string example(bytes.begin(),bytes.end());
