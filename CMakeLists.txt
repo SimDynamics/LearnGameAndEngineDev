@@ -2665,6 +2665,9 @@ if(BUILD_TESTING)
     add_test(NAME native.narration_page_revision COMMAND lgaed_narration_worker_tests
         --page-revision "C:/LGAED-QA/narration-page-revision-${LGAED_DEFAULT_PROFILE}")
     set_tests_properties(native.narration_page_revision PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS "real_audio;page_revision")
+    add_test(NAME native.narration_finite_page COMMAND lgaed_narration_worker_tests
+        --finite-page "C:/LGAED-QA/narration-finite-page-${LGAED_DEFAULT_PROFILE}")
+    set_tests_properties(native.narration_finite_page PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE LABELS "real_audio;page_revision")
     add_test(NAME native.windows_symbol_speech COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_SOURCE_DIR}/native/narration/worker/test_windows_symbol_speech.py")
     set_tests_properties(native.windows_symbol_speech PROPERTIES TIMEOUT 180)

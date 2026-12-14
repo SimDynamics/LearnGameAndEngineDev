@@ -474,7 +474,7 @@ internal object WindowsTextSemantics {
             "walkthrough", "fragment", "variables" -> for ((index, step) in steps.withIndex()) {
                 val active = fragmentText(step)
                 append("Paso activo " + (index + 1) + " de " + steps.size +
-                    if (active.isEmpty()) "" else " · " + active)
+                    (if (active.isEmpty()) "" else " · " + active))
                 val explanation = step.getString("explanation")
                 append(explanation, lookup(explanation))
                 if (view != "fragment") append(variableText(step))
@@ -570,7 +570,7 @@ internal object WindowsTextSemantics {
     /** Native editor prompts and static verdicts are also page-owned audio.
      * The ordinary script already contains most captions; the caller removes
      * only identical supplemental recordings, not the original reading order. */
-    fun nativePageGuides(block: JSONObject, uiLanguage: String): List<FeedbackGuide> {
+    fun nativePageGuides(block: JSONObject, uiLanguage: String, optionalBlanks: Boolean): List<FeedbackGuide> {
         val result = mutableListOf<FeedbackGuide>()
         val type = block.optString("type")
         val mode = block.optString("mathMode", "auto")
@@ -603,15 +603,12 @@ internal object WindowsTextSemantics {
                 else tr("Ejercicio de código ", "Code exercise in ", "Exercice de code ") + language + ".")
         }
         if (type == "order_code") {
-            append(tr("Arrastra las líneas de código hasta dejarlas en el orden correcto.",
+            append(if (optionalBlanks) tr("Arrastra las líneas de código para ordenarlas. Puedes mover las tarjetas vacías si quieres dejar una línea en blanco.",
+                "Drag the code lines to put them in order. You can move blank cards if you want to leave an empty line.",
+                "Faites glisser les lignes de code pour les mettre dans l’ordre. Vous pouvez déplacer les cartes vides pour laisser une ligne blanche.")
+            else tr("Arrastra las líneas de código hasta dejarlas en el orden correcto.",
                 "Drag the code lines into the correct order.",
                 "Faites glisser les lignes de code dans le bon ordre."))
-            // Whether the current publication has optional blank cards is
-            // resolved by its native metadata. Both finite help variants
-            // belong to this activity and neither is an answer.
-            append(tr("Arrastra las líneas de código para ordenarlas. Puedes mover las tarjetas vacías si quieres dejar una línea en blanco.",
-                "Drag the code lines to put them in order. You can move blank cards if you want to leave an empty line.",
-                "Faites glisser les lignes de code pour les mettre dans l’ordre. Vous pouvez déplacer les cartes vides pour laisser une ligne blanche."))
         }
         if (type == "drag_fill_code") append(tr("Arrastra cada bloque de código hasta el espacio vacío correspondiente.",
             "Drag each code block into its matching empty slot.",

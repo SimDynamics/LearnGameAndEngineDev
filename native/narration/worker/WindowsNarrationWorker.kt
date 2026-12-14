@@ -331,7 +331,8 @@ private class Backend(private val resources: File, private val englishResources:
         require(context in setOf("auto","cpp")) { "Invalid reading context" }
         // This parsed request-local projection changes no authored or stored
         // metadata. Only public block type/language/mode select C++ reading.
-        val lesson = JSONObject(request.getString("lessonJson"))
+        val rawLesson = request.getString("lessonJson")
+        val lesson = JSONObject(rawLesson)
         require(!request.has("contentLanguage") || request.opt("contentLanguage") is String) { "Invalid content language owner" }
         val contentLanguage = if (request.has("contentLanguage")) request.getString("contentLanguage")
             else lesson.optJSONObject("stateLayout")?.optString("locale")?.takeIf(String::isNotEmpty) ?: lang.tag
@@ -342,7 +343,8 @@ private class Backend(private val resources: File, private val englishResources:
         val pageSource = PageNarrationRevision.source(lesson,page)
         val pageId = PageNarrationRevision.pageId(lesson,page,contentLanguage)
         val inputKey = pageId + "|" + request.getString("voice") + "|" +
-            PageNarrationRevision.key(pageSource,request,contentLanguage,emptyList())
+            PageNarrationRevision.key(pageSource,request,contentLanguage,emptyList()) + "|" +
+            sha256(rawLesson.toByteArray(Charsets.UTF_8))
         current(job)
         if (lastPagePlanKey == inputKey) lastPagePlan?.let { return JSONObject(it.toString()) }
         run {
@@ -386,7 +388,14 @@ private class Backend(private val resources: File, private val englishResources:
                         if (owner >= 0) {
                             val block = blocks.getJSONObject(owner)
                             anticipate(WindowsTextSemantics.executionGuides(block))
-                            anticipate(WindowsTextSemantics.nativePageGuides(block,uiLanguage))
+                            val stableId = lesson.optJSONObject("stateLayout")?.optJSONArray("current")
+                                ?.optJSONObject(page)?.optJSONArray("blocks")?.optString(owner).orEmpty()
+                            val separators = lesson.optJSONArray("orderVisualSeparators")
+                            val optionalBlanks = stableId.isNotEmpty() && (0 until (separators?.length() ?: 0)).any {
+                                val record = separators?.optJSONObject(it)
+                                record?.optString("activity") == stableId && (record?.optInt("count") ?: 0) > 0
+                            }
+                            anticipate(WindowsTextSemantics.nativePageGuides(block,uiLanguage,optionalBlanks))
                         }
                     }
                     check(at == script.texts.size) { "Page audio inventory lost a reading owner" }

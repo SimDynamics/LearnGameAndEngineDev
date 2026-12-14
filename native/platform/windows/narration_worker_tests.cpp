@@ -236,6 +236,59 @@ void recovery_protocol(const std::filesystem::path& build_directory){
     check(rejected,"Terminal shutdown incorrectly started another worker");
     std::cout<<"PASS real Win32 child exit, uncorrelated error, bounded safe retry, generation-scoped replies, concurrent failure and terminal shutdown (no PCM claim)\n";
 }
+void finite_page_audio(lgaed::windows::NarrationWorker& worker,const std::filesystem::path& cache){
+    using namespace lgaed::windows;
+    const std::string lesson=R"json({"id":"qa-finite-page-audio","title":"Prueba de audio","pages":[
+        {"blocks":[{"type":"simulation","id":"qa-frames","title":"Recarga","description":"Observa el contador.",
+            "simulation":{"version":1,"model":"executionTraceV1","view":"stepCard","code":"int i = 0;\n++i;",
+                "fragments":[{"id":"init","line":1,"text":"int i = 0;","label":"Inicio","role":"init"},
+                             {"id":"inc","line":2,"text":"++i;","label":"Incremento","role":"update"}],
+                "counter":"i","steps":[
+                    {"fragment":"init","variables":[{"name":"i","after":"0"}],"output":"","explanation":"Comienza en cero."},
+                    {"fragment":"inc","variables":[{"name":"i","before":"0","after":"1"}],"output":"","explanation":"La recarga termina."}]}}]},
+        {"blocks":[{"type":"paragraph","text":"Esta frase pertenece a la página siguiente."}]}]})json";
+    const auto page=worker.page_plan(lesson,0,"es","ef_dora","es");
+    const auto future=worker.plan("La recarga termina.","es",{},"auto","auto",NarrationOutputDataPolicy::current,{},NarrationSemanticPolicy::current,false,"ef_dora");
+    const auto following=worker.plan("Esta frase pertenece a la página siguiente.","es",{},"auto","auto",NarrationOutputDataPolicy::current,{},NarrationSemanticPolicy::current,false,"ef_dora");
+    check(!future.empty()&&!following.empty(),"Missing visible source projections");
+    for(const auto& segment:future)check(std::ranges::any_of(page.segments,[&](const auto& item){return item.recording_key==segment.recording_key;}),
+        "A future simulation frame was missing from the page inventory");
+    for(const auto& segment:following)check(std::ranges::none_of(page.segments,[&](const auto& item){return item.recording_key==segment.recording_key;}),
+        "Another page leaked into the current audio inventory");
+    const auto root=cache/(L"finite-page-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
+    for(const auto work:{NarrationCpuClass::background,NarrationCpuClass::current_page}){
+        const auto output=root/(work==NarrationCpuClass::background?L"background":L"foreground");
+        const auto plan=worker.page_plan(lesson,0,"es","ef_dora","es",{},"auto","es",work);
+        check(plan.revision==page.revision&&plan.segments.size()==page.segments.size(),"CPU modes disagree on the page inventory");
+        auto session=worker.begin_page(output,plan.page_id,"es","ef_dora","KOKORO",plan,work);
+        check(session.has_value(),"Cannot begin isolated finite-page generation");
+        check(!worker.published_page_revision(output,plan.page_id,"es","ef_dora","KOKORO"),"New QA cache already has a completion");
+        std::vector<NarrationAudio> recordings;
+        bool synthesized=false;
+        for(auto segment:plan.segments){
+            segment.cache_namespace=session->cache_namespace();
+            auto audio=worker.prepare(segment,"es","ef_dora",output,0,session->stop_token(),work,true);
+            if(audio.synthesis_threads>0){
+                synthesized=true;
+                if(work==NarrationCpuClass::background)check(audio.synthesis_threads<=2,"Background inference exceeded two threads");
+            }
+            recordings.push_back(std::move(audio));
+        }
+        check(synthesized,"Fresh isolated page never synthesized PCM");
+        check(session->commit(recordings)&&worker.published_page_revision(output,plan.page_id,"es","ef_dora","KOKORO")==plan.revision,
+            "The complete finite page was not published");
+        const auto ns=session->cache_namespace();
+        session.reset();
+        const auto visible=worker.plan("La recarga termina.","es",{},"auto","auto",NarrationOutputDataPolicy::current,{},NarrationSemanticPolicy::current,false,"ef_dora");
+        for(auto segment:visible){
+            segment.cache_namespace=ns;
+            const auto audio=worker.prepare(segment,"es","ef_dora",output,0,{},NarrationCpuClass::current_page,true);
+            check(audio.cache_hit&&audio.synthesis_threads==0,"Displaying a future frame triggered new PCM synthesis");
+        }
+        std::cout<<"PASS finite page: "<<(work==NarrationCpuClass::background?"background":"foreground")<<", "<<recordings.size()<<" recordings, future frame cache hit\n";
+    }
+}
+
 void page_revision_cache(lgaed::windows::NarrationWorker& worker,const std::filesystem::path& cache){
     using namespace lgaed;using namespace windows;
     const auto plan_voice=[&](std::string_view source,std::string_view voice,bool previous=false){
@@ -375,7 +428,7 @@ int wmain(int argc,wchar_t** argv) {
     try {
         windows::ensure_winrt_apartment();
         const auto root = std::filesystem::path(build::source_root);
-        if(argc==3&&std::wstring_view(argv[1])==L"--page-revision"){
+        if(argc==3&&(std::wstring_view(argv[1])==L"--page-revision"||std::wstring_view(argv[1])==L"--finite-page")){
             const auto cache=std::filesystem::path(argv[2]).lexically_normal();
             check(cache.is_absolute(),"The page-revision test requires an absolute isolated QA cache");
             const auto relative=cache.lexically_relative(std::filesystem::path(L"C:\\LGAED-QA"));
@@ -383,7 +436,9 @@ int wmain(int argc,wchar_t** argv) {
                 "The page-revision test cache must stay inside C:\\LGAED-QA");
             state::require_safe_path(cache);std::filesystem::create_directories(state::native_io_path(cache));
             windows::NarrationWorker worker(root/L"out/narration/runtime.json");
-            page_revision_cache(worker,cache);return 0;
+            if(std::wstring_view(argv[1])==L"--finite-page")finite_page_audio(worker,cache);
+            else page_revision_cache(worker,cache);
+            return 0;
         }
         const bool protocol_only=argc==4&&std::wstring_view(argv[1])==L"--protocol-only";
         check(argc==3||protocol_only,"The narration test requires CMake's Python executable and existing build directory arguments");
