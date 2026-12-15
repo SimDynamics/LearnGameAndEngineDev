@@ -6866,6 +6866,105 @@ void lesson_keyboard_navigation(){
             vk,static_cast<LPARAM>(1)|(up?(LPARAM{1}<<31)|(LPARAM{1}<<30):repeat?(LPARAM{1}<<30):0)};
         return dispatch_lesson_navigation(f.view,event);
     };
+    // Exercise the actual U4L10 response table through the same dialog
+    // dispatch loop as the app, in both domains. Only the keyboard worker
+    // transport is stubbed so this regression needs no narration runtime.
+    for(const auto domain:{std::string("programming"),std::string("math_physics")}){
+        std::size_t keyboard_requests=0;
+        LessonViewHooks hooks;hooks.math_editor_request=[&](std::string_view request){
+            using namespace winrt::Windows::Data::Json;
+            const auto query=JsonObject::Parse(wide(request));
+            if(query.GetNamedString(L"command",L"")==L"math_keyboard"){
+                ++keyboard_requests;
+                return std::string(R"({"keys":[{"key":"Text","label":"\u03c0","text":"\u03c0"}]})");
+            }
+            return std::string(R"({"fragments":[]})");
+        };
+        Fixture f({},[&](const curriculum::Lesson&){
+            const auto published=windows::load_lesson(std::filesystem::path(build::source_root)/
+                "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json");
+            const auto& blocks=published.pages.at(2).blocks;
+            const auto table=std::find_if(blocks.begin(),blocks.end(),[](const auto& block){
+                return block.type==BlockType::math_puzzle&&block.raw_json.find("inicio_1")!=std::string::npos;
+            });
+            require(table!=blocks.end(),"The reported U4L10 table is missing");
+            auto lesson=windows::parse_lesson_json(std::string(R"({"id":"qa_puzzle_tab_)")+domain+
+                R"(","title":"Tab navigation","pages":[{"blocks":[)"+table->raw_json+R"(]}]})");
+            lesson.catalog_domain=domain;return lesson;
+        },false,std::move(hooks));
+        // Force a real horizontal table overflow as well as vertical scrolling.
+        SetWindowPos(f.host,nullptr,0,0,600,680,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+        RECT client{};GetClientRect(f.host,&client);MoveWindow(f.view,0,0,client.right,client.bottom,TRUE);pump(f.host);
+        std::map<std::string,HWND> by_id;
+        EnumChildWindows(f.control(0,5),[](HWND field,LPARAM output)->BOOL{
+            const auto context=math_field_keyboard_context(field);
+            if(!context.empty()){
+                const auto config=winrt::Windows::Data::Json::JsonObject::Parse(wide(context));
+                const auto id=winrt::to_string(config.GetNamedString(L"id",L""));
+                if(!id.empty())reinterpret_cast<std::map<std::string,HWND>*>(output)->emplace(id,field);
+            }
+            return TRUE;
+        },reinterpret_cast<LPARAM>(&by_id));
+        const std::array ids{"inicio_1","pendientes_1","aporte_1","final_1","inicio_2","pendientes_2","aporte_2","final_2"};
+        require(by_id.size()==ids.size(),"The reported table must retain its eight editable fields");
+        std::array<HWND,8> fields{};
+        for(std::size_t i=0;i<ids.size();++i)fields[i]=by_id.at(ids[i]);
+        const bool math=domain=="math_physics";
+        const auto visible_keyboard=[&]{
+            const auto bar=math_keyboard_window(f.host);
+            return bar&&IsWindowVisible(bar);
+        };
+        const auto expect_focus=[&](std::size_t index){
+            require(GetFocus()==fields[index],"Tab did not select the expected authored table field: "+std::string(ids[index]));
+            require(visible_keyboard()==math,"Shortcut bar visibility disagrees with the lesson domain");
+            RECT field{};GetWindowRect(fields[index],&field);
+            for(auto parent=GetParent(fields[index]);parent&&parent!=f.host;parent=GetParent(parent)){
+                RECT area{};GetClientRect(parent,&area);
+                MapWindowPoints(parent,HWND_DESKTOP,reinterpret_cast<POINT*>(&area),2);
+                require(field.left>=area.left-1&&field.right<=area.right+1,
+                    "The focused table field is horizontally clipped");
+            }
+            const auto pane=GetParent(f.control(0,5));RECT viewport{};
+            GetClientRect(pane,&viewport);
+            MapWindowPoints(pane,HWND_DESKTOP,reinterpret_cast<POINT*>(&viewport),2);
+            if(math){RECT keys{};GetWindowRect(math_keyboard_window(f.host),&keys);viewport.bottom=std::min(viewport.bottom,keys.top);}
+            require(field.top>=viewport.top-1&&field.bottom<=viewport.bottom+1,
+                "The focused table field is vertically clipped or covered by the keyboard");
+        };
+        const auto tab=[&](bool reverse=false,bool repeat=false){
+            modifiers(false,reverse);
+            require(PostMessageW(GetFocus(),WM_KEYDOWN,VK_TAB,LPARAM{1}|(repeat?(LPARAM{1}<<30):0)),
+                "Cannot enqueue a real dialog Tab");
+            pump(f.host);
+            require(PostMessageW(GetFocus(),WM_KEYUP,VK_TAB,LPARAM{1}|(LPARAM{1}<<30)|(LPARAM{1}<<31)),
+                "Cannot enqueue Tab release");
+            pump(f.host);modifiers(false);
+        };
+        SetFocus(fields.front());pump(f.host);expect_focus(0);
+        SendMessageW(fields.front(),WM_CHAR,L'6',1);pump(f.host);
+        for(std::size_t index=1;index<fields.size();++index){tab();expect_focus(index);}
+        tab();expect_focus(0);
+        tab(true);expect_focus(7);
+        tab(true);expect_focus(6);
+        tab(false,true);expect_focus(6);
+        EnableWindow(fields[7],FALSE);SendMessageW(fields[0],EM_SETREADONLY,TRUE,0);
+        tab();expect_focus(1);
+        tab(true);expect_focus(6);
+        EnableWindow(fields[7],TRUE);SendMessageW(fields[0],EM_SETREADONLY,FALSE,0);
+        require(edit_text(fields.front())=="6","Tab altered the first saved answer");
+        for(std::size_t i=1;i<fields.size();++i)require(edit_text(fields[i]).empty(),"Tab inserted a character into an untouched answer");
+        if(math){
+            require(keyboard_requests>1,"Math symbol keyboard was not rebound to successive fields");
+            const auto bar=math_keyboard_window(f.host);
+            RECT area{};GetClientRect(bar,&area);
+            const auto point=MAKELPARAM(MulDiv(24,GetDpiForWindow(bar),96),area.bottom/2);
+            SendMessageW(bar,WM_LBUTTONDOWN,MK_LBUTTON,point);
+            SendMessageW(bar,WM_LBUTTONUP,0,point);pump(f.host);
+            require(edit_text(fields[6])=="\xCF\x80"&&edit_text(fields.front())=="6",
+                "The mathematical symbol key did not insert into the current field");
+        }else require(keyboard_requests==0,"A programming field requested the mathematical shortcut keyboard");
+        std::cout<<"PASS actual U4L10 table Tab/Shift+Tab, wrap, repeat, locked cells and domain keyboard: "<<domain<<'\n';
+    }
     const auto jump=[&](Fixture& f,std::string_view digits,UINT release=VK_LWIN){
         const auto before=f.page();modifiers(true);
         for(char digit:digits){

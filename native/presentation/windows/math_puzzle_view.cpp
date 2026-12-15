@@ -776,6 +776,7 @@ struct MathPuzzleView::Impl {
     struct ExpressionBinding {HWND window=nullptr;std::string id,field;};
     std::vector<std::unique_ptr<ExpressionBinding>> expression_editors;
     std::map<HWND,std::string> keyboard_contexts;
+    std::vector<HWND> text_fields; // Authored response order, independent of nested Win32 tab stops.
     std::map<HWND,HWND> calculator_buttons;
     std::map<HWND,bool> input_disabled_readonly;
     std::map<std::string,std::vector<std::string>> orders;
@@ -939,6 +940,37 @@ struct MathPuzzleView::Impl {
         auto context=JsonObject::Parse(config.Stringify());context.SetNamedValue(L"validator",validator);context.SetNamedValue(L"structured",JsonValue::CreateBooleanValue(structured));
         if(!context.HasKey(L"keyboard"))context.SetNamedValue(L"keyboard",string_value(mode));
         keyboard_contexts[item]=stringify(context);SetPropW(item,keyboard_context_property,&keyboard_contexts.at(item));
+        if(!structured)text_fields.push_back(item);
+    }
+    HWND adjacent_text_field(HWND from,bool backwards)const{
+        const auto origin=std::find(text_fields.begin(),text_fields.end(),from);
+        if(origin==text_fields.end())return nullptr;
+        const auto count=text_fields.size(),start=static_cast<std::size_t>(origin-text_fields.begin());
+        for(std::size_t step=1;step<count;++step){
+            const auto item=text_fields[(start+(backwards?count-step:step))%count];
+            if(!IsWindow(item)||!IsWindowVisible(item)||(GetWindowLongPtrW(item,GWL_STYLE)&ES_READONLY))continue;
+            bool enabled=true;
+            for(auto ancestor=item;ancestor;ancestor=GetParent(ancestor)){
+                if(!IsWindowEnabled(ancestor)){enabled=false;break;}
+                if(ancestor==host)break;
+            }
+            if(enabled)return item;
+        }
+        return nullptr;
+    }
+    void reveal_text_field(HWND field){
+        // Scroll each horizontally clipped ancestor, including table cells,
+        // without giving a layout container keyboard focus.
+        for(auto ancestor=GetParent(field);ancestor&&ancestor!=host;ancestor=GetParent(ancestor)){
+            const auto found=contents.find(ancestor);
+            if(found==contents.end()||!found->second->horizontal)continue;
+            auto& content=*found->second;RECT area{},bounds{};
+            GetClientRect(ancestor,&area);GetWindowRect(field,&bounds);
+            MapWindowPoints(HWND_DESKTOP,ancestor,reinterpret_cast<POINT*>(&bounds),2);
+            const auto delta=bounds.left<0?bounds.left:bounds.right>area.right?bounds.right-area.right:0L;
+            const auto next=std::clamp(content.scroll+static_cast<int>(delta),0,std::max(0,content.extent-static_cast<int>(area.right)));
+            if(next!=content.scroll){content.scroll=next;content_layout(content,area.right,true);}
+        }
     }
     void layout_calculator(HWND field){
         const auto found=calculator_buttons.find(field);if(found==calculator_buttons.end())return;RECT area{};GetClientRect(field,&area);
@@ -1981,7 +2013,14 @@ struct MathPuzzleView::Impl {
             }
             const auto result=DefSubclassProc(item,message,wparam,lparam);SendMessageW(item,EM_SETBKGNDCOLOR,0,reader_theme::background(item));return result;
         }
-        if(message==WM_SETFOCUS){const auto result=DefSubclassProc(item,message,wparam,lparam);SendMessageW(item,EM_SETSEL,0,-1);if(!self->initializing&&self->callbacks.expression_focus)self->callbacks.expression_focus(item,true);return result;}
+        if(message==WM_SETFOCUS){
+            const auto result=DefSubclassProc(item,message,wparam,lparam);SendMessageW(item,EM_SETSEL,0,-1);
+            if(!self->initializing){
+                if(self->callbacks.expression_focus)self->callbacks.expression_focus(item,true);
+                self->reveal_text_field(item);
+            }
+            return result;
+        }
         if(message==WM_SIZE){const auto result=DefSubclassProc(item,message,wparam,lparam);self->layout_calculator(item);return result;}
         if(message==WM_PAINT||message==WM_PRINTCLIENT){
             const auto result=DefSubclassProc(item,message,wparam,lparam);
@@ -1999,11 +2038,21 @@ struct MathPuzzleView::Impl {
         if (message == WM_GETDLGCODE) {
             const auto* key = reinterpret_cast<const MSG*>(lparam);
             const auto original = DefSubclassProc(item,message,wparam,lparam);
-            return key && key->message == WM_KEYDOWN && key->wParam == VK_RETURN ? original | DLGC_WANTMESSAGE : original;
+            if(key&&key->message==WM_KEYDOWN&&key->wParam==VK_RETURN)return original|DLGC_WANTMESSAGE;
+            if((!key||(key->message==WM_KEYDOWN&&key->wParam==VK_TAB))&&
+                !(GetKeyState(VK_CONTROL)&0x8000)&&!(GetKeyState(VK_MENU)&0x8000)&&
+                self->adjacent_text_field(item,(GetKeyState(VK_SHIFT)&0x8000)!=0))return original|DLGC_WANTTAB;
+            return original;
+        }
+        if(message==WM_KEYDOWN&&wparam==VK_TAB&&!(GetKeyState(VK_CONTROL)&0x8000)&&!(GetKeyState(VK_MENU)&0x8000)){
+            if(const auto next=self->adjacent_text_field(item,(GetKeyState(VK_SHIFT)&0x8000)!=0)){
+                if(!(lparam&(LPARAM{1}<<30)))SetFocus(next);
+                return 0;
+            }
         }
         if (message == WM_KEYDOWN && wparam == VK_RETURN) { self->submit(); return 0; }
-        if (message == WM_CHAR && (wparam == L'\r' || wparam == L'\n')) return 0;
-        if (message == WM_NCDESTROY) {self->calculator_buttons.erase(item);self->input_disabled_readonly.erase(item);RemoveWindowSubclass(item,field_proc,11);}
+        if (message == WM_CHAR && (wparam == L'\r' || wparam == L'\n' || wparam == L'\t')) return 0;
+        if (message == WM_NCDESTROY) {std::erase(self->text_fields,item);self->calculator_buttons.erase(item);self->input_disabled_readonly.erase(item);RemoveWindowSubclass(item,field_proc,11);}
         return DefSubclassProc(item,message,wparam,lparam);
     }
     static LRESULT CALLBACK choice_button_proc(HWND item,UINT message,WPARAM wparam,LPARAM lparam,UINT_PTR,DWORD_PTR value){
@@ -2260,7 +2309,7 @@ struct MathPuzzleView::Impl {
         for(const auto& canvas:canvases)canvas->close_expanded(false);
         for (auto item = GetWindow(host,GW_CHILD); item;) { const auto next = GetWindow(item,GW_HWNDNEXT); DestroyWindow(item); item = next; }
         shaped_flow={};flow_graph=nullptr;flow_inputs.clear();flow_outputs.clear();
-        decorative_checks.clear();diagram_arrows.clear();canvases.clear();rows.clear();contents.clear();card_children.clear();matching_empty_labels.clear();requested_widths.clear();intrinsic_widths.clear();label_formats.clear();typeset_fragments.clear(); regions.clear(); commands.clear(); editors.clear();expression_editors.clear();keyboard_contexts.clear();calculator_buttons.clear();input_disabled_readonly.clear(); orders.clear(); order_rows.clear(); order_cards.clear(); match_cards.clear(); selected_sources.clear(); choice_buttons.clear(); choice_options.clear();choice_labels.clear();choice_cards.clear();next_tap_positions.clear();matching_layouts.clear();expand_button=reset_button=nullptr;live_visuals.clear(); graph_fields.clear(); requested_heights.clear(); next_id = 100;
+        decorative_checks.clear();diagram_arrows.clear();canvases.clear();rows.clear();contents.clear();card_children.clear();matching_empty_labels.clear();requested_widths.clear();intrinsic_widths.clear();label_formats.clear();typeset_fragments.clear(); regions.clear(); commands.clear(); editors.clear();expression_editors.clear();keyboard_contexts.clear();text_fields.clear();calculator_buttons.clear();input_disabled_readonly.clear(); orders.clear(); order_rows.clear(); order_cards.clear(); match_cards.clear(); selected_sources.clear(); choice_buttons.clear(); choice_options.clear();choice_labels.clear();choice_cards.clear();next_tap_positions.clear();matching_layouts.clear();expand_button=reset_button=nullptr;live_visuals.clear(); graph_fields.clear(); requested_heights.clear(); next_id = 100;
     }
 };
 

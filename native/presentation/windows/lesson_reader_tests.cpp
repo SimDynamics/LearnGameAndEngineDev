@@ -3528,6 +3528,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
         }
         {
             auto lesson=windows::parse_lesson_json(R"({"id":"qa_reader_math_keyboard","title":"Prueba.","pages":[{"blocks":[{"type":"math_puzzle","prompt":"Escribe un número.","responses":[{"id":"value","type":"math_numeric_input"}]}]}]})");
+            lesson.catalog_domain="math_physics";
             Fixture f(backend,false,true,true,"es",std::move(lesson));
             LessonViewHooks hooks;hooks.before_page_change=[&f](HWND){f.reader->pause();};
             hooks.content_changed=[&f](HWND){f.reader->content_changed();};

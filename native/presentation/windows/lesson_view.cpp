@@ -653,15 +653,22 @@ struct LessonView {
     void reveal_math_input(HWND field) {
         if(!field||!IsWindow(field)||!IsChild(pane,field))return;
         const auto keyboard=math_keyboard_window(GetAncestor(window,GA_ROOT));
-        if(!keyboard||!IsWindowVisible(keyboard))return;
-        RECT visible{},toolbar{},input{};GetWindowRect(pane,&visible);GetWindowRect(keyboard,&toolbar);GetWindowRect(field,&input);
-        const auto bottom=std::min(visible.bottom,toolbar.top)-px(8);
+        const bool with_keyboard=keyboard&&IsWindowVisible(keyboard);
+        RECT visible{},input{};GetWindowRect(pane,&visible);GetWindowRect(field,&input);
+        auto bottom=visible.bottom-px(8);
+        if(with_keyboard){RECT toolbar{};GetWindowRect(keyboard,&toolbar);bottom=std::min(bottom,toolbar.top-px(8));}
         auto wanted=input;
+        bool in_puzzle=false;
         for(std::size_t i=0;i<controls.size();++i)if(controls[i].math&&IsChild(controls[i].math->window(),field)){
-            RECT check{};GetWindowRect(find_item(control_id(i,3)),&check);
-            if(check.bottom-input.top<=bottom-visible.top)wanted.bottom=check.bottom;
+            in_puzzle=true;
+            if(with_keyboard){
+                RECT check{};
+                if(GetWindowRect(find_item(control_id(i,3)),&check)&&check.bottom>=input.bottom&&
+                    check.bottom-input.top<=bottom-visible.top-px(8))wanted.bottom=check.bottom;
+            }
             break;
         }
+        if(!in_puzzle)return;
         if(wanted.bottom>bottom)scroll_to(scroll+wanted.bottom-bottom);
         else if(wanted.top<visible.top+px(8))scroll_to(scroll+wanted.top-visible.top-px(8));
     }
@@ -3689,8 +3696,13 @@ struct LessonView {
             vm.math=std::make_unique<MathPuzzleView>(pane,current.raw_json,lesson.locale,saved,
                 MathPuzzleCallbacks{[this,index]{composition_changed(index);},[this,index](std::string){check_answer(index);},
                     [this]{if(!updating){reflow();reveal_math_input(GetFocus());}},hooks.math_editor_request,[this](HWND field,bool focused){
-                        if(!focused){hide_math_keyboard(field);reflow();return;}
-                        if(hooks.math_editor_request){show_math_keyboard(field,hooks.math_editor_request,math_field_keyboard_context(field),lesson.locale);reflow();reveal_math_input(field);}
+                        // Programming uses these same puzzle controls, but Windows
+                        // has a physical keyboard. Retain symbol shortcuts for math.
+                        if(!focused){if(route=="math_physics"){hide_math_keyboard(field);reflow();}return;}
+                        if(route=="math_physics"&&hooks.math_editor_request){
+                            show_math_keyboard(field,hooks.math_editor_request,math_field_keyboard_context(field),lesson.locale);reflow();
+                        }
+                        reveal_math_input(field);
                     },[this](HWND field){
                         if(hooks.calculator_requested)hooks.calculator_requested(window,field);
                     },[this](HWND origin,UINT message,WPARAM keys,LPARAM point){
