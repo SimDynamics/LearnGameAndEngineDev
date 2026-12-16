@@ -1,6 +1,6 @@
 # Notas internas de continuidad de Work
 
-Leer íntegro el maestro Windows físico E:\Projects\LearnGameAndEngineDev-Playground\Instrucciones_maestras_cursosWindows.txt y AGENTS.md. Work local en main, HEAD comprobado 608cc99bcfc44f9ac0e100d06196e59d82d645b0; sin commits ni publicaciones del principal. La antigua copia del maestro fue eliminada: no recrearla ni seguir sus rutas antiguas.
+Leer íntegros AGENTS.md e Instrucciones_maestras_cursosWindows.txt de la raíz de main. El apartado de vigencia del maestro sustituye la antigua ruta de Playground. Work guarda los archivos en main local. El usuario realiza los commits y las publicaciones.
 
 Prioridad vigente del usuario: rehacer Programación 1 desde U1L1 para su entrega final. Sustituye el avance de once cursos en primera pasada y la revisión provisional desde U5L13p6. Explicaciones claras y desarrolladas, código pequeño junto a su explicación y práctica activa de cada pieza antes de integrarla; nombres descriptivos, listas y seguimiento de los ciclos. No reducir la explicación para ahorrar espacio ni convertir diez o veinte ejemplos en una cuota. El usuario realiza la revisión visual y de audio mientras estudia. El usuario autoriza reiniciar Programación 1 si hace falta: su progreso anterior no limita la nueva organización ni la cantidad y variedad de prácticas. Conservar los avances posteriores, datos ajenos y encargos de Codex; no auditar cierres hasta que el usuario comunique tareas completas.
 
@@ -8,9 +8,11 @@ Avance real: Programación 1 ya contiene U12L27–L36 y referencias L37; su úni
 
 La nueva revisión de Programación 1 comenzó en U4L10, «Construir un proceso y justificar su salida». Sus cuatro páginas están revisadas. En el lector de Windows se conservaron los once aciertos, los tres programas con sus entradas y la página guardada. Se comprobaron el recorrido de 24 pasos, las pruebas opcionales y la reapertura.
 
-**El próximo `+1` corresponde a U5L1, «Una colección ordenada en un vector».** Revisar una lección completa por turno en orden, incluida la segunda lectura de todas las explicaciones y los puzles. Aplicar las pautas actualizadas de contexto, párrafos, código, salidas, títulos y controles presentes.
+U5L1, «Una colección ordenada en un vector», revisada en sus cinco páginas. Los dos editores conservan la sangría inicial mediante sourceFormatRevisions de prepare_v2. En la prueba de Windows se conservaron las cinco páginas, los doce aciertos y ambos programas con sus entradas y diez casos. Se comprobaron los recorridos de cinco y dieciséis pasos.
 
-La primera revisión llegó a U5L4, «Modificar elementos mediante referencias». U5L5, «Recorrer índices y justificar cada acceso», sigue siendo la primera lección por incorporar después de revisar de nuevo U5L1 a U5L4. Incorporar los pendientes de cada lección cuando le corresponda.
+**El próximo `+1` corresponde a U5L2, «Acceder a elementos dentro de sus límites».** Revisar una lección completa por turno en orden, incluida la segunda lectura de todas las explicaciones y los puzles. Aplicar las pautas actualizadas de contexto, párrafos, código, salidas, títulos y controles presentes.
+
+La primera revisión llegó a U5L4, «Modificar elementos mediante referencias». U5L5, «Recorrer índices y justificar cada acceso», sigue siendo la primera lección por incorporar después de revisar de nuevo U5L2 a U5L4. Incorporar los pendientes de cada lección cuando le corresponda.
 
 La edición española local contiene 37 lecciones ya preparadas hasta U5L4. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 
