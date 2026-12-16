@@ -2547,6 +2547,7 @@ void native_answer_end_viewport(){
     for(const auto zoom:{75,100,125,150,175,200}){
         update_lesson_preferences(fixture.view,[zoom](state::StateData& state){state.preferences["lesson_text_size_settings"]["global_scale"]=static_cast<std::int64_t>(zoom);});
         SendMessageW(fixture.view,WM_VSCROLL,SB_BOTTOM,0);pump(fixture.host);SetFocus(answer);pump(fixture.host);
+        require(rich_edit_scale(answer)==std::clamp(zoom,75,150),"The requested answer zoom was not correctly applied or clamped");
         const auto second=SendMessageW(answer,EM_LINEINDEX,1,0);
         require(second>0&&SendMessageW(answer,EM_GETLINECOUNT,0,0)==2,"The End fixture lost its two real answer lines");
         for(const auto modifiers:{0,1,2,3}){
@@ -2588,7 +2589,7 @@ void native_answer_end_viewport(){
     SendMessageW(answer,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&after));same_selection(vertical_selection);
     require(before.y>0&&after.y==before.y&&fixture.text(0,2)==lines&&fixture.control(0,2)==answer,
         "End normalization reset a genuine vertical answer scroll or changed its original editor");
-    std::cout<<"PASS End/Ctrl+End/Shift+End: both answer lines visible at 75–200 percent, real overflow preserved, unchanged selection/HWND/Undo\n";
+    std::cout<<"PASS End/Ctrl+End/Shift+End: both answer lines visible at actual 75-150 percent (175/200 requests clamped), real overflow preserved, unchanged selection/HWND/Undo\n";
 }
 void native_prediction_edit_viewport(){
     // Reuse the exact authored U4L10 output prediction reported by the
@@ -2669,13 +2670,15 @@ void native_prediction_edit_viewport(){
             "An edit replaced either native card or stole focus from the answer");
     };
     const std::string draft="Ronda : 1\nRonda : 2\nRonda : 3\nEstado=";
-    for(const auto scale:{100,200}){
+    for(const auto scale:{100,150,200}){
         update_lesson_preferences(f.view,[scale](state::StateData& data){
             data.preferences["lesson_text_size_settings"]["global_scale"]=static_cast<std::int64_t>(scale);
         });
         for(const bool fullscreen:{false,true}){
             if(fullscreen)f.click(0,13);
             require(f.fullscreen()==fullscreen,"The real source/answer fullscreen mode did not switch");
+            require(rich_edit_scale(answer)==std::clamp(scale,75,150)&&rich_edit_scale(source)==std::clamp(scale,75,150),
+                "The output prediction's requested zoom was not correctly applied or clamped");
             f.replace(0,2,draft);SetFocus(answer);
             const auto end=GetWindowTextLengthW(answer);SendMessageW(answer,EM_SETSEL,end,end);pump(f.host);
             SendMessageW(f.view,WM_VSCROLL,SB_BOTTOM,0);pump(f.host);
@@ -2709,7 +2712,7 @@ void native_prediction_edit_viewport(){
             visible_caret();
             require(f.text(0,1)==f.lesson.pages.at(0).blocks.at(0).code&&
                 f.text(0,4).empty(),"Editing altered the readonly source or invented feedback");
-            std::cout<<"PASS U4L10 prediction viewport: "<<scale<<"%, "<<(fullscreen?"fullscreen":"normal")
+            std::cout<<"PASS U4L10 prediction viewport: actual "<<rich_edit_scale(answer)<<"% (requested "<<scale<<"%), "<<(fullscreen?"fullscreen":"normal")
                 <<", stable same-row typing, real row growth, caret, Undo/Redo\n";
             if(fullscreen){f.escape();require(!f.fullscreen(),"Escape did not leave the same puzzle fullscreen");}
         }
@@ -2989,6 +2992,7 @@ void simulated_exercise_code_cards(bool caret_only=false) {
         const auto padding=MulDiv(16,static_cast<int>(GetDpiForWindow(answer)),96);
         POINTL first_character{};SendMessageW(answer,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&first_character),0);
         int numerator=0,denominator=0;SendMessageW(answer,EM_GETZOOM,reinterpret_cast<WPARAM>(&numerator),reinterpret_cast<LPARAM>(&denominator));
+        require(rich_edit_scale(answer)==std::clamp(zoom,75,150),"Answer glyph QA did not receive the actual supported text scale");
         const auto viewport_bounds=rich_edit_viewport(answer);
         // EM_GETRECT reports unzoomed insets. Comparing the caret with that
         // rectangle misses a zoomed bottom inset clipping the actual view.
@@ -3014,7 +3018,13 @@ void simulated_exercise_code_cards(bool caret_only=false) {
         RECT outer{};GetWindowRect(answer,&outer);const auto extra=MulDiv(64,dpi,96);
         SetWindowPos(answer,nullptr,0,0,outer.right-outer.left,outer.bottom-outer.top+extra,SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
         content.bottom+=extra;SendMessageW(answer,EM_SETRECTNP,0,reinterpret_cast<LPARAM>(&content));
-        require(glyph_pixels(answer)==normal_ink,"The normal answer viewport clipped native glyph pixels visible in a taller viewport");
+        const auto taller_ink=glyph_pixels(answer);
+        if(taller_ink!=normal_ink)
+            std::cerr<<"Answer glyph raster mismatch: requested="<<zoom<<"%, actual="<<rich_edit_scale(answer)
+                <<"%, DPI="<<dpi<<", block="<<index<<", text="<<text<<", ink="<<normal_ink<<"/"<<taller_ink
+                <<", height="<<outer.bottom-outer.top<<", viewport="<<typed_viewport.top<<':'<<typed_viewport.bottom
+                <<", caret="<<typed_caret.rcCaret.top<<':'<<typed_caret.rcCaret.bottom<<'\n';
+        require(taller_ink==normal_ink,"The normal answer viewport clipped native glyph pixels visible in a taller viewport");
         SendMessageW(fixture.view,WM_SIZE,SIZE_RESTORED,0);pump(fixture.host);
         }
         fixture.replace(index,2,"");GetClientRect(answer,&client);
@@ -3025,7 +3035,7 @@ void simulated_exercise_code_cards(bool caret_only=false) {
         fixture.replace(index,2,"");
     }
     }
-    std::cout<<"PASS 75/100/125/150/175/200-percent answer native viewport/caret, stable first-line origin, complete glyph raster and Undo\n";
+    std::cout<<"PASS actual 75/100/125/150-percent answer native viewport/caret (175/200 requests clamped), stable first-line origin, complete glyph raster and Undo\n";
     return;
     }
     update_lesson_preferences(fixture.view,[](state::StateData& state){state.preferences["lesson_text_size_settings"]["global_scale"]=std::int64_t{100};});

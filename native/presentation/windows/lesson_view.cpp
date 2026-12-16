@@ -2084,7 +2084,16 @@ struct LessonView {
             std::min<std::int64_t>(document_bottom,
                 line_floor+static_cast<std::int64_t>(fallback_height)*2):
             static_cast<std::int64_t>(document_bottom);
-        const auto bottom=std::max<std::int64_t>(line_floor,safe_document_bottom)+px(bottom_padding);
+        // TOM's final caret/line boundary is not a raster clipping bound.
+        // RichEdit can paint descenders at that boundary (and fractional zoom
+        // rounds its native formatting rectangle to whole device pixels).
+        // Reserve one *unzoomed* pixel of paint headroom in plain answers,
+        // rounded outward at the active zoom. Keep this for empty fields too,
+        // so the first ordinary character does not change the card's height.
+        const bool plain_answer=std::ranges::any_of(controls,[answer](const auto& vm){return vm.answer==answer;});
+        const int raster_guard=plain_answer?
+            (numerator>0&&denominator>0?std::max(1,(numerator+denominator-1)/denominator):1):0;
+        const auto bottom=std::max<std::int64_t>(line_floor,safe_document_bottom)+px(bottom_padding)+raster_guard;
         const auto right=document_right+px(right_padding);
         bool horizontal=has_text&&(style&ES_AUTOHSCROLL)&&right>client.right;
         const bool vertical=!fit_height&&has_text&&bottom>client.bottom-(horizontal?bar_height:0)+px(1);
