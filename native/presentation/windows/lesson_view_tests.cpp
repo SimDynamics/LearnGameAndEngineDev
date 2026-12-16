@@ -2590,6 +2590,143 @@ void native_answer_end_viewport(){
         "End normalization reset a genuine vertical answer scroll or changed its original editor");
     std::cout<<"PASS End/Ctrl+End/Shift+End: both answer lines visible at 75–200 percent, real overflow preserved, unchanged selection/HWND/Undo\n";
 }
+void native_prediction_edit_viewport(){
+    // Reuse the exact authored U4L10 output prediction reported by the
+    // learner, without requiring earlier exercises or personal progress.
+    Fixture f({},[](const curriculum::Lesson&){
+        const auto published=windows::load_lesson(std::filesystem::path(build::source_root)/
+            "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json");
+        const auto& blocks=published.pages.at(3).blocks;
+        const auto puzzle=std::ranges::find_if(blocks,[](const auto& block){
+            return block.type==BlockType::output_prediction&&block.code.find("int energia{2}")!=std::string::npos&&
+                block.code.find("Estado=")!=std::string::npos;
+        });
+        require(puzzle!=blocks.end(),"The reported U4L10 output prediction is missing");
+        return windows::parse_lesson_json(std::string(R"({"id":"qa_prediction_edit_viewport","title":"Native output viewport","pages":[{"blocks":[)")+puzzle->raw_json+R"(]}]})");
+    });
+    const auto source=f.control(0,1),answer=f.control(0,2);
+    // Keep the source longer than the visible area even at 100%.
+    const auto dpi=static_cast<int>(GetDpiForWindow(f.host));
+    SetWindowPos(f.host,nullptr,0,0,MulDiv(1100,dpi,96),MulDiv(680,dpi,96),SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE);
+    RECT client{};GetClientRect(f.host,&client);MoveWindow(f.view,0,0,client.right,client.bottom,TRUE);pump(f.host);
+    std::array<BYTE,256> previous{};
+    require(GetKeyboardState(previous.data()),"Cannot preserve QA keyboard modifiers");
+    struct RestoreKeys{std::array<BYTE,256>& keys;~RestoreKeys(){SetKeyboardState(keys.data());}} restore{previous};
+    auto keys=previous;
+    for(const auto key:{VK_SHIFT,VK_LSHIFT,VK_RSHIFT,VK_CONTROL,VK_LCONTROL,VK_RCONTROL,VK_MENU,VK_LMENU,VK_RMENU,VK_LWIN,VK_RWIN})keys[key]=0;
+    require(SetKeyboardState(keys.data()),"Cannot isolate QA keyboard modifiers");
+    struct ResizeProbe{
+        bool typing=false;
+        std::size_t premature=0;
+        static LRESULT CALLBACK proc(HWND item,UINT message,WPARAM wp,LPARAM lp,UINT_PTR,DWORD_PTR data){
+            auto& probe=*reinterpret_cast<ResizeProbe*>(data);
+            if(probe.typing&&message==WM_WINDOWPOSCHANGING&&lp&&
+                !(reinterpret_cast<const WINDOWPOS*>(lp)->flags&SWP_NOSIZE))++probe.premature;
+            return DefSubclassProc(item,message,wp,lp);
+        }
+    } probe;
+    require(SetWindowSubclass(source,ResizeProbe::proc,911,reinterpret_cast<DWORD_PTR>(&probe)),
+        "Cannot observe provisional resizing of the actual readonly source");
+    struct RemoveProbe{HWND source;~RemoveProbe(){RemoveWindowSubclass(source,ResizeProbe::proc,911);}} remove{source};
+    struct Geometry{RECT source{},answer{};POINT source_scroll{};int scroll=0;};
+    const auto observe=[&]{
+        Geometry result;GetWindowRect(source,&result.source);GetWindowRect(answer,&result.answer);
+        SendMessageW(source,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&result.source_scroll));
+        SCROLLINFO info{sizeof(info),SIF_POS};
+        require(GetScrollInfo(GetParent(answer),SB_VERT,&info),"Cannot observe the real lesson scroll");
+        result.scroll=info.nPos;return result;
+    };
+    const auto same_geometry=[&](const Geometry& baseline){
+        const auto now=observe();
+        if(now.scroll!=baseline.scroll||!EqualRect(&now.source,&baseline.source)||!EqualRect(&now.answer,&baseline.answer)||
+            now.source_scroll.x!=baseline.source_scroll.x||now.source_scroll.y!=baseline.source_scroll.y){
+            std::cerr<<"Prediction viewport: scroll "<<baseline.scroll<<" -> "<<now.scroll
+                <<", source y "<<baseline.source.top<<" -> "<<now.source.top
+                <<", answer y "<<baseline.answer.top<<" -> "<<now.answer.top
+                <<", answer height "<<baseline.answer.bottom-baseline.answer.top<<" -> "<<now.answer.bottom-now.answer.top<<'\n';
+            throw std::runtime_error("Typing on an existing prediction line moved the lesson or resized either card");
+        }
+    };
+    const auto visible_caret=[&]{
+        const auto pane=GetParent(answer);RECT viewport{};
+        GetClientRect(pane,&viewport);MapWindowPoints(pane,HWND_DESKTOP,reinterpret_cast<POINT*>(&viewport),2);
+        CHARRANGE cursor{};SendMessageW(answer,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&cursor));
+        POINT caret{},first{},second{};
+        SendMessageW(answer,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&caret),cursor.cpMax);
+        SendMessageW(answer,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&first),0);
+        const auto second_line=SendMessageW(answer,EM_LINEINDEX,1,0);
+        require(second_line>0,"The prediction must have multiple real native lines");
+        SendMessageW(answer,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&second),second_line);
+        MapWindowPoints(answer,HWND_DESKTOP,&caret,1);
+        require(second.y>first.y&&caret.y>=viewport.top-1&&caret.y+second.y-first.y<=viewport.bottom+1,
+            "The edited final output line is outside the actual lesson viewport");
+    };
+    const auto type=[&](wchar_t ch){
+        probe.typing=true;SendMessageW(answer,WM_CHAR,ch,1);probe.typing=false;
+        require(probe.premature==0,"An answer edit remeasured the readonly source inside native text mutation");
+        pump(f.host);
+        require(GetFocus()==answer&&f.control(0,1)==source&&f.control(0,2)==answer,
+            "An edit replaced either native card or stole focus from the answer");
+    };
+    const std::string draft="Ronda : 1\nRonda : 2\nRonda : 3\nEstado=";
+    for(const auto scale:{100,200}){
+        update_lesson_preferences(f.view,[scale](state::StateData& data){
+            data.preferences["lesson_text_size_settings"]["global_scale"]=static_cast<std::int64_t>(scale);
+        });
+        for(const bool fullscreen:{false,true}){
+            if(fullscreen)f.click(0,13);
+            require(f.fullscreen()==fullscreen,"The real source/answer fullscreen mode did not switch");
+            f.replace(0,2,draft);SetFocus(answer);
+            const auto end=GetWindowTextLengthW(answer);SendMessageW(answer,EM_SETSEL,end,end);pump(f.host);
+            SendMessageW(f.view,WM_VSCROLL,SB_BOTTOM,0);pump(f.host);
+            const auto before=observe();
+            require(GetFocus()==answer&&before.scroll>0,"The long source must be scrolled before editing its output");
+            require(SendMessageW(answer,EM_GETLINECOUNT,0,0)==4,"The drafted answer must have four native rows");
+            visible_caret();
+            std::string expected=draft;
+            for(const wchar_t ch:{L'7',L';',L'R',L'o',L'n',L'd',L'a',L's',L'='}){
+                type(ch);expected+=static_cast<char>(ch);
+                require(f.text(0,2)==expected,"Typing in the prediction lost or duplicated text");
+                same_geometry(before);visible_caret();
+            }
+            // The final row is still being edited, without a valid submission.
+            // A genuinely added row may grow the card and reveal its caret.
+            type(L'\r');
+            const auto grown=observe();
+            require(f.text(0,2)==expected+"\n"&&grown.answer.bottom-grown.answer.top>
+                before.answer.bottom-before.answer.top,"A real new output row did not grow its original answer");
+            visible_caret();
+            type(L'\b');
+            const auto shrunk=observe();
+            require(f.text(0,2)==expected&&shrunk.answer.bottom-shrunk.answer.top==
+                before.answer.bottom-before.answer.top,"Removing a real output row did not recover its original height");
+            visible_caret();
+            SendMessageW(answer,WM_UNDO,0,0);pump(f.host);
+            require(f.text(0,2)==expected+"\n","Undo lost the deleted output line");
+            visible_caret();
+            SendMessageW(answer,EM_REDO,0,0);pump(f.host);
+            require(f.text(0,2)==expected,"Redo lost the edited answer");
+            visible_caret();
+            require(f.text(0,1)==f.lesson.pages.at(0).blocks.at(0).code&&
+                f.text(0,4).empty(),"Editing altered the readonly source or invented feedback");
+            std::cout<<"PASS U4L10 prediction viewport: "<<scale<<"%, "<<(fullscreen?"fullscreen":"normal")
+                <<", stable same-row typing, real row growth, caret, Undo/Redo\n";
+            if(fullscreen){f.escape();require(!f.fullscreen(),"Escape did not leave the same puzzle fullscreen");}
+        }
+    }
+    // A real wrong attempt introduces a feedback row. Editing must retire
+    // it (and its review state), with the same deferred layout policy.
+    f.click(0,3);
+    require(!f.text(0,4).empty()&&IsWindowEnabled(answer),"The regression did not obtain editable incorrect feedback");
+    SetFocus(answer);
+    const auto end=GetWindowTextLengthW(answer);SendMessageW(answer,EM_SETSEL,end,end);pump(f.host);
+    const auto reviewed=f.text(0,2);
+    type(L'x');
+    require(f.text(0,2)==reviewed+"x"&&f.text(0,4).empty()&&IsWindowEnabled(f.control(0,3)),
+        "Editing after a wrong prediction did not clear its obsolete feedback and preserve the new draft");
+    visible_caret();
+    std::cout<<"PASS editing a reviewed prediction retires its feedback after native layout\n";
+}
 void native_solved_answer_style(){
     Fixture fixture({},[](const curriculum::Lesson&){return windows::parse_lesson_json(R"json({"id":"qa_solved_answer_surface","title":"Respuestas legibles","pages":[{"blocks":[
         {"type":"output_prediction","question":"Escribe la salida.","code":"std::cout << \"Archivo preparado\";","answers":["Archivo preparado"]},
@@ -7540,7 +7677,7 @@ int main(int argc,char* argv[]) {
         if(current_dependent_puzzles_only){current_authored_dependent_puzzles(argc==4?std::stoul(argv[2]):0,argc==4?std::stoul(argv[3]):1);return 0;}
         if(optional_compiler_only){multiple_input_compiler_first_case_unlocks_thirteen_optional_cases();return 0;}
         if(compiler_puzzles_only){real_retirement_pages_preserve_current_nine_editors_and_archives();integrated_u1_compilers_require_all_nine_real_executions();retired_reading_regions_are_empty_during_import_and_return_after_cancel();multiple_input_compiler_first_case_unlocks_thirteen_optional_cases();runtime_stderr_objective_keeps_legacy_history_and_requires_both_current_channels();integrated_u8l3_stderr_objective_preserves_history_and_requires_real_runtime_diagnostics();integrated_u10l4_stderr_objective_requires_its_own_constructor_and_runtime_report();compiler_puzzle_completion_and_navigation();return 0;}
-        if(caret_only){simulated_exercise_code_cards(true);native_answer_end_viewport();return 0;}
+        if(caret_only){native_prediction_edit_viewport();simulated_exercise_code_cards(true);native_answer_end_viewport();return 0;}
         if(text_sequence_only){text_sequence_lesson_all_pages();return 0;}
         runtime_stderr_objective_keeps_legacy_history_and_requires_both_current_channels();
         integrated_u8l3_stderr_objective_preserves_history_and_requires_real_runtime_diagnostics();
@@ -7561,6 +7698,7 @@ int main(int argc,char* argv[]) {
         premium_attempt_indicator();
         native_solved_answer_style();
         native_answer_end_viewport();
+        native_prediction_edit_viewport();
         native_compiler_editor_overflow_bars();
         native_compiler_short_sources_keep_a_usable_height();
         native_compiler_output_overflow_bars();
