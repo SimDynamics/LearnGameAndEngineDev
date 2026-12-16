@@ -390,7 +390,10 @@ struct LessonView {
     struct ConsoleFocus { HWND editor=nullptr;CHARRANGE selection{};bool native_selection=false; };
     std::map<HWND,ConsoleFocus> icon_focus;
     std::map<HWND,bool> answer_disabled_readonly;
-    std::map<HWND,bool> pending_answer_viewports;
+    struct AnswerViewportRequest {
+        bool final_edit=false,response_changed=false,feedback_removed=false;
+    };
+    std::map<HWND,AnswerViewportRequest> pending_answer_viewports;
     bool syncing_answer_viewport=false;
     std::map<HWND,HWND> choice_labels;
     std::optional<std::size_t> selected_puzzle;
@@ -1871,19 +1874,23 @@ struct LessonView {
         if(GetFocus()!=snapshot.editor)SetFocus(snapshot.editor);
         if(selection&&snapshot.native_selection)SendMessageW(snapshot.editor,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&snapshot.selection));
     }
-    void queue_answer_viewport(HWND answer,bool final_edit=false) {
+    void queue_answer_viewport(HWND answer,bool final_edit=false,
+                               bool response_changed=false,bool feedback_removed=false) {
         if(updating||laying_out||syncing_answer_viewport||!answer||
             std::ranges::none_of(controls,[answer,final_edit](const auto& vm){return vm.answer==answer
                 ||(final_edit&&(vm.source==answer||vm.input==answer));}))return;
         // EN_VSCROLL is raised before native caret scrolling is complete.
         // Coalesce selection/scroll notifications and inspect its final state.
-        const auto [pending,inserted]=pending_answer_viewports.try_emplace(answer,final_edit);
-        pending->second=pending->second||final_edit;
+        const auto [pending,inserted]=pending_answer_viewports.try_emplace(answer);
+        auto& request=pending->second;
+        request.final_edit=request.final_edit||final_edit;
+        request.response_changed=request.response_changed||response_changed;
+        request.feedback_removed=request.feedback_removed||feedback_removed;
         if(inserted&&
             !PostMessageW(window,answer_viewport_message,reinterpret_cast<WPARAM>(answer),0))
             pending_answer_viewports.erase(answer);
     }
-    void settle_prediction_caret(HWND answer) {
+    void settle_prediction_caret(HWND answer,bool reveal_lesson=false) {
         // Only the autosized multiline output prediction needs this deferred
         // caret policy. A RichEdit scroll triggered before the layout update
         // is not evidence that its two rows actually overflow the final view.
@@ -1899,24 +1906,43 @@ struct LessonView {
         if(static_cast<std::int64_t>(lines)*line_height<=format.bottom-format.top){
             POINT origin{};SendMessageW(answer,EM_GETSCROLLPOS,0,reinterpret_cast<LPARAM>(&origin));
             if(origin.y){origin.y=0;SendMessageW(answer,EM_SETSCROLLPOS,0,reinterpret_cast<LPARAM>(&origin));}
-            return;
+        }else{
+            // Genuine internal overflow still scrolls, but only after the final
+            // native document height and its formatting rectangle are established.
+            CHARRANGE cursor{};SendMessageW(answer,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&cursor));
+            POINTL caret{};SendMessageW(answer,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&caret),cursor.cpMax);
+            if(caret.y<format.top||caret.y+line_height>format.bottom)
+                SendMessageW(answer,EM_SCROLLCARET,0,0);
         }
-        // Genuine overflow still scrolls, but only after the final native
-        // document height and its visible formatting rectangle are established.
+        // The prediction is an autoheight child. RichEdit can reveal a caret
+        // inside that child yet leave the last row outside the lesson viewport.
+        // Move the lesson only for an actual focused edit and only by the
+        // missing pixels; do not follow cursor-only events or hidden answers.
+        if(!reveal_lesson||GetFocus()!=answer||!IsWindowVisible(answer)||!IsChild(pane,answer))return;
         CHARRANGE cursor{};SendMessageW(answer,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&cursor));
-        POINTL caret{};SendMessageW(answer,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&caret),cursor.cpMax);
-        if(caret.y<format.top||caret.y+line_height>format.bottom)
-            SendMessageW(answer,EM_SCROLLCARET,0,0);
+        POINT caret{};SendMessageW(answer,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&caret),cursor.cpMax);
+        MapWindowPoints(answer,pane,&caret,1);
+        RECT viewport{};GetClientRect(pane,&viewport);
+        if(caret.y<viewport.top)scroll_to(scroll+caret.y-viewport.top);
+        else if(caret.y+line_height>viewport.bottom)
+            scroll_to(scroll+caret.y+line_height-viewport.bottom);
     }
     void sync_answer_viewport(HWND answer) {
         const auto pending=pending_answer_viewports.find(answer);
         if(pending==pending_answer_viewports.end())return;
-        const bool final_edit=pending->second;
+        const auto request=pending->second;
+        const bool final_edit=request.final_edit;
         pending_answer_viewports.erase(pending);
         if(updating||laying_out||syncing_answer_viewport||!IsWindow(answer)||
             std::ranges::none_of(controls,[answer](const auto& vm){return vm.answer==answer||vm.source==answer||vm.input==answer;}))return;
         syncing_answer_viewport=true;
         struct SyncGuard { bool& value; ~SyncGuard(){value=false;} } guard{syncing_answer_viewport};
+        const auto finish=[&]{
+            // Feedback/progress is invalidated immediately, but layout and the
+            // reader notification must observe the final native document.
+            if(request.response_changed){update_navigation();notify_content();}
+            if(final_edit)settle_prediction_caret(answer,request.response_changed);
+        };
         // Measuring an autoheight field temporarily hides its scrollbars.
         // Keep the real native offset before that non-final measurement.
         POINT pre_measure_scroll{};
@@ -1941,13 +1967,13 @@ struct LessonView {
                 if(body->size_to_text)expected=std::max(expected,body->requested_height);
                 if(body->max_logical_height)expected=std::min(expected,px(body->max_logical_height));
                 RECT bounds{};GetWindowRect(answer,&bounds);
-                if(bounds.bottom-bounds.top!=expected){
+                if(request.feedback_removed||bounds.bottom-bounds.top!=expected){
                     // Restore the native viewport BEFORE reflow snapshots it.
                     // The provisional fit-height pass can otherwise replace a
                     // legitimate line-7 view with the top of the editor.
                     (void)update_answer_scrollbars(answer,16,compiler_source?16:0,16,false,-1,&pre_measure_scroll);
                     reflow();
-                    if(final_edit)settle_prediction_caret(answer);
+                    finish();
                     return;
                 }
             }
@@ -1966,7 +1992,7 @@ struct LessonView {
             // own EN_CHANGE transaction. Normalize against the final viewport.
             if(source&&owner->source_editor)owner->source_editor->normalize_viewport();
         }else (void)update_answer_scrollbars(answer,16,0,16,false,-1,&pre_measure_scroll);
-        if(final_edit)settle_prediction_caret(answer);
+        finish();
     }
     void restore_console_scroll(HWND item,POINT position,bool vertical_overflow) {
         if(!vertical_overflow)position.y=0;
@@ -3198,7 +3224,7 @@ struct LessonView {
     void feedback(std::size_t index, std::string_view text, bool correct,
                   bool generated_verdict = false, bool uses_default_review = false,
                   std::string_view field_path={},const curriculum::TextSemantics* composed=nullptr,
-                  bool optional_case=false) {
+                  bool optional_case=false, bool defer_view_update=false) {
         if(laboratory()||(optional_case&&!controls.at(index).optional_feedback))return;
         const auto previous_update = updating; updating = true;
         std::string formatted(text);
@@ -3298,6 +3324,7 @@ struct LessonView {
             }
         }
         updating = previous_update;
+        if(defer_view_update)return;
         if(optional_case){reflow();return;}
         update_navigation(); reflow(); notify_content();
     }
@@ -4774,7 +4801,17 @@ struct LessonView {
                 if (before == vm.response.answer) return;
                 vm.response.correct = false; state::clear_response_review(vm.response);
                 state::put_response(data, lesson, block(index), vm.response);
-                feedback(index, "", false);sync_quiz_controls(index);mark_dirty(); return;
+                // EN_CHANGE arrives inside the CodeEditor's TOM Freeze. A
+                // reflow here measures provisional line geometry and can clamp
+                // the outer lesson scroll to a temporarily shorter document.
+                // Invalidate the verdict now; coalesce layout until after
+                // Unfreeze. Ordinary typing with no feedback need not reflow
+                // every readonly row when the final answer height is unchanged.
+                const bool removed_feedback=!vm.feedback_source.empty();
+                if(removed_feedback)feedback(index,"",false,false,false,{},nullptr,false,true);
+                sync_quiz_controls(index);mark_dirty();
+                queue_answer_viewport(sender,true,true,removed_feedback);
+                return;
             }
             if (sender == vm.source || sender == vm.input) {
                 if(vm.project&&vm.project->loading())return;
