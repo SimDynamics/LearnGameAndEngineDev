@@ -3,12 +3,15 @@ from copy import deepcopy
 from importlib import util
 import json
 from pathlib import Path
+import sys
 import unittest
 
 from test_text_semantics import descriptor, field, units
 from test_worker import Worker
 
 ROOT = Path(__file__).resolve().parents[3]
+# The layout validator imports sibling modules when this test runs alone.
+sys.path.insert(1, str(ROOT / "scripts/curriculum"))
 spec = util.spec_from_file_location("region_identity_layout", ROOT / "scripts/curriculum/stable_state_layout.py")
 layout = util.module_from_spec(spec)
 spec.loader.exec_module(layout)
@@ -185,7 +188,22 @@ class CurriculumRegionIdentityTest(unittest.TestCase):
                 whole = self.feedback_descriptor(guide, value, prefix, trim=units(guide)-units(guide.lstrip("\r\n")))
                 reply = self.assert_native_regions(block, [("/explanation", guide, value)], [(full, whole)],
                     ui=ui, language=speech, content_language=content, reading_context="cpp")
-                self.assertNotIn("HIDDEN_REVIEW", " ".join(part["preparedText"] for part in reply["segments"]))
+                # Both static retry candidates are cacheable. Neither may
+                # enter the success region, the question or the options.
+                verdict = "✗ Incorrecto" if ui == "es" else "✗ Incorrect"
+                def projection(text, semantics=None):
+                    request = dict(text=text, language=speech, voice="ef_dora", readingContext="cpp")
+                    if semantics is not None:
+                        request["textSemantics"] = semantics
+                    return [p["preparedText"] for p in self.worker.ask("plan", **request)["segments"]]
+                success = projection(full, whole)
+                self.assertNotIn("HIDDEN_REVIEW", " ".join(success))
+                planned = [p["preparedText"] for p in reply["segments"]]
+                expected = [p for review in block["reviewFeedback"]
+                            for p in projection(verdict+"\n\n"+review) if "HIDDEN_REVIEW" in p]
+                self.assertEqual(len(expected), 2)
+                self.assertEqual([p for p in planned if "HIDDEN_REVIEW" in p], expected)
+                self.assertLess(planned.index(success[-1]), planned.index(expected[0]))
 
     def test_success_feedback_without_annotation_and_without_guidance_keeps_native_keys(self):
         for mathematical in (False, True):

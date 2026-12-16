@@ -347,15 +347,17 @@ struct AudioGeneration::Impl {
                             plan,NarrationCpuClass::background,stop);
                         if(!session){preempted=true;break;}
                         const auto generation_stop=session->stop_token();
-                        bool generated=false;std::vector<CachedArtifact> artifacts;std::vector<NarrationAudio> recordings;
-                        for(auto segment:plan.segments){
+                        bool generated=false;std::vector<CachedArtifact> artifacts;
+                        std::vector<NarrationAudio> recordings(plan.segments.size());
+                        for(const auto& batch:plan.synthesis_order)for(const auto slot:batch){
                             if(stop.stop_requested()||generation_stop.stop_requested())break;
+                            auto segment=plan.segments[slot];
                             segment.cache_namespace=session->cache_namespace();
                             const auto audio=current.engine=="WINDOWS"?
                                 worker->prepare_system(segment,page.language,voice,page_cache,generation_stop):
                                 worker->prepare(segment,page.language,voice,page_cache,0,generation_stop,NarrationCpuClass::background);
                             artifacts.push_back({audio.wav,std::filesystem::file_size(audio.wav),std::filesystem::last_write_time(audio.wav)});
-                            recordings.push_back(audio);
+                            recordings[slot]=audio;
                             if(audio.synthesis_threads){std::lock_guard lock(mutex);
                                 progress.synthesis_threads=audio.synthesis_threads;progress.cpu_class=audio.cpu_class;}
                             generated|=!audio.cache_hit;

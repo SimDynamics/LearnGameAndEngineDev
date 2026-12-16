@@ -3309,7 +3309,7 @@ void current_page_synthesis_order(const std::shared_ptr<windows::NarrationWorker
     // UI-only code captions must also be prepared for the current page. The
     // preference disables advance work, not completion of this selected page.
     const auto caption_asset=root/L"caption/lesson_caption.json";std::filesystem::create_directories(caption_asset.parent_path());
-    {std::ofstream stream(caption_asset,std::ios::binary);stream<<R"({"id":"qa_reader_visible_projection","title":"Lectura controlada.","pages":[{"blocks":[{"type":"fill_code","language":"cpp","question":"Escribe control.","code":"___","answers":["control"],"explanation":"La respuesta está completa."}]}]})";
+    {std::ofstream stream(caption_asset,std::ios::binary);stream<<R"({"id":"qa_reader_visible_projection","title":"Lectura controlada.","pages":[{"blocks":[{"type":"fill_code","language":"cpp","question":"Escribe control.","code":"___","answers":["control"],"explanation":"La respuesta está completa.","reviewFeedback":"Revisa la palabra. Comprueba las letras."},{"type":"paragraph","text":"Ahora sigue otro tema."}]}]})";
         check(static_cast<bool>(stream),"Cannot create private code-caption fixture");}
     Fixture captions(backend,false,true,false,"es",windows::load_lesson(caption_asset),true,0,true,false,{},
         [](state::StateData& data){data.preferences["native_windows"]["ui_language"]=std::string("es");},root/L"caption-audio");
@@ -3338,6 +3338,31 @@ void current_page_synthesis_order(const std::shared_ptr<windows::NarrationWorker
         (caption_pcm.size()-44)%2==0&&std::ranges::any_of(caption_pcm.begin()+44,caption_pcm.end(),[](auto sample){return sample!=0;})&&
         std::abs(code_caption->duration_ms-(caption_pcm.size()-44)/48.)<=1,
         "The passive code caption lacks non-silent mono 24 kHz PCM16 or its exact real duration");
+    // Check the real creation times, independently of the returned schedule.
+    // Before answering, no speculative verdict belongs to the playback script.
+    const auto following=std::ranges::find(caption_plan.segments,std::string("Ahora sigue otro tema."),&LessonReaderSegmentSnapshot::source);
+    check(following!=caption_plan.segments.end()&&code_caption<following&&
+        std::ranges::none_of(caption_plan.segments,[](const auto& part){return part.feedback;}),
+        "Anticipating an answer revealed feedback or changed visible reading order");
+    const auto after_caption=creation(code_caption->recording),before_tail=creation(following->recording);
+    const auto verify_result=[&](bool correct){
+        const auto value=captions.snapshot();
+        std::size_t count=0;
+        for(const auto& part:value.segments)if(part.feedback){
+            check(part.block==0&&part.correct==correct&&!part.feedback_fully_played,
+                "Speculative audio exposed a different answer or granted listening credit");
+            (void)verify_feedback_recording(part);
+            const auto when=creation(part.recording);
+            check(when>after_caption&&when<before_tail,"Puzzle feedback was synthesized outside its own block");
+            ++count;
+        }
+        check(count>=(correct?1u:2u)&&value.segments.at(value.index).feedback&&
+            value.segments.back().source=="Ahora sigue otro tema."&&!value.playing,
+            "The selected feedback or the following reading position changed");
+    };
+    captions.answer("otro",0);verify_result(false);
+    captions.answer("control",0);verify_result(true);
+    std::cout<<"PASS native puzzle: caption, both feedback paths including all retry sentences, next paragraph; unchanged paused reading order\n";
     const auto caption_state=read_lesson_state(captions.view);
     const auto advance=state::find(caption_state,"lesson_narration_settings","kokoro_advance_generation");
     check(advance&&std::holds_alternative<bool>(*advance)&&!std::get<bool>(*advance),"Foreground completion changed the user's advance-generation preference");

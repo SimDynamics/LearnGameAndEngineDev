@@ -36,6 +36,9 @@ struct NarrationSegment {
 struct NarrationPagePlan {
     std::string page_id,revision;
     std::vector<NarrationSegment> segments;
+    // Manifest indices for synthesis only. Batch 0 owns the page title,
+    // batch n+1 belongs to block n. Never use these to select playback.
+    std::vector<std::vector<std::size_t>> synthesis_order;
 };
 // These historical policies authenticate existing bookmarks only. Their
 // prepared texts retain their original recording keys without synthesizing.

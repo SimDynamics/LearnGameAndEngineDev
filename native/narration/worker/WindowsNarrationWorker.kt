@@ -361,49 +361,89 @@ private class Backend(private val resources: File, private val englishResources:
                 }
             }
         }
-        val texts = WindowsTextSemantics.withCurriculum(lesson) {
+        val (sentences, synthesisOrder) = WindowsTextSemantics.withCurriculum(lesson) {
             WindowsTextSemantics.withNativeFeedback(uiLanguage,contentLanguage) {
                 val script = WindowsNarrationSpeechRules.withWholeReadingRegions {
                     LessonNarrationScript.page(lesson,request.getInt("page"),
                         lang,forKokoro=MixedSpanishG2P.productionEnabled) { WindowsNarrationInstructions.resolve(it,uiLanguage) }
                 }
-                // This is an audio inventory, never permission to display,
-                // read ahead or grade an unseen activity. Keep the ordinary
-                // script's order/repetitions. Insert each finite simulation's
-                // extra frames at that block, before later page material.
-                val seen = NarrationSegments.sentences(script.texts).toHashSet()
-                fun MutableList<String>.anticipate(guides: List<WindowsTextSemantics.FeedbackGuide>) {
+                // Keep the existing manifest byte-for-byte in its original order.
+                // Only the work queue follows first use: title, then each block's
+                // visible content, internal guides, success and retry variants.
+                val blocks = lesson.getJSONArray("pages").getJSONObject(page).getJSONArray("blocks")
+                val ordinary = script.texts.map { NarrationSegments.sentences(listOf(it)) }
+                val seen = ordinary.flatten().toHashSet()
+                val inventory = mutableListOf<String>()
+                class Batch {
+                    val body = mutableListOf<Int>()
+                    val internalGuides = mutableListOf<String>()
+                    val success = mutableListOf<Int>()
+                    val feedback = mutableListOf<String>()
+                    var compiler = false
+                }
+                val batches = List(blocks.length() + 1) { Batch() }
+                fun anticipate(guides: List<WindowsTextSemantics.FeedbackGuide>, destination: MutableList<String>) {
                     for (guide in guides.distinct()) {
                         current(job)
-                        for ((_,segment) in planned(guide.source,lang,guide.mode,guide.semantics))
-                            if (seen.add(segment.prepared)) add(segment.prepared)
-                    }
-                }
-                val blocks = lesson.getJSONArray("pages").getJSONObject(page).getJSONArray("blocks")
-                buildList<String> {
-                    var at = 0
-                    for (owner in -1 until blocks.length()) {
-                        while (at < script.texts.size && script.origins[at].blockIndex == owner)
-                            add(script.texts[at++])
-                        if (owner >= 0) {
-                            val block = blocks.getJSONObject(owner)
-                            anticipate(WindowsTextSemantics.executionGuides(block))
-                            val stableId = lesson.optJSONObject("stateLayout")?.optJSONArray("current")
-                                ?.optJSONObject(page)?.optJSONArray("blocks")?.optString(owner).orEmpty()
-                            val separators = lesson.optJSONArray("orderVisualSeparators")
-                            val optionalBlanks = stableId.isNotEmpty() && (0 until (separators?.length() ?: 0)).any {
-                                val record = separators?.optJSONObject(it)
-                                record?.optString("activity") == stableId && (record?.optInt("count") ?: 0) > 0
-                            }
-                            anticipate(WindowsTextSemantics.nativePageGuides(block,uiLanguage,optionalBlanks))
+                        for ((_,segment) in planned(guide.source,lang,guide.mode,guide.semantics)) {
+                            val pieces = NarrationSegments.sentences(listOf(segment.prepared))
+                            destination += pieces
+                            if (seen.add(segment.prepared)) inventory += pieces
                         }
                     }
-                    check(at == script.texts.size) { "Page audio inventory lost a reading owner" }
-                    anticipate(WindowsTextSemantics.feedbackGuides(lesson,page,uiLanguage))
                 }
+                var at = 0
+                for (owner in -1 until blocks.length()) {
+                    val batch = batches[owner + 1]
+                    while (at < ordinary.size && script.origins[at].blockIndex == owner) {
+                        val positions = if (script.origins[at].feedback) batch.success else batch.body
+                        for (piece in ordinary[at++]) {
+                            positions += inventory.size
+                            inventory += piece
+                        }
+                    }
+                    if (owner < 0) continue
+                    val block = blocks.getJSONObject(owner)
+                    batch.compiler = block.optString("type") == "cpp_compiler"
+                    anticipate(WindowsTextSemantics.executionGuides(block),batch.internalGuides)
+                    val stableId = lesson.optJSONObject("stateLayout")?.optJSONArray("current")
+                        ?.optJSONObject(page)?.optJSONArray("blocks")?.optString(owner).orEmpty()
+                    val separators = lesson.optJSONArray("orderVisualSeparators")
+                    val optionalBlanks = stableId.isNotEmpty() && (0 until (separators?.length() ?: 0)).any {
+                        val record = separators?.optJSONObject(it)
+                        record?.optString("activity") == stableId && (record?.optInt("count") ?: 0) > 0
+                    }
+                    anticipate(WindowsTextSemantics.nativePageGuides(block,uiLanguage,optionalBlanks),batch.internalGuides)
+                }
+                check(at == ordinary.size) { "Page audio inventory lost a reading owner" }
+                for (owner in 0 until blocks.length()) {
+                    anticipate(WindowsTextSemantics.feedbackGuides(blocks.getJSONObject(owner),uiLanguage),
+                        batches[owner + 1].feedback)
+                }
+                // A guide can have the same prepared text as a later paragraph.
+                // Prepare the first such recording here, retaining every ordinary
+                // repetition and every original manifest index exactly once.
+                val first = mutableMapOf<String,Int>()
+                inventory.forEachIndexed { index, text -> first.putIfAbsent(text,index) }
+                val queued = BooleanArray(inventory.size)
+                val order = batches.map { batch ->
+                    val indices = mutableListOf<Int>()
+                    fun enqueue(index: Int) {
+                        if (!queued[index]) { queued[index] = true; indices += index }
+                    }
+                    // The compiler's ordinary script contains only its caption.
+                    // Its native guides start with the question above that caption.
+                    if (!batch.compiler) batch.body.forEach(::enqueue)
+                    batch.internalGuides.forEach { enqueue(first.getValue(it)) }
+                    if (batch.compiler) batch.body.forEach(::enqueue)
+                    batch.success.forEach(::enqueue)
+                    batch.feedback.forEach { enqueue(first.getValue(it)) }
+                    JSONArray(indices)
+                }
+                check(queued.all { it }) { "Incomplete audio preparation order" }
+                inventory to JSONArray(order)
             }
         }
-        val sentences = NarrationSegments.sentences(texts)
         require(sentences.size <= 100000) { "Page audio inventory exceeds its manifest limit" }
         val audioPlans = mutableMapOf<String,Segment>()
         val segments = sentences.map { prepared ->
@@ -420,6 +460,7 @@ private class Backend(private val resources: File, private val englishResources:
                 .put("key",KokoroNarrationCache.key(lang.tag,request.getString("voice"),prepared))
         }
         val reply = JSONObject().put("segments",JSONArray(segments)).put("pageId",pageId)
+            .put("synthesisOrder",synthesisOrder)
             .put("revision",PageNarrationRevision.key(pageSource,request,contentLanguage,sentences))
         current(job)
         canonicalAudioPlans = audioPlans

@@ -17,12 +17,17 @@ void cold_play(const std::shared_ptr<windows::NarrationWorker>& backend,double r
         std::filesystem::copy_file(source,destination);
     }
     const auto original=state::read_bytes(published_asset);const auto lesson=windows::load_lesson(copy);
-    const std::array<std::string,7> sentences{
-        "En programación, un bloque agrupa instrucciones que el programa trata como una unidad.",
-        "En este ejemplo de C++, cada bloque empieza con una llave de apertura { y termina con la llave de cierre } que le corresponde.",
-        "La { que sigue a int main() abre el cuerpo de la función main.",
-        "Dentro de ese cuerpo, la { que sigue a if (pedidos > 0) abre otro bloque.",
-        "El bloque del if está anidado dentro del de main.","La primera } cierra el cuerpo del if.","La última } cierra el cuerpo de main."};
+    const std::array<std::string,10> sentences{
+        "En el programa del turno con dos pedidos, la instrucción if (pedidos > 0) indica cuándo debe escribir el programa el mensaje Por enviar y el número de pedidos.",
+        "Las dos instrucciones que escriben esos datos están juntas entre una llave de apertura { y su llave de cierre }.",
+        "Así se forma un bloque de código.",
+        "Si el número de pedidos es mayor que cero, el programa ejecuta las dos instrucciones.",
+        "Si el número de pedidos es cero o menor, el programa se salta las dos.",
+        "El cuerpo de la función main también es un bloque.",
+        "Empieza en la { que sigue a int main() y termina en la última } del programa.",
+        "Dentro de esas llaves está el bloque del if.",
+        "Su { aparece después de if (pedidos > 0) y su } está antes de la instrucción que escribe Fin del turno.",
+        "Un bloque escrito dentro de otro recibe el nombre de bloque anidado."};
     const auto initialize=[&](state::StateData& data){data.preferences["native_windows"]["ui_language"]=std::string("es");
         for(const auto& block:lesson.pages.front().blocks)if(block.type==curriculum::BlockType::multiple_choice){
             check(block.correct_index&&curriculum::evaluate_choice(block,*block.correct_index).correct,"Invalid prior-page control answer");
@@ -70,7 +75,7 @@ void cold_play(const std::shared_ptr<windows::NarrationWorker>& backend,double r
     f.reader->pause();const auto paused=f.snapshot();check(first_available&&caption_played&&caption_before_complete&&next_prose&&prose_before_complete,
         "Cold narration waited for the complete canonical tail before its C++ caption and next paragraph");
     std::vector<std::string> paragraph;for(const auto index:trace)if(paused.segments[index].block==1)paragraph.push_back(paused.segments[index].source);
-    check(std::ranges::equal(paragraph,sentences),"Cold playback skipped or repeated one of the seven actual paragraph sentences");
+    check(std::ranges::equal(paragraph,sentences),"Cold playback skipped or repeated one of the ten actual paragraph sentences");
     for(const auto& source:sentences){const auto part=std::ranges::find(paused.segments,source,&LessonReaderSegmentSnapshot::source);
         check(part!=paused.segments.end()&&part->available,"An actual prefix sentence has no available recording");(void)verify_feedback_recording(*part);}
     f.reader.reset();check(flush_lesson_view(f.view),"Cannot save the early real playback pause");DestroyWindow(f.view);
@@ -86,7 +91,7 @@ void cold_play(const std::shared_ptr<windows::NarrationWorker>& backend,double r
         return value.playing&&value.index>paused.index&&value.segments[value.index].block==3;
     },"immediate early-bookmark resume without a full-page preparation barrier",240000);
     f.reader->pause();check(state::read_bytes(copy)==original&&state::read_bytes(published_asset)==original,"Cold playback changed curricular source bytes");
-    std::cout<<"PASS published cold playback "<<rate<<"X voice="<<voice<<": seven actual semantic sentences in order, passive code caption then following prose while canonical tail was incomplete; first_available_ms="
+    std::cout<<"PASS published cold playback "<<rate<<"X voice="<<voice<<": ten actual semantic sentences in order, passive code caption then following prose while canonical tail was incomplete; first_available_ms="
         <<first_available_ms<<" caption_ms="<<caption_ms<<" prose_ms="<<prose_ms<<"; exact early resume, no whole-page readiness barrier, real instance-muted Kokoro/Windows playback\n";
 }
 void published_page(const std::shared_ptr<windows::NarrationWorker>& backend,double rate,
@@ -108,7 +113,10 @@ void published_page(const std::shared_ptr<windows::NarrationWorker>& backend,dou
     }
     const auto lesson=windows::load_lesson(copy);const auto& page=lesson.pages.at(1);
     const auto goal=std::ranges::find_if(page.blocks,[](const auto& block){return block.type==curriculum::BlockType::fill_code&&block.answers==std::vector<std::string>{"saldo"};});
-    check(goal!=page.blocks.end()&&goal+1<page.blocks.end()&&(goal+1)->text=="Usar el valor después del bloque","Published saldo source changed");
+    check(goal!=page.blocks.end()&&page.blocks.end()-goal>2&&goal->stable_id=="u3l4_ramas_hermanas_saldo"&&
+        (goal+1)->stable_id=="u3l4_alcance_guardar"&&(goal+1)->type==curriculum::BlockType::heading&&
+        (goal+2)->stable_id=="u3l4_alcance_presentar_puntos"&&(goal+2)->type==curriculum::BlockType::paragraph,
+        "Published saldo source changed");
     const auto saldo=static_cast<std::size_t>(goal-page.blocks.begin());
     // This prefix only admits page two in the isolated profile. Current-page
     // answers and every listening certificate are earned below by real actions.
@@ -169,11 +177,11 @@ void published_page(const std::shared_ptr<windows::NarrationWorker>& backend,dou
             check(value.playback_rate==rate,"Published feedback continuation changed speed");return true;
         },"published correct feedback automatically enters its next actual content",240000);
         if(streaming&&index==saldo){const auto heading=f.snapshot();
-            check(heading.segments[heading.index].block==saldo+1&&heading.segments[heading.index].source=="Usar el valor después del bloque",
+            check(heading.segments[heading.index].block==saldo+1&&heading.segments[heading.index].source==page.blocks[saldo+1].text,
                 "Streaming saldo feedback skipped its immediate authentic heading");
             std::cout<<"SALDO_STREAM phase=heading complete="<<heading.page_audio_complete<<" index="<<heading.index<<'\n';
             wait([&]{const auto value=f.snapshot();if(!value.playing||value.segments[value.index].block!=saldo+2||value.offset<80)return false;
-                check(value.segments[value.index].source.starts_with("Una tienda da puntos extra"),"Saldo continuation reached the wrong prose");
+                check(!value.segments[value.index].source.empty()&&page.blocks[saldo+2].text.starts_with(value.segments[value.index].source),"Saldo continuation reached the wrong prose");
                 std::cout<<"SALDO_STREAM phase=following-prose complete="<<value.page_audio_complete<<" index="<<value.index<<" offset="<<value.offset<<'\n';
                 (void)verify_feedback_recording(value.segments[value.index]);return true;
             },"streaming authentic heading continues to its immediately following prose",180000);
@@ -182,7 +190,7 @@ void published_page(const std::shared_ptr<windows::NarrationWorker>& backend,dou
         for(const auto& part:value.segments)if(part.block==index&&part.feedback&&part.correct)(void)verify_feedback_recording(part);
         ++answered;
         std::cout<<"SALDO_PUBLISHED_FEEDBACK rate="<<rate<<" block="<<index<<" next_block="<<value.segments[value.index].block<<" heard_through="<<value.heard_through<<'\n';
-        if(index==saldo&&!streaming)check(value.segments[value.index].block==saldo+1&&value.segments[value.index].source=="Usar el valor después del bloque",
+        if(index==saldo&&!streaming)check(value.segments[value.index].block==saldo+1&&value.segments[value.index].source==page.blocks[saldo+1].text,
             "Published saldo feedback failed to play its immediate authentic heading");
     }
     check(math_answered&&answered>=6&&state::read_bytes(published_asset)==original&&state::read_bytes(copy)==original,
@@ -344,7 +352,9 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend,double rate) {
     const auto original=state::read_bytes(asset);const auto published=windows::load_lesson(asset);
     const auto& source=published.pages.at(1).blocks;
     const auto goal=std::ranges::find_if(source,[](const auto& block){return block.type==curriculum::BlockType::fill_code&&block.answers==std::vector<std::string>{"saldo"};});
-    check(goal!=source.end()&&goal+2<source.end()&&(goal+1)->text=="Usar el valor después del bloque",
+    check(goal!=source.end()&&source.end()-goal>2&&goal->stable_id=="u3l4_ramas_hermanas_saldo"&&
+        (goal+1)->stable_id=="u3l4_alcance_guardar"&&(goal+1)->type==curriculum::BlockType::heading&&
+        (goal+2)->stable_id=="u3l4_alcance_presentar_puntos"&&(goal+2)->type==curriculum::BlockType::paragraph,
         "The reported saldo activity or its next heading changed");
     auto lesson=model();lesson.id="qa_saldo_feedback_continuity";lesson.title="Continuidad del lector";lesson.pages.resize(1);
     auto& blocks=lesson.pages.front().blocks;blocks.front().text="La lectura comienza antes del ejercicio.";

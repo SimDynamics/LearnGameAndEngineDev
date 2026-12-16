@@ -616,7 +616,7 @@ internal object WindowsTextSemantics {
         return result.distinct()
     }
 
-    fun feedbackGuides(lesson: JSONObject, page: Int, uiLanguage: String): List<FeedbackGuide> {
+    fun feedbackGuides(block: JSONObject, uiLanguage: String): List<FeedbackGuide> {
         val result = mutableListOf<FeedbackGuide>()
         val defaultReview = when {
             uiLanguage.startsWith("es") -> "Revisa tu respuesta e inténtalo de nuevo."
@@ -639,30 +639,26 @@ internal object WindowsTextSemantics {
             }
             result += FeedbackGuide(full,field,mode)
         }
-        val blocks = lesson.optJSONArray("pages")?.optJSONObject(page)?.optJSONArray("blocks") ?: return result
         val ordinary = setOf("multiple_choice","fill_code","inline_fill_code","output_prediction","order_code","drag_fill_code")
-        for (index in 0 until blocks.length()) {
-            val block = blocks.optJSONObject(index) ?: continue
-            val type = block.optString("type")
-            val mode = block.optString("mathMode","auto")
-            if (type in ordinary) {
-                // Include the exact native combined success region as well as
-                // all possible authored rejection guides (not the chosen one).
-                append(block.opt("explanation") as? String ?: "",true,mode)
-                val reviews = block.opt("reviewFeedback")
-                if (reviews is JSONArray) {
-                    for (i in 0 until reviews.length()) append(reviews.opt(i),false,mode,true)
-                } else append(reviews,false,mode,true)
-                append(defaultReview,false,mode)
-            } else if (type == "cpp_compiler") {
-                append(block.optJSONObject("compileCheck")?.opt("explanation"),true,mode)
-                val cases = block.optJSONObject("outputCheck")?.optJSONArray("cases") ?: continue
-                for (caseIndex in 0 until cases.length()) {
-                    val case = cases.optJSONObject(caseIndex) ?: continue
-                    append(case.opt("explanation"),true,mode)
-                    val reviews = case.optJSONArray("reviewFeedback") ?: continue
-                    for (reviewIndex in 0 until reviews.length()) append(reviews.optJSONObject(reviewIndex)?.opt("text"),false,mode)
-                }
+        val type = block.optString("type")
+        val mode = block.optString("mathMode","auto")
+        if (type in ordinary) {
+            // Include the exact native combined success region as well as
+            // all possible authored rejection guides (not the chosen one).
+            append(block.opt("explanation") as? String ?: "",true,mode)
+            val reviews = block.opt("reviewFeedback")
+            if (reviews is JSONArray) {
+                for (i in 0 until reviews.length()) append(reviews.opt(i),false,mode,true)
+            } else append(reviews,false,mode,true)
+            append(defaultReview,false,mode)
+        } else if (type == "cpp_compiler") {
+            append(block.optJSONObject("compileCheck")?.opt("explanation"),true,mode)
+            val cases = block.optJSONObject("outputCheck")?.optJSONArray("cases") ?: return result.distinct()
+            for (caseIndex in 0 until cases.length()) {
+                val case = cases.optJSONObject(caseIndex) ?: continue
+                append(case.opt("explanation"),true,mode)
+                val reviews = case.optJSONArray("reviewFeedback") ?: continue
+                for (reviewIndex in 0 until reviews.length()) append(reviews.optJSONObject(reviewIndex)?.opt("text"),false,mode)
             }
         }
         return result.distinct()

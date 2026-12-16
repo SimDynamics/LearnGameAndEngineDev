@@ -659,6 +659,26 @@ NarrationPagePlan NarrationWorker::page_plan(std::string_view raw_lesson,std::si
         if(segment.spoken.empty())segment.spoken=segment.text;
         if(segment.text.empty()||segment.prepared.empty())throw std::runtime_error("Invalid canonical page narration segment");
         result.segments.push_back(std::move(segment));}
+    if(reply.HasKey(L"synthesisOrder")){
+        std::vector<bool> seen(result.segments.size());
+        for(const auto& group:reply.GetNamedArray(L"synthesisOrder")){
+            auto& batch=result.synthesis_order.emplace_back();
+            for(const auto& item:group.GetArray()){
+                const auto value=item.GetNumber();
+                if(!std::isfinite(value)||value<0||value>=static_cast<double>(seen.size())||std::trunc(value)!=value)
+                    throw std::runtime_error("Invalid page synthesis index");
+                const auto slot=static_cast<std::size_t>(value);
+                if(seen[slot])throw std::runtime_error("Repeated page synthesis index");
+                seen[slot]=true;batch.push_back(slot);
+            }
+        }
+        if(result.synthesis_order.empty()||std::ranges::find(seen,false)!=seen.end())
+            throw std::runtime_error("Incomplete page synthesis order");
+    }else{
+        // Older worker transports have only the canonical inventory.
+        auto& batch=result.synthesis_order.emplace_back();
+        for(std::size_t i=0;i<result.segments.size();++i)batch.push_back(i);
+    }
     return result;
 }
 std::string NarrationWorker::identity(std::string_view page,std::string_view language,std::string_view voice,const std::vector<NarrationSegment>& segments,std::stop_token stop,std::string_view engine){

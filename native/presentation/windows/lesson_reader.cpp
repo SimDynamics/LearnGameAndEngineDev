@@ -414,34 +414,55 @@ struct LessonReader::Impl {
             result.audio_fingerprint=recording_fingerprint(scope,planned[index],audio,result.wav_hash);
             result.audio=std::move(audio);push(std::move(result));
         };
-        // The visible sentence can play as soon as its own recording is ready.
-        // Publishing the complete page still follows the current curriculum order.
+        // Only the preparation worker consumes this queue. Playback, gates,
+        // bookmarks and highlighting still use the untouched visible script.
         const auto requested=std::min(initial_feedback.value_or(priority.load()),planned.size()-1);
         if(!ready[requested])prepare_visible(requested);
+        if(initial_feedback){
+            // A fresh result can contain a verdict and several explanations.
+            // Finish its visible word maps before resuming speculative work.
+            for(auto i=requested+1;i<planned.size()&&planned[i].region.feedback&&
+                    planned[i].region.block_index==planned[requested].region.block_index;++i){
+                if(stop.stop_requested())return;
+                if(!ready[i])prepare_visible(i);
+            }
+        }
         if(canonical&&session&&!stop.stop_requested()){
-            std::vector<windows::NarrationAudio> recordings;recordings.reserve(canonical->segments.size());
-            // A matching complete manifest already owns all finite frames.
-            // On every step change only the visible word maps need preparing.
-            if(!published)for(auto sentence:canonical->segments){if(stop.stop_requested()||!session->current())return;
+            std::vector<windows::NarrationAudio> recordings;
+            if(!published)recordings.resize(canonical->segments.size());
+            const auto prepare_active=[&]{
                 const auto active=std::min(priority.load(),planned.size()-1);
                 if(!ready[active])prepare_visible(active);
-                sentence.cache_namespace=session->cache_namespace();
-                recordings.push_back(system?windows::synthesize_system_speech(sentence,lang,selected_voice,output,stop):
-                    backend->prepare(sentence,lang,selected_voice,output,0,stop,windows::NarrationCpuClass::current_page,true));
-                observe_synthesis(recordings.back());
-                // Canonical and visible sources can have different UTF-16
-                // projections. Reuse their PCM but ask the normal planner for
-                // the visible word map rather than copying canonical timings.
-                for(std::size_t n=0;n<planned.size();++n)
-                    if(!ready[n]&&(planned[n].sentence.prepared==sentence.prepared||
-                        (!system&&!sentence.recording_key.empty()&&planned[n].sentence.recording_key==sentence.recording_key)))prepare_visible(n);
+            };
+            // Batch zero is the title. In each block use the native visible
+            // order first (including dynamic prompts and table cells), then
+            // prepare any hidden variants before moving to the next block.
+            std::size_t next=0;
+            for(std::size_t batch=0;batch<canonical->synthesis_order.size();++batch){
+                const auto owner=batch==0?std::numeric_limits<std::size_t>::max():batch-1;
+                while(next<planned.size()&&planned[next].region.block_index==owner){
+                    if(stop.stop_requested()||!session->current())return;
+                    prepare_active();
+                    if(!ready[next])prepare_visible(next);
+                    ++next;
+                }
+                if(published)continue;
+                for(const auto slot:canonical->synthesis_order[batch]){
+                    if(stop.stop_requested()||!session->current())return;
+                    prepare_active();
+                    auto sentence=canonical->segments[slot];
+                    sentence.cache_namespace=session->cache_namespace();
+                    recordings[slot]=system?windows::synthesize_system_speech(sentence,lang,selected_voice,output,stop):
+                        backend->prepare(sentence,lang,selected_voice,output,0,stop,windows::NarrationCpuClass::current_page,true);
+                    observe_synthesis(recordings[slot]);
+                }
             }
-            // Current-page completion also owns visible-only UI projections
-            // and dynamic guides. The advance preference controls later work;
-            // it cannot leave this page's code captions waiting for Play.
-            for(std::size_t n=0;n<planned.size();++n){
+            // A legacy worker can lack block ownership. Still complete every
+            // visible projection, even when advance generation is disabled.
+            for(;next<planned.size();++next){
                 if(stop.stop_requested()||!session->current())return;
-                if(!ready[n])prepare_visible(n);
+                prepare_active();
+                if(!ready[next])prepare_visible(next);
             }
             if(stop.stop_requested()||!session->current()||(!published&&!session->commit(recordings)))return;
             Result completed;completed.epoch=current_epoch;completed.page_completed=true;push(std::move(completed));

@@ -84,6 +84,45 @@ class CurriculumVisibleSemanticsTest(unittest.TestCase):
                        "✗ Incorrecto\n\nRevisa tu respuesta e inténtalo de nuevo."):
             self.assert_prepared(source, None, background)
 
+    def test_synthesis_order_is_separate_from_inventory_and_follows_each_puzzle(self):
+        lesson = dict(id="qa-synthesis-order", title="Primera página.", pages=[dict(blocks=[
+            dict(type="multiple_choice", question="¿Qué objeto brilla?", options=["El aro.", "La pelota."],
+                 correctIndex=0, explanation="El aro está dorado.",
+                 reviewFeedback=["Busca la pista. Otra pista nueva.", "Otra guía."]),
+            dict(type="paragraph", text="Aquí sigue la lección."),
+            dict(type="cpp_compiler", question="Compila este intento.",
+                 compileCheck=dict(explanation="El programa ya compila.")),
+            dict(type="paragraph", text="Otra pista nueva. Final de la prueba.")])])
+        plan = self.worker.ask("curriculum_plan", lessonJson=json.dumps(lesson), page=0,
+                               language="es", voice="ef_dora", uiLanguage="es", readingContext="cpp")
+        segments = plan["segments"]
+        batches = plan["synthesisOrder"]
+        self.assertEqual(len(batches), 5)
+        self.assertEqual(sorted(i for batch in batches for i in batch), list(range(len(segments))))
+        keys = [item["key"] for item in segments]
+        def positions(text):
+            projected = self.foreground(text)
+            self.assertTrue(projected)
+            return [keys.index(item["key"]) for item in projected]
+        success = positions("✓ Correcto\n\nEl aro está dorado.")
+        retry = positions("✗ Incorrecto\n\nBusca la pista. Otra pista nueva.")
+        other = positions("✗ Incorrecto\n\nOtra guía.")
+        next_prose = positions("Aquí sigue la lección.")
+        compiler = positions("Compila este intento.")
+        verdict = positions("✓ Correcto\n\nEl programa ya compila.")
+        # Keep the canonical list and its repetitions in the historical order.
+        # The retry's second sentence is ordinary prose in a later block.
+        self.assertGreater(retry[0], next_prose[0])
+        self.assertEqual(len(retry), 2)
+        self.assertEqual(retry[1:], positions("Otra pista nueva."))
+        puzzle = batches[1]
+        expected = positions("¿Qué objeto brilla?") + positions("El aro.") + positions("La pelota.") + success + retry + other
+        self.assertEqual([i for i in puzzle if i in expected], expected)
+        self.assertEqual(batches[2], next_prose)
+        self.assertEqual(batches[3][:len(compiler)], compiler)
+        self.assertEqual(batches[3][-len(verdict):], verdict)
+        self.assertEqual(batches[4], positions("Final de la prueba."))
+
     def test_authored_case_table_matches_each_visible_header_and_cell_in_order(self):
         fixture = ROOT / "native/presentation/windows/fixtures/authored_case_table.json"
         lesson = json.loads(fixture.read_text(encoding="utf-8"))
