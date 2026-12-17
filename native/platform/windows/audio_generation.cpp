@@ -253,11 +253,9 @@ struct AudioGeneration::Impl {
         struct Retry {std::chrono::steady_clock::time_point at;std::string error,source_revision;};
         std::map<std::string,Retry> retry;
         std::vector<narration::CurriculumAudioPage> pages;
-        std::set<std::string> urgent_pages;
         std::string profile_key;
         bool catalog_loaded=false;
         std::uint64_t loaded_content=0;
-        std::optional<std::pair<curriculum::CatalogLocation,std::optional<std::size_t>>> scanned_position;
         std::optional<std::uint64_t> previous_budget;
         while(!shutdown.stop_requested()){
             AudioGenerationSelection current;std::uint64_t revision,observed_cache,observed_content;std::stop_token stop;
@@ -271,50 +269,26 @@ struct AudioGeneration::Impl {
             try{
                 std::string profile=current.location.locale+'|'+current.language+'|'+current.ui_language+'|'+current.engine;
                 for(const auto& [lang,voice]:current.voices)profile+='|'+lang+'='+voice;
-                if(profile!=profile_key){complete.clear();retry.clear();pages.clear();urgent_pages=pending_pages[current.location.locale];catalog_loaded=false;scanned_position.reset();profile_key=profile;}
+                if(profile!=profile_key){complete.clear();retry.clear();pages.clear();catalog_loaded=false;profile_key=profile;}
                 if(previous_budget!=current.maximum_audio_bytes){retry.clear();previous_budget=current.maximum_audio_bytes;}
                 const bool reload=!catalog_loaded||loaded_content!=observed_content||observed_content_failed;
-                const bool had_catalog=catalog_loaded||page_inventory.contains(current.location.locale);
-                std::set<std::string> previous_ids;
+                auto& pending=pending_pages[current.location.locale];
                 if(reload){
-                    if(const auto prior=page_inventory.find(current.location.locale);prior!=page_inventory.end())
-                        previous_ids=prior->second;
-                    for(const auto& page:pages)previous_ids.insert(page.page_id);
-                    pages=catalog(content,current,stop);catalog_loaded=true;loaded_content=observed_content;
-                    std::set<std::string> current_ids;for(const auto& page:pages)current_ids.insert(page.page_id);
-                    std::erase_if(urgent_pages,[&](const auto& id){return !current_ids.contains(id);});
-                    if(had_catalog)for(const auto& id:current_ids)if(!previous_ids.contains(id))urgent_pages.insert(id);}
-                const auto position=std::pair{current.location,current.page};
-                if(reload||scanned_position!=position){
-                    const auto active_page=std::ranges::find_if(pages,[&](const auto& page){
-                        return current.page&&page.location==current.location&&page.page==*current.page;});
-                    if(active_page!=pages.end())for(auto next=std::next(active_page);next!=pages.end();++next){
-                        if(stop.stop_requested())break;
-                        const auto& page=*next;
-                        if(page.location.route!=current.location.route||current.paused_courses.contains(page.location.route+':'+page.location.course))continue;
-                        const auto voice=current.voices.at(page.language);
-                        const auto page_cache=current.engine=="WINDOWS"?cache.parent_path():cache;
-                        const auto published=worker->published_page_revision(page_cache,page.page_id,page.language,voice,current.engine);
-                        const bool added=reload&&had_catalog&&!previous_ids.contains(page.page_id);
-                        if(!published&&!added)continue;
-                        const auto raw=read_json_source(page.asset);
-                        const auto plan=worker->page_plan(raw,page.page,page.language,voice,current.ui_language,stop,
-                            page.reading_context,page.location.locale,NarrationCpuClass::background);
-                        if(added||(published&&*published!=plan.revision))urgent_pages.insert(page.page_id);
-                        else urgent_pages.erase(page.page_id);
-                    }
+                    auto refreshed=catalog(content,current,stop);
+                    std::set<std::string> ids;
+                    for(const auto& page:refreshed)ids.insert(page.page_id);
                     if(stop.stop_requested())continue;
-                    scanned_position=position;
-                    auto& known=page_inventory[current.location.locale];known.clear();
-                    for(const auto& page:pages)known.insert(page.page_id);
-                    pending_pages[current.location.locale]=urgent_pages;save_turn();
+                    std::erase_if(pending,[&](const auto& id){return !ids.contains(id);});
+                    if(const auto previous=page_inventory.find(current.location.locale);previous!=page_inventory.end())
+                        for(const auto& id:ids)if(!previous->second.contains(id))pending.insert(id);
+                    page_inventory[current.location.locale]=std::move(ids);
+                    save_turn();
+                    pages=std::move(refreshed);catalog_loaded=true;loaded_content=observed_content;
                 }
-                bool generated_page=false,preempted=false;
+                bool turn_changed=false,preempted=false;
                 const auto identity=[&](const auto& page){return page.location.route+'/'+page.location.lesson+'/'+std::to_string(page.page)+'|'+page.language+'|'+current.voices.at(page.language)+'|'+current.engine;};
                 std::map<std::string,std::string> eligible_ids;
-                std::vector<std::size_t> revised;
-                for(std::size_t index=0;index<pages.size();++index)if(urgent_pages.contains(pages[index].page_id))revised.push_back(index);
-                const auto schedule=narration::audio_schedule(pages,current.location,current.page,next_route,revised);
+                const auto schedule=narration::audio_schedule(pages,current.location,current.page,next_route);
                 for(const auto index:schedule){const auto& page=pages[index];
                     if(!current.paused_courses.contains(page.location.route+':'+page.location.course))eligible_ids.emplace(identity(page),page.source_revision);}
                 std::erase_if(complete,[&](const auto& entry){const auto found=eligible_ids.find(entry.first);
@@ -343,6 +317,13 @@ struct AudioGeneration::Impl {
                             page.reading_context,page.location.locale,NarrationCpuClass::background);
                         const auto page_cache=current.engine=="WINDOWS"?cache.parent_path():cache;
                         {std::lock_guard lock(mutex);if(revision!=epoch)break;progress.revision=plan.revision;}
+                        // Check the canonical revision only when its page is due.
+                        // A content notification already invalidates completed
+                        // entries by source hash, including after navigation.
+                        if(!pending.contains(page.page_id)){
+                            const auto published=worker->published_page_revision(page_cache,page.page_id,page.language,voice,current.engine);
+                            if(published&&*published!=plan.revision){pending.insert(page.page_id);save_turn();}
+                        }
                         const auto session=worker->begin_page(page_cache,plan.page_id,page.language,voice,current.engine,
                             plan,NarrationCpuClass::background,stop);
                         if(!session){preempted=true;break;}
@@ -373,20 +354,17 @@ struct AudioGeneration::Impl {
                             changed.notify_all();break;
                         }
                         if(!session->commit(recordings)){preempted=true;break;}
-                        const auto was_urgent=urgent_pages.erase(page.page_id)>0;
-                        pending_pages[current.location.locale]=urgent_pages;
-                        bool save=false;
+                        turn_changed=generated&&current.location.route.empty();
                         {std::lock_guard lock(mutex);if(revision!=epoch)break;complete[id]={page.source_revision,std::move(artifacts)};++progress.completed;
                             retry.erase(id);
-                            if(generated){
+                            if(turn_changed){
                                 const auto other=std::find_if(pages.begin()+static_cast<std::ptrdiff_t>(index)+1,pages.end(),
                                     [&](const auto& candidate){return candidate.location.route!=page.location.route;});
-                                next_route=other!=pages.end()?other->location.route:pages.front().location.route;save=true;}}
-                        save=save||was_urgent;
-                        if(save)save_turn();
-                        // Recompute after a real page so cache-only pages never
-                        // consume the other route's next generation turn.
-                        if(generated){generated_page=true;break;}
+                                next_route=other!=pages.end()?other->location.route:pages.front().location.route;}}
+                        if(pending.erase(page.page_id)||turn_changed)save_turn();
+                        // Only home alternates after a generated page. Inside a
+                        // route continue the same ordered pass until interrupted.
+                        if(turn_changed)break;
                     }catch(const NarrationPreempted&){preempted=true;break;
                     }catch(const std::exception& error){
                         if(stop.stop_requested())break;
@@ -400,7 +378,7 @@ struct AudioGeneration::Impl {
                     }
                 }
                 {std::unique_lock lock(mutex);progress.running=false;
-                    if(revision!=epoch||stop.stop_requested()||generated_page)continue;
+                    if(revision!=epoch||stop.stop_requested()||turn_changed)continue;
                     if(preempted){
                         // A foreground lease may finish entirely with cache
                         // hits, so do not depend on a WAV write to resume; also
@@ -442,8 +420,8 @@ AudioGeneration::AudioGeneration(std::shared_ptr<NarrationWorker> worker,std::fi
     :impl_(std::make_unique<Impl>(std::move(worker),std::move(content),std::move(cache),std::move(profile))){}
 AudioGeneration::~AudioGeneration()=default;
 void AudioGeneration::update(AudioGenerationSelection value){
-    // Keep the concrete studied position: the foreground owns that page and
-    // revised/missing following pages precede the persisted route turn.
+    // Rebuild the curricular order on every change of selection. The saved
+    // alternating turn remains available when the learner returns home.
     impl_->worker->set_storage_budget(value.maximum_audio_bytes);
     std::stop_source obsolete;
     {std::lock_guard lock(impl_->mutex);if(impl_->epoch&&impl_->selection==value)return;

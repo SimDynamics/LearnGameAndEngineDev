@@ -3602,6 +3602,29 @@ void current_page_synthesis_order(const std::shared_ptr<windows::NarrationWorker
     };
     const auto original_recordings=seals(old);
     f.reader->seek_seconds(600);f.reader->pause();check(f.snapshot().segments[f.snapshot().index].source==first.back(),"QA preview did not request the final paragraph");
+    // Reopen at the middle with an empty private cache. The reader's script
+    // and pause must stay in place as audio wraps around to the title last.
+    const auto rewind=static_cast<int>(std::ceil(before.segments.back().duration_ms/1000.));
+    f.reader->seek_seconds(-rewind);
+    const auto bookmark=read_lesson_state(f.view);
+    check(f.snapshot().segments.at(f.snapshot().index).source==first[1],"QA bookmark did not reach the middle");
+    {
+        Fixture resumed(backend,false,true,true,"es",lesson,true,0,true,false,{},
+            [&](state::StateData& data){data=bookmark;},root/L"resumed-audio");
+        resumed.reader->set_qa_playback_muted(true);
+        wait([&]{return resumed.snapshot().page_audio_complete;},"empty-cache middle resume",180000);
+        const auto state=resumed.snapshot();
+        check(!state.playing&&state.segments.at(state.index).source==first[1],"A synthesis pivot moved the bookmark");
+        const auto time=[&](const std::string& source){
+            const auto found=std::ranges::find(state.segments,source,&LessonReaderSegmentSnapshot::source);
+            check(found!=state.segments.end()&&found->available,"Missing recording after a middle resume");
+            return creation(found->recording);
+        };
+        check(time(first[1])<time(first[2])&&time(first[2])<creation(state.segments.front().recording)&&
+            creation(state.segments.front().recording)<=time(first[0]),"Synthesis went backwards before finishing the page");
+        std::cout<<"PASS cold resumed page: middle, remaining prose, then earlier content, cursor unchanged\n";
+    }
+    f.reader->seek_seconds(600);f.reader->pause();
     write(publication(second));
     wait([&]{return lesson_page_state(f.view).content_revision>0&&complete()&&f.snapshot().page_audio_revision!=before.page_audio_revision;},
         "changed final paragraph and a complete revised page",180000);
@@ -3653,6 +3676,12 @@ void current_page_synthesis_order(const std::shared_ptr<windows::NarrationWorker
         std::ranges::none_of(caption_plan.segments,[](const auto& part){return part.feedback;}),
         "Anticipating an answer revealed feedback or changed visible reading order");
     const auto after_caption=creation(code_caption->recording),before_tail=creation(following->recording);
+    const auto check_prepared=[&](const auto& part,std::uint64_t tail){
+        const auto sidecar=state::native_io_path(part.recording.parent_path()/
+            (part.recording.stem().string()+"-"+state::sha256(part.source)+".timings.json"));
+        check(std::filesystem::is_regular_file(sidecar)&&creation(sidecar)<tail,
+            "Native feedback alignment was first computed after the next block");
+    };
     const auto verify_result=[&](bool correct){
         const auto value=captions.snapshot();
         std::size_t count=0;
@@ -3660,6 +3689,7 @@ void current_page_synthesis_order(const std::shared_ptr<windows::NarrationWorker
             check(part.block==0&&part.correct==correct&&!part.feedback_fully_played,
                 "Speculative audio exposed a different answer or granted listening credit");
             (void)verify_feedback_recording(part);
+            check_prepared(part,before_tail);
             const auto when=creation(part.recording);
             check(when>after_caption&&when<before_tail,"Puzzle feedback was synthesized outside its own block");
             ++count;
@@ -3671,6 +3701,21 @@ void current_page_synthesis_order(const std::shared_ptr<windows::NarrationWorker
     captions.answer("otro",0);verify_result(false);
     captions.answer("control",0);verify_result(true);
     std::cout<<"PASS native puzzle: caption, both feedback paths including all retry sentences, next paragraph; unchanged paused reading order\n";
+    const auto simple_asset=root/L"simple/lesson_verdict.json";std::filesystem::create_directories(simple_asset.parent_path());
+    {std::ofstream stream(simple_asset,std::ios::binary);stream<<R"({"id":"qa_reader_short_verdict","title":"Veredicto.","pages":[{"blocks":[{"type":"fill_code","language":"cpp","question":"Escribe sol.","code":"___","answers":["sol"]},{"type":"paragraph","text":"Después del veredicto."}]}]})";}
+    Fixture simple(backend,false,true,true,"es",windows::load_lesson(simple_asset),true,0,true,false,{},
+        [](state::StateData& data){data.preferences["native_windows"]["ui_language"]=std::string("es");},root/L"short-audio");
+    simple.reader->set_qa_playback_muted(true);
+    wait([&]{return simple.snapshot().page_audio_complete;},"anticipate plain verdict",180000);
+    const auto end_time=creation(simple.snapshot().segments.back().recording);
+    const auto started=GetTickCount64();simple.answer("sol",0);
+    const auto checked=simple.snapshot();
+    const auto& verdict=checked.segments.at(checked.index);
+    check(verdict.feedback&&verdict.correct&&!verdict.feedback_fully_played&&verdict.source.find("Correcto")!=std::string::npos&&
+        creation(verdict.recording)<end_time,"The one-word verdict was not ready before answering");
+    check_prepared(verdict,end_time);
+    (void)verify_feedback_recording(verdict);
+    std::cout<<"PASS one-word verdict, cached PCM and timings before next paragraph; answer to paused ready ms="<<GetTickCount64()-started<<'\n';
     const auto caption_state=read_lesson_state(captions.view);
     const auto advance=state::find(caption_state,"lesson_narration_settings","kokoro_advance_generation");
     check(advance&&std::holds_alternative<bool>(*advance)&&!std::get<bool>(*advance),"Foreground completion changed the user's advance-generation preference");

@@ -39,6 +39,10 @@ struct NarrationPagePlan {
     // Manifest indices for synthesis only. Batch 0 owns the page title,
     // batch n+1 belongs to block n. Never use these to select playback.
     std::vector<std::vector<std::size_t>> synthesis_order;
+    // Per-block references include aliases of an earlier guide. Only the
+    // foreground queue rotates these around the restored reading position.
+    std::vector<std::vector<std::size_t>> synthesis_uses;
+    std::vector<bool> guide_slots;
 };
 // These historical policies authenticate existing bookmarks only. Their
 // prepared texts retain their original recording keys without synthesizing.

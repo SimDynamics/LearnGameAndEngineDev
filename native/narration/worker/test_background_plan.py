@@ -195,6 +195,53 @@ class BackgroundPlanTest(unittest.TestCase):
         self.assertEqual(1, spoken.count("Une explication correcte."),
                          "Anticipation duplicated an already prepared success sentence")
 
+    def test_compiler_verdict_ready_in_both_profiles_before_the_answer(self):
+        import tempfile
+        raw = (ROOT / "app/src/main/assets/content/es/programming/cpp_fundamentals"
+               / "edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json").read_text(encoding="utf-8-sig")
+        pages = json.loads(raw)["pages"]
+        page = len(pages) - 1
+        block = next(i for i, item in enumerate(pages[page]["blocks"]) if item["type"] == "cpp_compiler")
+        config = dict(language="es", voice="ef_dora")
+        plan = self.worker.ask("curriculum_plan", lessonJson=raw, page=page, uiLanguage="es",
+                               contentLanguage="es", readingContext="cpp", **config)
+        # Locate the native compiler's own verdict rather than an identical
+        # recording first encountered somewhere else in the inventory.
+        verdict = "✓ Correcto"
+        projected, = self.worker.ask("plan", text=verdict, readingContext="cpp", **config)["segments"]
+        slot = next(i for i in plan["synthesisUses"][block + 1] if plan["segments"][i]["key"] == projected["key"])
+        self.assertIn(slot, plan["guideSlots"])
+        item = plan["segments"][slot]
+        CACHE.mkdir(exist_ok=True, parents=True)
+        for profile, threads in (("background", 2), ("current_page", None)):
+            with self.subTest(profile=profile), tempfile.TemporaryDirectory(dir=CACHE) as directory:
+                scope = dict(outputDirectory=directory, cacheNamespace=plan["revision"], **config)
+                if threads:
+                    scope["threads"] = threads
+                before = self.worker.ask("prepare", text=item["text"], preparedText=item["preparedText"],
+                                         audioOnly=True, cpuClass=profile, **scope)
+                scope.pop("threads", None)
+                self.assertFalse(before["cacheHit"])
+                self.assertEqual(before["timings"], [])
+                self.assertEqual(before["cpuClass"], profile)
+                if threads:
+                    self.assertEqual(before["synthesisThreads"], threads)
+                else:
+                    self.assertGreater(before["synthesisThreads"], 0)
+                wav = Path(before["wav"])
+                sidecar = wav.with_name(wav.stem + "-" + hashlib.sha256(projected["text"].encode()).hexdigest() + ".timings.json")
+                self.assertTrue(sidecar.is_file())
+                data = json.loads(sidecar.read_text(encoding="utf-8"))
+                self.assertTrue(data["timings"])
+                self.assertEqual(data["audioSha256"], hashlib.sha256(wav.read_bytes()).hexdigest())
+                stamp = sidecar.stat().st_mtime_ns
+                after = self.worker.ask("prepare", text=projected["text"], preparedText=projected["preparedText"], **scope)
+                self.assertEqual(after["wav"], before["wav"])
+                self.assertTrue(after["cacheHit"])
+                self.assertEqual(after["synthesisThreads"], 0)
+                self.assertEqual(after["timings"], data["timings"])
+                self.assertEqual(sidecar.stat().st_mtime_ns, stamp)
+
     def test_real_audio_cache_shared_with_visible_source_plan(self):
         for language, voice, source in [
             ("es", "em_santa", "Esta página conserva la voz seleccionada."),

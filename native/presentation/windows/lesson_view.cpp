@@ -3248,8 +3248,17 @@ struct LessonView {
         if(reply.HasKey(L"contentFingerprint"))saved.Insert(L"contentFingerprint",reply.GetNamedValue(L"contentFingerprint"));
         vm.response.raw_json=winrt::to_string(saved.Stringify());
         state::mark_response_reviewed(vm.response,block(index));state::put_response(data, lesson, block(index), vm.response);mark_dirty();flush();
-        feedback(index,text,vm.response.correct,false,false,{},semantics?&*semantics:nullptr);sync_quiz_controls(index);
-        if(hooks.feedback_changed)hooks.feedback_changed(window,index,vm.response.correct);
+        feedback(index,text,vm.response.correct,false,false,{},semantics?&*semantics:nullptr,false,true);
+        publish_verdict(index,vm.response.correct,true);
+    }
+    // Publish the updated controls and their target together. The generic
+    // notification can now reconcile the same script instead of starting and
+    // immediately cancelling a second whole-page preparation.
+    void publish_verdict(std::size_t index,bool correct,bool quiz=false){
+        update_navigation();reflow();
+        if(quiz)sync_quiz_controls(index);
+        if(hooks.feedback_changed)hooks.feedback_changed(window,index,correct);
+        notify_content();
     }
     void feedback(std::size_t index, std::string_view text, bool correct,
                   bool generated_verdict = false, bool uses_default_review = false,
@@ -4819,9 +4828,8 @@ struct LessonView {
         auto text = verdict_text(result.correct);
         if (!result.feedback.empty()) text += "\n" + result.feedback;
         else if (!result.correct) text += '\n' + default_review();
-        feedback(index, text, result.correct, true, !result.correct && result.feedback.empty());
-        sync_quiz_controls(index);
-        if (hooks.feedback_changed) hooks.feedback_changed(window,index,result.correct);
+        feedback(index,text,result.correct,true,!result.correct&&result.feedback.empty(),{},nullptr,false,true);
+        publish_verdict(index,result.correct,true);
         // The page-level Enter gate decides before checking. This callback
         // never advances a page that became complete in the same key press.
     }
@@ -4989,7 +4997,8 @@ struct LessonView {
                             "Le compilateur a rejeté l’opération demandée ; le programme n’a pas été exécuté."))
                         :block(index).compile_check->explanation);
                     if(windows::record_compiler_diagnostic_case(data,lesson,block(index),running_program,*result,text)){
-                        feedback(index,text,true,true,false,"/compileCheck/explanation");if(hooks.feedback_changed)hooks.feedback_changed(window,index,true);
+                        feedback(index,text,true,true,false,"/compileCheck/explanation",nullptr,false,true);
+                        publish_verdict(index,true);
                         if(has_references(block(index))&&!block(index).local_int_check&&!block(index).local_string_check&&
                            !block(index).input_check&&!block(index).local_role_check)
                             data.preferences["native_windows"][reference_key(block(index))]=reference_seal(block(index));
@@ -5000,7 +5009,7 @@ struct LessonView {
                         "This compilation was accepted; the requested rejection is still pending.",
                         "Cette compilation a été acceptée ; le rejet demandé reste à obtenir.");
                     if(windows::record_compiler_diagnostic_review(data,lesson,block(index),running_program,*result,text)){
-                        feedback(index,text,false,true);if(hooks.feedback_changed)hooks.feedback_changed(window,index,false);
+                        feedback(index,text,false,true,false,{},nullptr,false,true);publish_verdict(index,false);
                         mark_dirty();flush();
                     }
                 }
@@ -5387,8 +5396,8 @@ struct LessonView {
                     feedback(index,text,correct,true,false,evaluation.feedback_path,nullptr,true);
                     if(correct&&vm.status)set_rich_text(vm.status,compiler_progress_text(index,true));
                 }else if(!correct||objective_completed){
-                    feedback(index,text,objective_completed,true,false,evaluation.feedback_path);
-                    if(hooks.feedback_changed)hooks.feedback_changed(window,index,objective_completed);
+                    feedback(index,text,objective_completed,true,false,evaluation.feedback_path,nullptr,false,true);
+                    publish_verdict(index,objective_completed);
                     // An earned first-case achievement already unlocks navigation.
                     // Keep the visible status consistent with that completion:
                     // other authored inputs are optional, never required.
@@ -5462,8 +5471,8 @@ struct LessonView {
                             "Vérifiez que l'exécution finale correspond à ce projet et à cette cible.");
                         break;
                     }
-                    feedback(index,text,false,true);
-                    if(hooks.feedback_changed)hooks.feedback_changed(window,index,false);
+                    feedback(index,text,false,true,false,{},nullptr,false,true);
+                    publish_verdict(index,false);
                 }
                 else if(correct&&vm.status)set_rich_text(vm.status,compiler_progress_text(index,true));
                 // Completed objectives normally enter the feedback branch

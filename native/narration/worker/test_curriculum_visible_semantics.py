@@ -123,6 +123,19 @@ class CurriculumVisibleSemanticsTest(unittest.TestCase):
         self.assertEqual(batches[3][-len(verdict):], verdict)
         self.assertEqual(batches[4], positions("Final de la prueba."))
 
+    def test_repeated_guide_is_reachable_after_a_midpage_resume(self):
+        blocks = [dict(type="cpp_compiler", question=q) for q in ("Primera pregunta.", "Otra pregunta.")]
+        raw = json.dumps(dict(id="shared-verdict", pages=[dict(blocks=blocks)]))
+        plan = self.worker.ask("curriculum_plan", lessonJson=raw, page=0, language="es",
+                               voice="ef_dora", uiLanguage="es", readingContext="cpp")
+        for verdict in ("✓ Correcto", "✗ Incorrecto"):
+            segment, = self.foreground(verdict)
+            slot = next(i for i, s in enumerate(plan["segments"]) if s["key"] == segment["key"])
+            self.assertIn(slot, plan["guideSlots"])
+            self.assertIn(slot, plan["synthesisUses"][1])
+            self.assertIn(slot, plan["synthesisUses"][2])
+            self.assertEqual(sum(batch.count(slot) for batch in plan["synthesisOrder"]), 1)
+
     def test_authored_case_table_matches_each_visible_header_and_cell_in_order(self):
         fixture = ROOT / "native/presentation/windows/fixtures/authored_case_table.json"
         lesson = json.loads(fixture.read_text(encoding="utf-8"))
@@ -266,6 +279,17 @@ class CurriculumVisibleSemanticsTest(unittest.TestCase):
                 if view == "stepCard":
                     self.assertNotIn("0:1:2:3:Fin", " ".join(part["text"] for part in prepared))
                 self.assertEqual(prepared, self.background(current))
+
+    def test_math_success_uses_the_exact_visible_heading_in_the_content_language(self):
+        raw = json.dumps(dict(id="math-success", pages=[dict(blocks=[dict(type="math_puzzle",
+            prompt="Completa.", responses=[], feedback=dict(correct="Buena respuesta.", incorrect="privado"))])]))
+        plan = self.worker.ask("curriculum_plan", lessonJson=raw, page=0, language="es",
+                               voice="ef_dora", uiLanguage="fr", contentLanguage="es")
+        for item in self.foreground("✓ Correcto\nBuena respuesta.", context="auto"):
+            slot = next(i for i, entry in enumerate(plan["segments"]) if entry["key"] == item["key"])
+            self.assertIn(slot, plan["guideSlots"])
+            self.assertIn(slot, plan["synthesisUses"][1])
+        self.assertNotIn("privado", json.dumps(plan))
 
     def test_actual_recharge_page_anticipates_every_step_card_source(self):
         path = (ROOT / "app/src/main/assets/content/es/programming/cpp_fundamentals"

@@ -93,17 +93,25 @@ struct QueueContent {
         }
         program(false);
     }
-    void program(bool insert){
+    void program(bool insert,bool distant=false){
         JsonObject lesson;lesson.Insert(L"id",JsonValue::CreateStringValue(winrt::to_hstring(programming_lesson)));
         lesson.Insert(L"title",JsonValue::CreateStringValue(L"QA programming"));JsonArray pages;
-        for(const auto number:insert?std::vector<int>{1,2,3,4}:std::vector<int>{1,2,4}){
+        std::vector<int> numbers=insert?std::vector<int>{1,2,3,4}:std::vector<int>{1,2,4};
+        if(distant)numbers.push_back(5);
+        for(const auto number:numbers){
             JsonObject page,paragraph;const auto id="page_000"+std::to_string(number);
             page.Insert(L"id",JsonValue::CreateStringValue(winrt::to_hstring(id)));
             paragraph.Insert(L"type",JsonValue::CreateStringValue(L"paragraph"));
             paragraph.Insert(L"text",JsonValue::CreateStringValue(winrt::to_hstring("QA source "+id+".")));
             JsonArray blocks;blocks.Append(paragraph);page.Insert(L"blocks",blocks);pages.Append(page);
         }
-        lesson.Insert(L"pages",pages);write_owned(programming_asset,winrt::to_string(lesson.Stringify()));
+        lesson.Insert(L"pages",pages);
+        // Publish atomically so the change notification cannot observe half a lesson.
+        const auto staged=root.parent_path()/L"publishing-lesson.json";
+        write_owned(staged,winrt::to_string(lesson.Stringify()));
+        std::filesystem::create_directories(programming_asset.parent_path());
+        check(MoveFileExW(staged.c_str(),programming_asset.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0,
+            "Cannot publish the isolated coordinator lesson");
     }
     AudioGenerationSelection selection()const{
         auto result=audio_generation_selection({},current,1);check(result.enabled,"Isolated queue selection unexpectedly disabled");return result;
@@ -132,10 +140,31 @@ void revision_queue_recovery(const std::filesystem::path& root,const std::filesy
             content.program(false);selected.enabled=true;coordinator.update(selected);
             eventually([&]{return !preparations(log).empty();},"Repairing the cancelled initial catalog did not restart generation");
             const auto first=preparations(log).front();
-            check(first.GetNamedString(L"fixturePageId")==winrt::to_hstring(content.math_lesson+"/es/math_0001"),
-                "A cancelled initial load created a false empty inventory and promoted the entire catalog as new pages");
-            eventually([&]{const auto saved=document(profile/L"audio-generation.json");return saved.GetNamedNumber(L"format")==2&&inventory_has(saved,L"pageInventory",content.page_id("page_0004"));},
-                "The first successful catalog did not persist its real format2 inventory");
+            check(first.GetNamedString(L"fixturePageId")==winrt::to_hstring(content.page_id("page_0004")),
+                "The next programming page must precede the saved mathematics turn");
+            const auto saved=document(profile/L"audio-generation.json");
+            check(saved.GetNamedNumber(L"format")==2&&inventory_has(saved,L"pageInventory",content.page_id("page_0004"))&&
+                !inventory_has(saved,L"pendingPages",content.page_id("page_0004")),
+                "A cancelled initial catalog created a false inventory or marked existing pages as new");
+            const auto publish=[&](bool insert,const char* expected){
+                const auto before=cancellations(log);
+                const auto previous_requests=preparations(log).size();
+                content.program(insert,true);
+                eventually([&]{const auto values=preparations(log);
+                    return cancellations(log)>before&&values.size()>previous_requests&&
+                        values.back().GetNamedString(L"fixturePageId")==winrt::to_hstring(content.page_id(expected));},
+                    "A live publication failed to return to the nearest page ahead of the studied page");
+                check(std::ranges::none_of(records(log),[&](const auto& value){
+                    return value.GetNamedString(L"command")==L"curriculum_plan"&&
+                        value.GetNamedString(L"pageId")==winrt::to_hstring(content.page_id("page_0005"));}),
+                    "A distant publication was planned before a nearer missing page");
+            };
+            publish(false,"page_0004"); // Adding page 5 must not overtake page 4.
+            publish(true,"page_0003");  // Inserting page 3 must preempt page 4.
+            coordinator.update(audio_generation_selection({},{"es"}));
+            eventually([&]{const auto values=preparations(log);return !values.empty()&&
+                values.back().GetNamedString(L"fixturePageId")==winrt::to_hstring(content.math_lesson+"/es/math_0001");},
+                "Returning home did not restore the saved mathematics turn");
         }
         worker->shutdown();
     }
@@ -148,9 +177,9 @@ void revision_queue_recovery(const std::filesystem::path& root,const std::filesy
             {
                 AudioGeneration coordinator(worker,content.root,cache,profile);auto selected=content.selection();coordinator.update(selected);
                 eventually([&]{return !preparations(log).empty();},"Reopened coordinator did not submit a controlled preparation");
-                const auto first=preparations(log).front();const auto expected=new_page?content.page_id("page_0003"):content.math_lesson+"/es/math_0001";
+                const auto first=preparations(log).front();const auto expected=content.page_id(new_page?"page_0003":"page_0004");
                 check(first.GetNamedString(L"fixturePageId")==winrt::to_hstring(expected),
-                    "New or persisted pending page3 did not precede the saved mathematics turn after current page2");
+                    "Reopening failed to prioritize the next programming page above the saved mathematics turn");
                 check(first.GetNamedNumber(L"threads")<=2&&first.GetNamedBoolean(L"audioOnly")&&first.GetNamedString(L"cpuClass")==L"background",
                     "Reopened queue escaped the real worker's background CPU policy");
                 eventually([&]{const auto saved=document(profile/L"audio-generation.json");
@@ -169,7 +198,7 @@ void revision_queue_recovery(const std::filesystem::path& root,const std::filesy
         // Both producer and worker are closed before the owned source changes.
         content.program(true);run(L"new-page-after-close-transport",true);run(L"restored-pending-transport",true);
     }
-    std::cout<<"PASS real native coordinator: cancelled initial load has no false inventory; format2 inventory/pending survives closure; new page3 precedes saved math turn after studied page2; no audio synthesis or personal data. QA="<<owned.string()<<'\n';
+    std::cout<<"PASS native coordinator: cancelled initial load, live and offline publications, format2 restart, nearest page first, saved home turn and isolated controlled transport. QA="<<owned.string()<<'\n';
 }
 std::string first_lesson(const std::filesystem::path& content,const char* route) {
     auto where=curriculum::catalog_child({"es"},route);
@@ -301,19 +330,21 @@ int wmain(int argc,wchar_t** argv) {
             selection=audio_generation_selection(data,{"es"});coordinator.update(selection);
             eventually([&]{const auto values=preparations(log);return values.size()>paused&&values.back().GetNamedString(L"language")==L"fr"&&values.back().GetNamedString(L"voice")==L"ff_siwis";},"Returning to Kokoro did not resume the newly selected French profile");
 
-            // A changed studied position is reconciled through cancellation.
-            // An open unit without a concrete page keeps the ordinary order.
+            // A selection at unit level starts at that unit's first available page.
             auto where=curriculum::catalog_child({"es"},"programming");
             const auto course=load_catalog(content,where).entries.front();where=curriculum::catalog_child(where,course.id);
             const auto unit=load_catalog(content,where).entries.at(1);where=curriculum::catalog_child(where,unit.id);
             const auto before_unit=preparations(log).size();
             const auto before_navigation_cancel=cancellations(log);
-            const auto previous_source=preparations(log).back().GetNamedString(L"text");
+            auto lessons=load_catalog(content,where).entries;
+            std::stable_sort(lessons.begin(),lessons.end(),[](const auto& a,const auto& b){return a.number<b.number;});
+            const auto destination=std::ranges::find_if(lessons,[](const auto& item){return item.available;});
+            check(destination!=lessons.end(),"The selected unit has no installed lesson");
             selection=audio_generation_selection(data,where);coordinator.update(selection);
             eventually([&]{return cancellations(log)>before_navigation_cancel&&preparations(log).size()>before_unit;},
                 "A changed selection did not cancel and reconcile the actual background request");
-            check(preparations(log).back().GetNamedString(L"text")==previous_source,
-                "Opening a unit without a concrete page reordered the ordinary background inventory");
+            check(preparations(log).back().GetNamedString(L"text")==winrt::to_hstring("generation:"+destination->id+":0"),
+                "Opening a unit did not prioritize its first available lesson");
             check(coordinator.status().error.empty(),"Navigation or profile cancellation produced a coordinator error");
             check(coordinator.status().completed==0,"Cancelled preparations manufactured completed page audio");
         }

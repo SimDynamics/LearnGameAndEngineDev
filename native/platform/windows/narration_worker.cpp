@@ -659,15 +659,18 @@ NarrationPagePlan NarrationWorker::page_plan(std::string_view raw_lesson,std::si
         if(segment.spoken.empty())segment.spoken=segment.text;
         if(segment.text.empty()||segment.prepared.empty())throw std::runtime_error("Invalid canonical page narration segment");
         result.segments.push_back(std::move(segment));}
+    const auto slot_index=[&](const auto& item){
+        const auto value=item.GetNumber();
+        if(!std::isfinite(value)||value<0||value>=static_cast<double>(result.segments.size())||std::trunc(value)!=value)
+            throw std::runtime_error("Invalid page synthesis index");
+        return static_cast<std::size_t>(value);
+    };
     if(reply.HasKey(L"synthesisOrder")){
         std::vector<bool> seen(result.segments.size());
         for(const auto& group:reply.GetNamedArray(L"synthesisOrder")){
             auto& batch=result.synthesis_order.emplace_back();
             for(const auto& item:group.GetArray()){
-                const auto value=item.GetNumber();
-                if(!std::isfinite(value)||value<0||value>=static_cast<double>(seen.size())||std::trunc(value)!=value)
-                    throw std::runtime_error("Invalid page synthesis index");
-                const auto slot=static_cast<std::size_t>(value);
+                const auto slot=slot_index(item);
                 if(seen[slot])throw std::runtime_error("Repeated page synthesis index");
                 seen[slot]=true;batch.push_back(slot);
             }
@@ -679,6 +682,26 @@ NarrationPagePlan NarrationWorker::page_plan(std::string_view raw_lesson,std::si
         auto& batch=result.synthesis_order.emplace_back();
         for(std::size_t i=0;i<result.segments.size();++i)batch.push_back(i);
     }
+    if(work==NarrationCpuClass::current_page&&reply.HasKey(L"synthesisUses")){
+        const auto groups=reply.GetNamedArray(L"synthesisUses");
+        if(groups.Size()!=result.synthesis_order.size())throw std::runtime_error("Invalid synthesis ownership");
+        std::vector<bool> seen(result.segments.size());
+        for(const auto& group:groups){
+            const auto& expected=result.synthesis_order[result.synthesis_uses.size()];
+            auto& batch=result.synthesis_uses.emplace_back();
+            std::size_t next=0;
+            for(const auto& item:group.GetArray()){
+                const auto slot=slot_index(item);
+                if(!seen[slot]&&(next>=expected.size()||expected[next++]!=slot))
+                    throw std::runtime_error("Inconsistent synthesis ownership");
+                seen[slot]=true;batch.push_back(slot);
+            }
+            if(next!=expected.size())throw std::runtime_error("Incomplete synthesis ownership");
+        }
+    }
+    result.guide_slots.resize(result.segments.size());
+    if(reply.HasKey(L"guideSlots"))for(const auto& item:reply.GetNamedArray(L"guideSlots"))
+        result.guide_slots[slot_index(item)]=true;
     return result;
 }
 std::string NarrationWorker::identity(std::string_view page,std::string_view language,std::string_view voice,const std::vector<NarrationSegment>& segments,std::stop_token stop,std::string_view engine){

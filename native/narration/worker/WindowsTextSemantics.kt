@@ -219,7 +219,7 @@ internal object WindowsTextSemantics {
     }
     /** The actual successful native feedback is one region. Preparation omits
      * only its decoration icon, exactly like the direct plan frontend. */
-    fun nativeCorrectFeedbackSpeech(block: JSONObject): String {
+    fun nativeCorrectFeedbackSpeech(block: JSONObject, includeIcon: Boolean = false): String {
         val (uiLanguage,contentLanguage) = feedbackLanguages.get() ?: error("Missing native feedback locale owners")
         val mathematical = block.optString("type").startsWith("math_")
         val original = if (mathematical) block.optJSONObject("feedback")?.opt("correct") as? String
@@ -231,8 +231,8 @@ internal object WindowsTextSemantics {
             else "✓ " + if (uiLanguage.startsWith("es")) "Correcto" else "Correct"
         val prefix = heading + if (included) { if (mathematical) "\n" else "\n\n" } else ""
         val full = prefix + if (included) raw.substring(trim) else ""
-        val icon = IncorrectFeedbackNarration.verdictIconPrefix(full)
-        val speech = IncorrectFeedbackNarration.visibleSpeech(full)
+        val icon = if (includeIcon) 0 else IncorrectFeedbackNarration.verdictIconPrefix(full)
+        val speech = if (includeIcon) full else IncorrectFeedbackNarration.visibleSpeech(full)
         val descriptor = original?.let(::lookup)?.takeIf { !mathematical || included }
         if (descriptor != null) {
             val offset = prefix.length - icon

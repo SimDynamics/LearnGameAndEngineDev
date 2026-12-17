@@ -1,6 +1,7 @@
 #pragma once
 #include "core/catalog.hpp"
 #include <optional>
+#include <span>
 
 namespace lgaed::narration {
 struct CurriculumAudioPage {
@@ -15,10 +16,10 @@ struct CurriculumAudioPage {
     std::string reading_context="auto";
     bool operator==(const CurriculumAudioPage&) const = default;
 };
-// A concrete studied page reserves its audio for foreground work. Following
-// pages in its course are checked first in curricular order, then the remaining
-// inventory follows the persisted route turn. Cached pages consume no turn.
+// The foreground owns a concrete open page. From the selected catalogue level,
+// finish the route in curricular order, wrap within it, then visit other routes.
+// Only the home screen uses the saved turn. Cache hits consume no turn.
 [[nodiscard]] std::vector<std::size_t> audio_schedule(std::span<const CurriculumAudioPage>,
     const curriculum::CatalogLocation&,std::optional<std::size_t> current_page,
-    std::string_view next_route="programming",std::span<const std::size_t> revised_pages={});
+    std::string_view next_route="programming");
 }

@@ -1,35 +1,34 @@
 #include "core/audio_schedule.hpp"
-#include <set>
 #include <algorithm>
 
 namespace lgaed::narration {
 std::vector<std::size_t> audio_schedule(std::span<const CurriculumAudioPage> pages,
-    const curriculum::CatalogLocation& current,std::optional<std::size_t> current_page,std::string_view next,
-    std::span<const std::size_t> revised) {
-    std::vector<std::size_t> result;
-    std::set<std::size_t> seen;
-    const auto active=std::ranges::find_if(pages,[&](const auto& page){
-        return current_page&&page.location==current&&page.page==*current_page;
-    });
-    const auto active_index=static_cast<std::size_t>(active-pages.begin());
-    if(active!=pages.end())seen.insert(active_index);
-    auto append=[&](auto matches){for(std::size_t i=0;i<pages.size();++i)
-        if(matches(i,pages[i])&&seen.insert(i).second)result.push_back(i);};
-    // Changed published pages and new pages after the studied page take
-    // precedence. Ordinary distant backlog still follows the saved route turn.
-    if(active!=pages.end())append([&](auto index,const auto& page){
-        return index>active_index&&page.location.route==current.route&&std::ranges::find(revised,index)!=revised.end();
-    });
-    // Cached pages never consume the next generation turn. Once the student's
-    // following pages are ready, the remaining inventory keeps its route order.
-    const auto route=[&](std::string_view name){
-        if(active!=pages.end()&&name==current.route)append([&](auto index,const auto& page){
-            return index>active_index&&page.location.route==name;});
-        append([&](auto,const auto& page){return page.location.route==name;});
+    const curriculum::CatalogLocation& current,std::optional<std::size_t> current_page,std::string_view next) {
+    const std::string_view route=current.route.empty()?next:std::string_view(current.route);
+    const auto selected=[&](const CurriculumAudioPage& page){
+        if(current_page)return page.location==current&&page.page==*current_page;
+        const auto& location=page.location;
+        return location.locale==current.locale&&location.authored==current.authored&&
+            (current.course.empty()||location.course==current.course)&&
+            (current.unit.empty()||location.unit==current.unit)&&
+            (current.lesson.empty()||location.lesson==current.lesson);
     };
-    route(next);
-    if(active!=pages.end()&&next!=current.route)route(current.route);
-    append([](auto,const auto&){return true;});
+    std::vector<std::size_t> result;
+    result.reserve(pages.size());
+    std::optional<std::size_t> pivot;
+    for(std::size_t i=0;i<pages.size();++i){
+        if(pages[i].location.route!=route)continue;
+        if(!current.route.empty()&&!pivot&&selected(pages[i])){
+            pivot=result.size();
+            if(current_page)continue; // Foreground owns this page only.
+        }
+        result.push_back(i);
+    }
+    // The catalog already includes additions and replacements in their actual
+    // positions. A distant revision cannot jump over a nearer missing page.
+    if(pivot)std::rotate(result.begin(),result.begin()+static_cast<std::ptrdiff_t>(*pivot),result.end());
+    for(std::size_t i=0;i<pages.size();++i)
+        if(pages[i].location.route!=route)result.push_back(i);
     return result;
 }
 }

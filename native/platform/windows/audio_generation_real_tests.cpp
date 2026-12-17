@@ -27,7 +27,7 @@ void write_new(const std::filesystem::path& path,std::string_view content){
 }
 struct Inventory {
     std::filesystem::path root;
-    std::vector<std::string> expected_order;
+    std::vector<std::string> programming_first,math_first,alternating;
     std::vector<std::string> lessons;
 };
 Inventory content(const std::filesystem::path& root,std::string_view nonce,bool english){
@@ -51,8 +51,10 @@ Inventory content(const std::filesystem::path& root,std::string_view nonce,bool 
         fixture.Insert(L"pages",pages);write_new(root/"es"/curriculum::catalog_lesson_path(location,lesson),winrt::to_string(fixture.Stringify()));
         result.lessons.push_back(lesson);
     }
-    result.expected_order={"programming/"+result.lessons[0]+"/0","math_physics/"+result.lessons[1]+"/0",
-        "programming/"+result.lessons[0]+"/1","math_physics/"+result.lessons[1]+"/1"};
+    const auto programming="programming/"+result.lessons[0]+"/",math="math_physics/"+result.lessons[1]+"/";
+    result.programming_first={programming+"0",programming+"1",math+"0",math+"1"};
+    result.math_first={math+"0",math+"1",programming+"0",programming+"1"};
+    result.alternating={programming+"0",math+"0",programming+"1",math+"1"};
     return result;
 }
 std::map<std::filesystem::path,std::pair<std::uintmax_t,std::filesystem::file_time_type>> recordings(const std::filesystem::path& cache){
@@ -151,12 +153,12 @@ int main(){try{
     check(selection.voices.at("es")=="em_santa","Advance generation ignored the explicitly selected Santa voice");
     {
         AudioGeneration generation(worker,neural.root,cache,environment.paths.root);generation.update(selection);
-        const auto order=finish(generation);check(order==neural.expected_order,"Actual neural pages did not alternate routes from beginning to end");
+        check(finish(generation)==neural.programming_first,"Santa must complete the selected programming route before mathematics");
         idle(generation);check_selected_kokoro(*worker,neural,selection,cache);
         const auto santa=recordings(cache);check(!santa.empty()&&narration_storage_snapshot(cache).stored_bytes>0,"Actual Santa synthesis did not increase saved audio bytes");
         data.preferences["lesson_narration_settings"]["kokoro_voice:es"]=std::string("ef_dora");
         selection=audio_generation_selection(data,{"es","math_physics","qa_math"});generation.update(selection);
-        check(finish(generation)==neural.expected_order,"Changing the selected voice did not restart its own finite manifest order");
+        check(finish(generation)==neural.math_first,"After a route and voice change, Dora must complete mathematics before programming");
         idle(generation);check_selected_kokoro(*worker,neural,selection,cache);
         const auto both=recordings(cache);check(both.size()>santa.size(),"The independently selected Dora voice reused Santa recordings");
         for(const auto& [file,original]:santa)check(both.at(file)==original,"Selecting Dora rewrote existing Santa audio");
@@ -168,7 +170,7 @@ int main(){try{
         while(generation.status().scans==before&&std::chrono::steady_clock::now()<end)std::this_thread::sleep_for(std::chrono::milliseconds(10));
         check(generation.status().scans>before,"The completed producer did not wake after an OS cache change");(void)finish(generation);idle(generation);
     }
-    std::cout<<"PASS actual Santa/Dora neural synthesis, matching independently planned keys/non-silent PCM, increasing bytes, alternating pages, navigation-independent order, idle completion and OS cache wake\n";
+    std::cout<<"PASS actual Santa/Dora neural synthesis, matching independently planned keys/non-silent PCM, increasing bytes, selected route first, idle completion and OS cache wake\n";
     const auto installed=system_voices();const auto system=std::ranges::find_if(installed,[](const auto& voice){return system_voice_matches(voice.language,"en-US");});
     check(system!=installed.end(),"Actual advance system-speech acceptance needs an installed American voice");
     const auto native=content(environment.paths.projects/L"system-content",nonce,true);
@@ -177,7 +179,7 @@ int main(){try{
     selection=audio_generation_selection(data,{"es"});check(selection.enabled&&selection.engine=="WINDOWS"&&selection.voices.at("en-US")==system->id,"The selected system engine/token was replaced with Kokoro");
     {
         AudioGeneration generation(worker,native.root,cache,environment.paths.root);generation.update(selection);
-        check(finish(generation)==native.expected_order,"Actual SAPI pages did not alternate in manifest order");idle(generation);
+        check(finish(generation)==native.alternating,"At home, actual SAPI pages must alternate in manifest order");idle(generation);
         std::size_t count=0;
         for(const auto& entry:std::filesystem::directory_iterator(environment.paths.cache/L"windows_tts"))if(entry.is_directory()&&entry.path().extension()!=L".pending"){
             const auto bytes=state::read_bytes(entry.path()/L"timings.json");const auto meta=JsonObject::Parse(winrt::to_hstring(std::string_view(reinterpret_cast<const char*>(bytes.data()),bytes.size())));

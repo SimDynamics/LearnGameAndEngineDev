@@ -156,6 +156,7 @@ private class Backend(private val resources: File, private val englishResources:
     // word-projection LRU. Keep its authenticated audio-only plan separately.
     // The current immutable page reply is reused on successive frame changes.
     private var canonicalAudioPlans: Map<String,Segment> = emptyMap()
+    private var guideProjections: Map<String,Segment> = emptyMap()
     private var lastPagePlanKey = ""
     private var lastPagePlan: JSONObject? = null
     private var spanish: Map<String,String>? = null
@@ -361,6 +362,8 @@ private class Backend(private val resources: File, private val englishResources:
                 }
             }
         }
+        val projectedGuides = mutableMapOf<String,Segment>()
+        val uses = JSONArray()
         val (sentences, synthesisOrder) = WindowsTextSemantics.withCurriculum(lesson) {
             WindowsTextSemantics.withNativeFeedback(uiLanguage,contentLanguage) {
                 val script = WindowsNarrationSpeechRules.withWholeReadingRegions {
@@ -388,6 +391,8 @@ private class Backend(private val resources: File, private val englishResources:
                         for ((_,segment) in planned(guide.source,lang,guide.mode,guide.semantics)) {
                             val pieces = NarrationSegments.sentences(listOf(segment.prepared))
                             destination += pieces
+                            if (segment.spoken.isNotEmpty() && segment.spoken.size == segment.displayed.size)
+                                projectedGuides.putIfAbsent(segment.prepared,segment)
                             if (seen.add(segment.prepared)) inventory += pieces
                         }
                     }
@@ -417,8 +422,17 @@ private class Backend(private val resources: File, private val englishResources:
                 }
                 check(at == ordinary.size) { "Page audio inventory lost a reading owner" }
                 for (owner in 0 until blocks.length()) {
-                    anticipate(WindowsTextSemantics.feedbackGuides(blocks.getJSONObject(owner),uiLanguage),
-                        batches[owner + 1].feedback)
+                    val block = blocks.getJSONObject(owner)
+                    val batch = batches[owner + 1]
+                    if (batch.success.isNotEmpty() && block.optString("type").startsWith("math_")) {
+                        // The mathematical verdict uses the content locale and a
+                        // single newline. Retain the icon in the displayed ranges.
+                        val text = WindowsTextSemantics.nativeCorrectFeedbackSpeech(block,includeIcon=true)
+                        val guide = WindowsTextSemantics.FeedbackGuide(text,WindowsTextSemantics.lookup(text),
+                            block.optString("mathMode","auto"))
+                        anticipate(listOf(guide),batch.feedback)
+                    }
+                    anticipate(WindowsTextSemantics.feedbackGuides(block,uiLanguage),batch.feedback)
                 }
                 // A guide can have the same prepared text as a later paragraph.
                 // Prepare the first such recording here, retaining every ordinary
@@ -428,7 +442,11 @@ private class Backend(private val resources: File, private val englishResources:
                 val queued = BooleanArray(inventory.size)
                 val order = batches.map { batch ->
                     val indices = mutableListOf<Int>()
+                    // A repeated verdict belongs to every puzzle that can use it.
+                    // A resumed reader chooses its first use after rotating the queue.
+                    val local = linkedSetOf<Int>()
                     fun enqueue(index: Int) {
+                        local += index
                         if (!queued[index]) { queued[index] = true; indices += index }
                     }
                     // The compiler's ordinary script contains only its caption.
@@ -438,6 +456,7 @@ private class Backend(private val resources: File, private val englishResources:
                     if (batch.compiler) batch.body.forEach(::enqueue)
                     batch.success.forEach(::enqueue)
                     batch.feedback.forEach { enqueue(first.getValue(it)) }
+                    uses.put(JSONArray(local))
                     JSONArray(indices)
                 }
                 check(queued.all { it }) { "Incomplete audio preparation order" }
@@ -446,24 +465,28 @@ private class Backend(private val resources: File, private val englishResources:
         }
         require(sentences.size <= 100000) { "Page audio inventory exceeds its manifest limit" }
         val audioPlans = mutableMapOf<String,Segment>()
-        val segments = sentences.map { prepared ->
+        val projections = mutableMapOf<String,Segment>()
+        val guideSlots = JSONArray()
+        val segments = sentences.mapIndexed { slot, prepared ->
             current(job)
-            // Background preparation uses the canonical already-normalized script.
-            // It writes audio only. The visible reader retains its own exact
-            // source projection and derives timings against that unchanged audio.
+            // Keep the manifest source stable. A guide also has an exact native
+            // display projection, even while the answer is still hidden.
             val segment = Segment(ManualEnglishSpeech.strip(prepared),prepared,emptyList(),emptyList())
             // The canonical plan has no display ranges. Never replace a
             // matching visible plan that already owns the word projection.
-            audioPlans.putIfAbsent(planKey(lang,segment.source,prepared),segment)
+            val key = planKey(lang,segment.source,prepared)
+            audioPlans.putIfAbsent(key,segment)
+            projectedGuides[prepared]?.let { projections[key] = it; guideSlots.put(slot) }
             JSONObject().put("text",segment.source).put("preparedText",prepared)
                 .put("spokenText",segment.source)
                 .put("key",KokoroNarrationCache.key(lang.tag,request.getString("voice"),prepared))
         }
         val reply = JSONObject().put("segments",JSONArray(segments)).put("pageId",pageId)
-            .put("synthesisOrder",synthesisOrder)
+            .put("synthesisOrder",synthesisOrder).put("synthesisUses",uses).put("guideSlots",guideSlots)
             .put("revision",PageNarrationRevision.key(pageSource,request,contentLanguage,sentences))
         current(job)
         canonicalAudioPlans = audioPlans
+        guideProjections = projections
         lastPagePlanKey = inputKey
         lastPagePlan = reply
         // The protocol adds request identity to its reply; do not mutate the
@@ -583,9 +606,12 @@ private class Backend(private val resources: File, private val englishResources:
             val source = request.getString("text")
             val mode = readingMode(request)
             val audioOnly = request.optBoolean("audioOnly",false)
+            val guide = if (audioOnly && request.has("cacheNamespace") && request.has("preparedText"))
+                guideProjections[planKey(language,source,request.getString("preparedText"))] else null
+            val align = !audioOnly || guide != null
             val selected = if (request.has("preparedText")) {
                 val key = planKey(language,source,request.getString("preparedText"))
-                plans[key] ?: canonicalAudioPlans[key]
+                guide ?: plans[key] ?: canonicalAudioPlans[key]
                     ?: error("Prepared text has no current original-source plan; request plan first")
             } else planned(source,language,mode).singleOrNull()?.second
                 ?: error("Request plan first when a block contains several sentences")
@@ -606,11 +632,11 @@ private class Backend(private val resources: File, private val englishResources:
             var synthesisThreads = 0
             current(job)
             if (!cacheHit) requireAudioSpace(cache, request, 4L * 1024 * 1024,job)
-            val sidecar = File(cache,"$key-${sha256(source.toByteArray(Charsets.UTF_8))}.timings.json")
+            val sidecar = File(cache,"$key-${sha256(selected.source.toByteArray(Charsets.UTF_8))}.timings.json")
             val cachedSamples = if (cacheHit) sampleCount(audio) else null
-            // Audio-only callers request neither word ranges nor timings. Their
-            // PCM header is validated, and page publication hashes the WAV.
-            val cachedAudioHash = if (cacheHit && !audioOnly) sha256(audio) else null
+            // Both CPU profiles precompute the guide's exact sidecar. Neither
+            // the projection nor its timings enter the canonical audio reply.
+            val cachedAudioHash = if (cacheHit && align) sha256(audio) else null
             val cachedTimings = if (cachedSamples != null && cachedAudioHash != null) runCatching {
                 if (!sidecar.isFile) return@runCatching null
                 val old = JSONObject(sidecar.readText(Charsets.UTF_8))
@@ -620,7 +646,7 @@ private class Backend(private val resources: File, private val englishResources:
             // Compatible recordings remain playable without installed synthesis
             // resources. Missing optional alignment never invalidates that audio.
             // Valid audio plus exact existing timings need no G2P or neural work.
-            val phone = if ((audioOnly && cacheHit) || cachedTimings != null) null else if (cacheHit) runCatching { phones(selected.prepared,language,job) }
+            val phone = if ((!align && cacheHit) || cachedTimings != null) null else if (cacheHit) runCatching { phones(selected.prepared,language,job) }
                 .onFailure { if (it !is InterruptedException) System.err.println("Cached Kokoro audio needs no new synthesis: ${it.message}") }.getOrNull()
                 else phones(selected.prepared,language,job)
             val chunks = phone?.let { KokoroPhonemeChunks.split(it.text) }.orEmpty()
@@ -645,7 +671,7 @@ private class Backend(private val resources: File, private val englishResources:
                 origin = "synthesized"
             }
             val samples = requireNotNull(cachedSamples ?: sampleCount(audio)) { "Narration audio has no valid sample count" }
-            val timings = if(audioOnly) JSONArray() else cachedTimings ?: runCatching {
+            val aligned = if(!align) JSONArray() else cachedTimings ?: runCatching {
                 if (phone == null || phone.sources.isEmpty() || selected.spoken.isEmpty()) return@runCatching JSONArray()
                 val audioHash = cachedAudioHash ?: sha256(audio)
                 val derived = File(cache,"duration-model")
@@ -674,6 +700,7 @@ private class Backend(private val resources: File, private val englishResources:
                 result
             }.onFailure { if (it !is InterruptedException) System.err.println("Optional exact word alignment unavailable: ${it.message}") }.getOrElse { JSONArray() }
             current(job)
+            val timings = if (audioOnly) JSONArray() else aligned
             return JSONObject().put("key",key).put("wav",audio.canonicalPath).put("sampleRate",24000)
                 .put("cacheNamespace",namespace)
                 .put("synthesisThreads",synthesisThreads).put("cpuClass",cpuClass)
