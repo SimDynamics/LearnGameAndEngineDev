@@ -451,6 +451,10 @@ internal object WindowsTextSemantics {
                     val name = nativeLines(variable.getString("name"))
                     val before = value(variable, "before")
                     val after = value(variable, "after")
+                    // Match the live reader by name, even if fields swap places.
+                    val prior = if (index == 0) null else objects(steps[index - 1].optJSONArray("variables"))
+                        .firstOrNull { nativeLines(it.getString("name")) == name }
+                    if (prior != null && value(prior, "after") == after && (before == null || before == after)) continue
                     // The painted "Variable/Contador" and "Valor actual"
                     // captions are deliberately silent in the current reader.
                     if (after == null) {

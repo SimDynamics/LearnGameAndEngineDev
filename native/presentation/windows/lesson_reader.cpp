@@ -1101,6 +1101,7 @@ struct LessonReader::Impl {
         std::vector<LessonReadingArchive> previous_step_card_scripts;
         if(has_bookmark&&previous_key.empty()&&std::ranges::any_of(snapshot,
             [](const auto& region){return region.reading_step.has_value();})){
+            previous_step_card_scripts.push_back({current_page,previous_step_card_variable_lesson_reading_regions(view)});
             previous_step_card_scripts.push_back({current_page,previous_step_card_output_lesson_reading_regions(view)});
             previous_step_card_scripts.push_back({current_page,previous_step_card_lesson_reading_regions(view)});
         }

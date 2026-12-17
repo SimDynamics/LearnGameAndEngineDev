@@ -2812,18 +2812,29 @@ struct SimulationView::Impl {
                         item(card_code_id),true});
                     for(std::size_t i=0;i<step.variables.size();++i)add(card_variable_id(i),prefix+"variable/"+step.variables[i].name);
                 }else{
-                    for(const auto& variable:card_variable_regions){
+                    const bool legacy=script==StepCardReadingScript::with_console_output;
+                    for(std::size_t i=0;i<card_variable_regions.size();++i){
+                        const auto& variable=card_variable_regions[i];
                         if(!(GetWindowLongPtrW(variable.target,GWL_STYLE)&WS_VISIBLE))continue;
+                        if(script==StepCardReadingScript::current&&position){
+                            // Compare the trace, not the last painted frame. A restored
+                            // step and a direct jump have the same script as prefetch.
+                            const auto& field=step.variables[i];
+                            const auto& prior=execution.steps[position-1].variables;
+                            const auto old=std::ranges::find(prior,field.name,&SimulationVariableChange::name);
+                            if(old!=prior.end()&&old->after==field.after&&(!field.before||field.before==field.after))continue;
+                        }
                         result.push_back(variable);
                         // Adjacent names and values are fields, not a product.
-                        result.back().read_as_text=script==StepCardReadingScript::current;
-                        if(script!=StepCardReadingScript::current)result.back().text_semantics.reset();
+                        result.back().read_as_text=!legacy;
+                        if(legacy)result.back().text_semantics.reset();
                     }
                 }
                 if(step.condition)result.push_back({prefix+"condition",visible_text.at(condition_id),item(condition_id),true});
                 add(explanation_id,prefix+"explanation");
                 if(script==StepCardReadingScript::with_labels)add(output_label_id,prefix+"output-label");
-                if(script!=StepCardReadingScript::current)add(output_id,prefix+"output");
+                if(script==StepCardReadingScript::with_labels||script==StepCardReadingScript::with_console_output)
+                    add(output_id,prefix+"output");
                 add(error_id,prefix+"error");
                 return result;
             }

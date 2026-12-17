@@ -163,6 +163,7 @@ void cancel_lesson_navigation(HWND lesson);
 [[nodiscard]] std::vector<LessonReadingRegion> previous_step_card_lesson_reading_regions(HWND window);
 // The intermediate script omitted captions but still read each visible console output.
 [[nodiscard]] std::vector<LessonReadingRegion> previous_step_card_output_lesson_reading_regions(HWND window);
+[[nodiscard]] std::vector<LessonReadingRegion> previous_step_card_variable_lesson_reading_regions(HWND window);
 // Restore the frame before rebuilding the narration script. The reader owns
 // that refresh; ordinary simulation navigation still notifies its listeners.
 [[nodiscard]] bool show_lesson_reading_step(HWND window,std::string_view card_key,std::size_t step);

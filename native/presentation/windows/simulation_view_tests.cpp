@@ -6963,7 +6963,8 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
         auto value=variable.name+"\n"+variable.after.value_or("Fuera de alcance");
         if(variable.before&&variable.after&&variable.before!=variable.after)
             value+="\n"+*variable.before+" → "+*variable.after;
-        std::vector<std::pair<std::string,std::string>> expected{{prefix+"variable/"+variable.name,value}};
+        std::vector<std::pair<std::string,std::string>> expected;
+        if(index==0||variable.before!=variable.after)expected.emplace_back(prefix+"variable/"+variable.name,value);
         if(step.condition)expected.emplace_back(prefix+"condition",step.condition->expression+
             (step.condition->result?" → true":" → false"));
         expected.emplace_back(prefix+"explanation",step.explanation);
@@ -7154,8 +7155,9 @@ void compact_accumulator_step_cards(HWND host){
                 const auto regions=view.reading_regions();
                 for(const auto& variable:current.variables){
                     const auto key="execution/"+std::to_string(step)+"/variable/"+variable.name;
-                    check(std::ranges::any_of(regions,[&](const auto& region){return region.key==key;}),
-                        "Compacting the card lost a narration owner");
+                    const bool announce=step==0||(step==1&&variable.name=="aporte")||(step==3&&variable.name=="total");
+                    check(std::ranges::any_of(regions,[&](const auto& region){return region.key==key;})==announce,
+                        "Browsing changed the new or updated variables in the narration");
                 }
             }
         }

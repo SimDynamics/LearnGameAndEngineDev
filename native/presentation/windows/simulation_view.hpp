@@ -21,7 +21,7 @@ struct SimulationCallbacks {
     // Table cells have fresh RichEdit formatting after a responsive layout change.
     std::function<void(HWND)> table_formatted;
 };
-enum class StepCardReadingScript { current, with_console_output, with_labels };
+enum class StepCardReadingScript { current, with_console_output, with_labels, with_repeated_variables };
 struct SimulationReadingRegion {
     std::string key,source_text;
     HWND target = nullptr;
