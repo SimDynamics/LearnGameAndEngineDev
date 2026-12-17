@@ -588,7 +588,15 @@ Este atributo indica al compilador que quien escribió el programa quiso que la 
 
 Organiza la explicación en párrafos como en una respuesta de chat. Separa el punto de partida, la acción que cambia un valor, el resultado y la razón que responde a la pregunta. Da un párrafo propio a una frase que resuelva una posible confusión. Conserva juntas las frases que explican una misma idea. Evita tanto el párrafo que lo amontona todo como cortar mecánicamente cada frase.
 
-Separa del párrafo cada línea de código que se analiza. Presenta la instrucción completa o el bloque con su sangría, cerca de la explicación, en su propio recuadro o entre párrafos. Reserva las menciones dentro de una frase para nombres o expresiones breves. La salida va aparte, con sus renglones y sus espacios exactos. Usa las marcas de código, datos y salida que reconoce el lector. El programa que haya escrito el estudiante puede ser distinto. Muestra siempre la versión que estás explicando y, si es una solución, espera al intento que la desbloquea.
+Al explicar una lectura, identifica quién la realiza, de dónde procede el dato y qué se hace con él. Distingue lo que el usuario escribe en «Entrada», lo que el programa toma de esa entrada y guarda en una variable, y lo que después consulta en un objeto durante la ejecución. Nombra el dato según su función. Si el programa ya incluye los valores en el código, explica dónde están definidos. No le atribuyas al usuario una entrada que no hizo.
+
+Evita «se lee uno y después se lee cero». En el ejemplo del termómetro, el usuario introduce el índice uno. El programa toma ese número de la entrada con cin y lo guarda en indice. Tras comprobar que el índice es válido, consulta la segunda medición del vector. Allí encuentra cero grados. En «Lectura: 0», la palabra «Lectura» se refiere a la temperatura registrada. El programa solo recibió un número del usuario.
+
+Separa del párrafo cada instrucción que se analiza. Para un fragmento de dos o más líneas o una sola línea larga, usa siempre el recuadro de código de la consola del lector, también dentro del desarrollo de una explicación, una comparación o una solución. Conserva la sangría y los saltos de línea. Poner el código en un renglón propio de un párrafo, colorearlo o juntar varias instrucciones en una línea deja la sintaxis en la narración. Reserva las menciones en prosa para nombres y expresiones breves.
+
+Sitúa el recuadro junto al paso que explica. La voz debe explicar en lenguaje natural qué datos intervienen, qué hace la instrucción y por qué produce ese resultado. Comprueba en el guion del lector que se conserva la explicación y se excluyen las líneas de código, también en las respuestas y los recursos auxiliares. Si el puzle ya muestra el fragmento exacto en su recuadro, identifica allí la operación y explica su efecto sin repetir el código en el texto narrado.
+
+La salida va aparte, con sus renglones y sus espacios exactos. Usa las marcas de código, datos y salida que reconoce el lector. El programa que haya escrito el estudiante puede ser distinto. Muestra siempre la versión que estás explicando y, si es una solución, espera al intento que la desbloquea.
 
 Ejemplo del despacho. Evita juntar en un párrafo «la instrucción que empieza por…», dos trozos de código y dos resultados. Desarrolla la comparación de esta manera.
 
