@@ -74,6 +74,11 @@
 #include <vector>
 
 namespace lgaed::presentation {
+std::optional<std::size_t> LessonReadingStep::selected_frame(const state::StateData& data) const {
+    const auto value=state::integer_value(data,"native_windows",selection_key(),-1);
+    if(value<0||static_cast<std::size_t>(value)>=count)return std::nullopt;
+    return static_cast<std::size_t>(value);
+}
 namespace {
 using curriculum::BlockType;
 using windows::CodeEditor;
@@ -937,6 +942,10 @@ struct LessonView {
     std::string simulation_reading_key(std::size_t index) const {
         return lesson.id+'/'+lesson.locale+'/'+lesson.pages[page].stable_id+'/'+block(index).stable_id+"/simulation";
     }
+    LessonReadingStep visible_step(std::size_t index) const {
+        const auto& simulation=*controls.at(index).simulation;
+        return {simulation_reading_key(index),simulation.step_index(),simulation.step_count(),block(index).reading_step_digest};
+    }
     bool show_reading_step(std::string_view card_key,std::size_t step) {
         for(std::size_t index=0;index<controls.size();++index){
             auto& vm=controls[index];
@@ -993,8 +1002,7 @@ struct LessonView {
                     const bool title=region.key=="title",description=region.key=="description";
                     result.back().key=card_key+'/'+region.key;
                     if(script_version==0&&!current.reading_step_digest.empty()&&!title&&!description)
-                        result.back().reading_step=LessonReadingStep{card_key,vm.simulation->step_index(),
-                            vm.simulation->step_count(),current.reading_step_digest};
+                        result.back().reading_step=visible_step(index);
                     result.back().anchor=result.back().key;
                     result.back().passive_label=region.passive_label;
                     result.back().spoken_ranges=region.spoken_ranges;
@@ -3720,12 +3728,24 @@ struct LessonView {
         if (current.type == BlockType::heading) { text_row(current.text, control_id(index, 0), false, current.emphasis, RichTextRole::heading); return; }
         if(current.type==BlockType::simulation) {
             vm.simulation=std::make_unique<SimulationView>(pane,*current.simulation,lesson.locale,
-                SimulationCallbacks{[this]{if(!updating)notify_content();},
+                SimulationCallbacks{[this,index]{
+                        if(updating)return;
+                        if(!block(index).reading_step_digest.empty()){
+                            const auto step=visible_step(index);
+                            data.preferences["native_windows"][step.selection_key()]=static_cast<std::int64_t>(step.index);
+                            mark_dirty();
+                        }
+                        notify_content();
+                    },
                     [this]{if(!updating)reflow();},
                     [this](HWND origin,UINT message,WPARAM keys,LPARAM point){
                         return drag_message(origin,message,keys,point);
                     },[this](HWND table){refresh_lesson_reader_table(reader_bar,table);}},current.text_semantics);
             SetWindowLongPtrW(vm.simulation->window(),GWLP_ID,control_id(index,5));
+            if(!current.reading_step_digest.empty()){
+                if(const auto saved=visible_step(index).selected_frame(data))
+                    (void)vm.simulation->go_to_step(*saved,false);
+            }
             rows.push_back({{vm.simulation->window()},{0},100,false});
             return;
         }

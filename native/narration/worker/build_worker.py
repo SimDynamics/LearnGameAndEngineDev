@@ -663,11 +663,13 @@ def windows_reading_source(name: str, code: str) -> str:
         code = exact(code, '            .replace("-", "—")\n',
                      '            .replace("-", "—")\n'
                      "            .replace('_', ' ')\n")
-        # Observe the same lexical boundary in both real phoneme traces. This
-        # adds no phone or duration and keeps the exact whole-utterance check.
+        # Vector braces and transition arrows can appear in the original
+        # speech after contextual expansion. Let the observer try them too.
+        # Exact source ownership, normalized words and whole phones are still
+        # checked. Never add these characters to the synthesis normalizer.
         code = exact(code,
                      '''            val prosePunctuation = ".,!?;:—–-…()«»\\"“”¡¿'•"''',
-                     '''            val prosePunctuation = ".,!?;:—–-…()«»\\"“”¡¿'•_"''', count=2)
+                     '''            val prosePunctuation = ".,!?;:—–-…()«»\\"“”¡¿'•_{}→"''', count=2)
         # A residual percent sign already has a production reading. Observe its
         # existing expansion as unowned operator words, exactly like the other
         # supported signs, without changing normalization or synthesis.

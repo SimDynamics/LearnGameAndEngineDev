@@ -158,6 +158,17 @@ void step_card_enter(const WindowsEnvironment& environment,const curriculum::Blo
     check(edit_text(editor)==before+'\n',"Enter did not insert exactly one newline in the C++ editor");
     check(lesson_page_state(page.value).index==1&&edit_text(mixed_label)=="Paso 2 de 15",
         "Typing a newline moved the neighboring card or navigated away");
+    const auto revisit=[&](std::size_t destination,const char* expected){
+        check(navigate_lesson_view(page.value,destination),"Could not revisit the simulation page");
+        pump();
+        const auto mounted=GetParent(descendant(page.value,1600));
+        check(mounted&&edit_text(GetDlgItem(mounted,106))==expected,"Page switch lost the selected simulation step");
+        return mounted;
+    };
+    const auto first=revisit(0,"Paso 15 de 15");
+    SendMessageW(GetDlgItem(first,113),BM_CLICK,0,0);
+    revisit(1,"Paso 2 de 15");
+    revisit(0,"Paso 1 de 15");
 }
 void visual_loop_lesson(HWND host,const WindowsEnvironment& environment,const std::filesystem::path& example,
                         const std::filesystem::path& captures) {
@@ -668,6 +679,29 @@ int step_card_hover_wheel(const std::filesystem::path& source) {
         test(explanation);test(variable);test(row);
         select_step(static_cast<std::size_t>(output-trace.steps.begin()));
         test(console);
+        const auto back=GetDlgItem(simulation,111);
+        const auto bounds=[](HWND target){
+            RECT result{};check(GetWindowRect(target,&result)!=FALSE,"Missing simulation bounds");
+            return result;
+        };
+        const auto verify_navigation=[&]{
+            const auto initial=position();
+            const auto code=bounds(row),next_rect=bounds(button),previous_rect=bounds(back);
+            const auto click=[&](HWND target){
+                check(IsWindowEnabled(target)!=FALSE,"Missing step button");
+                SendMessageW(target,BM_CLICK,0,0);pump();
+                const auto after=position();
+                const auto fixed=[&](HWND control,const RECT& before){
+                    const auto now=bounds(control);return EqualRect(&now,&before)!=FALSE;
+                };
+                check(after.nPos==initial.nPos&&after.nMax==initial.nMax&&fixed(row,code)&&
+                    fixed(button,next_rect)&&fixed(back,previous_rect),"Step navigation moved the lesson, source or buttons");
+            };
+            for(std::size_t i=1;i<trace.steps.size();++i)click(button);
+            for(std::size_t i=1;i<trace.steps.size();++i)click(back);
+        };
+        select_step(0);align(button);verify_navigation();
+        SendMessageW(pane,WM_VSCROLL,SB_BOTTOM,0);pump();verify_navigation();
         check(!IsWindowVisible(host.value),"QA exposed its hidden host");
         std::cout<<"PASS published recharge step card, scale "<<scale
             <<": explanation, variable, source and console forward the wheel without a click or narration change\n";

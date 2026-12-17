@@ -496,6 +496,96 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
         "Prefetch moved the paused visits cursor");
     check(stamp(audio/second)<stamp(audio/third)&&stamp(audio/third)<stamp(audio/after)&&stamp(audio/after)<stamp(audio/first),
         "A resumed step card prepared older frames ahead of the rest of the page");
+    // The manual selection must outlive the controls, even with a different
+    // listening prefix and no playback on the selected frame.
+    const auto advance=GetDlgItem(child(resumed.view,1005+static_cast<int>(index)*100),112);
+    for(int i=1;i<12;++i)SendMessageW(advance,BM_CLICK,0,0);
+    const auto on_visits=[](const LessonReaderSnapshot& current){
+        return current.page_audio_complete&&current.index<current.segments.size()&&
+            current.segments[current.index].region.ends_with("/execution/12/variable/numeroDeSalas");
+    };
+    wait([&]{return on_visits(resumed.snapshot());},"paused manual selection of visits step 13");
+    resumed.reader.reset();
+    check(flush_lesson_view(resumed.view),"Cannot save visits step 13");
+    DestroyWindow(resumed.view);
+    resumed.view=create_lesson_view(resumed.host,resumed.environment,lesson);
+    check(resumed.view!=nullptr,"Cannot reopen the visits card");
+    MoveWindow(resumed.view,0,0,980,720,TRUE);
+    LessonViewHooks hooks;hooks.content_changed=[&](HWND){if(resumed.reader)resumed.reader->content_changed();};
+    set_lesson_view_hooks(resumed.view,std::move(hooks));
+    resumed.reader=make_qa_reader(resumed.view,resumed.environment,backend,[]{});
+    resumed.reader->set_qa_playback_muted(true);
+    wait([&]{return resumed.snapshot().page_audio_complete;},"complete inventory after reopening visits step 13");
+    const auto mounted=resumed.snapshot();
+    std::cout<<"VISITS reopened="<<mounted.segments.at(mounted.index).region<<" playing="<<mounted.playing
+        <<" prefix="<<state::integer_value(read_lesson_state(resumed.view),"lesson_narration_steps",receipt)
+        <<" frame="<<edit_text(GetDlgItem(child(resumed.view,1005+static_cast<int>(index)*100),106))<<std::endl;
+    check(on_visits(mounted)&&!mounted.playing&&
+        state::integer_value(read_lesson_state(resumed.view),"lesson_narration_steps",receipt)==1,
+        "The listening prefix replaced the manual step or gained false credit");
+    const auto regions=lesson_reading_regions(resumed.view);
+    const auto field=std::ranges::find_if(regions,[](const auto& r){
+        return r.key.ends_with("/execution/12/variable/visitas");
+    });
+    check(field!=regions.end()&&field->source_text=="visitas\n{7, 0}\n{7} → {7, 0}",
+        "The visits narration gained a caption or lost a value");
+    const auto target=field->target;
+    const auto displayed=wide(edit_text(target));
+    const auto value=displayed.find(L"{7, 0}"),caption=displayed.find(L"Valor actual"),change=displayed.find(L"{7} → {7, 0}");
+    check(value<caption&&caption<change&&change<displayed.size(),"Missing vector fields");
+    const auto lit=[&](std::size_t i){
+        const auto at=static_cast<LONG>(i);
+        return color(target,at)!=pending_color(target,at);
+    };
+    check(!lit(value)&&!lit(caption)&&!lit(change),"The new vector fields were not dimmed");
+    // The isolated profile has a solved question with unheard feedback.
+    // Preview it through normal navigation before timing this later card.
+    resumed.reader->seek_seconds(-6000);
+    resumed.reader->seek_seconds(6000);
+    auto preview_end=resumed.snapshot();
+    if(preview_end.segments.at(preview_end.index).feedback){
+        resumed.reader->seek_seconds(6000);
+        preview_end=resumed.snapshot();
+    }
+    check(preview_end.index>=mounted.index&&preview_end.segments.at(preview_end.index).region.find(
+        "/execution/12/")!=std::string::npos,"Preview left the selected visits frame");
+    double elapsed=static_cast<double>(preview_end.offset);
+    for(auto i=mounted.index;i<preview_end.index;++i)elapsed+=mounted.segments.at(i).duration_ms;
+    resumed.reader->seek_seconds(-static_cast<int>(std::ceil(elapsed/1000.)));
+    check(!lit(value)&&!lit(caption)&&!lit(change),"Preview rewind left the vector illuminated");
+    bool saw_value=false;
+    const auto segment=std::ranges::find(mounted.segments,target,&LessonReaderSegmentSnapshot::target);
+    check(segment!=mounted.segments.end()&&segment->available,"Missing vector recording");
+    const auto first_mark=[&](std::size_t start){
+        const auto mark=std::ranges::find_if(segment->timings,[&](const auto& t){return t.start>=start;});
+        check(mark!=segment->timings.end(),"Missing exact time for a vector field");
+        return mark->start_ms;
+    };
+    const auto value_ms=first_mark(wide("visitas\n").size());
+    const auto change_ms=first_mark(wide("visitas\n{7, 0}\n").size());
+    check(value_ms<change_ms,"Vector fields share one time marker");
+    std::cout<<"VISITS vector value_ms="<<value_ms<<" change_ms="<<change_ms<<std::endl;
+    resumed.reader->toggle();
+    wait([&]{
+        const auto state=resumed.snapshot();
+        if(!state.playing||state.index>=state.segments.size()||state.segments[state.index].target!=target)return false;
+        // The player clock can advance between the last paint and this
+        // snapshot. Wait for the paint, but never allow early illumination.
+        if(!lit(value)){
+            check(!lit(caption)&&!lit(change),"Vector caption or change preceded the value");
+            return false;
+        }
+        check(state.offset+1>=value_ms&&lit(value+5)&&lit(caption)&&lit(caption+11),
+            "The vector or its caption was early or only partially lit");
+        if(!lit(change)){
+            if(state.offset<change_ms)saw_value=true;
+            return false;
+        }
+        check(saw_value&&state.offset+1>=change_ms&&lit(change+4)&&lit(displayed.size()-1),"The transition did not light separately as a phrase");
+        return true;
+    },"separate highlights for vector value, caption and change at 3X",30000);
+    resumed.reader->pause();resumed.reader->seek_seconds(-5);
+    check(!lit(value)&&!lit(caption)&&!lit(change),"Rewind left the vector illuminated");
     std::cout<<"PASS all 16 visits frames on U5L1 page five"<<std::endl;
 }
 

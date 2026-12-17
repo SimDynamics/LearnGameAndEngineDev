@@ -231,6 +231,39 @@ int main(int argc,char* argv[]) {
     test("Readonly and editable word ticks preserve real colors and UI state without selection or visibility changes",readonly_word_ticks_use_ranges_without_selecting_or_hiding_text);
     if(readonly_only){FreeLibrary(module);return failed?1:0;}
     test("Fenced and inline code keep original UTF16 reading offsets and native math mapping",fenced_code_keeps_original_reading_offsets);
+    test("Variable values, silent captions and changes follow separate phrases in both directions",[]{
+        const std::string label="Variable ",name="visitas",value="{7, 0}",caption="Valor actual";
+        for(const bool changes:{false,true}){
+            const std::string transition=changes?"\n{7} → {7, 0}":"";
+            const auto audible=name+"\n"+value;
+            const auto full=label+audible+"\n"+caption+transition;
+            Field field(full,false,{},true);
+            const auto first=wide(label).size(),change=wide(full).size()-wide(transition).size();
+            ReadingShade::Ranges spans{{first,first+wide(audible).size()}};
+            if(changes)spans.emplace_back(change,wide(full).size());
+            const auto original=ink(field.edit);
+            ReadingShade shade(field.edit,audible+transition,spans,0,true);
+            require(shade.matches(field.edit,audible+transition,spans),"Unmapped variable field");
+            const auto verify=[&](std::size_t spoken,std::size_t boundary){
+                shade.read_through(spoken);
+                const auto current=ink(field.edit);
+                const auto text=wide(full);
+                require(current.size()==original.size(),"Shading changed the variable text");
+                for(std::size_t i=0;i<text.size();++i){
+                    if(text[i]==L'\n'||text[i]==L' ')continue;
+                    styles_equal(original[i],current[i]);
+                    require((current[i].crTextColor==original[i].crTextColor)==(i<boundary),
+                        "Wrong phrase ink on a variable or its silent caption");
+                }
+            };
+            verify(0,first);
+            verify(1,first+wide(name).size());
+            verify(wide(name).size()+2,change);
+            if(changes)verify(wide(audible).size()+2,wide(full).size());
+            verify(wide(audible).size(),change);
+            verify(0,first);
+        }
+    });
     test("Neutral technical backgrounds survive readonly forward backward and restored narration",[]{
         const std::string source="Lee std::cout y continúa con C++.";Field field(source,false,{},true);
         require(rich_text_reference_ranges(field.edit).empty(),"Unmarked std::cout must remain ordinary prose");

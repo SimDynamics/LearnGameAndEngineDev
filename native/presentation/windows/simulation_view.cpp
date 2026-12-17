@@ -4,6 +4,7 @@
 
 #include <commctrl.h>
 #include <richedit.h>
+#include "presentation/windows/code_gutter.hpp"
 #include "presentation/windows/simulation_step_card_style.hpp"
 #include "presentation/windows/execution_visual_view.hpp"
 #include <oleacc.h>
@@ -35,8 +36,8 @@ constexpr int title_id=100,description_id=101,scenario_label_id=102,scenario_id=
     previous_decision_id=124,next_decision_id=125,result_comparison_id=126,
     frequencies_id=127,frequencies_label_id=128,frequency_filter_id=129,
     progress_label_id=130,progress_id=131,add_empty_id=132,source_id=133,condition_id=134,
-    visual_id=135,card_active_label_id=136,group_first_id=200,table_first_id=1000,
-    card_fragment_first_id=1600,card_variable_first_id=1800;
+    visual_id=135,group_first_id=200,table_first_id=1000,
+    card_measure_id=1599,card_code_id=1600,card_variable_first_id=1800;
 constexpr std::array<std::string_view,4> table_headers{"Paso e instrucción","Variables","Condición","Consola acumulada"};
 // A child with a real scrollbar consumes a wheel gesture only while it can
 // move in that direction. At either edge the lesson must continue scrolling.
@@ -240,13 +241,20 @@ struct SimulationView::Impl {
     std::map<int,int> requested_heights;
     std::vector<std::vector<std::string>> execution_table;
     std::optional<bool> table_stacked;
-    std::vector<std::pair<std::size_t,std::size_t>> card_fragment_ranges;
+    std::unique_ptr<windows::CodeGutter> card_gutter;
+    std::optional<CHARRANGE> card_highlight;
+    std::size_t card_fonts_revision=0;
     std::vector<SimulationReadingRegion> card_variable_regions;
     std::unique_ptr<ExecutionVisualView> execution_visual;
     struct CardGeometry {
-        RECT outer{},progress{},listing{},active{},console{},cursor{};
+        RECT outer{},progress{},listing{},console{},cursor{};
         std::vector<RECT> variables;
     } step_card_layout;
+    struct CardMetrics {
+        int width=0,number=0,explanation=0,output=0;
+        std::size_t fonts=0;
+        std::vector<int> rows;
+    } card_metrics;
     std::size_t position=0,scenario=0;
     // A reentrant reader action supersedes the target of an older mouse gesture.
     std::uint64_t interaction_epoch=0;
@@ -285,6 +293,7 @@ struct SimulationView::Impl {
     }
     ~Impl() {
         *alive=false;
+        card_gutter.reset();
         if(host&&IsWindow(host))DestroyWindow(host);
         for(const auto value:{font,base_font,heading_font,index_font,value_font})if(value)DeleteObject(value);
         if(rich)FreeLibrary(rich);
@@ -558,6 +567,11 @@ struct SimulationView::Impl {
         SendMessageW(child,WM_SETFONT,reinterpret_cast<WPARAM>(base_font),FALSE);
         SendMessageW(child,EM_SETTARGETDEVICE,0,0);
         SendMessageW(child,EM_SETEVENTMASK,0,ENM_REQUESTRESIZE);
+        if(spec.view==SimulationViewMode::stepCard&&id==card_code_id){
+            // Install the page's wheel handler last, above the editor gutter.
+            card_gutter=std::make_unique<windows::CodeGutter>(child);
+            card_gutter->set_appearance(RGB(20,20,20),RGB(111,119,130),3,3);
+        }
         SetWindowSubclass(child,passive_proc,1,reinterpret_cast<DWORD_PTR>(this));return child;
     }
     HWND button(int id,std::string_view text,DWORD style=BS_PUSHBUTTON) {
@@ -799,7 +813,7 @@ struct SimulationView::Impl {
         const auto offset=execution_fragment_offset(execution,fragment);
         // RichEdit counts UTF-16 units and a single mark per paragraph.
         const auto first=wide(normalized_rich_edit_lines(std::string_view(execution.code).substr(0,offset))).size();
-        return {first,first+wide(fragment.text).size()};
+        return {first,first+wide(normalized_rich_edit_lines(fragment.text)).size()};
     }
     void initialize_execution() {
         for(const int id:{title_id,description_id,error_id})label(id);
@@ -810,13 +824,11 @@ struct SimulationView::Impl {
         }
         if(spec.view==SimulationViewMode::stepCard){
             reader_theme::apply(item(description_id),reader_theme::Surface::canvas);
-            for(const int id:{step_id,explanation_id,output_label_id,output_id,card_active_label_id})label(id);
+            for(const int id:{step_id,explanation_id,output_label_id,output_id,card_code_id})label(id);
+            ShowWindow(label(card_measure_id),SW_HIDE);
             const auto condition=create(L"STATIC",condition_id,SS_OWNERDRAW|SS_NOTIFY);
             SetWindowSubclass(condition,passive_proc,1,reinterpret_cast<DWORD_PTR>(this));
-            for(const auto& fragment:spec.execution->fragments){
-                label(card_fragment_first_id+static_cast<int>(card_fragment_ranges.size()));
-                card_fragment_ranges.push_back(source_range(*spec.execution,fragment));
-            }
+
             std::size_t max_variables=0;
             for(const auto& step:spec.execution->steps)max_variables=std::max(max_variables,step.variables.size());
             for(std::size_t i=0;i<max_variables;++i)label(card_variable_id(i));
@@ -867,20 +879,40 @@ struct SimulationView::Impl {
         reader_theme::primary_button(item(next_id));
     }
     void highlight_execution_fragment(const SimulationFragment& fragment) {
-        const auto code_window=item(source_id);
+        const bool card=spec.view==SimulationViewMode::stepCard;
+        const int id=card?card_code_id:source_id;
+        const auto code_window=item(id);
         const auto& code=spec.execution->code;
         const auto [first,last]=source_range(*spec.execution,fragment);
         CHARRANGE selection{};
         SendMessageW(code_window,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&selection));
-        set_rich_text(code_window,code,{},true);
-        style_cpp(code_window);
-        if(!set_rich_text_zoom(code_window,scale))throw std::runtime_error("No se pudo ampliar el código del recorrido.");
+        const auto palette=reader_theme::palette(code_window);
+        // The trace owns one immutable source document. Advancing only moves
+        // the background, including between expressions on the same for line.
+        if(card&&card_highlight&&card_fonts_revision==fonts_revision&&!palette.high_contrast){
+            SendMessageW(code_window,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&*card_highlight));
+            CHARFORMAT2W clear{};clear.cbSize=sizeof(clear);
+            clear.dwMask=CFM_BACKCOLOR;clear.dwEffects=CFE_AUTOBACKCOLOR;
+            if(!SendMessageW(code_window,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&clear)))
+                throw std::runtime_error("No se pudo limpiar el resaltado anterior.");
+        }else{
+            set_rich_text(code_window,code,{},true);
+            if(card){
+                // Ask GDI for fixed pitch even if it must substitute the editor face.
+                CHARFORMAT2W face{};face.cbSize=sizeof(face);face.dwMask=CFM_FACE;
+                face.bPitchAndFamily=FIXED_PITCH|FF_MODERN;
+                wcscpy_s(face.szFaceName,reader_theme::code_font_face());
+                SendMessageW(code_window,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&face));
+            }
+            style_cpp(code_window);
+            if(!set_rich_text_zoom(code_window,scale))throw std::runtime_error("No se pudo ampliar el código del recorrido.");
+            visible_text[id]=code;
+        }
         const CHARRANGE active{static_cast<LONG>(first),static_cast<LONG>(last)};
         SendMessageW(code_window,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&active));
-        const auto palette=reader_theme::palette(code_window);
         CHARFORMAT2W style{};style.cbSize=sizeof(style);
         style.dwMask=CFM_BACKCOLOR;
-        style.crBackColor=blend(reader_theme::background(code_window),palette.accent,56);
+        style.crBackColor=card?step_card::colors(host).active:blend(reader_theme::background(code_window),palette.accent,56);
         if(palette.high_contrast){
             style.dwMask|=CFM_COLOR;
             style.crTextColor=GetSysColor(COLOR_HIGHLIGHTTEXT);
@@ -889,7 +921,10 @@ struct SimulationView::Impl {
         const auto highlighted=SendMessageW(code_window,EM_SETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&style));
         SendMessageW(code_window,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&selection));
         if(!highlighted)throw std::runtime_error("No se pudo señalar el fragmento activo.");
-        visible_text[source_id]=code;
+        if(card){
+            card_fonts_revision=fonts_revision;card_highlight=active;
+            accessible(code_window,"Código C++ · "+fragment.label+" · "+fragment.text);
+        }
     }
     void update_execution(){
         set_label(error_id,error);
@@ -929,41 +964,36 @@ struct SimulationView::Impl {
     static int card_variable_id(std::size_t index){
         return index?card_variable_first_id+static_cast<int>(index):variables_id;
     }
+    void tint(int id,COLORREF bg,COLORREF ink,bool bold=false,bool code=false){
+        const auto field=item(id);
+        SendMessageW(field,EM_SETBKGNDCOLOR,0,bg);
+        // Console output and counters own their full background.
+        // Discard any inline number highlighting added by the prose renderer.
+        CHARFORMAT2W style{};style.cbSize=sizeof(style);
+        style.dwMask=CFM_BACKCOLOR;style.dwEffects=CFE_AUTOBACKCOLOR;
+        if(code){style.dwMask|=CFM_FACE;wcscpy_s(style.szFaceName,L"Consolas");}
+        SendMessageW(field,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&style));
+        step_card::text_style(field,{0,-1},ink,0,bold);
+    }
+    void set_card_variable(int id,const StepCardVariableText& row){
+        const auto c=step_card::colors(host);
+        set_label(id,row.display,RichTextRole::body,nullptr,true);
+        tint(id,c.card,c.muted);
+        step_card::text_style(item(id),row.value_range,c.blue,rich_text_height()*2,true);
+        set_rich_text_paragraph_layout(item(id),true);
+    }
+    void set_card_output(int id,const std::string& output){
+        const auto c=step_card::colors(host);
+        set_label(id,output,RichTextRole::body,nullptr,true);
+        tint(id,c.terminal,c.green,false,true);
+    }
     void update_step_card(){
         const auto c=step_card::colors(host);
         const auto& execution=*spec.execution;
         const auto& step=execution.steps[position];
-        const auto tint=[&](int id,COLORREF bg,COLORREF ink,bool bold=false,bool code=false){
-            const auto field=item(id);
-            SendMessageW(field,EM_SETBKGNDCOLOR,0,bg);
-            // Console output, code rows and counters own their full background.
-            // Discard any inline number highlighting added by the prose renderer.
-            CHARFORMAT2W style{};style.cbSize=sizeof(style);
-            style.dwMask=CFM_BACKCOLOR;style.dwEffects=CFE_AUTOBACKCOLOR;
-            if(code){style.dwMask|=CFM_FACE;wcscpy_s(style.szFaceName,L"Consolas");}
-            SendMessageW(field,EM_SETCHARFORMAT,SCF_ALL,reinterpret_cast<LPARAM>(&style));
-            step_card::text_style(field,{0,-1},ink,0,bold);
-        };
         set_label(step_id,"Paso "+std::to_string(position+1)+" de "+std::to_string(count()));
         tint(title_id,c.card,c.text,true);tint(step_id,c.card,c.muted);
-        set_label(card_active_label_id,"Activo");
-        tint(card_active_label_id,c.active,c.high_contrast?GetSysColor(COLOR_HIGHLIGHTTEXT):c.green);
-        const auto ink=cpp_syntax_ink(item(card_fragment_first_id),wide(normalized_rich_edit_lines(execution.code)));
-        for(std::size_t i=0;i<execution.fragments.size();++i){
-            const auto& fragment=execution.fragments[i];const bool active=fragment.id==step.fragment;
-            const int id=card_fragment_first_id+static_cast<int>(i);
-            set_label(id,(active?"→  ":"–  ")+fragment.text,RichTextRole::body,nullptr,true);
-            const bool system_selection=active&&c.high_contrast;
-            const auto row_ink=system_selection?GetSysColor(COLOR_HIGHLIGHTTEXT):c.text;
-            tint(id,active?c.active:c.code,row_ink,false,true);
-            // Keep the system text/selection pair when Windows owns the active colors.
-            if(!c.high_contrast){
-                const auto [first,last]=card_fragment_ranges[i];
-                style_cpp_slice(item(id),ink,first,last,3); // after the arrow or dash and two spaces
-            }
-            step_card::text_style(item(id),{0,1},active?(system_selection?row_ink:c.green):c.muted);
-            accessible(item(id),(active?"Activo · ":"")+fragment.label+" · "+fragment.text);
-        }
+        highlight_execution_fragment(step_fragment(step));
         set_label(explanation_id,step.explanation,RichTextRole::body,semantic("/simulation/steps/"+std::to_string(position)+"/explanation"));
         SendMessageW(item(explanation_id),EM_SETBKGNDCOLOR,0,c.card);
         visible_text[condition_id]=execution_condition(step);
@@ -975,18 +1005,15 @@ struct SimulationView::Impl {
             if(i>=step.variables.size()){ShowWindow(item(id),SW_HIDE);visible_text.erase(id);continue;}
             const auto& variable=step.variables[i];
             auto row=step_card_variable_text(variable,variable.name==execution.counter);
-            set_label(id,row.display,RichTextRole::body,nullptr,true);
-            tint(id,c.card,c.muted);
-            step_card::text_style(item(id),row.value_range,c.blue,rich_text_height()*2,true);
-            set_rich_text_paragraph_layout(item(id),true);
+            set_card_variable(id,row);
             accessible(item(id),row.display);
             row.reading.key="execution/"+std::to_string(position)+"/variable/"+variable.name;
             row.reading.target=item(id);
             card_variable_regions.push_back(std::move(row.reading));
         }
         set_label(output_label_id,"Salida acumulada en la consola");
-        set_label(output_id,step.output,RichTextRole::body,nullptr,true);
-        tint(output_label_id,c.terminal,c.muted);tint(output_id,c.terminal,c.green,false,true);
+        set_card_output(output_id,step.output);
+        tint(output_label_id,c.terminal,c.muted);
         EnableWindow(item(previous_id),position>0);
         EnableWindow(item(next_id),position+1<count());
         EnableWindow(item(reset_id),position>0);
@@ -1195,7 +1222,7 @@ struct SimulationView::Impl {
         set_label(description_id,spec.description,RichTextRole::body,semantic("/description"));
         if(spec.execution||spec.case_table){
             update_execution();
-            if(!initializing)arrange(width,true);
+            if(!initializing&&(spec.view!=SimulationViewMode::stepCard||width>1))arrange(width,true);
             return;
         }
         const auto& state=frame();
@@ -2099,9 +2126,11 @@ struct SimulationView::Impl {
         width=std::max(1,width);
         int h=std::max(minimum,estimate);
         const auto size=[&]{SetWindowPos(child,nullptr,0,0,width,h,
-            SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_SHOWWINDOW|SWP_NOREDRAW);};
+            SWP_NOMOVE|SWP_NOZORDER|SWP_NOACTIVATE|SWP_NOREDRAW|(id==card_measure_id?0:SWP_SHOWWINDOW));};
         size();
-        SendMessageW(child,EM_SETRECTNP,0,0);
+        // Resetting the formatting rectangle also erases the code gutter's
+        // measured left margin. Let its subclass track the viewport instead.
+        if(!card_gutter||id!=card_code_id)SendMessageW(child,EM_SETRECTNP,0,0);
         SendMessageW(child,EM_SETTARGETDEVICE,0,0);
         for(int pass=0;pass<3;++pass){
             requested_heights.erase(id);
@@ -2114,15 +2143,62 @@ struct SimulationView::Impl {
         }
         return h;
     }
+    // Measure in a hidden RichEdit with the same wrapping, zoom and styling
+    // as the live fields. Never cycle the visible step or touch its reader.
+    void measure_card_steps(int w,int number_width,int columns,int column,int out_width){
+        if(card_metrics.width==w&&card_metrics.fonts==fonts_revision)return;
+        CardMetrics next;
+        next.width=w;next.fonts=fonts_revision;
+        const auto& execution=*spec.execution;
+        const auto fit=[&](int available){
+            return fit_reading_label(card_measure_id,available,sp(24),measure(visible_text.at(card_measure_id),available));
+        };
+        const int inset=std::min(sp(7),column/10);
+        const int variable_width=std::max(1,column-2*inset);
+        std::map<std::string,int> variables;
+        std::string last_output;
+        for(std::size_t i=0;i<execution.steps.size();++i){
+            const auto& step=execution.steps[i];
+            set_label(card_measure_id,"Paso "+std::to_string(i+1)+" de "+std::to_string(count()));
+            next.number=std::max(next.number,fit(number_width));
+            for(std::size_t j=0;j<step.variables.size();++j){
+                const auto& value=step.variables[j];
+                const auto row=step_card_variable_text(value,value.name==execution.counter);
+                auto [cached,fresh]=variables.try_emplace(row.display,0);
+                if(fresh){
+                    set_card_variable(card_measure_id,row);
+                    cached->second=std::max(sp(108),fit(variable_width)+2*inset);
+                }
+                const auto line=j/columns;
+                if(next.rows.size()<=line)next.rows.resize(line+1);
+                next.rows[line]=std::max(next.rows[line],cached->second);
+            }
+            set_label(card_measure_id,step.explanation,RichTextRole::body,
+                semantic("/simulation/steps/"+std::to_string(i)+"/explanation"));
+            int h=fit(w);
+            if(step.condition){
+                const auto mono=step_card::condition_font(font);
+                h+=measure(execution_condition(step),w,mono)+sp(4);
+                if(mono)DeleteObject(mono);
+            }
+            next.explanation=std::max(next.explanation,h);
+            if(!i||last_output!=step.output){
+                set_card_output(card_measure_id,step.output);
+                next.output=std::max(next.output,fit(out_width));
+                last_output=step.output;
+            }
+        }
+        SetWindowTextW(item(card_measure_id),L"");
+        visible_text.erase(card_measure_id);
+        card_metrics=std::move(next);
+    }
     int arrange_step_card(int requested,int top){
         const auto& execution=*spec.execution;
         const auto& step=execution.steps[position];
-        const int card_width=std::min(requested,sp(880));
-        const int x=(requested-card_width)/2;
-        const int pad=std::min(sp(18),std::max(0,(card_width-1)/8));
-        const int left=x+pad,w=std::max(1,card_width-2*pad);
+        const int pad=std::min(sp(12),std::max(0,(requested-1)/8));
+        const int left=pad,w=std::max(1,requested-2*pad);
         auto& box=step_card_layout;
-        box.outer={x,top,x+card_width,0};top+=pad;
+        box.outer={0,top,requested,0};top+=pad;
         const auto place=[&](int id,int at_x,int y,int width,int h){
             MoveWindow(item(id),at_x,y,std::max(1,width),std::max(1,h),TRUE);ShowWindow(item(id),SW_SHOWNOACTIVATE);
         };
@@ -2133,44 +2209,51 @@ struct SimulationView::Impl {
         const int number_width=std::min(w,sp(140));
         const bool stacked_heading=w<sp(340);
         const int title_width=stacked_heading?w:std::max(1,w-number_width-sp(10));
+        const int gap_x=sp(10),gap_y=sp(6);
+        const bool side=item(variables_id)&&w>=sp(650);
+        const bool grid=side&&item(card_variable_id(2))&&w>=sp(960);
+        const int side_width=grid?std::clamp(w/3,sp(338),sp(440)):std::clamp(w/4,sp(170),sp(248));
+        const int listing_width=side?w-gap_x-side_width:w;
+        const int stats_width=side?side_width:w;
+        const int columns=(grid||(!side&&w>=sp(350)))&&item(card_variable_id(1))?2:1;
+        const int column=(stats_width-(columns-1)*gap_x)/columns;
+        const int inset_console=std::min(sp(12),w/8);
+        const int out_width=std::max(1,w-2*inset_console);
+        measure_card_steps(w,number_width,columns,column,out_width);
         const int h_title=text_height(title_id,title_width),h_number=text_height(step_id,number_width);
         place(title_id,left,top,title_width,h_title);
         place(step_id,stacked_heading?left:left+w-number_width,stacked_heading?top+h_title:top,number_width,h_number);
-        top+=stacked_heading?h_title+h_number:std::max(h_title,h_number);
+        const auto number_space=std::max(h_number,card_metrics.number);
+        top+=stacked_heading?h_title+number_space:std::max(h_title,number_space);
         top+=sp(6);box.progress={left,top,left+w,top+sp(5)};top=box.progress.bottom+sp(12);
-        box.listing={left,top,left+w,0};
-        const auto stripe_pad=std::min(sp(8),w/8);
-        int row_left=left+stripe_pad, row_width=std::max(1,w-2*stripe_pad);
-        top+=stripe_pad;
-        const int inset=std::min(sp(10),row_width/10);
-        for(std::size_t i=0;i<execution.fragments.size();++i){
-            const int id=card_fragment_first_id+static_cast<int>(i);
-            const bool active=execution.fragments[i].id==step.fragment;
-            const bool inline_badge=active&&row_width>=sp(265);
-            const int badge_width=std::min(sp(66),row_width);
-            const int code_width=std::max(1,row_width-2*inset-(inline_badge?badge_width:0));
-            const int code_height=text_height(id,code_width);
-            const int badge_height=active?text_height(card_active_label_id,badge_width):0;
-            const int row_height=2*sp(5)+(inline_badge?std::max(code_height,badge_height):code_height+badge_height);
-            if(active)box.active={row_left,top,row_left+row_width,top+row_height};
-            place(id,row_left+inset,top+sp(5),code_width,code_height);
-            if(active)place(card_active_label_id,inline_badge?row_left+row_width-inset-badge_width:row_left+inset,
-                top+sp(5)+(inline_badge?0:code_height),badge_width,badge_height);
-            top+=row_height+sp(4);
+        const int code_pad=std::min(sp(6),listing_width/8);
+        const int code_width=std::max(1,listing_width-2*code_pad);
+        const int code_height=text_height(card_code_id,code_width);
+        box.listing={left,top,left+listing_width,top+code_height+2*code_pad};
+        place(card_code_id,left+code_pad,top+code_pad,code_width,code_height);
+        const int stats_left=side?box.listing.right+gap_x:left;
+        int stats_bottom=side?top:box.listing.bottom;
+        box.variables.clear();
+        for(std::size_t i=0;i<card_metrics.rows.size()*columns;++i){
+            if(i%columns==0){
+                top=stats_bottom+((side&&!i)?0:gap_y);
+                stats_bottom=top+card_metrics.rows[i/columns];
+            }
+            if(i>=step.variables.size())continue;
+            const int id=card_variable_id(i);
+            const int col=static_cast<int>(i%columns);
+            const int x=stats_left+col*(column+gap_x);
+            const int cell_width=col+1==columns?stats_left+stats_width-x:column;
+            const int inset=std::min(sp(7),cell_width/10);
+            const int text_width=std::max(1,cell_width-2*inset);
+            const int text_h=text_height(id,text_width);
+            const int h=std::max(stats_bottom-top,text_h+2*inset);
+            box.variables.push_back({x,top,x+cell_width,top+h});
+            place(id,x+inset,top+(h-text_h)/2,text_width,text_h);
+            stats_bottom=std::max(stats_bottom,top+h);
         }
-        top+=stripe_pad;box.listing.bottom=top;top+=sp(12);
-        const bool columns=!step.variables.empty()&&w>=sp(430);
-        const int column=columns?std::min(sp(152),w/3):w;
-        const int text_inset=std::min(sp(10),column/10);
-        int stats_bottom=top;box.variables.clear();
-        for(std::size_t i=0;i<step.variables.size();++i){
-            const int id=card_variable_id(i),text_width=std::max(1,column-2*text_inset);
-            const int text_h=text_height(id,text_width),h=std::max(sp(108),text_h+2*text_inset);
-            box.variables.push_back({left,stats_bottom,left+column,stats_bottom+h});
-            place(id,left+text_inset,stats_bottom+(h-text_h)/2,text_width,text_h);
-            stats_bottom+=h+sp(5);
-        }
-        const int exp_width=columns?w-column-sp(16):w;
+        top=std::max(static_cast<int>(box.listing.bottom),stats_bottom)+sp(12);
+        const int exp_width=w;
         const int exp_height=text_height(explanation_id,exp_width);
         int test_height=0;
         if(step.condition){
@@ -2178,19 +2261,14 @@ struct SimulationView::Impl {
             test_height=measure(visible_text.at(condition_id),exp_width,mono)+sp(4);
             if(mono)DeleteObject(mono);
         }
-        const int group_height=test_height+exp_height;
-        // Begin the explanation alongside the first variable, rather than
-        // burying a short sentence halfway down a column of variable cards.
-        const int exp_top=columns?top+text_inset:stats_bottom;
-        const int exp_left=columns?left+column+sp(16):left;
+        const int exp_top=top,exp_left=left;
         if(step.condition)place(condition_id,exp_left,exp_top,exp_width,test_height-sp(4));
         else ShowWindow(item(condition_id),SW_HIDE);
         place(explanation_id,exp_left,exp_top+test_height,exp_width,exp_height);
-        top=std::max(stats_bottom,exp_top+group_height)+sp(12);
+        top=exp_top+std::max(test_height+exp_height,card_metrics.explanation)+sp(12);
         box.console={left,top,left+w,0};
-        const int inset_console=std::min(sp(12),w/8);
-        const int out_width=std::max(1,w-2*inset_console);
-        const int h_label=text_height(output_label_id,out_width),h_output=text_height(output_id,out_width);
+        const int h_label=text_height(output_label_id,out_width);
+        const int h_output=std::max(card_metrics.output,text_height(output_id,out_width));
         top+=inset_console;place(output_label_id,left+inset_console,top,out_width,h_label);top+=h_label+sp(4);
         place(output_id,left+inset_console,top,out_width,h_output);
         box.cursor={left+inset_console,top+sp(3),left+inset_console+std::max(2,sp(2)),top+sp(20)};
@@ -2312,7 +2390,6 @@ struct SimulationView::Impl {
         width=std::max(1,requested);
         int margin=std::min(px(16),std::max(0,(width-1)/4));
         if(execution_visual&&spec.view!=SimulationViewMode::outputTiles)margin=std::max(margin,(width-px(940))/2);
-        if(spec.view==SimulationViewMode::stepCard)margin=std::max(margin,(width-std::min(width,sp(880)))/2);
         const auto available=std::max(1,width-2*margin);int top=px(16);
         const auto place=[&](int id,int x,int y,int w,int h,bool shown){const auto child=item(id);if(!child)return;
             if(move){ShowWindow(child,shown?SW_SHOWNOACTIVATE:SW_HIDE);if(shown)MoveWindow(child,x,y,std::max(1,w),std::max(1,h),TRUE);}};
@@ -2668,7 +2745,6 @@ struct SimulationView::Impl {
         done.right=done.left+MulDiv(done.right-done.left,static_cast<int>(position+1),static_cast<int>(count()));
         step_card::rounded(dc,done,sp(3),c.blue,c.blue);
         step_card::rounded(dc,box.listing,sp(10),c.code,c.high_contrast?c.border:c.code);
-        step_card::rounded(dc,box.active,sp(7),c.active,c.active);
         for(const auto& rect:box.variables)step_card::rounded(dc,rect,sp(9),c.card,c.border);
         step_card::rounded(dc,box.console,sp(9),c.terminal,c.high_contrast?c.border:c.terminal);
         if(spec.execution->steps[position].output.empty()){
@@ -2695,9 +2771,9 @@ struct SimulationView::Impl {
                 if(script==StepCardReadingScript::with_labels){
                     add(step_id,prefix+"step");
                     const auto& fragment=step_fragment(step);
-                    const auto at=static_cast<int>(&fragment-execution.fragments.data());
+                    // Only the historical bookmark script used this spoken label.
                     result.push_back({prefix+"fragment","Activo · "+fragment.label+" · "+fragment.text,
-                        item(card_fragment_first_id+at),true});
+                        item(card_code_id),true});
                     for(std::size_t i=0;i<step.variables.size();++i)add(card_variable_id(i),prefix+"variable/"+step.variables[i].name);
                 }else{
                     for(const auto& variable:card_variable_regions){
@@ -3150,7 +3226,7 @@ struct SimulationView::Impl {
             if((message==WM_SYSCOLORCHANGE||message==WM_SETTINGCHANGE||message==WM_THEMECHANGED)&&
                 self->spec.execution&&!self->initializing&&!self->arranging&&
                 (self->spec.view==SimulationViewMode::stepCard||self->execution_visual||self->item(source_id))){
-                self->update();return 0;
+                self->card_highlight.reset();self->update();return 0;
             }
             if(message==WM_PAINT){PAINTSTRUCT paint{};const auto dc=BeginPaint(item,&paint);self->paint(dc);EndPaint(item,&paint);return 0;}
             if(message==WM_PRINTCLIENT){self->paint(reinterpret_cast<HDC>(wp));return 0;}

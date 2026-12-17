@@ -52,6 +52,9 @@ struct LessonReadingStep {
     std::string card_key;
     std::size_t index = 0, count = 0;
     std::string source_digest;
+    // Browsing a simulation is independent of any listening receipt.
+    [[nodiscard]] std::string selection_key() const { return "step-card/"+card_key+"/"+source_digest; }
+    [[nodiscard]] std::optional<std::size_t> selected_frame(const state::StateData& data) const;
     bool operator==(const LessonReadingStep&) const = default;
 };
 struct LessonReadingRegion {

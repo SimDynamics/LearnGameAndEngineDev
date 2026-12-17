@@ -973,6 +973,12 @@ struct LessonReader::Impl {
             if(!step||!restored.insert(step->card_key).second)continue;
             const auto heard=heard_steps(prefs,*step);
             const bool departed=step_departed(prefs,*step);
+            // The view restores the learner's explicit selection, even a reset
+            // to frame zero. A hearing prefix is only a legacy fallback.
+            if(step->selected_frame(prefs)){
+                if(!departed&&heard<step->count&&!reopened_step)reopened_step=*step;
+                continue;
+            }
             if(!heard&&!departed)continue;
             // Preserve the final frame and following prose even when an older
             // reader stored a final receipt with holes in its listening prefix.
@@ -1897,7 +1903,9 @@ struct LessonReader::Impl {
             advance_after_part(at);
         }}
     void shade_region(const LessonReadingRegion& region,std::size_t heard){
-        auto shade=std::make_unique<ReadingShade>(region.target,region.source_text,region.spoken_ranges,region.column_prefix_length);
+        const bool step_variable=region.reading_step.has_value()&&!region.spoken_ranges.empty();
+        auto shade=std::make_unique<ReadingShade>(region.target,region.source_text,region.spoken_ranges,
+            region.column_prefix_length,step_variable);
         shade->read_through(heard);
         shades[region.key]=std::move(shade);
         shaded_ends[region.key]=heard;

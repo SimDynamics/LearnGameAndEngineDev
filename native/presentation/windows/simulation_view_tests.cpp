@@ -1,5 +1,7 @@
 #include "presentation/windows/simulation_view.hpp"
 #include "presentation/windows/simulation_test_capture.hpp"
+#include "presentation/windows/code_gutter.hpp"
+#include "presentation/windows/simulation_step_card_style.hpp"
 #include "presentation/windows/rich_text.hpp"
 #include "presentation/windows/reader_theme.hpp"
 #include "core/simulation.hpp"
@@ -6893,10 +6895,10 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
     SimulationSpec spec;spec.model="executionTraceV1";spec.view=SimulationViewMode::stepCard;
     spec.title="Simulación del bucle";spec.description="Sigue la instrucción activa, el contador y la consola.";
     auto& trace=spec.execution.emplace();trace.counter="i";
-    trace.code="for (int i{0}; i < 4; ++i) {\n    std::cout << i << \":\";\n}\nstd::cout << \"Fin\";";
+    trace.code="for (int i{0}; i < 4; ++i) {\n    std::cout << i << \":\";\n}\n\nstd::cout << \"Fin\";";
     trace.fragments={{"init","int i{0}","Inicialización",1,1,"init"},{"test","i < 4","Condición",1,1,"condition"},
         {"emit","std::cout << i << \":\";","Cuerpo",2,1,"body"},{"inc","++i","Incremento",1,1,"update"},
-        {"end","std::cout << \"Fin\";","Salir del bucle",4,1,"exit"}};
+        {"end","std::cout << \"Fin\";","Salir del bucle",5,1,"exit"}};
     trace.steps.push_back({"init","El programa inicializa el contador i con el valor 0.","",{{"i",std::nullopt,"0"}}});
     std::string output;
     for(int i=0;i<=4;++i){
@@ -6917,9 +6919,38 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
         resize(view,900);capture(view.window(),captures/name);
     };
     const auto active=[&](int idx){
-        for(int i=0;i<5;++i)check(text(view,1600+i).starts_with(i==idx?"→":"–"),"A step card has a missing or duplicate active arrow");
-        check(name(GetDlgItem(view.window(),1600+idx)).starts_with("Activo"),
-            "The active row lost its accessible name");
+        const auto code=GetDlgItem(view.window(),1600);
+        check(text(view,1600)==trace.code&&!(GetWindowLongPtrW(code,GWL_STYLE)&WS_VSCROLL),
+            "The step card did not keep the entire source and its blank lines in the page");
+        check(!control_shown(GetDlgItem(view.window(),136))&&!control_shown(GetDlgItem(view.window(),1601)),
+            "A fragment row or active badge is still visible");
+        const auto gutter=lgaed::windows::code_gutter_snapshot(code);
+        check(gutter.active&&gutter.logical_lines==5,"Step card lost the editor's logical line numbers");
+        POINTL origin{};
+        SendMessageW(code,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&origin),0);
+        check(origin.x>=gutter.width,"The gutter masks the first character of the program");
+        POINTL second{},third{};
+        SendMessageW(code,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&second),1);
+        SendMessageW(code,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&third),2);
+        check(second.x>origin.x&&std::abs((second.x-origin.x)-(third.x-second.x))<=1,
+            "The simulation source uses proportional glyphs");
+        const auto& fragment=trace.fragments.at(idx);
+        check(name(code).find(fragment.label)!=std::string::npos,"Missing the accessible active instruction");
+        const auto source=wide(trace.code),snippet=wide(fragment.text);
+        const auto first=source.find(snippet);
+        check(first!=std::wstring::npos,"Active syntax is missing from the original loop");
+        const auto c=step_card::colors(view.window());
+        CHARRANGE saved{};SendMessageW(code,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&saved));
+        for(std::size_t at=0;at<source.size();++at){
+            if(source[at]==L'\n')continue;
+            CHARRANGE single{static_cast<LONG>(at),static_cast<LONG>(at+1)};
+            SendMessageW(code,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&single));
+            CHARFORMAT2W style{};style.cbSize=sizeof(style);
+            SendMessageW(code,EM_GETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&style));
+            const auto selected=!(style.dwEffects&CFE_AUTOBACKCOLOR)&&style.crBackColor==c.active;
+            check(selected==(at>=first&&at<first+snippet.size()),"Green highlight extends beyond the active expression or did not move");
+        }
+        SendMessageW(code,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&saved));
     };
     for(std::size_t index=0;index<trace.steps.size();++index){
         if(index)check(view.go_to_step(index),"Cannot select a loop step for narration QA");
@@ -7049,12 +7080,16 @@ void compact_accumulator_step_cards(HWND host){
                         "Two short variables overlap or are separated by a large blank region");
                     check(second.bottom-second.top<=9*line+scaled(30),
                         "The second variable retained stale width measurements");
+                    const auto code=rect(1600);
+                    check(prose.top>=std::max(code.bottom,second.bottom)&&prose.left<=code.left&&
+                        prose.right>=std::max(code.right,second.right),"Explanation is not below the entire row");
                     if(logical_width>=1650){
-                        check(prose.left>=first.right&&prose.top>=first.top-scaled(40)&&
-                            prose.top<=first.bottom+scaled(65),
-                            "The wide card left the explanation below an empty variable panel");
-                        if(step==2)check(rect(134).bottom<=prose.top,"The comparison overlaps the explanation");
-                    }else check(prose.top>=second.bottom,"Stacked explanation overlaps the variable cards");
+                        check(first.left>=code.right&&first.top<code.bottom&&second.left>=code.right,
+                            "Wide card did not keep its variables alongside the editor");
+                        check(prose.right-prose.left>=width-scaled(40),"Step card still caps the usable width");
+                    }else check(first.top>=code.bottom,"Narrow card overlaps its source");
+                    if(step==2)check(rect(134).top>=std::max(code.bottom,second.bottom)&&rect(134).bottom<=prose.top,
+                        "The comparison overlaps another step-card field");
                 }
                 if(step==3)check(SendMessageW(GetDlgItem(view.window(),explanation_id),EM_GETLINECOUNT,0,0)>=2,
                     "Compacting the card discarded authored line breaks");

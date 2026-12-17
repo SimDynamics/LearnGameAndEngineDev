@@ -8,7 +8,8 @@ namespace lgaed::presentation {
 class ReadingShade {
 public:
     using Ranges = std::vector<std::pair<std::size_t,std::size_t>>;
-    ReadingShade(HWND,std::string source,Ranges spoken_ranges={},std::size_t column_prefix_length=0);
+    ReadingShade(HWND,std::string source,Ranges spoken_ranges={},std::size_t column_prefix_length=0,
+        bool step_variable=false);
     ~ReadingShade();
     ReadingShade(const ReadingShade&)=delete;ReadingShade& operator=(const ReadingShade&)=delete;
     [[nodiscard]] bool matches(HWND,std::string_view,const Ranges& spoken_ranges={},std::size_t column_prefix_length=0)const;

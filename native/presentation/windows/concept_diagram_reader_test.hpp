@@ -290,15 +290,17 @@ void verify_step_card(HWND editor, HWND page, const curriculum::SimulationSpec& 
     const auto simulation = GetParent(explanation->target);
     const auto next = GetDlgItem(simulation,112);
     check(next != nullptr, "The mounted step card has no Next control");
+    const auto code=GetDlgItem(simulation,1600);
+    check(code&&edit_text(code)==trace.code,"The native step card changed the original C++ listing");
+    set_edit_text(editor,trace.code);
+    style_cpp(editor);
     for (std::size_t step = 0; step < trace.steps.size(); ++step) {
-        for (std::size_t i = 0; i < trace.fragments.size(); ++i) {
-            const auto& fragment = trace.fragments[i];
-            const auto row = GetDlgItem(simulation,1600 + static_cast<int>(i));
-            check(row != nullptr, "Missing a fragment in the mounted step card");
-            const bool active = trace.steps[step].fragment == fragment.id;
-            const std::string prefix = active ? "→  " : "–  ";
-            check(edit_text(row) == prefix + fragment.text, "Active marker and displayed fragment disagree");
-            verify_cpp_ink(editor, row, static_cast<LONG>(wide(prefix).size()), fragment.text, active);
+        check(edit_text(code)==trace.code,"A step rewrote the code under the active expression");
+        for(const auto& fragment:trace.fragments){
+            const auto first=curriculum::execution_fragment_offset(trace,fragment);
+            const auto offset=static_cast<LONG>(wide(std::string_view(trace.code).substr(0,first)).size());
+            compare_editor_ink(editor,code,offset,offset,static_cast<LONG>(wide(fragment.text).size()),
+                trace.steps[step].fragment==fragment.id);
         }
         if (step + 1 < trace.steps.size()) {
             check(IsWindowEnabled(next), "The loop simulation stopped before the final step");

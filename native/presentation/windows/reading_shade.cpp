@@ -96,11 +96,22 @@ bool map_spoken_ranges(std::wstring_view source,std::wstring_view displayed,
     return cursor==source.size();
 }
 }
-ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges,std::size_t column_prefix_length)
+ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges,std::size_t column_prefix_length,bool step_variable)
     :window_(window),source_(wide(source)),spoken_ranges_(std::move(spoken_ranges)),column_prefix_length_(column_prefix_length){
     if(!IsWindow(window_))return;displayed_=native_text(window_);map_.resize(source_.size()+1);
     if(!spoken_ranges_.empty()){
         if(!map_spoken_ranges(source_,displayed_,spoken_ranges_,map_))return;
+        if(step_variable){
+            // Keep the original audio offsets. Each field lights on its first
+            // spoken unit, including braces, arrows and the silent caption
+            // between this field and the next (or after the final value).
+            map_.back()=displayed_.size();
+            for(std::size_t begin=0;begin<source_.size();){
+                const auto end=std::min(source_.size(),source_.find(L'\n',begin));
+                for(auto i=begin+1;i<end;++i)map_[i]=map_[end];
+                begin=end+1;
+            }
+        }
     }else if(const auto mathematical=native_math_text_mapping(window_,source)){
         map_=mathematical->source_to_native;
         if(map_.size()!=source_.size()+1||!std::ranges::is_sorted(map_)||map_.back()!=displayed_.size())return;
@@ -144,9 +155,13 @@ ReadingShade::ReadingShade(HWND window,std::string source,Ranges spoken_ranges,s
     for(long at=0;at<static_cast<long>(displayed_.size());++at){OriginalInk ink;
         if(!spoken_ranges_.empty()){
             const auto offset=static_cast<std::size_t>(at);
-            while(range!=spoken_ranges_.end()&&offset>=range->second)++range;
-            if(range==spoken_ranges_.end())break;
-            if(offset<range->first)continue;
+            if(step_variable){
+                if(offset<spoken_ranges_.front().first)continue;
+            }else{
+                while(range!=spoken_ranges_.end()&&offset>=range->second)++range;
+                if(range==spoken_ranges_.end())break;
+                if(offset<range->first)continue;
+            }
         }
         // Reading a TOM range is allowed on readonly text and leaves the UI
         // selection untouched, including while changing narration segments.
