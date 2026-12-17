@@ -1222,6 +1222,123 @@ void integrated_u1_reader_flow(const std::shared_ptr<windows::NarrationWorker>& 
         "Explicit compiler Reset lost the prediction answer or retained unavailable later narration");
     std::cout<<"PASS current integrated U1 reader: archived original absent, useful compiler required, native wrong/correct feedback, exact released restore, sticky achievement and scoped Reset\n";
 }
+void escape_after_matching_and_compiler(const std::shared_ptr<windows::NarrationWorker>& backend){
+    using namespace winrt::Windows::Data::Json;
+    const auto asset=windows::load_lesson(std::filesystem::path(build::source_root)/
+        "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json");
+    // Keep the two checks that run concurrently with opening page four.
+    // The editor and its five protected references are the published ones.
+    auto lesson=model();lesson.pages.resize(2);lesson.compiler_puzzles_required=true;
+    const auto append=[&](std::size_t page,const char* id){
+        const auto pos=identity_position(asset,id);auto b=asset.pages[pos.page].blocks[pos.block];
+        auto& target=lesson.pages[page].blocks;b.address={page,target.size(),{},{}};
+        target.push_back(std::move(b));
+    };
+    append(0,"block_0002_0009");
+    auto& blocks=lesson.pages[1].blocks;blocks.clear();
+    for(const auto id:{"block_0003_0013","block_0003_0014","block_0003_0015","block_0003_0016","block_0003_0017",
+                       "block_0003_0018","block_0003_0019","block_0003_0020","block_0003_0021"})append(1,id);
+    lesson.state_layout.version=1;lesson.state_layout.locale="es";
+    lesson.state_layout.lineage=state::sha256(lesson.id);lesson.state_layout.legacy_lineage=lesson.state_layout.lineage;
+    for(const auto& page:lesson.pages){curriculum::StatePage layout;layout.id=page.stable_id;
+        for(const auto& block:page.blocks)layout.blocks.push_back(block.stable_id);
+        lesson.state_layout.origin.push_back(layout);lesson.state_layout.current.push_back(std::move(layout));}
+    for(const auto& link:asset.reference_after)if(link.activity==blocks[3].stable_id)lesson.reference_after.push_back(link);
+    check(lesson.reference_after.size()==1&&blocks[3].output_check&&blocks[5].type==curriculum::BlockType::code,
+        "U4L10 lost its checked editor or guarded solution");
+    const auto seed=[&](state::StateData& data){
+        const auto& prior=lesson.pages[0].blocks.back();
+        const auto fields=R"({"rondas":{"type":"fields","values":{"inicio_1":"6","pendientes_1":"3","aporte_1":"2","final_1":"8","inicio_2":"8","pendientes_2":"1","aporte_2":"1","final_2":"9"}}})";
+        const auto reply=JsonObject::Parse(wide(backend->validate_math(std::string(curriculum::math_evaluation_source(prior)),fields,"es",{})));
+        check(reply.GetNamedBoolean(L"correct"),"The preceding U4L10 table failed real validation");
+        JsonObject raw;raw.Insert(L"responses",JsonObject::Parse(wide(fields)));raw.Insert(L"contentFingerprint",reply.GetNamedValue(L"contentFingerprint"));
+        state::Response answer;answer.correct=true;answer.raw_json=utf8(raw.Stringify());
+        state::mark_response_reviewed(answer,prior);state::put_response(data,lesson,prior,answer);
+        (void)state::mark_page_reached(data,lesson,0);
+        check(state::can_reach_page(data,lesson,1),"Cannot reach U4L10 matching");
+        state::save_current_page(data,lesson,1);
+        data.preferences["native_windows"]["ui_language"]=std::string("es");
+    };
+    bool back=false;
+    Fixture f(backend,false,true,true,"es",lesson,false,0,true,false,[](HWND view){
+        update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=3.;});
+    },seed,{},true);
+    f.reader->set_qa_playback_muted(true);
+    wait([&]{return lesson_page_state(f.view).index==1&&!lesson_reading_regions(f.view).empty();},"U4L10 deferred entry");
+    f.reader->pause();
+    const auto tap=[&](std::string_view suffix){
+        const auto regions=lesson_reading_regions(f.view);
+        const auto found=std::ranges::find_if(regions,[&](const auto& r){return r.key.ends_with(suffix);});
+        check(found!=regions.end(),"Missing U4L10 card "+std::string(suffix));
+        SendMessageW(found->target,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(4,4));
+        SendMessageW(found->target,WM_LBUTTONUP,0,MAKELPARAM(4,4));pump();
+    };
+    tap("/source/comprobar_dominio");tap("/target/antes_del_procedimiento");
+    tap("/source/avanzar_estado");tap("/target/dentro_de_cada_ronda");
+    tap("/source/publicar_resumen");tap("/target/despues_del_bucle_valido");
+    SendMessageW(child(f.view,1003),BM_CLICK,0,0);
+    wait([&]{const auto s=f.snapshot();return s.planned&&!s.segments.empty()&&s.segments[s.index].feedback&&
+        s.segments[s.index].block==0&&s.segments[s.index].correct;},"U4L10 matching acceptance");
+    const auto feedback=[&]{
+        const auto regions=lesson_reading_regions(f.view);
+        const auto found=std::ranges::find_if(regions,[](const auto& r){return r.block_index==0&&r.feedback&&r.correct;});
+        check(found!=regions.end(),"Lost the verified U4L10 matching response");return *found;
+    };
+    const auto guide=feedback();
+    check(guide.source_text.find("Si la instrucción del resumen")!=std::string::npos,"Missing matching explanation");
+    f.ready();f.reader->seek_seconds(600);
+    check(f.snapshot().segments.at(f.snapshot().index).block==3,"Preview did not stop at the required editor");
+    f.edit_program(blocks[5].code,3);f.run_program(3,true);
+    check(windows::compiler_puzzle_completed(read_lesson_state(f.view),lesson,blocks[3]),
+        "The published U4L10 solution failed the checked editor");
+    LessonViewHooks hooks;
+    hooks.back_to_catalog=[&](HWND){back=true;};
+    hooks.before_page_change=[&](HWND){if(f.reader)f.reader->pause();};
+    hooks.content_changed=[&](HWND){if(f.reader)f.reader->content_changed();};
+    hooks.feedback_changed=[&](HWND,std::size_t block,bool correct){if(f.reader)f.reader->feedback(block,correct);};
+    hooks.validate_math=[&](std::string_view block,std::string_view answers,std::string_view language,std::stop_token stop){
+        return backend->validate_math(block,answers,language,stop);};
+    set_lesson_view_hooks(f.view,hooks);
+    f.reader->toggle();
+    wait([&]{const auto s=f.snapshot();return s.playing&&s.segments[s.index].block==7&&s.offset>250;},
+        "actual post-compiler U4L10 playback at 3X",90000);
+    const auto live=f.snapshot();
+    SendMessageW(f.view,WM_KEYDOWN,VK_ESCAPE,1);wait([&]{return back;},"Esc back to catalog");
+    f.reader.reset();check(flush_lesson_view(f.view),"Cannot save at Esc");DestroyWindow(f.view);f.view=nullptr;
+    const auto saved=state::StateStore(f.environment.paths.root).load();
+    const auto history=narration::read_history(saved);
+    const auto pause=narration::restore(history,live.key,live.segments.size());
+    check(pause&&pause->segment==static_cast<std::int64_t>(live.index)&&pause->milliseconds>=live.offset&&
+        windows::compiler_puzzle_completed(saved,lesson,blocks[3]),"Esc failed to save the actual later pause and receipt");
+    f.view=create_lesson_view(f.host,f.environment,lesson,hooks);check(f.view!=nullptr,"Cannot reopen U4L10");MoveWindow(f.view,0,0,980,720,TRUE);
+    f.reader=make_qa_reader(f.view,f.environment,backend,[]{});f.reader->set_qa_playback_muted(true);
+    // Hold the UI dispatch until both real validation results are queued.
+    // WM_APP+78 is the lesson view's posted math_restore_message.
+    MSG notifications[2]{};
+    for(auto& msg:notifications){
+        const auto deadline=GetTickCount64()+30000;
+        while(!PeekMessageW(&msg,f.view,WM_APP+78,WM_APP+78,PM_REMOVE)){
+            check(GetTickCount64()<deadline,"Missing a U4L10 restoration notification");Sleep(5);
+        }
+    }
+    for(auto& msg:notifications)DispatchMessageW(&msg);
+    wait([&]{const auto s=f.snapshot();return s.planned&&!s.waiting_verification&&!s.segments.empty()&&s.segments[s.index].available;},
+        "reopened verified U4L10 plan");
+    const auto restored=f.snapshot();const auto recovered=feedback();
+    std::cout<<"U4L10 Esc saved="<<pause->segment<<"/"<<pause->milliseconds<<" restored="<<restored.index<<"/"<<restored.offset
+        <<" block="<<restored.segments[restored.index].block<<" feedback bytes="<<guide.source_text.size()<<"/"<<recovered.source_text.size()<<"\n";
+    check(recovered.source_text==guide.source_text&&recovered.text_semantics==guide.text_semantics&&
+        restored.key==live.key&&!restored.allocated&&restored.index==live.index&&restored.offset==pause->milliseconds&&
+        narration::read_history(read_lesson_state(f.view))==history,"Esc reopened a different explanation or moved the later bookmark");
+    f.reader->toggle();wait([&]{const auto s=f.snapshot();return s.playing&&s.index==live.index&&s.offset>pause->milliseconds+100;},
+        "actual resume of the same later sentence after Esc");
+    f.reader->pause();
+    check(navigate_lesson_view(f.view,0)&&navigate_lesson_view(f.view,1),"Cannot revisit the two U4L10 pages");
+    check(feedback().source_text==guide.source_text&&feedback().text_semantics==guide.text_semantics,
+        "A page round trip replaced the verified explanation");
+    std::cout<<"PASS U4L10 Esc at 3X, real matching and checked program, grouped verification, exact later playback and page revisit\n";
+}
+
 void reordered_matching_reader(const std::shared_ptr<windows::NarrationWorker>& backend){
     // Isolate the real U4L10 drag response and a following paragraph, without
     // granting any of the prerequisite activities in the published lesson.
@@ -3567,6 +3684,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
     const bool dependencies_only=argc==2&&std::string_view(argv[1])=="--dependent-puzzles";
     const bool integrated_only=argc==2&&std::string_view(argv[1])=="--integrated-u1";
     const bool integrated_order_only=argc==2&&std::string_view(argv[1])=="--integrated-order";
+    const bool escape_resume=argc==2&&std::string_view(argv[1])=="--escape-resume";
     const bool drag_only=argc==2&&std::string_view(argv[1])=="--reordered-cards";
     const bool integrated_matching_only=argc==2&&std::string_view(argv[1])=="--integrated-matching";
     const bool u11_domain_revision_only=argc==2&&std::string_view(argv[1])=="--u11-domain-revision";
@@ -3627,7 +3745,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
     const bool synthesis_order_only=argc==2&&std::string_view(argv[1])=="--synthesis-order";
     if((saldo_feedback_only||saldo_published_only||saldo_published_streaming_only||saldo_published_live_only||published_cold_play_only)&&(std::string_view(argv[2]).size()!=1||argv[2][0]<'1'||argv[2][0]>'3'))return 2;
     const bool state_compatibility_only=argc==2&&std::string_view(argv[1])=="--state-compatibility";
-    if(argc>1&&!step_card_reading&&!recharge_final_only&&!manual_forward_latest_only&&!saldo_published_live_only&&!saldo_published_streaming_only&&!published_cold_play_only&&!synthesis_order_only&&!saldo_published_only&&!saldo_feedback_only&&!code_scope_only&&!concept_diagram_only&&!suspend_only&&!stderr_only&&!dependencies_only&&!integrated_only&&!integrated_order_only&&!integrated_matching_only&&!drag_only&&!u11_domain_revision_only&&!u11_domain_race_only&&!u11_consult_revision_only&&!u11_assignment_revision_only&&!u11_remainder_published&&!u11_literal_spacing_only&&!u12_file_format_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_append_hypothesis_only&&!u12_composed_output_only&&!u12_composed_feedback_only&&!u12_composed_question_only&&!current_inline_only&&!rates_only&&!compiler_focus_only&&!required_compiler_only&&!archived_required_compiler_only&&!seek_keys_only&&!missing_recording_only&&!changed_recording_only&&!curricular_colors_only&&!cpp_numeric_context_only&&!cpp_parenthesis_context_only&&!state_compatibility_only)return 2;
+    if(argc>1&&!step_card_reading&&!recharge_final_only&&!manual_forward_latest_only&&!saldo_published_live_only&&!saldo_published_streaming_only&&!published_cold_play_only&&!synthesis_order_only&&!saldo_published_only&&!saldo_feedback_only&&!code_scope_only&&!concept_diagram_only&&!suspend_only&&!stderr_only&&!dependencies_only&&!integrated_only&&!integrated_order_only&&!integrated_matching_only&&!escape_resume&&!drag_only&&!u11_domain_revision_only&&!u11_domain_race_only&&!u11_consult_revision_only&&!u11_assignment_revision_only&&!u11_remainder_published&&!u11_literal_spacing_only&&!u12_file_format_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_append_hypothesis_only&&!u12_composed_output_only&&!u12_composed_feedback_only&&!u12_composed_question_only&&!current_inline_only&&!rates_only&&!compiler_focus_only&&!required_compiler_only&&!archived_required_compiler_only&&!seek_keys_only&&!missing_recording_only&&!changed_recording_only&&!curricular_colors_only&&!cpp_numeric_context_only&&!cpp_parenthesis_context_only&&!state_compatibility_only)return 2;
     std::cout<<std::unitbuf;const auto rich=LoadLibraryW(L"Msftedit.dll");if(!rich)return 2;
     try{
         INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_STANDARD_CLASSES};InitCommonControlsEx(&controls);
@@ -3656,6 +3774,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
         if(rates_only){extended_reader_playback_rates(backend);return 0;}
         if(integrated_only){integrated_u1_reader_flow(backend);return 0;}
         if(integrated_order_only){integrated_order_reader_flow(backend);return 0;}
+        if(escape_resume){escape_after_matching_and_compiler(backend);return 0;}
         if(drag_only){reordered_matching_reader(backend);reordered_cards_reader(backend);return 0;}
         if(integrated_matching_only){integrated_matching_reader_bookmarks(backend);return 0;}
         if(u11_domain_revision_only){u11_domain_label_reader_revision(backend);return 0;}

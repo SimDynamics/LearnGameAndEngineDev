@@ -428,6 +428,10 @@ struct LessonView {
     std::vector<RestoredMath> restored_math;
     std::set<std::string> verified_math;
     std::set<std::string> rejected_math;
+    // A reply may arrive before deferred entry creates any controls. Retain
+    // its source and field ranges for this answer, including on page revisits.
+    // Keep the original validator reply so each view projects editorial text once.
+    std::map<std::string,std::string> math_replies;
     std::uint64_t restore_generation=0;
     std::size_t pending_math_restorations=0;
     curriculum::DeferredLessonEntry deferred_entry;
@@ -2756,12 +2760,13 @@ struct LessonView {
             static_cast<std::size_t>(next_page-candidate.pages.begin());
         auto previous_lesson=lesson;auto previous_data=data;
         auto previous_verified=verified_math;auto previous_rejected=rejected_math;
+        auto previous_replies=math_replies;
         const auto previous_sessions=reload_editor_sessions;
         const auto was_notifying=notifying;notifying=true;
         try {
             cancel_restore();deferred_entry.cancel();
             lesson=std::move(candidate);data=std::move(prepared);
-            verified_math.clear();rejected_math.clear();
+            verified_math.clear();rejected_math.clear();math_replies.clear();
             begin_entry(requested);render_page();verify_saved_math();
             dirty=true;flush();
             ++content_revision;
@@ -2770,6 +2775,7 @@ struct LessonView {
             cancel_restore();deferred_entry.cancel();
             lesson=std::move(previous_lesson);data=std::move(previous_data);page=old_page;
             verified_math=std::move(previous_verified);rejected_math=std::move(previous_rejected);
+            math_replies=std::move(previous_replies);
             reload_editor_sessions=previous_sessions;dirty=false;
             try {render_page();}catch(...) {notifying=was_notifying;throw;}
             notifying=was_notifying;notify_content();std::rethrow_exception(failure);
@@ -3088,6 +3094,25 @@ struct LessonView {
         const auto origins=math_feedback_sources(reply);
         return vm.math->feedback_semantics(winrt::to_string(reply.GetNamedString(L"feedback",L"")),origins);
     }
+    void present_saved_math_feedback(std::size_t index,bool defer_view_update){
+        using namespace winrt::Windows::Data::Json;
+        const auto identity=key(index);
+        const auto found=math_replies.find(identity);
+        if(found==math_replies.end()){
+            if(rejected_math.contains(identity))feedback(index,ui(
+                "Comprueba de nuevo esta respuesta guardada. Se conservan todos sus datos.",
+                "Check this saved answer again. All its data has been kept.",
+                "Vérifie à nouveau cette réponse sauvegardée. Toutes ses données sont conservées."),
+                false,false,false,{},nullptr,false,defer_view_update);
+            return;
+        }
+        const auto reply=math_feedback_presentation(index,JsonObject::Parse(winrt::to_hstring(found->second)));
+        const bool valid=verified_math.contains(identity);
+        if(!valid&&reply.GetNamedBoolean(L"correct",false))return;
+        const auto semantics=math_feedback_semantics(index,reply);
+        feedback(index,winrt::to_string(reply.GetNamedString(L"feedback",L"")),valid,false,false,{},
+            semantics?&*semantics:nullptr,false,defer_view_update);
+    }
     void finish_restore(){
         using namespace winrt::Windows::Data::Json;
         std::vector<RestoredMath> restored;{std::lock_guard lock(restore_mutex);restored.swap(restored_math);}
@@ -3104,21 +3129,15 @@ struct LessonView {
             accepted=true;entry_generation=result.entry_generation;
             if(result.valid){verified_math.insert(result.key);rejected_math.erase(result.key);}
             else {verified_math.erase(result.key);rejected_math.insert(result.key);}
+            if(result.valid||(result.compatible&&!current->correct))math_replies[result.key]=result.reply;
+            else math_replies.erase(result.key);
             for(std::size_t i=0;i<controls.size();++i)if(key(i)==result.key){
                 auto& vm=controls[i];if(!vm.math)continue;
                 // Keep the latest presentation draft and its review checksum;
                 // the worker evaluated only the unchanged mathematical answer.
                 vm.response=*current;
                 vm.response.correct=result.valid;
-                if(result.valid||(result.compatible&&!current->correct)){
-                    const auto reply=math_feedback_presentation(i,JsonObject::Parse(winrt::to_hstring(result.reply)));
-                    if(result.valid||!reply.GetNamedBoolean(L"correct",false)){
-                        const auto semantics=math_feedback_semantics(i,reply);
-                        feedback(i,winrt::to_string(reply.GetNamedString(L"feedback",L"")),result.valid,false,false,{},semantics?&*semantics:nullptr);
-                    }
-                }
-                else feedback(i,ui("Comprueba de nuevo esta respuesta guardada. Se conservan todos sus datos.",
-                    "Check this saved answer again. All its data has been kept.","Vérifie à nouveau cette réponse sauvegardée. Toutes ses données sont conservées."),false);
+                present_saved_math_feedback(i,false);
                 sync_quiz_controls(i);
             }
         }
@@ -3148,7 +3167,7 @@ struct LessonView {
         if(checking_math==index)cancel_math();
         verified_math.erase(key(index));
         rejected_math.erase(key(index));deferred_entry.cancel();
-        if(controls[index].math)++math_answer_generations[key(index)];
+        if(controls[index].math){++math_answer_generations[key(index)];math_replies.erase(key(index));}
         auto& vm=controls[index];++vm.revision;capture_composition(index);
         if(vm.order_view)vm.order_started=true;
         vm.response.correct=false;state::clear_response_review(vm.response);
@@ -3224,6 +3243,7 @@ struct LessonView {
         rejected_math.erase(key(index));deferred_entry.cancel();
         record_attempt(index,vm.response.correct);
         if(vm.response.correct)verified_math.insert(key(index));else verified_math.erase(key(index));
+        math_replies[key(index)]=result->reply;
         auto saved=JsonObject::Parse(winrt::to_hstring(vm.response.raw_json));
         if(reply.HasKey(L"contentFingerprint"))saved.Insert(L"contentFingerprint",reply.GetNamedValue(L"contentFingerprint"));
         vm.response.raw_json=winrt::to_string(saved.Stringify());
@@ -3641,6 +3661,10 @@ struct LessonView {
                     present(*restored,true);
                 }else present(*restored,false);
             }
+        } else if(mathematical){
+            // The ordinary verdict cannot stand in for the validated guide:
+            // even a transient shorter script can move a later reader bookmark.
+            present_saved_math_feedback(index,true);
         } else if (vm.response.correct) {
             const auto& current=block(index);
             const auto explanation=current.type==BlockType::multiple_choice
@@ -4736,7 +4760,7 @@ struct LessonView {
     void reset_answer(std::size_t index) {
             auto& vm=controls.at(index);
             if(checking_math==index)cancel_math();
-            if(vm.math)++math_answer_generations[key(index)];
+            if(vm.math){++math_answer_generations[key(index)];math_replies.erase(key(index));}
             ++vm.revision;
             // Explicit reset affects only this quiz; compiler drafts and jobs stay intact.
             updating = true; vm.response = {};
@@ -5557,7 +5581,7 @@ struct LessonView {
         try {
             state::validate_lesson_state(import_preview->data, lesson,route);
             state::commit_android_import(*import_preview, environment.paths.root);
-            cancel_restore();deferred_entry.cancel();verified_math.clear();rejected_math.clear();math_answer_generations.clear();
+            cancel_restore();deferred_entry.cancel();verified_math.clear();rejected_math.clear();math_replies.clear();math_answer_generations.clear();
             restore_saved_entry();
             import_done = true;
             import_preview.reset();
