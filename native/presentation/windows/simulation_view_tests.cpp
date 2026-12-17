@@ -7033,6 +7033,63 @@ void execution_step_card(HWND host,const std::filesystem::path& captures){
             "The complete wrapped comparison must be available to the lesson reader");
     }
 }
+void wrapped_step_card_code(HWND host){
+    SimulationSpec spec;spec.model="executionTraceV1";spec.view=SimulationViewMode::stepCard;
+    spec.title="Visitas";spec.description="Sigue el recorrido.";
+    auto& trace=spec.execution.emplace();trace.counter="sala";
+    const std::string body="std::cout << \"Sala \" << sala << \": \" << personas << \" personas de un total de \" << total << \" en \" << salas << \" salas\";";
+    trace.code="for (int sala{1}; sala <= salas; ++sala) {\n    "+body+"\n}\n\nstd::cout << total;";
+    trace.fragments={{"emit",body,"Salida",2,1,"body"},{"inc","++sala","Incremento",1,1,"update"}};
+    trace.steps.push_back({"emit","Se muestra el total.","",{{"salas","2","2"},{"sala","1","1"},
+        {"personas","7","7"},{"total","7","7"}}});
+    auto update=trace.steps.front();update.fragment="inc";trace.steps.push_back(update);
+    SimulationView view(host,spec,"es");
+    const auto code=GetDlgItem(view.window(),1600);
+    const auto rect=[&](int id){
+        RECT r{};check(GetWindowRect(GetDlgItem(view.window(),id),&r),"Missing code or variable");return r;
+    };
+    const auto point=[&](std::size_t at){
+        POINTL p{};SendMessageW(code,EM_POSFROMCHAR,reinterpret_cast<WPARAM>(&p),static_cast<LPARAM>(at));return p;
+    };
+    const auto first=trace.code.find(body),last=first+body.size()-1;
+    const int dpi=static_cast<int>(GetDpiForWindow(host));
+    for(const int scale:{100,150}){
+        view.set_text_scale(scale);
+        for(const int logical:{2700,1100,360,1100,2700}){
+            resize(view,MulDiv(logical*scale,dpi,9600));
+            const auto listing=rect(1600),a=rect(variables_id),b=rect(1801),c=rect(1802),d=rect(1803);
+            if(logical>=1100)check(listing.right<=a.left&&a.right<=b.left&&a.bottom<=c.top&&b.bottom<=d.top&&
+                c.left==a.left&&d.left==b.left,"Long source displaced the two-by-two variable grid");
+            const auto gutter=lgaed::windows::code_gutter_snapshot(code);
+            check(text(view,1600)==trace.code&&gutter.logical_lines==5&&
+                !(GetWindowLongPtrW(code,GWL_STYLE)&(WS_HSCROLL|ES_AUTOHSCROLL)),
+                "Wrapping changed the source, line numbers or horizontal scrolling");
+            if(logical==1100){
+                const auto continuation=SendMessageW(code,EM_LINEINDEX,2,0);
+                check(continuation>static_cast<LRESULT>(first)&&continuation<=static_cast<LRESULT>(last)&&
+                    point(continuation).x>point(first).x&&point(last).y>point(first).y,
+                    "Long C++ instruction did not wrap with a continuation indent");
+                const auto buttons=rect(next_id);
+                click(view,next_id);click(view,previous_id);
+                const auto after=rect(next_id);
+                check(EqualRect(&buttons,&after),"Wrapped code moved the step controls");
+            }
+            if(logical==2700)check(point(first).y==point(last).y,"A wide editor retained a stale wrap");
+            RECT client{};GetClientRect(code,&client);
+            for(auto i=first;i<=last;++i){
+                const auto p=point(i);
+                check(p.x>=gutter.width&&p.x<client.right&&p.y>=0&&p.y<client.bottom,
+                    "A wrapped character fell outside the editor");
+            }
+            CHARRANGE range{static_cast<LONG>(last),static_cast<LONG>(last+1)};
+            SendMessageW(code,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&range));
+            CHARFORMAT2W style{};style.cbSize=sizeof(style);
+            SendMessageW(code,EM_GETCHARFORMAT,SCF_SELECTION,reinterpret_cast<LPARAM>(&style));
+            check(!(style.dwEffects&CFE_AUTOBACKCOLOR)&&style.crBackColor==step_card::colors(view.window()).active,
+                "The end of the wrapped expression lost its active highlight");
+        }
+    }
+}
 void compact_accumulator_step_cards(HWND host){
     // Independent two-variable trace matching the shape of U4L3, not an
     // assertion about the wording or inventory of a published lesson.
@@ -7289,6 +7346,7 @@ int main(int argc,char** argv)try {
     };
     if(card_only){
         run("execution_step_card",[&]{execution_step_card(host.value,captures);});
+        run("wrapped_step_card_code",[&]{wrapped_step_card_code(host.value);});
         run("compact_accumulator_step_cards",[&]{compact_accumulator_step_cards(host.value);});return failures?1:0;
     }
     if(execution_only){
@@ -7309,6 +7367,7 @@ int main(int argc,char** argv)try {
     run("execution_trace_presentation",[&]{execution_trace_presentation(host.value);});
     run("compact_reading_tables",[&]{compact_reading_tables(host.value);});
     run("execution_step_card",[&]{execution_step_card(host.value,captures);});
+    run("wrapped_step_card_code",[&]{wrapped_step_card_code(host.value);});
     run("compact_accumulator_step_cards",[&]{compact_accumulator_step_cards(host.value);});
     run("current_frequency_decision",[&]{current_frequency_decision(host.value,captures);});
     run("layout_reflow_cancels_pending_histogram_and_array_click",[&]{layout_reflow_cancels_pending_histogram_and_array_click(host.value);});

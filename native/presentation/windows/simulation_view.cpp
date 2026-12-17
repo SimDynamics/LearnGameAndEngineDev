@@ -244,6 +244,7 @@ struct SimulationView::Impl {
     std::unique_ptr<windows::CodeGutter> card_gutter;
     std::optional<CHARRANGE> card_highlight;
     std::size_t card_fonts_revision=0;
+    int card_wrap_width=0;
     std::vector<SimulationReadingRegion> card_variable_regions;
     std::unique_ptr<ExecutionVisualView> execution_visual;
     struct CardGeometry {
@@ -898,6 +899,7 @@ struct SimulationView::Impl {
         }else{
             set_rich_text(code_window,code,{},true);
             if(card){
+                card_wrap_width=0;
                 // Ask GDI for fixed pitch even if it must substitute the editor face.
                 CHARFORMAT2W face{};face.cbSize=sizeof(face);face.dwMask=CFM_FACE;
                 face.bPitchAndFamily=FIXED_PITCH|FF_MODERN;
@@ -2116,6 +2118,39 @@ struct SimulationView::Impl {
         }
         return std::max(1,top);
     }
+    void wrap_card_code(HWND edit,int column_width){
+        if(card_wrap_width==column_width)return;
+        // RichEdit wraps within the column after the gutter. Indent only
+        // continuation rows: no inserted newlines, new line numbers or
+        // changes to the UTF-16 ranges used for the active expression.
+        RECT format{};SendMessageW(edit,EM_GETRECT,0,reinterpret_cast<LPARAM>(&format));
+        const int available=std::max(1L,format.right-format.left);
+        const int limit=MulDiv(available,1440*100,4*scale*static_cast<int>(GetDpiForWindow(edit)));
+        const auto code=wide(normalized_rich_edit_lines(spec.execution->code));
+        CHARRANGE saved{};SendMessageW(edit,EM_EXGETSEL,0,reinterpret_cast<LPARAM>(&saved));
+        PARAFORMAT2 style{};style.cbSize=sizeof(style);style.dwMask=PFM_OFFSET;
+        for(std::size_t start=0;start<code.size();){
+            auto first=start;
+            int columns=0;
+            while(first<code.size()&&(code[first]==L' '||code[first]==L'\t')){
+                columns+=code[first]==L'\t'?4-columns%4:1;
+                ++first;
+            }
+            if(first==code.size())break;
+            if(code[first]!=L'\n'){
+                CHARRANGE line{static_cast<LONG>(start),static_cast<LONG>(start+1)};
+                SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&line));
+                // Leave at least three quarters of a narrow column for code.
+                style.dxOffset=std::min(limit,MulDiv(columns+4,rich_text_height()*3,5));
+                SendMessageW(edit,EM_SETPARAFORMAT,0,reinterpret_cast<LPARAM>(&style));
+            }
+            const auto end=code.find(L'\n',first);
+            if(end==std::wstring::npos)break;
+            start=end+1;
+        }
+        SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&saved));
+        card_wrap_width=column_width;
+    }
     // RichEdit can retain a formatting rectangle established while a new
     // child was still 1px wide, or while the preceding step had other text.
     // Settle the actual client width before asking for the native height.
@@ -2132,6 +2167,7 @@ struct SimulationView::Impl {
         // measured left margin. Let its subclass track the viewport instead.
         if(!card_gutter||id!=card_code_id)SendMessageW(child,EM_SETRECTNP,0,0);
         SendMessageW(child,EM_SETTARGETDEVICE,0,0);
+        if(card_gutter&&id==card_code_id)wrap_card_code(child,width);
         for(int pass=0;pass<3;++pass){
             requested_heights.erase(id);
             SendMessageW(child,EM_REQUESTRESIZE,0,0);

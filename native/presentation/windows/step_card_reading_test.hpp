@@ -407,17 +407,49 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
         response.correct=true;state::mark_response_reviewed(response,choice);
         state::put_response(data,lesson,choice,response);
     };
-    Fixture f(backend,false,true,true,"es",lesson,false,0,true,false,[](HWND view){
+    const auto at_three=[](HWND view){
         update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=3.;});
-    },seed);
+    };
+    Fixture f(backend,false,true,true,"es",lesson,false,0,true,false,at_three,seed);
     f.reader->set_qa_playback_muted(true);
     check(lesson_page_state(f.view).index==0,"U5L1 did not open on the isolated page");
     wait([&]{return f.snapshot().page_audio_complete;},"complete U5L1 page before stepping",420000);
-    f.reader->pause();f.reader->seek_seconds(6000);
-    const auto preview=f.snapshot();
-    if(preview.segments.at(preview.index).feedback)f.reader->seek_seconds(6000);
+    // Enter the card directly. Seeking through the page first would grant
+    // navigation permission for the very feedback this test must leave pending.
+    const auto verify_prefix=[](const LessonReaderSnapshot& s){
+        const auto earlier=std::ranges::find_if(s.segments,[](const auto& p){return p.block==5&&p.feedback&&p.correct;});
+        check(earlier!=s.segments.end()&&!earlier->feedback_fully_played&&s.heard_through<=earlier-s.segments.begin(),
+            "An earlier solved answer disappeared or received false listening credit");
+    };
+    const auto panel=child(f.view,1005+static_cast<int>(index)*100);
+    const auto next=GetDlgItem(panel,112),previous=GetDlgItem(panel,111);
+    check(next&&previous,"Missing visits navigation buttons");
+    const auto select=[&](HWND button,std::size_t frame){
+        SendMessageW(button,BM_CLICK,0,0);
+        const auto suffix="/execution/"+std::to_string(frame)+"/variable/numeroDeSalas";
+        wait([&]{const auto s=f.snapshot();return s.page_audio_complete&&s.index<s.segments.size()&&
+            s.segments[s.index].region.ends_with(suffix)&&!s.playing;},"visits variable on selected step");
+    };
+    select(next,1);
+    select(previous,0);
     const auto initial=f.snapshot();
-    check(initial.segments.at(initial.index).region.find("/simulation/execution/0/")!=std::string::npos,"Missing the initial visits frame at "+initial.segments.at(initial.index).region+" last "+initial.segments.back().region);
+    verify_prefix(initial);
+    bool heard_name=false;
+    f.reader->toggle();
+    wait([&]{
+        const auto s=f.snapshot();
+        const auto& part=s.segments.at(s.index);
+        check(part.region.find("/execution/0/")!=std::string::npos,
+            "Reader left step 1 after numeroDeSalas for "+part.region);
+        if(!s.playing||s.offset<=0)return false;
+        check(s.playback_rate==3.,"First step did not actually play at 3X");
+        if(part.region.ends_with("/variable/numeroDeSalas"))heard_name=true;
+        return part.region.ends_with("/explanation");
+    },"numeroDeSalas followed by its explanation without a backward jump");
+    f.reader->pause();
+    check(heard_name,"Skipped the first variable");
+    verify_prefix(f.snapshot());
+    std::cout<<"VISITS step 1 at 3X: numeroDeSalas -> explanation, earlier feedback unheard"<<std::endl;
     const auto receipt=lesson.id+'/'+lesson.locale+'/'+lesson.pages.front().stable_id+'/'+card->stable_id+
         "/simulation/"+card->reading_step_digest;
     const auto stamp=[](const std::filesystem::path& path){return std::filesystem::last_write_time(state::native_io_path(path));};
@@ -439,8 +471,6 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
     };
     const auto first=explanation(initial);
     std::filesystem::path second,third;
-    const auto next=GetDlgItem(child(f.view,1005+static_cast<int>(index)*100),112);
-    check(next!=nullptr,"No Next button for the visits simulation");
     for(std::size_t frame=1;frame<16;++frame){
         const auto key="/simulation/execution/"+std::to_string(frame)+"/";
         const auto start=GetTickCount64();
@@ -477,7 +507,29 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
     const auto heading=std::ranges::find(initial.segments,index+1,&LessonReaderSegmentSnapshot::block);
     check(heading!=initial.segments.end()&&heading->available,"Missing heading after the visits card");
     const auto after=heading->recording.filename();
-    const auto fill=[&](HWND){
+    // A one-frame exemption would still send the reader back at the
+    // terminal transition or on the sentence immediately after the heading.
+    f.reader->toggle();
+    bool heard_heading=false;
+    wait([&]{
+        const auto s=f.snapshot();
+        const auto& part=s.segments.at(s.index);
+        check(part.block>=index&&part.block<=index+2,"Terminal step jumped to "+part.region);
+        if(!s.playing||s.offset<=0)return false;
+        if(part.block==index+1)heard_heading=true;
+        return part.block==index+2;
+    },"last visits frame leads through the heading to the next puzzle",60000);
+    f.reader->pause();
+    check(heard_heading,"Skipped the heading after the last step");
+    verify_prefix(f.snapshot());
+    f.reader->restart();f.reader->pause();f.reader->seek_seconds(6000);
+    const auto restarted=f.snapshot();
+    check(restarted.segments.at(restarted.index).block==5&&restarted.segments[restarted.index].feedback,
+        "Restart no longer stops at the earlier unheard feedback");
+    verify_prefix(restarted);
+    std::cout<<"VISITS step 16 -> heading -> next puzzle, restart stops on earlier feedback"<<std::endl;
+    const auto fill=[&](HWND view){
+        at_three(view);
         std::filesystem::create_directories(audio);
         for(const auto& [name,time]:prepared){
             if(name==after||name==first||name==second||name==third)continue;
@@ -538,21 +590,7 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
         return color(target,at)!=pending_color(target,at);
     };
     check(!lit(value)&&!lit(caption)&&!lit(change),"The new vector fields were not dimmed");
-    // The isolated profile has a solved question with unheard feedback.
-    // Preview it through normal navigation before timing this later card.
-    resumed.reader->seek_seconds(-6000);
-    resumed.reader->seek_seconds(6000);
-    auto preview_end=resumed.snapshot();
-    if(preview_end.segments.at(preview_end.index).feedback){
-        resumed.reader->seek_seconds(6000);
-        preview_end=resumed.snapshot();
-    }
-    check(preview_end.index>=mounted.index&&preview_end.segments.at(preview_end.index).region.find(
-        "/execution/12/")!=std::string::npos,"Preview left the selected visits frame");
-    double elapsed=static_cast<double>(preview_end.offset);
-    for(auto i=mounted.index;i<preview_end.index;++i)elapsed+=mounted.segments.at(i).duration_ms;
-    resumed.reader->seek_seconds(-static_cast<int>(std::ceil(elapsed/1000.)));
-    check(!lit(value)&&!lit(caption)&&!lit(change),"Preview rewind left the vector illuminated");
+    verify_prefix(mounted);
     bool saw_value=false;
     const auto segment=std::ranges::find(mounted.segments,target,&LessonReaderSegmentSnapshot::target);
     check(segment!=mounted.segments.end()&&segment->available,"Missing vector recording");
@@ -568,7 +606,10 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
     resumed.reader->toggle();
     wait([&]{
         const auto state=resumed.snapshot();
-        if(!state.playing||state.index>=state.segments.size()||state.segments[state.index].target!=target)return false;
+        check(state.segments.at(state.index).region.find("/execution/12/")!=std::string::npos,
+            "Restored step 13 jumped to "+state.segments.at(state.index).region);
+        if(!state.playing||state.segments[state.index].target!=target)return false;
+        check(state.playback_rate==3.,"Restored vector did not actually play at 3X");
         // The player clock can advance between the last paint and this
         // snapshot. Wait for the paint, but never allow early illumination.
         if(!lit(value)){
@@ -584,7 +625,9 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
         check(saw_value&&state.offset+1>=change_ms&&lit(change+4)&&lit(displayed.size()-1),"The transition did not light separately as a phrase");
         return true;
     },"separate highlights for vector value, caption and change at 3X",30000);
-    resumed.reader->pause();resumed.reader->seek_seconds(-5);
+    resumed.reader->pause();
+    verify_prefix(resumed.snapshot());
+    resumed.reader->seek_seconds(-5);
     check(!lit(value)&&!lit(caption)&&!lit(change),"Rewind left the vector illuminated");
     std::cout<<"PASS all 16 visits frames on U5L1 page five"<<std::endl;
 }

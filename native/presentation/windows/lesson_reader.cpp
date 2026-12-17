@@ -790,6 +790,16 @@ struct LessonReader::Impl {
         if(position.feedback_admissions.size()>=1024)return;
         position.feedback_admissions.push_back(part.feedback_admission_key);part.feedback_admitted=true;
     }
+    void admit_feedback_before_step(std::size_t at){
+        if(at>=parts.size()||!parts[at].region.reading_step)return;
+        // A selected or restored frame can start beyond solved feedback
+        // without a seek through the page. Moving forward from that frame
+        // grants the same source-bound navigation as a forward preview.
+        // Never change hearing credit or admit a pending exercise.
+        const auto first=static_cast<std::size_t>(std::max<std::int64_t>(0,position.heard_through));
+        for(auto i=first;i<at;++i)
+            if(parts[i].region.block_index<parts[at].region.block_index)admit_feedback(i);
+    }
     std::optional<FeedbackDeparture> observed_feedback_departure()const{
         if(!has_plan||parts.empty())return {};
         const auto at=current();const auto& part=parts[at];const auto id=part_id(part);
@@ -1855,6 +1865,7 @@ struct LessonReader::Impl {
     }
     void advance_after_part(std::size_t at){
             credit_heard_feedback();
+            admit_feedback_before_step(at);
             // Once a real feedback sentence finishes, retain its navigation
             // admission even when an earlier manual preview leaves a genuine
             // hole in the independent contiguous listening boundary.
@@ -1962,6 +1973,7 @@ struct LessonReader::Impl {
         step_prompt.clear();
         const bool resume=wanted;release_player();
         const auto before=current();const auto before_offset=position.milliseconds;
+        if(seconds>0)admit_feedback_before_step(before);
         auto at=current();double offset=static_cast<double>(position.milliseconds)+seconds*1000.;
         auto last=parts.size()-1;
         const bool guide=parts[at].region.feedback&&!parts[at].region.correct;

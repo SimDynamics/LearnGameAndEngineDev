@@ -399,13 +399,25 @@ void run(const std::shared_ptr<windows::NarrationWorker>& backend,double rate) {
 void manual_forward_latest_feedback(const std::shared_ptr<windows::NarrationWorker>& backend){
     const auto original=state::read_bytes(published_asset);const auto published=windows::load_lesson(published_asset);
     const auto& source=published.pages.at(1).blocks;
-    check(source.at(25).type==curriculum::BlockType::multiple_choice&&source.at(38).answers==std::vector<std::string>{"6"}&&
-        source.at(39).text=="Reparar un contador de tareas","The exact reported feedback sources changed");
+    const auto locate=[&](const char* id){
+        const auto where=curriculum::stable_block_position(published,id);
+        check(where&&where->page==1,std::string("Missing published feedback source: ")+id);
+        return where->block;
+    };
+    const auto choice_index=locate("u3l4_alcance_consultar_nombre");
+    const auto coupon=locate("u3l4_alcance_predecir_cupon");
+    const auto title=locate("u3l4_alcance_reparar");
+    const auto editor=locate("u3l4_alcance_editor");
+    check(choice_index<coupon&&coupon+1==title&&title<editor&&
+        source.at(choice_index).type==curriculum::BlockType::multiple_choice&&source.at(choice_index).correct_index&&
+        source.at(coupon).type==curriculum::BlockType::output_prediction&&source.at(coupon).answers==std::vector<std::string>{"6"}&&
+        source.at(title).type==curriculum::BlockType::heading&&source.at(title).text=="Reparar un contador de tareas"&&
+        source.at(editor).type==curriculum::BlockType::cpp_compiler,"The exact reported feedback sources changed");
     for(const int variant:{0,1,2}){
         const bool reopen=variant==1,legacy=variant==2;const double rate=variant==0?1.:3.;
         auto lesson=model();lesson.id="qa_manual_forward_latest_feedback";lesson.pages.resize(1);lesson.compiler_puzzles_required=true;
         auto& blocks=lesson.pages.front().blocks;blocks.clear();
-        for(const auto index:{25u,38u,39u,41u}){auto block=source.at(index);block.id=block.stable_id="reported_"+std::to_string(index);
+        for(const auto index:{choice_index,coupon,title,editor}){auto block=source.at(index);block.id=block.stable_id="reported_"+std::to_string(index);
             block.address={0,blocks.size(),{},{}};blocks.push_back(std::move(block));}
         const auto root=std::filesystem::path(L"C:/LGAED-QA")/(L"manual-forward-latest-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
         Fixture f(backend,false,true,true,"es",lesson,true,0,true,true,[&](HWND view){
