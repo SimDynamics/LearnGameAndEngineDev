@@ -109,6 +109,8 @@ constexpr UINT show_reading_step_message=WM_APP+193;
 constexpr WPARAM previous_step_card_script=6;
 constexpr WPARAM previous_step_card_output_script=7;
 constexpr WPARAM publication_pages_script=8;
+constexpr WPARAM previous_step_card_variable_script=9;
+static_assert(previous_step_card_variable_script!=publication_pages_script);
 struct AttemptsState { int available=8, maximum=8; double progress=1; bool premium=false; };
 struct LessonSourceStamp {
     std::filesystem::file_time_type written;
@@ -5992,6 +5994,8 @@ LRESULT CALLBACK view_proc(HWND window, UINT message, WPARAM wparam, LPARAM lpar
                 if(wparam==publication_pages_script)*reinterpret_cast<std::vector<LessonPublicationPage>*>(lparam)=view->publication_reading_pages();
                 else if(wparam==5)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->editorial_reading_archives();
                 else if(wparam==4)*reinterpret_cast<std::vector<LessonReadingArchive>*>(lparam)=view->retired_reading_archives();
+                else if(wparam==previous_step_card_variable_script)
+                    *reinterpret_cast<std::vector<LessonReadingRegion>*>(lparam)=view->reading_regions(0,StepCardReadingScript::with_repeated_variables);
                 else if(wparam==previous_step_card_script||wparam==previous_step_card_output_script)
                     *reinterpret_cast<std::vector<LessonReadingRegion>*>(lparam)=view->reading_regions(0,
                         wparam==previous_step_card_script?StepCardReadingScript::with_labels:StepCardReadingScript::with_console_output);
@@ -6170,6 +6174,11 @@ std::vector<LessonReadingRegion> lesson_reading_regions(HWND window) {
 std::vector<LessonReadingRegion> previous_step_card_lesson_reading_regions(HWND window){
     std::vector<LessonReadingRegion> result;
     if(window)SendMessageW(window,lesson_reading_regions_message,previous_step_card_script,reinterpret_cast<LPARAM>(&result));
+    return result;
+}
+std::vector<LessonReadingRegion> previous_step_card_variable_lesson_reading_regions(HWND window){
+    std::vector<LessonReadingRegion> result;
+    if(window)SendMessageW(window,lesson_reading_regions_message,previous_step_card_variable_script,reinterpret_cast<LPARAM>(&result));
     return result;
 }
 std::vector<LessonReadingRegion> previous_step_card_output_lesson_reading_regions(HWND window){

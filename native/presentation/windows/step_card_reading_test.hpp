@@ -480,14 +480,51 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
             "visits step plan "+std::to_string(frame+1));
         const auto plan=GetTickCount64()-start;
         const auto adopted=f.snapshot();
-        check(adopted.segments.at(adopted.index).region.ends_with(key+"variable/numeroDeSalas"),
-            "The cursor did not start at the first variable of the selected step");
+        // Full visible changes in trace order, including scope exit, a new
+        // lifetime of personas, and the unchanged zero read in step 12.
+        const std::vector<std::vector<std::string>> expected{
+            {"numeroDeSalas"},{"numeroDeSalas"},{"visitas"},{"sala"},{},{"personas"},{"personas"},{"visitas"},
+            {"sala","personas"},{},{"personas"},{},{"visitas"},{"sala","personas"},{},{"sala"}};
+        std::vector<std::string> narrated;
+        for(const auto& r:lesson_reading_regions(f.view))if(r.key.find(key+"variable/")!=std::string::npos)
+            narrated.push_back(r.key.substr(r.key.rfind('/')+1));
+        check(narrated==expected.at(frame),"Wrong variable announcements in visits step "+std::to_string(frame+1));
+        const auto entry=narrated.empty()?std::string(card->simulation->execution->steps[frame].condition?
+            "condition":"explanation"):"variable/"+narrated.front();
+        check(adopted.segments.at(adopted.index).region.ends_with(key+entry),
+            "The cursor did not start at the first spoken field of the selected step");
         for(const auto& part:adopted.segments)if(part.region.find("/simulation/execution/")==std::string::npos)
             check(part.available,"Changing a step discarded prepared audio outside the frame");
         wait([&]{const auto s=f.snapshot();return s.segments.at(s.index).available;},"first audio of the next visits step");
         const auto ready=GetTickCount64()-start;
         wait([&]{return f.snapshot().page_audio_complete;},"complete visits step");
         const auto s=f.snapshot();
+        if(frame==8||frame==13){
+            const auto exit=key+"variable/personas";
+            const auto fields=lesson_reading_regions(f.view);
+            check(std::ranges::count_if(fields,[&](const auto& r){
+                return r.key.ends_with(exit)&&r.source_text=="personas\nFuera de alcance";
+            })==1,"Missing or repeated scope exit for personas");
+            bool counter=false,scope=false;
+            f.reader->toggle();
+            wait([&]{
+                const auto live=f.snapshot();
+                const auto& part=live.segments.at(live.index);
+                check(part.region.find(key)!=std::string::npos,"Playback left the scope change");
+                if(!live.playing||live.offset<=0)return false;
+                if(part.region.ends_with(key+"variable/sala")){
+                    check(!scope,"Repeated the counter after the scope exit");counter=true;
+                }
+                if(part.region.ends_with(exit)){
+                    check(counter&&live.playback_rate==3.,"Scope exit skipped the counter or changed speed");
+                    if(part.source.find("alcance")!=std::string::npos)scope=true;
+                }
+                return part.region.ends_with(key+"explanation");
+            },"counter and scope exit before the explanation");
+            f.reader->pause();
+            check(scope,"The reader skipped the actual scope exit audio");
+            std::cout<<"VISITS step "<<frame+1<<" at 3X: sala -> personas Fuera de alcance -> explanation"<<std::endl;
+        }
         if(frame==1)second=explanation(s);
         if(frame==2)third=explanation(s);
         std::cout<<"VISITS step="<<frame+1<<" click_ms="<<click<<" plan_ms="<<plan<<" ready_ms="<<ready
@@ -531,6 +568,15 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
     const auto fill=[&](HWND view){
         at_three(view);
         std::filesystem::create_directories(audio);
+        // A cache warmed on an earlier script keeps its original PCM namespace.
+        // Copy only the seeds, never page completion or playback receipts.
+        const auto seeds=f.environment.paths.cache/L"kokoro"/L"page-audio";
+        std::filesystem::create_directories(audio/L"page-audio");
+        for(const auto& entry:std::filesystem::directory_iterator(seeds)){
+            if(entry.path().extension()==L".pcm-seed"&&entry.is_regular_file())
+                std::filesystem::copy_file(state::native_io_path(entry.path()),
+                    state::native_io_path(audio/L"page-audio"/entry.path().filename()));
+        }
         for(const auto& [name,time]:prepared){
             if(name==after||name==first||name==second||name==third)continue;
             std::filesystem::copy_file(state::native_io_path(f.environment.paths.cache/L"kokoro"/name),
@@ -554,7 +600,7 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
     for(int i=1;i<12;++i)SendMessageW(advance,BM_CLICK,0,0);
     const auto on_visits=[](const LessonReaderSnapshot& current){
         return current.page_audio_complete&&current.index<current.segments.size()&&
-            current.segments[current.index].region.ends_with("/execution/12/variable/numeroDeSalas");
+            current.segments[current.index].region.ends_with("/execution/12/variable/visitas");
     };
     wait([&]{return on_visits(resumed.snapshot());},"paused manual selection of visits step 13");
     resumed.reader.reset();
@@ -964,27 +1010,34 @@ void step_navigation(const std::shared_ptr<windows::NarrationWorker>& backend) {
             const auto variable=region_speech(current,"/simulation/execution/5/variable/i");
             const auto name=planned_speech("i","text"),value=planned_speech("1","inline");
             // A raw "i 1" would re-enter implicit multiplication in Spanish G2P.
-            check(name=="i"&&value=="uno"&&variable==name+" "+value,
-                "The counter should speak exactly i uno, heard ["+variable+"]");
+            check(variable.empty(),"The unchanged counter was repeated: "+variable);
             const auto product=" "+planned_speech("2*3","inline")+" ";
             check(product.find(" por ")!=std::string::npos,"An explicit multiplication lost its spoken operator: "+product);
             const auto page=lesson_page_state(f.view);
-            for(const bool console:{true,false}){
-                const auto old=console?previous_step_card_output_lesson_reading_regions(f.view):
+            for(const int version:{0,1,2}){
+                const bool console=version==0,repeated=version==2;
+                const auto old=repeated?previous_step_card_variable_lesson_reading_regions(f.view):
+                    console?previous_step_card_output_lesson_reading_regions(f.view):
                     previous_step_card_lesson_reading_regions(f.view);
                 const std::string prefix="/simulation/execution/5/";
-                const auto removed=prefix+(console?"output":"fragment");
-                const auto successor=prefix+(console?"explanation":"variable/i");
+                const auto removed=prefix+(repeated?"variable/i":console?"output":"fragment");
+                const auto successor=prefix+"explanation";
                 std::vector<windows::NarrationSegment> script;
                 std::optional<std::size_t> cursor;
                 for(const auto& region:old){
                     if(region.key.ends_with(prefix+"variable/i"))
-                        check(region.math_mode=="auto","The archived variable lost its original mathematical reading mode");
+                        check(region.math_mode==(repeated?"text":"auto"),"Archived variable changed reading mode");
                     const auto sentences=backend->plan(region.source_text,"es",{},region.reading_context,
                         region.math_mode,windows::NarrationOutputDataPolicy::current,region.text_semantics,
                         windows::NarrationSemanticPolicy::current,false,"ef_dora");
+                    if(repeated&&region.key.ends_with(removed)){
+                        std::string spoken;
+                        for(const auto& sentence:sentences)spoken+=" "+sentence.spoken;
+                        check(name=="i"&&value=="uno"&&words(spoken)==name+" "+value,
+                            "The archived counter should speak exactly i uno, heard ["+spoken+"]");
+                    }
                     if(region.key.ends_with(removed)){
-                        check(!sentences.empty()&&(console?region.source_text=="0:1:":region.source_text.starts_with("Activo")),
+                        check(!sentences.empty()&&(repeated?region.source_text=="i\n1":console?region.source_text=="0:1:":region.source_text.starts_with("Activo")),
                             "The old sixth-step script lost the raw console or active row");
                         cursor=script.size();
                     }
