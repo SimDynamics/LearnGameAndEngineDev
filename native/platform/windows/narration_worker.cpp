@@ -14,6 +14,7 @@
 #include <fstream>
 #include <limits>
 #include <mutex>
+#include <set>
 #include <stdexcept>
 #include <thread>
 #include <utility>
@@ -697,6 +698,25 @@ NarrationPagePlan NarrationWorker::page_plan(std::string_view raw_lesson,std::si
                 seen[slot]=true;batch.push_back(slot);
             }
             if(next!=expected.size())throw std::runtime_error("Incomplete synthesis ownership");
+        }
+    }
+    if(!result.synthesis_uses.empty()&&reply.HasKey(L"stepUses")){
+        const auto groups=reply.GetNamedArray(L"stepUses");
+        if(groups.Size()!=result.synthesis_uses.size())throw std::runtime_error("Invalid step synthesis ownership");
+        for(const auto& group:groups){
+            const auto& batch=result.synthesis_uses[result.step_uses.size()];
+            auto& steps=result.step_uses.emplace_back();
+            const auto frames=group.GetArray();
+            if(!frames.Size())continue;
+            const std::set<std::size_t> owned(batch.begin(),batch.end());
+            for(const auto& frame:frames){
+                auto& slots=steps.emplace_back();
+                for(const auto& item:frame.GetArray()){
+                    const auto slot=slot_index(item);
+                    if(!owned.contains(slot))throw std::runtime_error("Step audio outside its block");
+                    slots.push_back(slot);
+                }
+            }
         }
     }
     result.guide_slots.resize(result.segments.size());

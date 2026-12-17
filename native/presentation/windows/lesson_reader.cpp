@@ -395,7 +395,8 @@ struct LessonReader::Impl {
     }
     void prepare_audio(std::vector<Part> planned,std::uint64_t current_epoch,const std::string& lang,const std::string& selected_voice,
             const std::string& selected_engine,const std::string& scope,std::stop_token stop,windows::NarrationPriorityLease page_priority,
-            std::optional<windows::NarrationPagePlan> canonical={},std::optional<std::size_t> initial_feedback={}){
+            std::optional<windows::NarrationPagePlan> canonical={},std::optional<std::size_t> initial_feedback={},
+            const std::function<windows::NarrationPagePlan()>& restore_inventory={}){
         const bool system=selected_engine=="WINDOWS"||selected_engine=="ANDROID";
         const auto output=system?environment.paths.cache:environment.paths.cache/L"kokoro";
         std::optional<windows::NarrationPageSession> session;
@@ -431,12 +432,28 @@ struct LessonReader::Impl {
                 if(stop.stop_requested())return;
                 if(!ready[i])prepare_visible(i);
             }
+        }else if(const auto& step=planned[requested].region.reading_step){
+            // Keep all fields of the selected frame ahead of earlier frames
+            // and disk inspection, without changing the playback cursor.
+            for(auto i=requested+1;i<planned.size()&&planned[i].region.reading_step==step;++i){
+                if(stop.stop_requested())return;
+                if(!ready[i])prepare_visible(i);
+            }
         }
         if(canonical&&session&&!stop.stop_requested()){
             // The requested sentence can play before checking the rest of a
             // published page. Older complete WAV sets may still lack guide timings.
             published=backend->published_page_revision(output,canonical->page_id,lang,selected_voice,
                 system?"WINDOWS":"KOKORO")==canonical->revision;
+            // A live change needs the new visible audio before a disk sweep.
+            // If recordings were removed, register the inventory again before
+            // using audio-only plans, which another page may have displaced.
+            if(restore_inventory&&!published&&!system){
+                auto restored=restore_inventory();
+                if(restored.page_id!=canonical->page_id||restored.revision!=canonical->revision)
+                    throw std::runtime_error("Cambió la revisión de audio durante la preparación");
+                canonical=std::move(restored);
+            }
             std::vector<windows::NarrationAudio> recordings;
             if(!published)recordings.resize(canonical->segments.size());
             const auto& batches=canonical->synthesis_uses.empty()?canonical->synthesis_order:canonical->synthesis_uses;
@@ -453,21 +470,50 @@ struct LessonReader::Impl {
             std::size_t next=0;
             for(std::size_t batch=0;batch<batches.size();++batch){
                 const auto owner=batch==0?std::numeric_limits<std::size_t>::max():batch-1;
-                std::map<std::string,std::vector<std::size_t>> matches;
-                for(const auto slot:batches[batch]){
-                    if(published&&(system||!canonical->guide_slots[slot]))continue;
-                    matches[canonical->segments[slot].prepared].push_back(slot);
+                const auto begin=next;
+                while(next<planned.size()&&planned[next].region.block_index==owner)++next;
+                if(restore_inventory&&published){
+                    // Same verified page. Its hidden guides and timings completed
+                    // on the preceding pass. Prepare only newly visible regions.
+                    for(auto i=begin;i<next;++i)append_visible(i);
+                    continue;
                 }
-                while(next<planned.size()&&planned[next].region.block_index==owner){
-                    append_visible(next);
-                    const auto found=matches.find(planned[next++].sentence.prepared);
-                    if(found!=matches.end()){
-                        for(const auto slot:found->second)tasks.push_back({slot,false});
-                        matches.erase(found);
+                const auto append_group=[&](std::size_t first,std::size_t end,const auto& slots){
+                    std::map<std::string,std::vector<std::size_t>> matches;
+                    for(const auto slot:slots){
+                        if(published&&(system||!canonical->guide_slots[slot]))continue;
+                        matches[canonical->segments[slot].prepared].push_back(slot);
                     }
+                    for(auto i=first;i<end;++i){
+                        append_visible(i);
+                        const auto found=matches.find(planned[i].sentence.prepared);
+                        if(found!=matches.end()){
+                            for(const auto slot:found->second)tasks.push_back({slot,false});
+                            matches.erase(found);
+                        }
+                    }
+                    for(const auto slot:slots)if(matches.contains(canonical->segments[slot].prepared))
+                        tasks.push_back({slot,false});
+                };
+                auto body=begin;
+                while(body<next&&!planned[body].region.reading_step)++body;
+                if(body==next||batch>=canonical->step_uses.size()||
+                        canonical->step_uses[batch].size()!=planned[body].region.reading_step->count){
+                    append_group(begin,next,batches[batch]);continue;
                 }
-                for(const auto slot:batches[batch])if(matches.contains(canonical->segments[slot].prepared))
-                    tasks.push_back({slot,false});
+                // Put the visible step at its actual place among the hidden
+                // frames. lower_bound starts at its cursor and wraps only after
+                // the rest of the page. Shared slots remain eligible at each use.
+                const auto& frames=canonical->step_uses[batch];
+                std::set<std::size_t> internal;
+                for(const auto& frame:frames)internal.insert(frame.begin(),frame.end());
+                std::vector<std::size_t> heading;
+                for(const auto slot:batches[batch])if(!internal.contains(slot))heading.push_back(slot);
+                append_group(begin,body,heading);
+                for(std::size_t i=0;i<frames.size();++i){
+                    if(i==planned[body].region.reading_step->index)append_group(body,next,frames[i]);
+                    else append_group(next,next,frames[i]);
+                }
             }
             // Older workers can lack block metadata.
             while(next<planned.size())append_visible(next++);
@@ -587,6 +633,9 @@ struct LessonReader::Impl {
             // The last sentence heard may no longer be the bottom row.
             position.segment=static_cast<std::int64_t>(run->end-1);
             if(current()!=at){position.milliseconds=0;position.heard_prefix.reset();}
+            // Reused audio is already present. No later audio result will
+            // align the new bottom row before this reorder is checkpointed.
+            align_drag_end();
             waiting_gate=!parts[current()].region.solved&&prefix_blocker(run->end,false,current()).has_value();
             if(waiting_gate)wanted=false;
         }else if(position.milliseconds==0||bits[at-run->first]=='1'){
@@ -996,9 +1045,13 @@ struct LessonReader::Impl {
         answer_priority.reset();const bool same_page=next_page==page_id;
         const bool pending_explicit_resume=explicit_resume_requested&&wanted&&same_page;
         if(!same_page){wanted=false;previous_drag.clear();previous_part.clear();previous_key.clear();previously_heard.clear();previous_positions.clear();previous_feedback_admissions.clear();previous_feedback_departure.reset();previous_priority.reset();previous_offset=0;feedback_target.reset();listened.clear();listened_recordings.clear();shades.clear();shaded_ends.clear();shaded_part.clear();shaded_offset=0;}
-        const bool live_answer=same_page&&!revised_source&&feedback_target&&(has_plan||!previous_key.empty());
-        const auto prior_scope=recording_scope;
-        auto reusable=live_answer?std::move(parts):std::vector<Part>{};
+        // On a live interaction the active script already owns its cursor.
+        // Only restoration and publication changes need historical scripts.
+        const bool live_update=same_page&&!revised_source&&!awaiting_verified_plan&&
+            !page.narration_verification_pending&&error.empty()&&(has_plan||!previous_key.empty());
+        const auto prior_scope=recording_scope,prior_ui=ui_locale;
+        auto warm_page=live_update&&page_audio_complete?std::move(canonical_plan):std::nullopt;
+        auto reusable=live_update?std::move(parts):std::vector<Part>{};
         for(auto& part:reusable)part.playback_lease.reset();
         cancel_generation();++epoch;signature=next_signature;page_id=next_page;resume_page_id=page.narration_page_identity.empty()?next_page:page.narration_page_identity;regions=next_regions;parts.clear();key.clear();owner.clear();position={};finished=false;waiting_gate=false;has_plan=false;error.clear();planning=false;
         restored_bookmark=false;resume_needs_replay=false;explicit_resume_requested=pending_explicit_resume;canonical_plan.reset();page_audio_complete=false;foreground_synthesis_threads=0;awaiting_verified_plan=false;
@@ -1013,11 +1066,11 @@ struct LessonReader::Impl {
         if(regions.empty()||preparation_suspended)return;planning=true;prioritize(0);const auto current_epoch=epoch;const auto snapshot=regions;const auto lang=language,selected_voice=voice;const auto current_page=resume_page_id;
         const auto selected_engine=engine;const auto source=lesson_narration_source(view);const auto selected_ui=ui_locale;
         const auto history=narration::read_history(data());
-        publication_pages=publication_lesson_reading_pages(view);
-        auto retired_archives=retired_lesson_reading_archives(view);
+        if(!live_update)publication_pages=publication_lesson_reading_pages(view);
+        auto retired_archives=live_update?std::vector<LessonReadingArchive>{}:retired_lesson_reading_archives(view);
         std::erase_if(retired_archives,[&](const auto& archived){return std::ranges::none_of(history.entries,[&](const auto& entry){return entry.page==archived.page_identity;});});
-        const bool has_bookmark=!live_answer&&std::ranges::any_of(history.entries,[&](const auto& entry){return entry.page==current_page;});
-        auto editorial_archives=editorial_lesson_reading_archives(view);
+        const bool has_bookmark=!live_update&&std::ranges::any_of(history.entries,[&](const auto& entry){return entry.page==current_page;});
+        auto editorial_archives=live_update?std::vector<LessonReadingArchive>{}:editorial_lesson_reading_archives(view);
         std::erase_if(editorial_archives,[&](const auto& archived){return std::ranges::none_of(history.entries,[&](const auto& entry){return entry.page==archived.page_identity;});});
         const auto legacy_title=page.index>0&&(has_bookmark||!retired_archives.empty()||!editorial_archives.empty())?page.lesson_title:std::string{};
         const auto legacy_snapshot=has_bookmark?legacy_lesson_reading_regions(view):std::vector<LessonReadingRegion>{};
@@ -1040,22 +1093,26 @@ struct LessonReader::Impl {
         // Do not migrate the old slot as an editorial revision before its
         // reordered cursor and visual marks can be checkpointed together.
         const bool live_drag=!previous_drag.empty();
-        if(recording_scope!=prior_scope)reusable.clear();
-        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,publication=publication_pages,history,source,selected_ui,scope=recording_scope,requested_feedback,live_drag,live_answer,reusable=std::move(reusable)](std::stop_token stop) mutable {
+        if(recording_scope!=prior_scope||prior_ui!=selected_ui){reusable.clear();warm_page.reset();}
+        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,publication=publication_pages,history,source,selected_ui,scope=recording_scope,requested_feedback,live_drag,live_update,warm_page=std::move(warm_page),reusable=std::move(reusable)](std::stop_token stop) mutable {
             try{auto page_priority=backend->current_page_lease(stop);
-                std::optional<windows::NarrationPagePlan> canonical;
-                if(!source.raw_json.empty())canonical=backend->page_plan(source.raw_json,source.page,lang,selected_voice,selected_ui,stop,
-                    source.reading_context,source.content_language,windows::NarrationCpuClass::current_page);
+                const auto page_plan=[&]{
+                    return backend->page_plan(source.raw_json,source.page,lang,selected_voice,selected_ui,stop,
+                        source.reading_context,source.content_language,windows::NarrationCpuClass::current_page);
+                };
+                auto canonical=std::move(warm_page);
+                const bool warm=canonical.has_value();
+                if(!warm&&!source.raw_json.empty())canonical=page_plan();
                 std::vector<Part> planned;std::vector<windows::NarrationSegment> sentences;
-                // The worker has the current canonical page again. Reuse only
-                // unchanged, fully prepared regions of this same live answer.
-                // The new controls, permissions and verdict are always rebound.
+                // Rebind current controls and permissions. Never inherit an
+                // answer's admission or a changed frame's display projection.
                 std::map<std::string,std::vector<Part>> available;
                 for(auto& part:reusable)available[part.region.key].push_back(std::move(part));
                 for(const auto& region:snapshot){
                     if(stop.stop_requested())return;
                     const auto found=available.find(region.key);
-                    if(found!=available.end()&&!found->second.empty()&&!region.feedback){
+                    if(found!=available.end()&&!found->second.empty()&&
+                            !(requested_feedback&&region.feedback&&region.block_index==*requested_feedback)){
                         auto& old=found->second;
                         const auto& before=old.front().region;
                         if(before.source_text==region.source_text&&before.reading_context==region.reading_context&&
@@ -1090,7 +1147,7 @@ struct LessonReader::Impl {
                     selected_engine=="WINDOWS"||selected_engine=="ANDROID",stop);
                 Result plan;plan.epoch=current_epoch;plan.parts=planned;plan.key=resume_key;plan.planned=true;plan.canonical=canonical;
                 const auto exact=std::ranges::find(history.entries,resume_key,&narration::Bookmark::key);
-                if(!live_drag&&!live_answer&&!history.entries.empty()&&(exact==history.entries.end()||
+                if(!live_drag&&!live_update&&!history.entries.empty()&&(exact==history.entries.end()||
                     (!publication.empty()&&exact->semantic_plan&&exact->semantic_plan->regions!=semantic_proof(planned).regions))){
                     const auto register_legacy=[&](std::vector<Part> old,const std::string& old_page,bool editorial_formatting,bool previous_context_policy,const std::vector<std::string>& revised_regions,bool positional_page_identity,bool semantic_policy=false,bool component_mode_policy=false,bool bibliography_only=false){
                         std::vector<windows::NarrationSegment> script;for(const auto& part:old)script.push_back(part.sentence);
@@ -1286,7 +1343,8 @@ struct LessonReader::Impl {
                 // Cancellation also wakes a pending or superseded plan.
                 {std::unique_lock lock(generation_mutex);
                     if(!cursor_changed.wait(lock,stop,[&]{return cursor_epoch==current_epoch;}))return;}
-                prepare_audio(std::move(planned),current_epoch,lang,selected_voice,selected_engine,scope,stop,std::move(page_priority),std::move(canonical),initial_feedback);
+                prepare_audio(std::move(planned),current_epoch,lang,selected_voice,selected_engine,scope,stop,std::move(page_priority),std::move(canonical),initial_feedback,
+                    warm?std::function<windows::NarrationPagePlan()>(page_plan):nullptr);
             }catch(const std::exception& failure){if(!stop.stop_requested()){Result result;result.epoch=current_epoch;result.error=failure.what();push(std::move(result));}}
         });update_buttons();}
     void receive(){std::vector<Result> pending;{const std::lock_guard lock(result_mutex);pending.swap(results);}if(pending.empty())return;for(auto& result:pending){if(result.epoch!=epoch)continue;

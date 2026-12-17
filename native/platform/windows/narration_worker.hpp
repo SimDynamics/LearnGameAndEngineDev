@@ -43,6 +43,9 @@ struct NarrationPagePlan {
     // foreground queue rotates these around the restored reading position.
     std::vector<std::vector<std::size_t>> synthesis_uses;
     std::vector<bool> guide_slots;
+    // Per-block, per-frame uses of the same manifest slots. Queue metadata
+    // only. A repeated condition may belong to several steps.
+    std::vector<std::vector<std::vector<std::size_t>>> step_uses;
 };
 // These historical policies authenticate existing bookmarks only. Their
 // prepared texts retain their original recording keys without synthesizing.

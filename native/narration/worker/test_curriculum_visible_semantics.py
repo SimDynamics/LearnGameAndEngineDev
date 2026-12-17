@@ -291,6 +291,35 @@ class CurriculumVisibleSemanticsTest(unittest.TestCase):
             self.assertIn(slot, plan["synthesisUses"][1])
         self.assertNotIn("privado", json.dumps(plan))
 
+    def test_visits_step_uses_keep_repeated_variables_in_each_frame(self):
+        path = (ROOT / "app/src/main/assets/content/es/programming/cpp_fundamentals"
+                / "edition_es_1__colecciones_y_recorridos/lesson_un_vector_para_una_coleccion.json")
+        raw = path.read_text(encoding="utf-8-sig")
+        lesson = json.loads(raw)
+        index, card = next((i, b) for i, b in enumerate(lesson["pages"][4]["blocks"])
+                           if b.get("id") == "u5l1_visitas_dos_salas")
+        plan = self.worker.ask("curriculum_plan", lessonJson=raw, page=4,
+                               language="es", voice="ef_dora", uiLanguage="es", readingContext="cpp")
+        frames = plan["stepUses"][index + 1]
+        steps = card["simulation"]["steps"]
+        self.assertEqual(len(steps), 16)
+        self.assertEqual(len(frames), len(steps))
+        slots = plan["synthesisUses"][index + 1]
+        background = plan["synthesisOrder"][index + 1]
+        keys = [part["key"] for part in plan["segments"]]
+        self.assertEqual(sorted(i for batch in plan["synthesisOrder"] for i in batch), list(range(len(keys))))
+        self.assertEqual([keys[i] for i in background[:1]], [self.foreground(card["description"])[0]["key"]])
+        self.assertLess(background.index(keys.index(self.foreground(card["title"])[0]["key"])),
+                        background.index(frames[0][0]))
+        self.assertTrue(set(frames[3]) & set(frames[4]))
+        self.assertEqual(list(dict.fromkeys(i for frame in frames for i in frame)),
+                         [i for i in slots if any(i in frame for frame in frames)])
+        for frame, step in zip(frames, steps):
+            self.assertTrue(set(frame) <= set(slots))
+            self.assertTrue(set(frame) <= set(plan["guideSlots"]))
+            expected = [part["key"] for part in self.foreground(step["explanation"])]
+            self.assertEqual([keys[i] for i in frame[-len(expected):]], expected)
+
     def test_actual_recharge_page_anticipates_every_step_card_source(self):
         path = (ROOT / "app/src/main/assets/content/es/programming/cpp_fundamentals"
                 / "edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json")

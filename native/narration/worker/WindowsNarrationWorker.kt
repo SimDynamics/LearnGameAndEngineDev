@@ -364,6 +364,7 @@ private class Backend(private val resources: File, private val englishResources:
         }
         val projectedGuides = mutableMapOf<String,Segment>()
         val uses = JSONArray()
+        val stepUses = JSONArray()
         val (sentences, synthesisOrder) = WindowsTextSemantics.withCurriculum(lesson) {
             WindowsTextSemantics.withNativeFeedback(uiLanguage,contentLanguage) {
                 val script = WindowsNarrationSpeechRules.withWholeReadingRegions {
@@ -380,17 +381,23 @@ private class Backend(private val resources: File, private val englishResources:
                 class Batch {
                     val body = mutableListOf<Int>()
                     val internalGuides = mutableListOf<String>()
+                    val frames = mutableListOf<MutableList<String>>()
                     val success = mutableListOf<Int>()
                     val feedback = mutableListOf<String>()
                     var compiler = false
                 }
                 val batches = List(blocks.length() + 1) { Batch() }
-                fun anticipate(guides: List<WindowsTextSemantics.FeedbackGuide>, destination: MutableList<String>) {
+                fun anticipate(guides: List<WindowsTextSemantics.FeedbackGuide>, destination: MutableList<String>,
+                               frames: MutableList<MutableList<String>>? = null) {
                     for (guide in guides.distinct()) {
                         current(job)
                         for ((_,segment) in planned(guide.source,lang,guide.mode,guide.semantics)) {
                             val pieces = NarrationSegments.sentences(listOf(segment.prepared))
                             destination += pieces
+                            if (frames != null && guide.frame != null) {
+                                while (frames.size <= guide.frame) frames.add(mutableListOf())
+                                frames[guide.frame].addAll(pieces)
+                            }
                             if (segment.spoken.isNotEmpty() && segment.spoken.size == segment.displayed.size)
                                 projectedGuides.putIfAbsent(segment.prepared,segment)
                             if (seen.add(segment.prepared)) inventory += pieces
@@ -400,6 +407,7 @@ private class Backend(private val resources: File, private val englishResources:
                 var at = 0
                 for (owner in -1 until blocks.length()) {
                     val batch = batches[owner + 1]
+                    val start = at
                     while (at < ordinary.size && script.origins[at].blockIndex == owner) {
                         val positions = if (script.origins[at].feedback) batch.success else batch.body
                         for (piece in ordinary[at++]) {
@@ -410,7 +418,11 @@ private class Backend(private val resources: File, private val englishResources:
                     if (owner < 0) continue
                     val block = blocks.getJSONObject(owner)
                     batch.compiler = block.optString("type") == "cpp_compiler"
-                    anticipate(WindowsTextSemantics.executionGuides(block),batch.internalGuides)
+                    anticipate(WindowsTextSemantics.executionGuides(block),batch.internalGuides,batch.frames)
+                    // Native step cards display the description above the title.
+                    // Rotate whole fields in the queue only, never the manifest.
+                    if (batch.frames.isNotEmpty() && at == start + 2 && batch.success.isEmpty())
+                        java.util.Collections.rotate(batch.body, -ordinary[start].size)
                     val stableId = lesson.optJSONObject("stateLayout")?.optJSONArray("current")
                         ?.optJSONObject(page)?.optJSONArray("blocks")?.optString(owner).orEmpty()
                     val separators = lesson.optJSONArray("orderVisualSeparators")
@@ -457,6 +469,11 @@ private class Backend(private val resources: File, private val englishResources:
                     batch.success.forEach(::enqueue)
                     batch.feedback.forEach { enqueue(first.getValue(it)) }
                     uses.put(JSONArray(local))
+                    // Keep shared variables/conditions at every point of use.
+                    // The foreground cursor chooses which occurrence comes first.
+                    stepUses.put(JSONArray(batch.frames.map { frame ->
+                        JSONArray(frame.map { first.getValue(it) }.distinct())
+                    }))
                     JSONArray(indices)
                 }
                 check(queued.all { it }) { "Incomplete audio preparation order" }
@@ -482,7 +499,7 @@ private class Backend(private val resources: File, private val englishResources:
                 .put("key",KokoroNarrationCache.key(lang.tag,request.getString("voice"),prepared))
         }
         val reply = JSONObject().put("segments",JSONArray(segments)).put("pageId",pageId)
-            .put("synthesisOrder",synthesisOrder).put("synthesisUses",uses).put("guideSlots",guideSlots)
+            .put("synthesisOrder",synthesisOrder).put("synthesisUses",uses).put("stepUses",stepUses).put("guideSlots",guideSlots)
             .put("revision",PageNarrationRevision.key(pageSource,request,contentLanguage,sentences))
         current(job)
         canonicalAudioPlans = audioPlans

@@ -399,7 +399,7 @@ internal object WindowsTextSemantics {
      * This inventory owns authored feedback strings, not validators, answers
      * or the result of a student's future execution. Both page-preparation
      * lanes use it. Runtime-dependent messages still come from the evaluator. */
-    data class FeedbackGuide(val source: String, val semantics: Field?, val mode: String)
+    data class FeedbackGuide(val source: String, val semantics: Field?, val mode: String, val frame: Int? = null)
     /** Finite, already authored execution traces are a page audio inventory,
      * not new playback regions. Include every frame before publishing the page,
      * even if its controls currently display only one frame. Never enumerate
@@ -412,8 +412,9 @@ internal object WindowsTextSemantics {
         val view = spec.optString("view", "walkthrough")
         val mode = block.optString("mathMode", "auto")
         val result = mutableListOf<FeedbackGuide>()
+        var frame: Int? = null
         fun append(source: String, semantics: Field? = null, mathMode: String = mode) {
-            if (source.isNotBlank()) result += FeedbackGuide(source, semantics, mathMode)
+            if (source.isNotBlank()) result += FeedbackGuide(source, semantics, mathMode, frame)
         }
         fun objects(array: JSONArray?): List<JSONObject> =
             if (array == null) emptyList() else (0 until array.length()).map { array.getJSONObject(it) }
@@ -444,7 +445,8 @@ internal object WindowsTextSemantics {
         }.orEmpty()
 
         when (view) {
-            "stepCard" -> for (step in steps) {
+            "stepCard" -> for ((index, step) in steps.withIndex()) {
+                frame = index
                 for (variable in objects(step.optJSONArray("variables"))) {
                     val name = nativeLines(variable.getString("name"))
                     val before = value(variable, "before")

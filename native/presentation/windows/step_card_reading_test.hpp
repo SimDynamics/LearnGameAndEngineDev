@@ -385,6 +385,120 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
 // terminal transition rather than replaying the first 21 frames twice.
 // Test that historical gaps do not change the selected frame or fabricate
 // hearing receipts. Audio generation still owns the whole immutable page.
+void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
+    const auto original=windows::load_lesson(std::filesystem::path(build::source_root)/
+        "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__colecciones_y_recorridos/lesson_un_vector_para_una_coleccion.json","es");
+    using namespace winrt::Windows::Data::Json;
+    const auto pages=JsonObject::Parse(winrt::to_hstring(original.raw_json)).GetNamedArray(L"pages");
+    const auto lesson=windows::parse_lesson_json(std::string(R"({"id":"qa_visits","title":"Visitas","pages":[)")+
+        winrt::to_string(pages.GetAt(4).Stringify())+"]}");
+    const auto& blocks=lesson.pages.front().blocks;
+    const auto card=std::ranges::find(blocks,std::string("u5l1_visitas_dos_salas"),&curriculum::Block::id);
+    check(card!=blocks.end()&&card->simulation&&card->simulation->execution&&card->simulation->execution->steps.size()==16,
+        "Missing the published 16-step visits simulation");
+    const auto index=static_cast<std::size_t>(card-blocks.begin());
+    const auto seed=[&](state::StateData& data){
+        data.preferences["native_windows"]["ui_language"]=std::string("es");
+        const auto& choice=blocks.at(5);
+        check(choice.correct_index&&curriculum::evaluate_choice(choice,*choice.correct_index).correct,"Invalid prefix choice");
+        state::Response response;
+        response.selected=static_cast<std::int64_t>(*choice.correct_index);
+        response.answer=choice.options.at(*choice.correct_index);
+        response.correct=true;state::mark_response_reviewed(response,choice);
+        state::put_response(data,lesson,choice,response);
+    };
+    Fixture f(backend,false,true,true,"es",lesson,false,0,true,false,[](HWND view){
+        update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=3.;});
+    },seed);
+    f.reader->set_qa_playback_muted(true);
+    check(lesson_page_state(f.view).index==0,"U5L1 did not open on the isolated page");
+    wait([&]{return f.snapshot().page_audio_complete;},"complete U5L1 page before stepping",420000);
+    f.reader->pause();f.reader->seek_seconds(6000);
+    const auto preview=f.snapshot();
+    if(preview.segments.at(preview.index).feedback)f.reader->seek_seconds(6000);
+    const auto initial=f.snapshot();
+    check(initial.segments.at(initial.index).region.find("/simulation/execution/0/")!=std::string::npos,"Missing the initial visits frame at "+initial.segments.at(initial.index).region+" last "+initial.segments.back().region);
+    const auto receipt=lesson.id+'/'+lesson.locale+'/'+lesson.pages.front().stable_id+'/'+card->stable_id+
+        "/simulation/"+card->reading_step_digest;
+    const auto stamp=[](const std::filesystem::path& path){return std::filesystem::last_write_time(state::native_io_path(path));};
+    const auto inventory=[&]{
+        std::map<std::filesystem::path,std::filesystem::file_time_type> files;
+        for(const auto& entry:std::filesystem::directory_iterator(f.environment.paths.cache/L"kokoro"))
+            if(entry.path().extension()==L".wav"||entry.path().filename().wstring().ends_with(L".timings.json"))
+                files.emplace(entry.path().filename(),stamp(entry.path()));
+        return files;
+    };
+    const auto prepared=inventory();
+    check(!prepared.empty(),"No anticipatory audio files found");
+    const auto explanation=[](const LessonReaderSnapshot& snapshot){
+        const auto part=std::ranges::find_if(snapshot.segments,[](const auto& p){
+            return p.region.find("/simulation/execution/")!=std::string::npos&&p.region.ends_with("/explanation");
+        });
+        check(part!=snapshot.segments.end()&&part->available,"Missing visits frame explanation");
+        return part->recording.filename();
+    };
+    const auto first=explanation(initial);
+    std::filesystem::path second,third;
+    const auto next=GetDlgItem(child(f.view,1005+static_cast<int>(index)*100),112);
+    check(next!=nullptr,"No Next button for the visits simulation");
+    for(std::size_t frame=1;frame<16;++frame){
+        const auto key="/simulation/execution/"+std::to_string(frame)+"/";
+        const auto start=GetTickCount64();
+        SendMessageW(next,BM_CLICK,0,0);
+        const auto click=GetTickCount64()-start;pump();
+        wait([&]{const auto s=f.snapshot();return s.planned&&s.index<s.segments.size()&&s.segments[s.index].region.find(key)!=std::string::npos;},
+            "visits step plan "+std::to_string(frame+1));
+        const auto plan=GetTickCount64()-start;
+        const auto adopted=f.snapshot();
+        check(adopted.segments.at(adopted.index).region.ends_with(key+"variable/numeroDeSalas"),
+            "The cursor did not start at the first variable of the selected step");
+        for(const auto& part:adopted.segments)if(part.region.find("/simulation/execution/")==std::string::npos)
+            check(part.available,"Changing a step discarded prepared audio outside the frame");
+        wait([&]{const auto s=f.snapshot();return s.segments.at(s.index).available;},"first audio of the next visits step");
+        const auto ready=GetTickCount64()-start;
+        wait([&]{return f.snapshot().page_audio_complete;},"complete visits step");
+        const auto s=f.snapshot();
+        if(frame==1)second=explanation(s);
+        if(frame==2)third=explanation(s);
+        std::cout<<"VISITS step="<<frame+1<<" click_ms="<<click<<" plan_ms="<<plan<<" ready_ms="<<ready
+            <<" complete_ms="<<GetTickCount64()-start<<" threads="<<s.foreground_synthesis_threads<<std::endl;
+        check(s.page_audio_revision==initial.page_audio_revision&&!s.playing&&!s.allocated&&s.rate==3.,
+            "Changing a step altered the page revision, playback rate or pause");
+        check(!s.foreground_synthesis_threads,"The new step needed fresh synthesis after the page was complete");
+    }
+    check(!state::integer_value(read_lesson_state(f.view),"lesson_narration_steps",receipt),
+        "Stepping while paused falsely credited listening");
+    check(prepared==inventory(),"A visible step created or rewrote a precomputed recording or timing map");
+    // Resume with four known misses. The selected and following frames,
+    // then the next heading, must beat the unfinished first frame.
+    const auto folder=f.environment.paths.cache.parent_path()/
+        (L"visits-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()));
+    const auto audio=folder/L"kokoro";
+    const auto heading=std::ranges::find(initial.segments,index+1,&LessonReaderSegmentSnapshot::block);
+    check(heading!=initial.segments.end()&&heading->available,"Missing heading after the visits card");
+    const auto after=heading->recording.filename();
+    const auto fill=[&](HWND){
+        std::filesystem::create_directories(audio);
+        for(const auto& [name,time]:prepared){
+            if(name==after||name==first||name==second||name==third)continue;
+            std::filesystem::copy_file(state::native_io_path(f.environment.paths.cache/L"kokoro"/name),
+                                       state::native_io_path(audio/name));
+        }
+    };
+    Fixture resumed(backend,false,true,true,"es",lesson,true,0,true,false,fill,[&](state::StateData& data){
+        seed(data);
+        data.preferences["lesson_narration_steps"][receipt]=std::int64_t{1};
+    },folder);
+    resumed.reader->set_qa_playback_muted(true);
+    wait([&]{return resumed.snapshot().page_audio_complete;},"resume from visits step two with missing audio",180000);
+    const auto s=resumed.snapshot();
+    check(s.segments.at(s.index).region.ends_with("/execution/1/variable/numeroDeSalas")&&!s.playing,
+        "Prefetch moved the paused visits cursor");
+    check(stamp(audio/second)<stamp(audio/third)&&stamp(audio/third)<stamp(audio/after)&&stamp(audio/after)<stamp(audio/first),
+        "A resumed step card prepared older frames ahead of the rest of the page");
+    std::cout<<"PASS all 16 visits frames on U5L1 page five"<<std::endl;
+}
+
 void recharge_final_transition(const std::shared_ptr<windows::NarrationWorker>& backend){
     const auto path=std::filesystem::path(build::source_root)/
         "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json";
