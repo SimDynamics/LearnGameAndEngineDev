@@ -1594,6 +1594,7 @@ struct MathPuzzleView::Impl {
                 const bool known=std::ranges::any_of(targets,[&](const auto& value){return text(value.GetObject(),L"id")==target;});
                 if(known&&std::ranges::find(used_targets,target)==used_targets.end()){valid_pairs.SetNamedValue(winrt::to_hstring(key),string_value(target));used_targets.push_back(target);}}
             restored.SetNamedValue(L"pairs",valid_pairs);answers.SetNamedValue(winrt::to_hstring(id),restored);
+            const auto first_region=regions.size();
             auto& layout=matching_layouts[id];layout.first=rows.size();
             for (const auto source : {true,false}) {
                 add_text(source?tr("Fichas disponibles","Available tiles","Fiches disponibles"):tr("Destinos","Targets","Destinations"),id+(source?"/tiles":"/targets"),RichTextRole::prompt);
@@ -1606,8 +1607,11 @@ struct MathPuzzleView::Impl {
                     (source?layout.sources:layout.targets).push_back(key);(source?layout.source_rows:layout.target_rows)[key]=rows.back();
                 }
             }
+            // A source can cross the "Targets" heading in either direction.
+            for(auto i=first_region;i<regions.size();++i)regions[i].drag_group=id;
             refresh_matching(id);
         } else if (type == "math_ordering_drag") {
+            const auto first_region=regions.size();
             const auto current = response(id,"order"); auto values = array(current,L"ids"); if (!values.Size()) values = array(spec,L"initialOrder");
             const auto items = array(spec,L"items"); std::map<std::string,JsonObject> cards;
             for (const auto& value : items) cards[text(value.GetObject(),L"id")] = value.GetObject();
@@ -1619,6 +1623,7 @@ struct MathPuzzleView::Impl {
                 const auto& item=cards.at(key);const auto card=rich_card(item,id+"/item/"+key,10);SetWindowTextW(card,wide(visible_label(item)).c_str());order_cards[card]={id,key};SetWindowSubclass(card,card_proc,12,reinterpret_cast<DWORD_PTR>(this));
                 rows.back().height=48;order_rows[id].push_back(rows.size()-1);
             }
+            for(auto i=first_region;i<regions.size();++i)regions[i].drag_group=id;
         } else if(type=="math_segment_transport"){
             const auto config=object(spec,L"validator");auto current=response(id,"graph");
             if(!current.HasKey(L"points"))current.SetNamedValue(L"points",JsonArray::Parse(array(object(config,L"initial"),L"points").Stringify()));

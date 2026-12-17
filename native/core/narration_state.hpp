@@ -26,6 +26,9 @@ struct Position {
     // not claim that manually skipped PCM was heard and never replace the
     // recording-bound prefix/coarse listening evidence above.
     std::vector<std::string> feedback_admissions;
+    // Visual navigation only. One bit per sentence in the current drag
+    // response, in this exact script's order. Empty means ordinary prefix.
+    std::string drag_progress;
     bool operator==(const Position&)const=default;
 };
 struct SemanticRegionProof {

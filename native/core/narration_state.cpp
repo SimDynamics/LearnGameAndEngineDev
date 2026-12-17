@@ -64,6 +64,9 @@ bool valid_prefix(const HeardPrefix& value) noexcept {
         return(c>='0'&&c<='9')||(c>='a'&&c<='f');})&&value.microseconds>=0
         &&value.duration_microseconds>0&&value.microseconds<=value.duration_microseconds;
 }
+bool valid_drag_progress(std::string_view bits){
+    return bits.size()<=65536&&bits.find_first_not_of("01")==std::string_view::npos;
+}
 bool valid_admissions(const std::vector<std::string>& values) {
     if(values.size()>1024)return false;
     std::set<std::string> unique;
@@ -125,7 +128,14 @@ History read_history(const state::StateData& data){
             state::string_value(data,resume_domain,"page_"+suffix)});
         history.entries.back().position.heard_prefix=read_prefix(data,suffix);
         history.entries.back().position.feedback_admissions=read_admissions(data,suffix,history.entries.back());
-        history.entries.back().semantic_plan=read_semantic_plan(data,suffix,history.entries.back());
+        auto& entry=history.entries.back();
+        if(const auto* raw=state::find(data,resume_domain,"drag_progress_v1_"+suffix)){
+            const auto* fields=std::get_if<std::vector<std::string>>(raw);
+            if(fields&&fields->size()==4&&fields->at(0)==entry.key&&fields->at(1)==entry.page&&
+                fields->at(2)==std::to_string(entry.position.segment)&&valid_drag_progress(fields->at(3)))
+                entry.position.drag_progress=fields->at(3);
+        }
+        entry.semantic_plan=read_semantic_plan(data,suffix,entry);
     }
     history.active_key=state::string_value(data,resume_domain,"active_key");history.active_owner=state::string_value(data,resume_domain,"active_owner");return history;
 }
@@ -140,12 +150,16 @@ void write_history(state::StateData& data,const History& history){
         throw std::invalid_argument("Invalid bounded feedback navigation admissions");
     auto& prefs=data.preferences[resume_domain];prefs["active_key"]=history.active_key;prefs["active_owner"]=history.active_owner;
     for(std::size_t i=0;i<3;++i){const auto suffix=std::to_string(i);
-        if(i>=history.entries.size()){for(const auto prefix:{"key_","segment_","position_","finished_","heard_","stable_","page_","heard_prefix_v1_","semantic_plan_v1_","feedback_admissions_v1_"})prefs.erase(prefix+suffix);continue;}
+        if(i>=history.entries.size()){for(const auto prefix:{"key_","segment_","position_","finished_","heard_","stable_","page_","heard_prefix_v1_","semantic_plan_v1_","feedback_admissions_v1_","drag_progress_v1_"})prefs.erase(prefix+suffix);continue;}
         const auto& entry=history.entries[i];prefs["key_"+suffix]=entry.key;prefs["segment_"+suffix]=entry.position.segment;
         prefs["position_"+suffix]=entry.position.milliseconds;prefs["finished_"+suffix]=entry.position.finished;prefs["heard_"+suffix]=entry.position.heard_through;
         if(entry.stable.empty())prefs.erase("stable_"+suffix);else prefs["stable_"+suffix]=entry.stable;
         if(entry.page.empty())prefs.erase("page_"+suffix);else prefs["page_"+suffix]=entry.page;
         if(entry.semantic_plan)prefs["semantic_plan_v1_"+suffix]=semantic_records(entry);else prefs.erase("semantic_plan_v1_"+suffix);
+        if(!entry.position.drag_progress.empty()&&valid_drag_progress(entry.position.drag_progress))
+            prefs["drag_progress_v1_"+suffix]=std::vector<std::string>{entry.key,entry.page,
+                std::to_string(entry.position.segment),entry.position.drag_progress};
+        else prefs.erase("drag_progress_v1_"+suffix);
         if(entry.position.feedback_admissions.empty())prefs.erase("feedback_admissions_v1_"+suffix);
         else {std::vector<std::string> records{entry.key,entry.page};
             records.insert(records.end(),entry.position.feedback_admissions.begin(),entry.position.feedback_admissions.end());
@@ -172,7 +186,7 @@ History begin(History history,std::string key,std::string owner,Position value,s
         semantic_plan=known->semantic_plan;
         if(stable.empty())stable=known->stable;
         if(page.empty())page=known->page;
-    }else {value.heard_prefix.reset();value.feedback_admissions.clear();}
+    }else {value.heard_prefix.reset();value.feedback_admissions.clear();value.drag_progress.clear();}
     // Page identity is additive provenance in this same bounded bookmark.
     // A voice/provider change replaces its page slot without inheriting the old
     // recording's offset. Old entries without proven provenance are not guessed.
@@ -186,7 +200,7 @@ History checkpoint(History history,std::string_view key,std::string_view owner,P
     if(value.finished){history.active_key.clear();history.active_owner.clear();}return history;
 }
 Position seek(Position value,std::int64_t segment,std::int64_t milliseconds){
-    segment=std::max<std::int64_t>(0,segment);if(segment!=value.segment)value.heard_prefix.reset();
+    segment=std::max<std::int64_t>(0,segment);if(segment!=value.segment){value.heard_prefix.reset();value.drag_progress.clear();}
     value.segment=segment;value.milliseconds=std::max<std::int64_t>(0,milliseconds);value.finished=false;return value;
 }
 }

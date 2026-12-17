@@ -103,6 +103,7 @@ struct LessonReader::Impl {
     std::string previous_part,previous_key;std::vector<std::string> previously_heard;double previous_offset=0;std::optional<std::size_t> feedback_target;
     std::vector<std::pair<std::string,double>> previous_positions;
     std::vector<std::string> previous_feedback_admissions;
+    std::map<std::string,bool> previous_drag;
     std::optional<FeedbackDeparture> previous_feedback_departure;
     std::optional<AnswerPriority> answer_priority;
     std::optional<PriorityBoundary> previous_priority;
@@ -513,6 +514,86 @@ struct LessonReader::Impl {
         ++epoch;prioritize(at);start_audio_preparation();update_buttons();
     }
     static std::string part_id(const Part& part){return (part.region.anchor.empty()?part.region.key:part.region.anchor)+'\0'+part.sentence.prepared+'\0'+std::to_string(part.occurrence);}
+    // Headings, sources, targets and nested card text share a visual run.
+    // Keep this traversal separate from evidence for feedback and step gates.
+    struct DragRun{std::size_t first,end;};
+    std::optional<DragRun> drag_run(std::size_t at)const{
+        if(at>=parts.size()||parts[at].region.drag_group.empty())return {};
+        const auto& region=parts[at].region;
+        const auto same=[&](std::size_t i){
+            return parts[i].region.block_index==region.block_index&&parts[i].region.drag_group==region.drag_group;
+        };
+        DragRun run{at,at+1};
+        while(run.first&&same(run.first-1))--run.first;
+        while(run.end<parts.size()&&same(run.end))++run.end;
+        return run;
+    }
+    void remember_drag_progress(){
+        previous_drag.clear();
+        const auto at=current();const auto run=drag_run(at);if(!run)return;
+        const auto& bits=position.drag_progress;
+        for(auto i=run->first;i<run->end;++i){
+            const bool passed=bits.empty()?i<at||(i==at&&(waiting_gate||finished)):bits[i-run->first]=='1';
+            previous_drag.emplace(part_id(parts[i]),passed);
+        }
+    }
+    void restore_drag_progress(bool exact_bookmark){
+        const auto at=current();const auto run=drag_run(at);
+        auto& bits=position.drag_progress;
+        if(!run){bits.clear();return;}
+        if(!previous_drag.empty()&&part_id(parts[at])==previous_part){
+            bits.clear();
+            for(auto i=run->first;i<run->end;++i){
+                const auto prior=previous_drag.find(part_id(parts[i]));
+                bits+=prior!=previous_drag.end()&&prior->second?'1':'0';
+            }
+            // Keep a paused live edit anchored through further drags, even
+            // if the new plan has not acquired playback ownership yet.
+            restored_bookmark=true;
+        }else if(!exact_bookmark||bits.size()!=run->end-run->first){
+            bits.clear();return;
+        }
+        const auto pending=bits.find('0');
+        if(pending==std::string::npos){
+            // The last sentence heard may no longer be the bottom row.
+            position.segment=static_cast<std::int64_t>(run->end-1);
+            if(current()!=at){position.milliseconds=0;position.heard_prefix.reset();}
+            waiting_gate=!parts[current()].region.solved&&prefix_blocker(run->end,false,current()).has_value();
+            if(waiting_gate)wanted=false;
+        }else if(position.milliseconds==0||bits[at-run->first]=='1'){
+            // Do not interrupt a started sentence. At a boundary, take the
+            // first pending sentence in the latest layout, even above at.
+            position.segment=static_cast<std::int64_t>(run->first+pending);
+            if(current()!=at){position.milliseconds=0;position.heard_prefix.reset();}
+        }
+    }
+    std::size_t next_after_drag(std::size_t at){
+        auto& bits=position.drag_progress;
+        if(bits.empty())return at+1;
+        const auto run=drag_run(at);
+        if(!run||bits.size()!=run->end-run->first){bits.clear();return at+1;}
+        bits[at-run->first]='1';
+        const auto pending=bits.find('0');
+        if(pending!=std::string::npos)return run->first+pending;
+        return run->end;
+    }
+    void align_drag_end(){
+        if(position.drag_progress.empty()||position.drag_progress.find('0')!=std::string::npos)return;
+        const auto& part=parts[current()];
+        if(part.audio)position.milliseconds=static_cast<std::int64_t>(std::llround(part.audio->duration_ms));
+    }
+    std::string seek_drag_progress(std::size_t before,std::size_t at,int seconds)const{
+        const auto run=drag_run(before);
+        if(!run||at<run->first||at>=run->end)return {};
+        auto bits=position.drag_progress;
+        if(bits.empty())return {};
+        if(seconds<0)std::fill(bits.begin()+(at-run->first),bits.end(),'0');
+        if(seconds>0){
+            std::fill(bits.begin()+(before-run->first),bits.begin()+(at-run->first),'1');
+            bits[at-run->first]='0';
+        }
+        return bits;
+    }
     static bool same_revision_page(const narration::Bookmark& entry,std::string_view page,std::string_view owner){
         if(!entry.semantic_plan||entry.semantic_plan->regions.empty())return false;
         // A layout hash identifies one publication, while the complete prefix
@@ -837,7 +918,7 @@ struct LessonReader::Impl {
             release_player();wanted=false;manually_paused=true;save(finished);
             previous_part.clear();previous_key.clear();previous_positions.clear();previously_heard.clear();previous_feedback_admissions.clear();
             previous_offset=0;previous_priority.reset();answer_priority.reset();feedback_target.reset();previous_feedback_departure.reset();
-            content_revision=page.content_revision;signature.clear();
+            previous_drag.clear();content_revision=page.content_revision;signature.clear();
         }
         auto displayed_regions=lesson_reading_regions(view);
         if(next_page!=page_id||revised_source){
@@ -874,6 +955,7 @@ struct LessonReader::Impl {
         // bookmark when the verified feedback finishes restoring.
         if(has_plan)previous_feedback_departure.reset();
         if(!revised_source&&has_plan&&(!owner.empty()||restored_bookmark||position.finished)&&static_cast<std::size_t>(position.segment)<parts.size()){previous_part=part_id(parts[static_cast<std::size_t>(position.segment)]);release_player();paint_progress();previous_offset=static_cast<double>(position.milliseconds);save(finished);previous_key=key;
+            remember_drag_progress();
             previous_feedback_admissions=position.feedback_admissions;
             previous_feedback_departure=observed_feedback_departure();
             previous_positions.clear();for(std::size_t i=0;i<=current();++i)previous_positions.emplace_back(part_id(parts[i]),i==current()?previous_offset:parts[i].audio?parts[i].audio->duration_ms:0.);
@@ -885,7 +967,7 @@ struct LessonReader::Impl {
         step_groups.clear();
         answer_priority.reset();const bool same_page=next_page==page_id;
         const bool pending_explicit_resume=explicit_resume_requested&&wanted&&same_page;
-        if(!same_page){wanted=false;previous_part.clear();previous_key.clear();previously_heard.clear();previous_positions.clear();previous_feedback_admissions.clear();previous_feedback_departure.reset();previous_priority.reset();previous_offset=0;feedback_target.reset();listened.clear();listened_recordings.clear();shades.clear();shaded_ends.clear();shaded_part.clear();shaded_offset=0;}
+        if(!same_page){wanted=false;previous_drag.clear();previous_part.clear();previous_key.clear();previously_heard.clear();previous_positions.clear();previous_feedback_admissions.clear();previous_feedback_departure.reset();previous_priority.reset();previous_offset=0;feedback_target.reset();listened.clear();listened_recordings.clear();shades.clear();shaded_ends.clear();shaded_part.clear();shaded_offset=0;}
         cancel_generation();++epoch;signature=next_signature;page_id=next_page;resume_page_id=page.narration_page_identity.empty()?next_page:page.narration_page_identity;regions=next_regions;parts.clear();key.clear();owner.clear();position={};finished=false;waiting_gate=false;has_plan=false;error.clear();planning=false;
         restored_bookmark=false;resume_needs_replay=false;explicit_resume_requested=pending_explicit_resume;canonical_plan.reset();page_audio_complete=false;foreground_synthesis_threads=0;awaiting_verified_plan=false;
         std::erase_if(shades,[&](const auto& item){return std::ranges::none_of(regions,[&](const auto& region){return item.first==region.key&&item.second->matches(region.target,region.source_text,region.spoken_ranges,region.column_prefix_length)
@@ -922,7 +1004,11 @@ struct LessonReader::Impl {
             previous_step_card_scripts.push_back({current_page,previous_step_card_lesson_reading_regions(view)});
         }
         const auto requested_feedback=feedback_target;
-        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,publication=publication_pages,history,source,selected_ui,scope=recording_scope,requested_feedback](std::stop_token stop){
+        // A live drag already has the current script's stable identities.
+        // Do not migrate the old slot as an editorial revision before its
+        // reordered cursor and visual marks can be checkpointed together.
+        const bool live_drag=!previous_drag.empty();
+        generation=std::jthread([this,current_epoch,snapshot,lang,selected_voice,current_page,next_page,selected_engine,legacy_title,legacy_snapshot,pre_caption_snapshot,previous_scope_snapshot,previous_step_card_scripts=std::move(previous_step_card_scripts),retired_archives,editorial_archives,publication=publication_pages,history,source,selected_ui,scope=recording_scope,requested_feedback,live_drag](std::stop_token stop){
             try{auto page_priority=backend->current_page_lease(stop);
                 std::optional<windows::NarrationPagePlan> canonical;
                 if(!source.raw_json.empty())canonical=backend->page_plan(source.raw_json,source.page,lang,selected_voice,selected_ui,stop,
@@ -945,7 +1031,7 @@ struct LessonReader::Impl {
                     selected_engine=="WINDOWS"||selected_engine=="ANDROID",stop);
                 Result plan;plan.epoch=current_epoch;plan.parts=planned;plan.key=resume_key;plan.planned=true;plan.canonical=canonical;
                 const auto exact=std::ranges::find(history.entries,resume_key,&narration::Bookmark::key);
-                if(!history.entries.empty()&&(exact==history.entries.end()||
+                if(!live_drag&&!history.entries.empty()&&(exact==history.entries.end()||
                     (!publication.empty()&&exact->semantic_plan&&exact->semantic_plan->regions!=semantic_proof(planned).regions))){
                     const auto register_legacy=[&](std::vector<Part> old,const std::string& old_page,bool editorial_formatting,bool previous_context_policy,const std::vector<std::string>& revised_regions,bool positional_page_identity,bool semantic_policy=false,bool component_mode_policy=false,bool bibliography_only=false){
                         std::vector<windows::NarrationSegment> script;for(const auto& part:old)script.push_back(part.sentence);
@@ -1179,7 +1265,8 @@ struct LessonReader::Impl {
             const auto history=narration::read_history(preferences);
             const auto exact=std::ranges::find(history.entries,key,&narration::Bookmark::key);
             const auto saved=narration::restore(history,key,parts.size());
-            if(saved&&(publication_pages.empty()||!exact->semantic_plan||exact->semantic_plan->regions==semantic_proof(parts).regions)){
+            const bool exact_bookmark=saved&&(publication_pages.empty()||!exact->semantic_plan||exact->semantic_plan->regions==semantic_proof(parts).regions);
+            if(exact_bookmark){
                 position=*saved;restored_bookmark=!position.finished;}
             else if(auto mapped=[&]{
                 for(auto& prior:result.publication)bind_feedback_admission_keys(prior.parts);
@@ -1193,7 +1280,7 @@ struct LessonReader::Impl {
                 position=std::move(*mapped);restored_bookmark=!position.finished;
             }
             else for(const auto& legacy:result.legacy)if(const auto legacy_saved=narration::restore(history,legacy.key,legacy.parts.size())){
-                position=*legacy_saved;restored_bookmark=!position.finished;
+                position=*legacy_saved;position.drag_progress.clear();restored_bookmark=!position.finished;
                 std::optional<std::size_t> passive_completion_from;
                 if(legacy.general_revision){
                     position=revision_position(legacy.parts,*legacy_saved);restored_bookmark=!position.finished;
@@ -1336,10 +1423,18 @@ struct LessonReader::Impl {
                     break;
                 }
             }
+            restore_drag_progress(exact_bookmark&&previous_part.empty());
+            previous_drag.clear();
             position.feedback_admissions.insert(position.feedback_admissions.end(),previous_feedback_admissions.begin(),previous_feedback_admissions.end());
             if(feedback_target)for(const auto& part:parts)if(part.region.feedback&&part.region.block_index==*feedback_target)
                 std::erase(position.feedback_admissions,part.feedback_admission_key);
             refresh_feedback_admissions();
+            if(!previous_key.empty()&&previous_key==key&&!position.drag_progress.empty()){
+                // Swapping two equal spoken texts can leave the audio key unchanged.
+                mutate([&](state::StateData& preferences){auto old=narration::read_history(preferences);
+                    for(auto& entry:old.entries)if(entry.key==key)entry.position=position;
+                    attach_semantic_proof(old);narration::write_history(preferences,old);});
+            }
             if(!previous_key.empty()&&previous_key!=key){
                 position.heard_through=0;for(std::size_t i=0;i<parts.size();++i)if(parts[i].region.feedback&&parts[i].region.correct){if(std::ranges::find(previously_heard,part_id(parts[i]))==previously_heard.end())break;position.heard_through=static_cast<std::int64_t>(i+1);}
                 mutate([&](state::StateData& preferences){auto old=narration::read_history(preferences);const auto existing=std::ranges::find(old.entries,key,&narration::Bookmark::key);
@@ -1357,7 +1452,7 @@ struct LessonReader::Impl {
             bool fresh_feedback_selected=false;
             if(feedback_target){const auto found=std::ranges::find_if(parts,[&](const auto& part){return part.region.feedback&&part.region.block_index==*feedback_target;});
                 if(found!=parts.end()){
-                    fresh_feedback_selected=true;
+                    fresh_feedback_selected=true;waiting_gate=false;position.drag_progress.clear();
                     position.segment=found-parts.begin();position.milliseconds=0;position.finished=false;
                     position.heard_prefix.reset();restored_bookmark=false;resume_needs_replay=false;
                     // Reuse the recording, never listening credit from an older
@@ -1393,7 +1488,7 @@ struct LessonReader::Impl {
             if(replaced&&result.index==current()&&player.allocated())release_player();
             if(replaced){listened.erase(part_id(part));listened_recordings.erase(part_id(part));}
             part.audio=std::move(result.audio);part.wav_hash=std::move(result.wav_hash);part.audio_fingerprint=std::move(result.audio_fingerprint);
-            if(result.index==current())restore_current_prefix(replaced);
+            if(result.index==current()){align_drag_end();restore_current_prefix(replaced);}
         }
         }paint_progress();update_buttons();}
     std::size_t current()const{return parts.empty()?0:std::min(static_cast<std::size_t>(std::max<std::int64_t>(0,position.segment)),parts.size()-1);}
@@ -1509,6 +1604,7 @@ struct LessonReader::Impl {
                 position.segment=static_cast<std::int64_t>(*first);position.milliseconds=0;position.finished=false;finished=false;
                 position.heard_through=std::min(position.heard_through,position.segment);
                 position.heard_prefix.reset();restored_bookmark=false;resume_needs_replay=false;
+                position.drag_progress.clear();
                 answer_priority.reset();wanted=false;waiting_gate=false;prioritize(*first);return true;
         }
         return false;
@@ -1552,6 +1648,9 @@ struct LessonReader::Impl {
         // blocked bookmark or an explicit seek. Do not open a decoder at EOF,
         // which may never deliver another MediaEnded. This is navigation only:
         // no heard interval is invented for the skipped audio.
+        if(!parts[at].region.drag_group.empty()&&static_cast<double>(position.milliseconds)+1>=parts[at].audio->duration_ms){
+            advance_after_part(at);return;
+        }
         const auto terminal=std::ranges::find(step_groups,at,&StepGroup::last);
         if(terminal!=step_groups.end()&&terminal->step.index+1==terminal->step.count&&
                 static_cast<double>(position.milliseconds)+1>=parts[at].audio->duration_ms){
@@ -1638,8 +1737,13 @@ struct LessonReader::Impl {
             const bool wrong=parts[at].region.feedback&&!parts[at].region.correct;
             const bool end_of_wrong=wrong&&(at+1==parts.size()||!parts[at+1].region.feedback||parts[at+1].region.block_index!=parts[at].region.block_index);
             if(finish_step(at)){paint_progress();update_buttons();return;}
+            const auto next=next_after_drag(at);
+            if(!position.drag_progress.empty()&&position.drag_progress.find('0')==std::string::npos&&next!=at+1){
+                position.segment=static_cast<std::int64_t>(next-1);
+                position.milliseconds=0;position.heard_prefix.reset();align_drag_end();
+            }
             if(end_of_wrong){wanted=false;waiting_gate=false;save();}
-            else if(const auto blocked=wrong?std::optional<reading_gate::PrefixBlocker>{}:prefix_blocker(at+1,false,at);blocked){
+            else if(const auto blocked=wrong?std::optional<reading_gate::PrefixBlocker>{}:prefix_blocker(next,false,current());blocked){
                 if(blocked->reason==reading_gate::BlockerReason::answer&&blocked->block==parts[at].region.block_index){
                     // Its prompt and every option have already played. Wait
                     // only at the end of this actual unanswered activity.
@@ -1654,8 +1758,9 @@ struct LessonReader::Impl {
                     bind_preview_certificate();prioritize(blocked->index);save(false);play_current();
                 }
             }
-            else if(at+1==parts.size()){finished=true;wanted=false;save(true);}
-            else{position.segment=static_cast<std::int64_t>(at+1);position.milliseconds=0;position.heard_prefix.reset();
+            else if(next==parts.size()){finished=true;wanted=false;save(true);}
+            else{if(position.drag_progress.find('0')==std::string::npos)position.drag_progress.clear();
+                position.segment=static_cast<std::int64_t>(next);position.milliseconds=0;position.heard_prefix.reset();
                 bind_preview_certificate();save();play_current();}
             paint_progress();update_buttons();
     }
@@ -1701,7 +1806,9 @@ struct LessonReader::Impl {
                 const auto shade=shades.find(part.region.key);
                 return shade==shades.end()?part.sentence.end:shade->second->length();
             };
-            for(std::size_t i=0;i<at;++i){
+            const auto run=position.drag_progress.empty()?std::optional<DragRun>{}:drag_run(at);
+            for(std::size_t i=0;i<(run?run->end:at);++i){
+                if(run&&i>=run->first&&position.drag_progress[i-run->first]!='1')continue;
                 const auto& previous=parts[i];
                 const auto end=region_end(i)?complete_extent(previous):previous.sentence.end;
                 ends[previous.region.key]=std::max(ends[previous.region.key],end);
@@ -1737,7 +1844,9 @@ struct LessonReader::Impl {
         while(at<parts.size()&&parts[at].audio&&offset>=parts[at].audio->duration_ms){if(at==last){offset=parts[at].audio->duration_ms;break;}
             if(!guide&&!can_enter(at+1,true)){offset=std::min(offset,parts[at].audio->duration_ms);break;}offset-=parts[at].audio->duration_ms;++at;}
         if(answer_priority&&seconds>0)answer_priority->allowed_through=std::max(answer_priority->allowed_through,at);
+        const auto drag=seek_drag_progress(before,at,seconds);
         position=narration::seek(position,static_cast<std::int64_t>(at),static_cast<std::int64_t>(std::max(0.,offset)));finished=false;prioritize(at);wanted=resume;waiting_gate=false;
+        position.drag_progress=drag;
         if(seconds>0)for(auto index=before;index<=at;++index)
             if(index<at||index>before||position.milliseconds>before_offset)admit_feedback(index);
         // Explicit preview cancels legacy recovery. A zero certificate records
@@ -1758,7 +1867,7 @@ struct LessonReader::Impl {
         feedback_target=block;wanted=resume;finished=false;signature.clear();changed();}
     void settings_changed(){const auto old_language=language,old_voice=voice,old_engine=engine;const auto old_enabled=enabled;configure();
         if(!enabled){pause();cancel_generation();for(auto& [id,shade]:shades)shade->restore();}
-        else if(language!=old_language||voice!=old_voice||engine!=old_engine||!old_enabled){pause();cancel_generation();has_plan=false;parts.clear();previous_key.clear();previous_part.clear();previously_heard.clear();previous_feedback_admissions.clear();previous_feedback_departure.reset();answer_priority.reset();previous_priority.reset();listened.clear();listened_recordings.clear();signature.clear();changed();}
+        else if(language!=old_language||voice!=old_voice||engine!=old_engine||!old_enabled){pause();cancel_generation();has_plan=false;parts.clear();previous_drag.clear();previous_key.clear();previous_part.clear();previously_heard.clear();previous_feedback_admissions.clear();previous_feedback_departure.reset();answer_priority.reset();previous_priority.reset();listened.clear();listened_recordings.clear();signature.clear();changed();}
         else if(player.allocated())player.set_rate(rate);update_buttons();}
     void change_playback_rate(double value){
         value=narration::clamp_playback_rate(value);if(rate==value)return;

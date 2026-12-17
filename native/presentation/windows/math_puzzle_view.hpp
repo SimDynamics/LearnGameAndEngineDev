@@ -27,6 +27,7 @@ struct MathReadingRegion {
     // Authenticated code-scope source remains visible in its syntax palette.
     // Retain its identity for layout and exact prior-script migration.
     bool silent_code = false;
+    std::string drag_group;
 };
 using MathFeedbackSource=SemanticFieldOrigin;
 struct MathPuzzleCallbacks {

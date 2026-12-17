@@ -1222,6 +1222,157 @@ void integrated_u1_reader_flow(const std::shared_ptr<windows::NarrationWorker>& 
         "Explicit compiler Reset lost the prediction answer or retained unavailable later narration");
     std::cout<<"PASS current integrated U1 reader: archived original absent, useful compiler required, native wrong/correct feedback, exact released restore, sticky achievement and scoped Reset\n";
 }
+void reordered_matching_reader(const std::shared_ptr<windows::NarrationWorker>& backend){
+    // Isolate the real U4L10 drag response and a following paragraph, without
+    // granting any of the prerequisite activities in the published lesson.
+    const auto asset=windows::load_lesson(std::filesystem::path(build::source_root)/
+        "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__repeticion_y_terminacion/lesson_construir_un_proceso_de_recarga.json");
+    const auto origin=identity_position(asset,"block_0003_0013");
+    auto puzzle=asset.pages[origin.page].blocks[origin.block];
+    check(puzzle.type==curriculum::BlockType::math_puzzle,"Missing U4L10 matching activity");
+    auto lesson=model();lesson.pages.resize(1);auto& blocks=lesson.pages.front().blocks;
+    auto tail=blocks.front();tail.stable_id="after";tail.text="Continúa después.";tail.address={0,2,{},{}};
+    puzzle.address={0,1,{},{}};blocks.push_back(puzzle);blocks.push_back(tail);
+    Fixture f(backend,false,true,true,"es",lesson,true,0,true,true,[](HWND view){
+        update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=3.;});
+    },{},{},true);
+    f.reader->set_qa_playback_muted(true);
+    const auto region=[&](std::string_view suffix){
+        const auto regions=lesson_reading_regions(f.view);
+        const auto found=std::ranges::find_if(regions,[&](const auto& r){return r.key.ends_with(suffix);});
+        check(found!=regions.end()&&found->drag_group=="relaciones","Missing matching row "+std::string(suffix));return *found;
+    };
+    const auto tap=[&](std::string_view suffix){
+        const auto hwnd=region(suffix).target;
+        SendMessageW(hwnd,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(4,4));
+        SendMessageW(hwnd,WM_LBUTTONUP,0,MAKELPARAM(4,4));pump();
+    };
+    const auto gray=[&](std::string_view suffix){const auto hwnd=region(suffix).target;
+        return color(hwnd,0)==pending_color(hwnd,0);};
+    const std::string a="/source/comprobar_dominio",b="/source/avanzar_estado",c="/source/publicar_resumen";
+    const std::string first="/target/dentro_de_cada_ronda",middle="/target/despues_del_bucle_valido",last="/target/antes_del_procedimiento";
+    const auto play_to_gate=[&](const std::vector<std::string>& expected){
+        std::vector<std::string> played;
+        f.reader->toggle();
+        wait([&]{
+            const auto s=f.snapshot();
+            if(s.playing){
+                const auto& key=s.segments[s.index].region;
+                if(played.empty()||played.back()!=key){
+                    check(played.size()<expected.size()&&key.ends_with(expected[played.size()]),
+                        "Unexpected matching playback at "+std::to_string(played.size())+" of "+std::to_string(expected.size())+" "+key);
+                    played.push_back(key);
+                }
+            }
+            check(!s.finished,"Matching narration passed an unanswered exercise");
+            return s.waiting_gate;
+        },"ordered matching playback up to Check",90000);
+        const auto s=f.snapshot();
+        check(played.size()==expected.size()&&!s.allocated&&s.segments[s.index].region.ends_with(a)&&
+            std::abs(s.segments[s.index].duration_ms-s.offset)<2,"Skipped a pending row or parked above the last matching row");
+    };
+    f.reader->toggle();
+    wait([&]{const auto s=f.snapshot();return s.playing&&s.segments[s.index].region.ends_with(b)&&s.offset>250;},
+        "actual second U4L10 matching source at 3X",90000);
+    f.reader->pause();const auto paused=f.snapshot();
+    check(paused.rate==3.&&!gray(a)&&gray(c),"Unexpected initial U4L10 card progress");
+    tap(a);tap(last);tap(c);tap(first);f.ready();
+    const auto moved=f.snapshot();
+    check(!moved.allocated&&moved.segments[moved.index].region.ends_with(b)&&moved.offset==paused.offset&&
+        !gray(a)&&gray(c),"Reordering shifted the partial pause or repainted by index");
+    const auto response=state::get_response(read_lesson_state(f.view),lesson,puzzle);
+    check(response.has_value(),"Native matching taps did not save the answer");
+    f.reader.reset();f.reader=make_qa_reader(f.view,f.environment,backend,[]{});
+    f.reader->set_qa_playback_muted(true);f.ready();
+    const auto restored=f.snapshot();
+    check(restored.key==moved.key&&restored.index==moved.index&&restored.offset==paused.offset&&
+        !restored.allocated&&!gray(a)&&gray(c),"Reopening lost matching progress");
+    play_to_gate({b,"/targets",first,c,middle,last});
+    check(!gray(a)&&!gray(c)&&!gray(last),"Passed matching rows must stay highlighted");
+    const auto end=f.snapshot();const auto duration=end.segments[end.index].duration_ms;
+    f.reader->seek_seconds(-static_cast<int>(std::ceil(duration/1000.))-1);
+    const auto rewound=f.snapshot();
+    check(rewound.segments[rewound.index].region.ends_with(last)&&gray(a)&&!gray(c),
+        "Rewind did not clear the suffix of the current layout");
+    play_to_gate({last,a});
+    const auto after=state::get_response(read_lesson_state(f.view),lesson,puzzle);
+    check(after&&response->raw_json==after->raw_json&&!gray(a),"Rewind changed the matching answer or left its last card unread");
+    std::cout<<"PASS U4L10 matching at 3X: real card moves, partial pause, reopen, order, shading, gate, rewind and replay\n";
+}
+
+void reordered_cards_reader(const std::shared_ptr<windows::NarrationWorker>& backend){
+    // A and C deliberately use identical labels. D crosses the active row
+    // while actual audio is playing. It is still pending above the cursor.
+    auto lesson=model();lesson.pages.resize(1);
+    curriculum::Block puzzle;puzzle.type=curriculum::BlockType::math_puzzle;puzzle.id=puzzle.stable_id="ordering";
+    puzzle.address={0,1,{},{}};
+    puzzle.raw_json=R"({"type":"math_puzzle","id":"ordering","prompt":"Ordena los pasos.",
+        "responses":[{"id":"steps","type":"math_ordering_drag","initialOrder":["a","b","c","d"],
+        "items":[{"id":"a","label":"Comprueba la energía."},{"id":"b","label":"Prepara el contador antes de continuar con la recarga."},
+                 {"id":"c","label":"Comprueba la energía."},{"id":"d","label":"Muestra el resultado."}],
+        "validator":{"type":"order","expected":["a","b","c","d"]}}]})";
+    lesson.pages.front().blocks.push_back(puzzle);
+    Fixture f(backend,false,true,true,"es",lesson,true,0,true,true,[](HWND view){
+        update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=3.;});
+    });
+    f.reader->set_qa_playback_muted(true);
+    const auto row=[&](std::string_view suffix){
+        const auto regions=lesson_reading_regions(f.view);
+        const auto found=std::ranges::find_if(regions,[&](const auto& r){return r.key.ends_with(suffix);});
+        check(found!=regions.end()&&found->drag_group=="steps","Missing ordering row "+std::string(suffix));
+        return found->target;
+    };
+    const auto tap=[&](HWND target){
+        SendMessageW(target,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(4,4));
+        SendMessageW(target,WM_LBUTTONUP,0,MAKELPARAM(4,4));pump();
+    };
+    const auto a=row("/item/a"),c=row("/item/c"),d=row("/item/d");
+    f.reader->toggle();
+    wait([&]{const auto s=f.snapshot();return s.playing&&s.segments[s.index].region.ends_with("/item/b")&&s.offset>200;},
+        "first repeated label and start of the second ordering card");
+    const auto before=f.snapshot();tap(d);
+    std::vector<std::string> played;
+    wait([&]{
+        const auto s=f.snapshot();
+        if(!s.planned)return false;
+        if(s.playing){
+            const auto& key=s.segments[s.index].region;
+            if(played.empty()){
+                check(key.ends_with("/item/b")&&s.offset>=before.offset&&s.index>before.index,
+                    "Moving a pending item restarted or interrupted the playing sentence");
+                check(color(a,0)!=pending_color(a,0)&&color(c,0)==pending_color(c,0)&&color(d,0)==pending_color(d,0),
+                    "Equal labels or a pending item above the cursor inherited another row's shading");
+            }
+            if(played.empty()||played.back()!=key)played.push_back(key);
+        }
+        check(!s.finished,"Ordering narration passed Check");
+        return s.waiting_gate;
+    },"one traversal of the new ordering layout");
+    check(played.size()==3&&played[1].ends_with("/item/d")&&played[2].ends_with("/item/c"),
+        "Ordering skipped an unheard card or replayed an identical completed label");
+    tap(c);f.ready();const auto end=f.snapshot();
+    check(end.waiting_gate&&!end.allocated&&end.segments[end.index].region.ends_with("/item/b")&&
+        std::abs(end.offset-end.segments[end.index].duration_ms)<2&&color(c,0)!=pending_color(c,0),
+        "A move at Check reopened a completed card or failed to keep the new bottom row");
+    // Reopen only B, then move it above A. The previously passed A must
+    // remain lit and silent, and B must resume in its new row exactly once.
+    f.reader->seek_seconds(-2);const auto back=f.snapshot();
+    check(!back.waiting_gate&&back.segments[back.index].region.ends_with("/item/b")&&back.offset>0,
+        "The rewind did not stay within the current last row");
+    tap(row("/item/b"));f.ready();const auto swapped=f.snapshot();
+    check(swapped.index+1==back.index&&swapped.offset==back.offset&&
+        swapped.segments[swapped.index].region.ends_with("/item/b")&&color(a,0)!=pending_color(a,0),
+        "The rewound pause lost its owner or cleared the already passed row");
+    bool resumed=false;f.reader->toggle();
+    wait([&]{const auto s=f.snapshot();
+        if(s.playing){check(s.segments[s.index].region.ends_with("/item/b")&&s.offset>=back.offset,
+            "A second move replayed a passed row or discarded the rewind offset");resumed=true;}
+        return s.waiting_gate;
+    },"replay of only the rewound row in its new position");
+    check(resumed&&f.snapshot().segments.back().region.ends_with("/item/a"),"Playback undid the latest ordering");
+    std::cout<<"PASS ordering at 3X: live move, equal labels, earlier pending item and rearrangement at Check\n";
+}
+
 void integrated_matching_reader_bookmarks(const std::shared_ptr<windows::NarrationWorker>& backend) {
     using namespace winrt::Windows::Data::Json;
     const auto path=std::filesystem::path(build::source_root)/
@@ -1271,6 +1422,42 @@ void integrated_matching_reader_bookmarks(const std::shared_ptr<windows::Narrati
         }
     check(prerequisite_ids==std::set<std::string>{"block_0001_0002","block_0001_0007","block_0004_0002","block_0006_0006","block_0006_0009"}
         &&!state::get_response(initial,lesson,goal),"Matching QA must isolate exactly the five prior global compiler gates without an invented answer");
+    // Enter the real page through the same reachability and answer checks
+    // as a saved lesson. The earlier compiler receipts alone are insufficient.
+    for(std::size_t page=0;page<position.page;++page){
+        check(state::can_reach_page(initial,lesson,page),"Matching reader skipped a prerequisite page");
+        for(const auto& block:lesson.pages[page].blocks){
+            state::Response answer;
+            if(block.type==curriculum::BlockType::multiple_choice){
+                check(block.correct_index&&*block.correct_index<block.options.size()&&
+                    curriculum::evaluate_choice(block,*block.correct_index).correct,"Invalid prerequisite choice");
+                answer.selected=static_cast<std::int64_t>(*block.correct_index);
+                answer.answer=block.options[*block.correct_index];
+            }else if(block.type==curriculum::BlockType::output_prediction){
+                check(!block.answers.empty()&&curriculum::evaluate_text_answer(block,block.answers.front()).correct,
+                    "Invalid prerequisite prediction");
+                answer.answer=block.answers.front();
+            }else if(block.type==curriculum::BlockType::math_puzzle){
+                const std::string source(curriculum::math_evaluation_source(block));
+                JsonObject responses;
+                for(const auto& item:JsonObject::Parse(wide(source)).GetNamedArray(L"responses")){
+                    const auto field=item.GetObject();JsonObject response,values;
+                    for(const auto& pair:field.GetNamedObject(L"validator").GetNamedObject(L"fields"))
+                        values.Insert(pair.Key(),pair.Value().GetObject().GetNamedValue(L"expected"));
+                    response.Insert(L"type",JsonValue::CreateStringValue(L"fields"));response.Insert(L"values",values);
+                    responses.Insert(field.GetNamedString(L"id"),response);
+                }
+                const auto verdict=JsonObject::Parse(wide(backend->validate_math(source,utf8(responses.Stringify()),lesson.locale,{})));
+                check(verdict.GetNamedBoolean(L"evaluable")&&verdict.GetNamedBoolean(L"correct"),"Rejected prerequisite fields");
+                JsonObject raw;raw.Insert(L"responses",responses);raw.Insert(L"contentFingerprint",verdict.GetNamedValue(L"contentFingerprint"));
+                answer.raw_json=utf8(raw.Stringify());
+            }else continue;
+            answer.correct=true;state::mark_response_reviewed(answer,block);state::put_response(initial,lesson,block,answer);
+        }
+        check(state::mark_page_reached(initial,lesson,page),"Missing sequential matching prerequisite visit");
+    }
+    check(state::can_reach_page(initial,lesson,position.page)&&!state::get_response(initial,lesson,goal),
+        "Matching reader requires a reachable unanswered activity");
     state::save_current_page(initial,lesson,position.page);
     initial.preferences["matching_reader_qa"]["opaque"]=std::string(" \t preserved\n");
     auto& settings=initial.preferences["lesson_narration_settings"];
@@ -1294,6 +1481,7 @@ void integrated_matching_reader_bookmarks(const std::shared_ptr<windows::Narrati
             return backend->validate_math(block,answers,language,stop);};
         view=create_lesson_view(host,environment,lesson,std::move(hooks));
         check(view!=nullptr,"Cannot mount actual matching reader view");MoveWindow(view,0,0,980,720,TRUE);pump();
+        wait([&]{return !lesson_page_state(view).narration_verification_pending;},"restore the checked prerequisite fields");
         check(lesson_page_state(view).index==position.page&&!IsWindowVisible(host),"Matching reader QA lost its authored page or exposed the desktop");
         reader=make_qa_reader(view,environment,backend,[]{});
         wait([&]{const auto value=snapshot();return value.planned&&!value.segments.empty()&&value.segments[value.index].available;},
@@ -1356,10 +1544,13 @@ void integrated_matching_reader_bookmarks(const std::shared_ptr<windows::Narrati
         [&](const auto& value){return value.feedback&&value.block_index==position.block;});
     check(feedback!=feedback_regions.end()&&feedback->source_text==guide&&!feedback->correct,
         "The rejected matching reader has another source or verdict than the visible guide");
-    const auto guide_plan=backend->plan(guide,"es");const auto guide_snapshot=snapshot();std::vector<std::size_t> guide_indices;
+    const auto guide_plan=backend->plan(guide,"es",{},feedback->reading_context,feedback->math_mode,
+        windows::NarrationOutputDataPolicy::current,feedback->text_semantics,windows::NarrationSemanticPolicy::current,false,"ef_dora");
+    const auto guide_snapshot=snapshot();std::vector<std::size_t> guide_indices;
     for(std::size_t at=0;at<guide_snapshot.segments.size();++at)if(guide_snapshot.segments[at].feedback&&guide_snapshot.segments[at].block==position.block){
         const auto index=guide_indices.size();check(index<guide_plan.size()&&guide_snapshot.segments[at].source==guide_plan[index].text,
-            "The real matching guide was truncated or reordered");guide_indices.push_back(at);}
+            "The real matching guide was truncated or reordered at "+std::to_string(index)+" actual="+guide_snapshot.segments[at].source+
+            " expected="+(index<guide_plan.size()?guide_plan[index].text:"<end>"));guide_indices.push_back(at);}
     check(guide_indices.size()==guide_plan.size()&&!guide_indices.empty()&&!snapshot().playing&&!snapshot().allocated,
         "The native matching feedback did not preserve manual pause or all authored sentences");
     std::vector<bool> heard(guide_indices.size(),false);
@@ -1396,7 +1587,7 @@ void integrated_matching_reader_bookmarks(const std::shared_ptr<windows::Narrati
     check(read_lesson_state(view).preferences.at("matching_reader_qa")==initial.preferences.at("matching_reader_qa")
         &&state::sha256(state::read_bytes(path))==asset_hash&&!IsWindowVisible(host),
         "Actual matching reader changed unrelated preferences, content or the desktop");
-    std::cout<<"PASS current U9L13 matching reader: revised label and native rejected guide have actual PCM/word timing and real paused playback; whole-view bookmark restoration/resume, unchanged response/recordings and retry stop; five earlier global compiler receipts explicitly synthetic (two direct matching owners), no historical-label listening, bookmark-list UI or visual acceptance claimed\n";
+    std::cout<<"PASS current U9L13 matching reader: revised label and native rejected guide have actual PCM/word timing and real paused playback; whole-view bookmark restoration/resume, unchanged response/recordings and retry stop; prior QA answers evaluated, five earlier global compiler receipts explicitly synthetic (two direct matching owners), no historical-label listening, bookmark-list UI or visual acceptance claimed\n";
 }
 
 void integrated_order_reader_flow(const std::shared_ptr<windows::NarrationWorker>& backend) {
@@ -3376,6 +3567,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
     const bool dependencies_only=argc==2&&std::string_view(argv[1])=="--dependent-puzzles";
     const bool integrated_only=argc==2&&std::string_view(argv[1])=="--integrated-u1";
     const bool integrated_order_only=argc==2&&std::string_view(argv[1])=="--integrated-order";
+    const bool drag_only=argc==2&&std::string_view(argv[1])=="--reordered-cards";
     const bool integrated_matching_only=argc==2&&std::string_view(argv[1])=="--integrated-matching";
     const bool u11_domain_revision_only=argc==2&&std::string_view(argv[1])=="--u11-domain-revision";
     const bool u11_domain_race_only=argc==2&&std::string_view(argv[1])=="--u11-domain-race";
@@ -3435,7 +3627,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
     const bool synthesis_order_only=argc==2&&std::string_view(argv[1])=="--synthesis-order";
     if((saldo_feedback_only||saldo_published_only||saldo_published_streaming_only||saldo_published_live_only||published_cold_play_only)&&(std::string_view(argv[2]).size()!=1||argv[2][0]<'1'||argv[2][0]>'3'))return 2;
     const bool state_compatibility_only=argc==2&&std::string_view(argv[1])=="--state-compatibility";
-    if(argc>1&&!step_card_reading&&!recharge_final_only&&!manual_forward_latest_only&&!saldo_published_live_only&&!saldo_published_streaming_only&&!published_cold_play_only&&!synthesis_order_only&&!saldo_published_only&&!saldo_feedback_only&&!code_scope_only&&!concept_diagram_only&&!suspend_only&&!stderr_only&&!dependencies_only&&!integrated_only&&!integrated_order_only&&!integrated_matching_only&&!u11_domain_revision_only&&!u11_domain_race_only&&!u11_consult_revision_only&&!u11_assignment_revision_only&&!u11_remainder_published&&!u11_literal_spacing_only&&!u12_file_format_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_append_hypothesis_only&&!u12_composed_output_only&&!u12_composed_feedback_only&&!u12_composed_question_only&&!current_inline_only&&!rates_only&&!compiler_focus_only&&!required_compiler_only&&!archived_required_compiler_only&&!seek_keys_only&&!missing_recording_only&&!changed_recording_only&&!curricular_colors_only&&!cpp_numeric_context_only&&!cpp_parenthesis_context_only&&!state_compatibility_only)return 2;
+    if(argc>1&&!step_card_reading&&!recharge_final_only&&!manual_forward_latest_only&&!saldo_published_live_only&&!saldo_published_streaming_only&&!published_cold_play_only&&!synthesis_order_only&&!saldo_published_only&&!saldo_feedback_only&&!code_scope_only&&!concept_diagram_only&&!suspend_only&&!stderr_only&&!dependencies_only&&!integrated_only&&!integrated_order_only&&!integrated_matching_only&&!drag_only&&!u11_domain_revision_only&&!u11_domain_race_only&&!u11_consult_revision_only&&!u11_assignment_revision_only&&!u11_remainder_published&&!u11_literal_spacing_only&&!u12_file_format_only&&!u12_file_roundtrip_only&&!u12_file_append_only&&!u12_file_repairs_only&&!u12_append_hypothesis_only&&!u12_composed_output_only&&!u12_composed_feedback_only&&!u12_composed_question_only&&!current_inline_only&&!rates_only&&!compiler_focus_only&&!required_compiler_only&&!archived_required_compiler_only&&!seek_keys_only&&!missing_recording_only&&!changed_recording_only&&!curricular_colors_only&&!cpp_numeric_context_only&&!cpp_parenthesis_context_only&&!state_compatibility_only)return 2;
     std::cout<<std::unitbuf;const auto rich=LoadLibraryW(L"Msftedit.dll");if(!rich)return 2;
     try{
         INITCOMMONCONTROLSEX controls{sizeof(controls),ICC_STANDARD_CLASSES};InitCommonControlsEx(&controls);
@@ -3464,6 +3656,7 @@ int main(int argc,char** argv){const bool stderr_only=argc==2&&std::string_view(
         if(rates_only){extended_reader_playback_rates(backend);return 0;}
         if(integrated_only){integrated_u1_reader_flow(backend);return 0;}
         if(integrated_order_only){integrated_order_reader_flow(backend);return 0;}
+        if(drag_only){reordered_matching_reader(backend);reordered_cards_reader(backend);return 0;}
         if(integrated_matching_only){integrated_matching_reader_bookmarks(backend);return 0;}
         if(u11_domain_revision_only){u11_domain_label_reader_revision(backend);return 0;}
         if(u11_domain_race_only){u11_domain_label_reader_revision(backend,true);return 0;}

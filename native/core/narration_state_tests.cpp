@@ -69,6 +69,30 @@ void published_page_bookmarks(){
 }
 int main(){try{
     published_page_bookmarks();
+    {
+        auto cards=begin({},"ordered","owner",{},{},"page");
+        Position paused{6,350,2,false};paused.drag_progress="101001";
+        cards=checkpoint(std::move(cards),"ordered","owner",paused);
+        lgaed::state::StateData stored;write_history(stored,cards);
+        check(restore(read_history(stored),"ordered",9)==paused,"Moved rows lost their noncontiguous traversal");
+        check(seek(paused,4,0).drag_progress.empty()&&seek(paused,4,0).heard_through==2,
+            "A generic segment change copied drag marks or changed listening evidence");
+        for(const auto& field:{"key_0","page_0","segment_0","drag_progress_v1_0"}){
+            auto changed=stored;auto& fields=changed.preferences[resume_domain];
+            if(std::string_view(field)=="segment_0")fields[field]=std::int64_t{5};
+            else if(std::string_view(field)=="drag_progress_v1_0")
+                fields[field]=std::vector<std::string>{"ordered","page","6","10X001"};
+            else fields[field]=std::string("foreign");
+            const auto slot=read_history(changed).entries.front().position;
+            check(slot.drag_progress.empty()&&slot.milliseconds==350&&slot.heard_through==2,
+                "Mismatched drag metadata changed the pause or leaked to a different cursor");
+        }
+        for(int i=0;i<3;++i)cards=begin(std::move(cards),"other"+std::to_string(i),"owner",{});
+        write_history(stored,cards);
+        for(int i=0;i<3;++i)check(!lgaed::state::find(stored,resume_domain,"drag_progress_v1_"+std::to_string(i)),
+            "Evicted drag progress survived the bounded history");
+        std::cout<<"Narration: exact drag marks, malformed and foreign slots, seek and eviction passed\n";
+    }
     History history;history=begin(history,"A","ownerA",{0,0,0,false});
     history=checkpoint(history,"A","ownerA",{4,6123,3,true});check(history.entries.front().position.finished,"finish not retained");
     check(history.active_owner.empty(),"finish retains owner");check(restore(history,"A",5)==Position{4,6123,3,true},"finish resume position");

@@ -81,6 +81,8 @@ struct LessonReadingRegion {
     std::vector<std::pair<std::size_t,std::size_t>> spoken_ranges;
     // A spoken column caption is also displayed in the stacked table layout.
     std::size_t column_prefix_length = 0;
+    // Nonempty only for the movable rows and headings of one drag response.
+    std::string drag_group;
 };
 // Earlier stable owners permitted to contribute authenticated narration to
 // this page after a publication split, move, or merge.
