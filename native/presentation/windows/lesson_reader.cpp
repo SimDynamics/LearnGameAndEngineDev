@@ -790,15 +790,27 @@ struct LessonReader::Impl {
         if(position.feedback_admissions.size()>=1024)return;
         position.feedback_admissions.push_back(part.feedback_admission_key);part.feedback_admitted=true;
     }
-    void admit_feedback_before_step(std::size_t at){
-        if(at>=parts.size()||!parts[at].region.reading_step)return;
-        // A selected or restored frame can start beyond solved feedback
-        // without a seek through the page. Moving forward from that frame
-        // grants the same source-bound navigation as a forward preview.
-        // Never change hearing credit or admit a pending exercise.
+    // A selected step or a completed verdict can start beyond older solved
+    // feedback without a seek through the page. Keep that forward traversal
+    // across later sentences and reopens, independently of hearing receipts.
+    void admit_earlier_solved_feedback(std::size_t at){
         const auto first=static_cast<std::size_t>(std::max<std::int64_t>(0,position.heard_through));
         for(auto i=first;i<at;++i)
             if(parts[i].region.block_index<parts[at].region.block_index)admit_feedback(i);
+    }
+    bool completed_feedback(std::size_t at)const{
+        const auto& region=parts[at].region;
+        if(!region.feedback||!region.correct||!region.solved)return false;
+        if(at+1<parts.size()&&parts[at+1].region.block_index==region.block_index)return false;
+        // A priority, bookmark or final sentence alone cannot stand in for
+        // missing sentences of this explanation. Respect explicit previews.
+        for(auto end=at+1;end>0;){
+            const auto& part=parts[--end];
+            if(part.region.block_index!=region.block_index)break;
+            if(part.region.feedback&&(!part.region.correct||!part.region.solved||
+                (!part.feedback_admitted&&static_cast<std::int64_t>(end)>=position.heard_through)))return false;
+        }
+        return true;
     }
     std::optional<FeedbackDeparture> observed_feedback_departure()const{
         if(!has_plan||parts.empty())return {};
@@ -1866,11 +1878,11 @@ struct LessonReader::Impl {
     }
     void advance_after_part(std::size_t at){
             credit_heard_feedback();
-            admit_feedback_before_step(at);
             // Once a real feedback sentence finishes, retain its navigation
             // admission even when an earlier manual preview leaves a genuine
             // hole in the independent contiguous listening boundary.
             if(parts[at].region.feedback&&parts[at].region.correct&&part_fully_heard(at))admit_feedback(at);
+            if(parts[at].region.reading_step||completed_feedback(at))admit_earlier_solved_feedback(at);
             if(answer_priority&&parts[at].region.feedback&&parts[at].region.correct)
                 answer_priority->allowed_through=std::max(answer_priority->allowed_through,at+1);
             const bool wrong=parts[at].region.feedback&&!parts[at].region.correct;
@@ -1974,7 +1986,7 @@ struct LessonReader::Impl {
         step_prompt.clear();
         const bool resume=wanted;release_player();
         const auto before=current();const auto before_offset=position.milliseconds;
-        if(seconds>0)admit_feedback_before_step(before);
+        if(seconds>0&&parts[before].region.reading_step)admit_earlier_solved_feedback(before);
         auto at=current();double offset=static_cast<double>(position.milliseconds)+seconds*1000.;
         auto last=parts.size()-1;
         const bool guide=parts[at].region.feedback&&!parts[at].region.correct;

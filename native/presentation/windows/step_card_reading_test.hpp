@@ -380,11 +380,67 @@ void case_table_shading(const std::shared_ptr<windows::NarrationWorker>& backend
     successive_table_audio_edits(backend,lesson,paused,original_history);
 }
 
-// Reproduce the actual published recharge card followed by its next heading.
-// Use isolated historic receipt fixtures so the regression exercises the
-// terminal transition rather than replaying the first 21 frames twice.
-// Test that historical gaps do not change the selected frame or fabricate
-// hearing receipts. Audio generation still owns the whole immutable page.
+void vector_table_feedback(const std::shared_ptr<windows::NarrationWorker>& backend,
+        const curriculum::Lesson& lesson,std::size_t table,const std::function<void(HWND)>& at_three,
+        const std::function<void(state::StateData&)>& initialize){
+    const auto& blocks=lesson.pages.front().blocks;
+    check(blocks.at(table).id=="vector_seguir_tres_lecturas"&&blocks.at(table+1).type==curriculum::BlockType::heading,
+        "Missing the visits table and its following heading");
+    Fixture f(backend,false,true,true,"es",lesson,false,0,true,false,at_three,initialize,{},true);
+    f.reader->set_qa_playback_muted(true);
+    wait([&]{return f.snapshot().page_audio_complete;},"complete page before the visits table",420000);
+    f.reader->pause();
+    auto panel=child(f.view,1005+static_cast<int>(table)*100);
+    std::vector<HWND> fields;
+    EnumChildWindows(panel,[](HWND field,LPARAM out)->BOOL{
+        if(!math_field_keyboard_context(field).empty())reinterpret_cast<std::vector<HWND>*>(out)->push_back(field);
+        return TRUE;
+    },reinterpret_cast<LPARAM>(&fields));
+    check(fields.size()==9,"Expected nine visits fields, got "+std::to_string(fields.size()));
+    const std::string answers="501012523";
+    for(std::size_t i=0;i<fields.size();++i){
+        check(apply_math_calculator_result(fields[i],answers.substr(i,1)),"Cannot fill a visits field");
+    }
+    SendMessageW(child(f.view,1003+static_cast<int>(table)*100),BM_CLICK,0,0);
+    wait([&]{
+        const auto s=f.snapshot();
+        return s.planned&&s.index<s.segments.size()&&s.segments[s.index].block==table&&
+            s.segments[s.index].feedback&&s.segments[s.index].correct&&s.page_audio_complete;
+    },"correct feedback from all nine visits fields",90000);
+    const auto submitted=f.snapshot();
+    const auto older=std::ranges::find_if(submitted.segments,[](const auto& p){return p.block==5&&p.feedback&&p.correct;});
+    check(older!=submitted.segments.end()&&!older->feedback_fully_played,"Expected an earlier unseen verdict");
+    const auto edge=older-submitted.segments.begin();
+    bool heard_vector=false,heard_heading=false;
+    f.reader->toggle();
+    wait([&]{
+        const auto s=f.snapshot();
+        const auto& part=s.segments.at(s.index);
+        check(part.block>=table&&part.block<=table+2,"Visits table jumped to "+part.region+" after vector="+std::to_string(heard_vector));
+        check(s.heard_through<=edge&&!s.segments.at(edge).feedback_fully_played,"Continuing invented earlier hearing");
+        if(!s.playing||s.offset<=0)return false;
+        check(s.playback_rate==3.,"Visits feedback did not play at 3X");
+        if(part.block==table&&part.feedback&&part.source.find("El vector conserva")!=std::string::npos)heard_vector=true;
+        if(part.block==table+1)heard_heading=true;
+        return part.block==table+2;
+    },"visits vector feedback through heading to prose",90000);
+    f.reader->pause();
+    check(heard_vector&&heard_heading,"Skipped the final vector or its heading");
+    const auto paused=f.snapshot();
+    f.reader.reset();
+    f.reader=make_qa_reader(f.view,f.environment,backend,[]{});
+    f.reader->set_qa_playback_muted(true);f.ready();
+    const auto restored=f.snapshot();
+    check(!restored.playing&&restored.index==paused.index&&restored.offset==paused.offset&&
+        restored.segments.at(restored.index).block==table+2&&restored.heard_through<=edge,
+        "Reopening after the visits verdict lost the forward pause or credited earlier audio");
+    f.reader->restart();f.reader->pause();f.reader->seek_seconds(6000);
+    const auto restarted=f.snapshot();
+    check(restarted.segments.at(restarted.index).block==5&&restarted.segments.at(restarted.index).feedback,
+        "Restart bypassed earlier unheard feedback");
+    std::cout<<"PASS visits table at 3X: vector -> heading -> prose, restart respects earlier feedback"<<std::endl;
+}
+
 void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
     const auto original=windows::load_lesson(std::filesystem::path(build::source_root)/
         "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__colecciones_y_recorridos/lesson_un_vector_para_una_coleccion.json","es");
@@ -410,6 +466,14 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
     const auto at_three=[](HWND view){
         update_lesson_preferences(view,[](state::StateData& data){data.preferences["lesson_narration_settings"]["rate"]=3.;});
     };
+    const auto receipt=lesson.id+'/'+lesson.locale+'/'+lesson.pages.front().stable_id+'/'+card->stable_id+
+        "/simulation/"+card->reading_step_digest;
+    // A previous visit completed the simulation but left the first correct
+    // guide unheard. Submit the later table through the real math controls.
+    vector_table_feedback(backend,lesson,index+2,at_three,[&](state::StateData& data){
+        seed(data);
+        data.preferences["lesson_narration_steps"][receipt]=static_cast<std::int64_t>(card->simulation->execution->steps.size());
+    });
     Fixture f(backend,false,true,true,"es",lesson,false,0,true,false,at_three,seed);
     f.reader->set_qa_playback_muted(true);
     check(lesson_page_state(f.view).index==0,"U5L1 did not open on the isolated page");
@@ -450,8 +514,6 @@ void vector_steps(const std::shared_ptr<windows::NarrationWorker>& backend){
     check(heard_name,"Skipped the first variable");
     verify_prefix(f.snapshot());
     std::cout<<"VISITS step 1 at 3X: numeroDeSalas -> explanation, earlier feedback unheard"<<std::endl;
-    const auto receipt=lesson.id+'/'+lesson.locale+'/'+lesson.pages.front().stable_id+'/'+card->stable_id+
-        "/simulation/"+card->reading_step_digest;
     const auto stamp=[](const std::filesystem::path& path){return std::filesystem::last_write_time(state::native_io_path(path));};
     const auto inventory=[&]{
         std::map<std::filesystem::path,std::filesystem::file_time_type> files;
