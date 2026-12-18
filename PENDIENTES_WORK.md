@@ -10,9 +10,11 @@ La nueva revisión de Programación 1 comenzó en U4L10, «Construir un proceso 
 
 U5L1, «Una colección ordenada en un vector», revisada en sus cinco páginas. Los dos editores conservan la sangría inicial mediante sourceFormatRevisions de prepare_v2. En la prueba de Windows se conservaron las cinco páginas, los doce aciertos y ambos programas con sus entradas y diez casos. Se comprobaron los recorridos de cinco y dieciséis pasos.
 
-**El próximo `+1` corresponde a U5L3, «Recorrer una colección por sus valores».** Revisar una lección completa por turno en orden, incluida la segunda lectura de todas las explicaciones y los puzles. Aplicar las pautas actualizadas de contexto, párrafos, código, salidas, títulos y controles presentes. Distinguir lo que introduce el usuario de las consultas del programa. Usar recuadros de código para las líneas largas y los fragmentos de varias líneas, también en explicaciones.
+U5L3, «Recorrer una colección por sus valores», revisada en sus cinco páginas. En la prueba del lector de Windows se conservaron los once aciertos, los dos programas con sus entradas y los diez casos. Se comprobaron los quince pasos del recorrido. La revisión de los mensajes de acierto y error de la tabla de bicicletas queda vinculada a `edicion_feedback_tabla_estaciones_u5l3` en el registro único.
 
-La primera revisión llegó a U5L4, «Modificar elementos mediante referencias». U5L5, «Recorrer índices y justificar cada acceso», sigue siendo la primera lección por incorporar después de revisar de nuevo U5L3 y U5L4. Incorporar los pendientes de cada lección cuando le corresponda.
+**El próximo `+1` corresponde a U5L4, «Modificar elementos mediante referencias».** Revisar una lección completa por turno en orden, incluida la segunda lectura de todas las explicaciones y los puzles. Aplicar las pautas actualizadas de contexto, párrafos, código, salidas, títulos y controles presentes. Distinguir lo que introduce el usuario de las consultas del programa. Usar recuadros de código para las líneas largas y los fragmentos de varias líneas, también en explicaciones.
+
+La primera revisión llegó a U5L4, «Modificar elementos mediante referencias». U5L5, «Recorrer índices y justificar cada acceso», sigue siendo la primera lección por incorporar después de revisar de nuevo U5L4. Incorporar los pendientes de cada lección cuando le corresponda.
 
 La edición española local contiene 37 lecciones ya preparadas hasta U5L4. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 
