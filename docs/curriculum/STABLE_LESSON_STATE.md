@@ -181,7 +181,7 @@ opcionales `retired`, `retirementHistory`, `orderRefinements`,
 | `compilerRevisions` | Opcional. Archivo acumulativo de las diez ampliaciones españolas de comprobación autorizadas, con `{id, block}` y el editor publicado anterior íntegro. Las nueve baterías programadas U11L8/L10/L11/L12/L13/L14/L15/L16, incluidos ambos editores U11L15, incluyen obligatoriamente `references: [{id, block}]` con su referencia completa anterior. Sólo el segundo editor U11L15 admite además el inicial ampliado exacto. No permite cambiar otros programas o esperados. |
 | `compilerCaseOrderRevisions` | Opcional. Permutaciones autenticadas de casos completos, con archivo anterior, biyección y procedencia editorial. |
 | `compilerCaseRevisions` | Opcional. Sustituciones autenticadas de los casos, con bloque anterior completo y semántica anterior/posterior explícita. `client` puede cambiar además un archivo compilado existente y su alias. La modalidad excluyente `recipe` cambia sólo un archivo CMake existente y conserva los casos. Ambas abren un objetivo nuevo. |
-| `mathTextRevisions` | Opcional. Archivo inmutable por propietario para precisar únicamente `/prompt` de un `math_puzzle`: `{id, field, rawJson, semanticBefore}`. Conserva el bloque completo y su descriptor anterior; no altera el contrato de respuesta. |
+| `mathTextRevisions` | Opcional. Archivo inmutable por propietario y campo para precisar texto de un `math_puzzle` en los casos editoriales descritos abajo: `{id, field, rawJson, semanticBefore}`. Conserva el bloque completo y su descriptor anterior; no altera el contrato de respuesta. |
 | `outputLabelRevisions` | Opcional. Revisiones autenticadas de un literal de rótulo y del prefijo correspondiente en las respuestas publicadas de una predicción C++. Conservan el bloque anterior y su procedencia editorial; no admiten cambios de cálculo, valores u orden. |
 
 ### Revisión editorial general de una opción existente
@@ -864,6 +864,13 @@ pueden aclararse las etiquetas visibles existentes
 opciones, tipo de respuesta ni validador. Cada opción conserva su selección
 por ID, por ejemplo `antes_de_return`.
 
+En un bloque con **una respuesta `math_multi_input`** también se pueden
+revisar ambas explicaciones, `/feedback/correct` y `/feedback/incorrect`,
+incluyendo párrafos y marcado semántico. La tabla, sus celdas, encabezados,
+identificadores, valores esperados y validadores permanecen íntegros. Se
+conserva la semántica explícita de todos los posibles orígenes de la
+retroalimentación, incluidas las etiquetas de respuesta y de campo.
+
 ```python
 revised = stable_state_layout.revise_math_text_editorial(
     published, identity,
@@ -885,7 +892,7 @@ La primera revisión de cada campo añade una entrada en
 | Campo | Contenido y protección |
 | --- | --- |
 | `id` | Propietario estable del bloque matemático, sin crear ni renombrar una actividad. |
-| `field` | `"/prompt"`, o uno de los campos de etiqueta/retroalimentación de selección única indicados arriba. El par `id, field` es único. |
+| `field` | `"/prompt"`, o uno de los campos de etiqueta o retroalimentación admitidos arriba. El par `id, field` es único. |
 | `rawJson` | Cadena JSON con el bloque original **completo**, incluyendo su orden de claves y sus valores numéricos. La primera revisión la crea desde el propietario publicado; los demás campos reutilizan esos mismos bytes, sin editar ni reconstruir el archivo con el serializador de Windows. |
 | `semanticBefore` | Descriptor anterior completo del campo declarado, o `null` si no existía. Un descriptor presente con `spans: []` se conserva como tal. |
 

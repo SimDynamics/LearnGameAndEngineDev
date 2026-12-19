@@ -561,6 +561,28 @@ function(lgaed_add_math_prompt_editorial_test)
     add_test(NAME native.assetcheck_prompt_editorial COMMAND lgaed_editorial_matching_view_tests
         --assetcheck-prompt "${_math_before}" "${_math_after}")
     set_tests_properties(native.assetcheck_prompt_editorial PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
+
+    set(_table_fixture_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/math-multi-input-feedback")
+    set(_table_fixtures
+        "${_table_fixture_dir}/before.json" "${_table_fixture_dir}/first.json"
+        "${_table_fixture_dir}/second.json" "${_table_fixture_dir}/tampered.json")
+    add_custom_command(OUTPUT ${_table_fixtures}
+        COMMAND "${Python3_EXECUTABLE}" -B "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_math_multi_input_feedback_revision.py"
+            --output-dir "${_table_fixture_dir}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_math_multi_input_feedback_revision.py"
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/stable_state_layout.py"
+            "${CMAKE_SOURCE_DIR}/scripts/curriculum/text_semantics.py"
+        COMMENT "Generating successive numeric table feedback revisions"
+        VERBATIM)
+    add_custom_target(lgaed_math_multi_input_feedback_fixture DEPENDS ${_table_fixtures})
+    add_dependencies(lgaed_editorial_matching_view_tests lgaed_math_multi_input_feedback_fixture)
+    add_test(NAME native.math_multi_input_feedback_authoring
+        COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+        -s "${CMAKE_SOURCE_DIR}/scripts/curriculum" -p test_math_multi_input_feedback_revision.py)
+    add_test(NAME native.math_multi_input_feedback_editorial
+        COMMAND lgaed_editorial_matching_view_tests --multi-input-feedback "${_table_fixture_dir}")
+    set_tests_properties(native.math_multi_input_feedback_authoring PROPERTIES TIMEOUT 30)
+    set_tests_properties(native.math_multi_input_feedback_editorial PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE)
 endfunction()
 
 # Keep the original three-editor reader regression on its immutable publication.

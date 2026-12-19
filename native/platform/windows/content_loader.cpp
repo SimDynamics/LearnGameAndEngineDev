@@ -1930,8 +1930,8 @@ void require_matching_text_only(std::string_view active,
     }
 }
 
-// Explicit public fields of a single-choice response may be clarified while
-// its option IDs, validator, answer and original ordered JSON stay unchanged.
+// Clarify a single-choice option or its feedback, or a multi-input puzzle's
+// feedback, while preserving the original ordered evaluation JSON.
 std::vector<std::string> math_text_segments(std::string_view path) {
     if(path=="/prompt")return {"prompt"};
     if(path=="/feedback/correct")return {"feedback","correct"};
@@ -1949,9 +1949,12 @@ std::pair<JsonObject,std::string> math_text_location(
     const auto parts=math_text_segments(path);
     if(path=="/prompt")return {block,"prompt"};
     const auto responses=array(block,"responses");
-    require(responses.Size()==1&&text(responses.GetObjectAt(0),"type")=="math_multiple_choice_single",
-        "Math option and feedback revisions require one single-choice response");
-    if(parts.front()=="feedback")return {block.GetNamedObject(L"feedback"),parts.back()};
+    const bool feedback=parts.front()=="feedback";
+    require(responses.Size()==1&&(text(responses.GetObjectAt(0),"type")=="math_multiple_choice_single"||
+        (feedback&&text(responses.GetObjectAt(0),"type")=="math_multi_input")),
+        "Math option revisions require one single-choice response; "
+        "feedback revisions also support one multi-input response");
+    if(feedback)return {block.GetNamedObject(L"feedback"),parts.back()};
     const auto options=array(responses.GetObjectAt(0),"options");
     const auto index=std::stoull(parts[3]);
     require(index<options.Size(),"A mathematical text field refers to another option");

@@ -1050,19 +1050,131 @@ void run_assetcheck_prompt(windows::NarrationWorker& worker,
     std::cout << "PASS six AssetCheck prompt native/import cases, real worker/current matching controls, exact reading archives; no audio playback or human review claimed\n";
 }
 
+// Independent three-by-three numeric table: two successive authenticated
+// publications exercise the Windows view and worker without changing curricula.
+void run_multi_input_feedback(windows::NarrationWorker& worker, const std::filesystem::path& directory) {
+    const auto before=windows::load_lesson(directory/"before.json","es");
+    const auto first=windows::load_lesson(directory/"first.json","es");
+    const auto second=windows::load_lesson(directory/"second.json","es");
+    const auto& old=before.pages.at(0).blocks.at(0);
+    const auto original=curriculum::math_evaluation_source(old);
+    const auto tampered=state::read_bytes(directory/"tampered.json");
+    for(const bool progress_only:{false,true}){
+        bool rejected=false;
+        try {
+            if(progress_only)(void)windows::parse_lesson_progress_metadata(tampered,"es");
+            else (void)windows::parse_lesson_json(tampered,"es");
+        } catch(const winrt::hresult_error&) { rejected=true; }
+          catch(const std::exception&) { rejected=true; }
+        require(rejected,"A feedback revision authorized a modified expected table value");
+    }
+    for(const auto* document:{&first,&second}){
+        const auto& current=document->pages.at(0).blocks.at(0);
+        const auto metadata=windows::parse_lesson_progress_metadata(document->raw_json,"es");
+        require(before.state_layout.signatures==document->state_layout.signatures
+            &&before.state_layout.signatures==metadata.state_layout.signatures
+            &&curriculum::exercise_key(before,old)==curriculum::exercise_key(*document,current)
+            &&state::response_storage_key(before,old)==state::response_storage_key(*document,current)
+            &&curriculum::math_evaluation_source(current)==original
+            &&curriculum::math_evaluation_source(metadata.pages.at(0).blocks.at(0))==original,
+            "The numeric feedback publication changed its evaluation or progress address");
+    }
+    for(const std::string_view mode:{"partial","incorrect","correct"}){
+        const auto expected=JsonObject::Parse(wide(old.raw_json)).GetNamedArray(L"responses").GetObjectAt(0)
+            .GetNamedObject(L"validator").GetNamedObject(L"fields");
+        JsonObject values;
+        for(const auto& entry:expected)values.Insert(entry.Key(),entry.Value().GetObject().GetNamedValue(L"expected"));
+        if(mode=="partial"){
+            values.Remove(L"r1c2");
+            values.Remove(L"r3c3");
+        } else if(mode=="incorrect")values.Insert(L"r1c1",JsonValue::CreateStringValue(L"4"));
+        JsonObject fields;
+        fields.Insert(L"type",JsonValue::CreateStringValue(L"fields"));
+        fields.Insert(L"values",values);
+        JsonObject answers;
+        answers.Insert(L"table",fields);
+        const auto answer_json=utf8(answers.Stringify());
+        const auto reply=JsonObject::Parse(wide(worker.validate_math(original,answer_json,"es")));
+        require(reply.GetNamedBoolean(L"correct")== (mode=="correct")
+            &&reply.GetNamedBoolean(L"evaluable")== (mode!="partial"),"Unexpected real worker table verdict");
+        state::Response saved_response;
+        JsonObject payload;
+        payload.Insert(L"responses",answers);
+        payload.Insert(L"correct",reply.GetNamedValue(L"correct"));
+        payload.Insert(L"contentFingerprint",reply.GetNamedValue(L"contentFingerprint"));
+        payload.Insert(L"incorrectAttempts",JsonValue::CreateNumberValue(4));
+        saved_response.raw_json=utf8(payload.Stringify());
+        saved_response.correct=mode=="correct";
+        if(mode=="incorrect")state::mark_response_reviewed(saved_response,old);
+        state::StateData initial;
+        state::prepare_lesson_state(initial,before);
+        state::put_response(initial,before,old,saved_response);
+        state::save_current_page(initial,before,0);
+        initial.preferences["native_windows"]["ui_language"]=std::string("es");
+        initial.preferences["table_feedback_qa"]["opaque"]=std::string("preserve");
+        const auto old_response=state::get_response(initial,before,old)->raw_json;
+        for(const auto* publication:{&first,&second}){
+            const auto& current=publication->pages.at(0).blocks.at(0);
+            const auto revised_reply=JsonObject::Parse(wide(worker.validate_math(current.raw_json,answer_json,"es")));
+            require(revised_reply.GetNamedBoolean(L"correct")==saved_response.correct,
+                "Current wording changed the independent real table verdict");
+            const auto feedback_text=mode=="partial"?std::string{}:utf8(revised_reply.GetNamedString(L"feedback"));
+            if(mode!="partial")require(feedback_text.find("\n\n")!=std::string::npos,
+                "The current worker feedback omitted the authored paragraph break");
+            MountedLesson mounted(*publication,initial,worker,
+                std::string("table-")+std::string(mode)+(publication==&first?"-first":"-second"));
+            for(int visit=0;visit<2;++visit){
+                wait_for([&]{
+                    const auto feedback_control=descendant(mounted.view,1004);
+                    return feedback_control&&edit_text(feedback_control)==feedback_text
+                        &&(mode=="partial"||mounted.validations>=mounted.openings);
+                },"Numeric table feedback did not restore the latest authored paragraph text");
+                const auto data=mounted.saved();
+                const auto retained=state::get_response(data,*publication,current);
+                require(retained&&retained->raw_json==old_response&&retained->correct==saved_response.correct
+                    &&state::response_reviewed(*retained,current)==(mode=="incorrect")
+                    &&data.preferences.at("table_feedback_qa")==initial.preferences.at("table_feedback_qa")
+                    &&mounted.new_feedback_events==0,
+                    "Numeric table feedback restoration changed answers, attempts, verdict or unrelated state");
+                require(lesson_page_state(mounted.view).index==0
+                    &&lesson_page_state(mounted.view).can_next==saved_response.correct,
+                    "The numeric feedback revision changed the page progression gate");
+                const auto regions=lesson_reading_regions(mounted.view);
+                const auto verdict=std::ranges::find_if(regions,[](const auto& region){
+                    return region.block_index==0&&region.feedback;
+                });
+                if(mode=="partial")require(verdict==regions.end(),"Unreviewed draft acquired feedback");
+                else {
+                    require(verdict!=regions.end()&&verdict->source_text==feedback_text
+                        &&verdict->correct==saved_response.correct&&verdict->text_semantics.has_value(),
+                        "Windows narration lost the new feedback or authored semantics");
+                    const auto marker=current.text_semantics.at(saved_response.correct?"/feedback/correct":"/feedback/incorrect");
+                    require(std::ranges::any_of(verdict->text_semantics->spans,[&](const auto& span){
+                        return span.text==marker.spans.at(0).text&&span.role==marker.spans.at(0).role;
+                    }),"Windows narration lost the explicitly authored data span");
+                }
+                if(visit==0)mounted.reopen();
+            }
+            initial=mounted.saved();
+        }
+    }
+    std::cout<<"PASS numeric table: two publications and reopens for partial, incorrect and correct state; full/progress loaders reject altered expected value\n";
+}
+
 }
 
 int main(int argc, char** argv) {
     const bool u11_domain=argc==2&&std::string_view(argv[1])=="--u11-domain";
     const bool assetcheck_prompt=argc==4&&std::string_view(argv[1])=="--assetcheck-prompt";
-    if (argc != 1&&!u11_domain&&!assetcheck_prompt) {
+    const bool multi_input_feedback=argc==3&&std::string_view(argv[1])=="--multi-input-feedback";
+    if (argc != 1&&!u11_domain&&!assetcheck_prompt&&!multi_input_feedback) {
         const bool prepare = argc == 3 && std::string_view(argv[1]) == "--prepare-visual";
         const bool inspect = argc == 3 && std::string_view(argv[1]) == "--inspect-visual";
         const bool shape = prepare || inspect;
         const auto raw = shape ? std::string_view(argv[2]) : std::string_view{};
         const std::wstring token(raw.begin(), raw.end());
         if (!shape || !is_valid_qa_instance(token)) {
-            std::cerr << "Usage: editorial_matching_view_tests [--assetcheck-prompt <before.json> <after.json> | --u11-domain | --prepare-visual <safe-new-QA-token> | --inspect-visual <safe-existing-QA-token>]\n";
+            std::cerr << "Usage: editorial_matching_view_tests [--multi-input-feedback <fixture-dir> | --assetcheck-prompt <before.json> <after.json> | --u11-domain | --prepare-visual <safe-new-QA-token> | --inspect-visual <safe-existing-QA-token>]\n";
             return 2;
         }
         // This branch only performs JSON/state/file operations. Native windows
@@ -1080,6 +1192,7 @@ int main(int argc, char** argv) {
         require(rich_edit, "Cannot load native RichEdit for matching QA");
         reader_theme::prepare_fonts();
         if(assetcheck_prompt){windows::NarrationWorker worker(std::filesystem::path(build::source_root)/"out/narration/runtime.json");run_assetcheck_prompt(worker,argv[2],argv[3]);}
+        else if(multi_input_feedback){windows::NarrationWorker worker(std::filesystem::path(build::source_root)/"out/narration/runtime.json");run_multi_input_feedback(worker,argv[2]);}
         else if(u11_domain){windows::NarrationWorker worker(std::filesystem::path(build::source_root)/"out/narration/runtime.json");run_u11_domain(worker);}
         else{
         const auto source = std::filesystem::path(build::source_root)

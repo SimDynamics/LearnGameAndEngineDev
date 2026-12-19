@@ -923,13 +923,15 @@ def _math_text_field(block: dict, path: str) -> str:
             "A math text field requires its mathematical puzzle owner")
     if path != "/prompt":
         responses = block.get("responses")
+        feedback = path in {"/feedback/correct", "/feedback/incorrect"}
+        option = re.fullmatch(r"/responses/0/options/(0|[1-9][0-9]*)/label", path)
+        require(feedback or option is not None, "Unsupported mathematical editorial text field")
         require(type(responses) is list and len(responses) == 1
                 and type(responses[0]) is dict
-                and responses[0].get("type") == "math_multiple_choice_single",
-                "Math option and feedback revisions require one single-choice response")
-        require(path in {"/feedback/correct", "/feedback/incorrect"}
-                or re.fullmatch(r"/responses/0/options/(0|[1-9][0-9]*)/label", path) is not None,
-                "Unsupported mathematical editorial text field")
+                and (responses[0].get("type") == "math_multiple_choice_single"
+                     or (feedback and responses[0].get("type") == "math_multi_input")),
+                "Math option revisions require one single-choice response; "
+                "feedback revisions also support one multi-input response")
     fields = text_semantics.public_text_fields(block)
     value = fields.get(path)
     require(type(value) is str and bool(value.strip()),
