@@ -1058,7 +1058,9 @@ void run_multi_input_feedback(windows::NarrationWorker& worker, const std::files
     const auto second=windows::load_lesson(directory/"second.json","es");
     const auto& old=before.pages.at(0).blocks.at(0);
     const auto original=curriculum::math_evaluation_source(old);
-    const auto tampered=state::read_bytes(directory/"tampered.json");
+    const auto tampered_bytes=state::read_bytes(directory/"tampered.json");
+    require(!tampered_bytes.empty(),"The tampered table fixture is empty");
+    const std::string_view tampered(reinterpret_cast<const char*>(tampered_bytes.data()),tampered_bytes.size());
     for(const bool progress_only:{false,true}){
         bool rejected=false;
         try {
