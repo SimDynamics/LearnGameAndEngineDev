@@ -788,8 +788,8 @@
             }
           ],
           "feedback": {
-            "incorrect": "Localiza el elemento de esa estación en el vector inicial. Sigue la suma en la variable bicicletas. Después, comprueba de dónde obtiene registradas su valor en el segundo recorrido.",
-            "correct": "La primera estación tiene cinco bicicletas. Al simular la llegada de dos, la copia pasa a siete. El vector conserva cinco. En la segunda estación la copia pasa de cero a dos y el vector conserva cero. La tercera estación tiene su propio registro de cinco bicicletas. En su vuelta la copia también pasa de cinco a siete y el vector conserva cinco. Al empezar cada vuelta, bicicletas recibe el valor del siguiente elemento del vector."
+            "incorrect": "Para revisar una fila, localiza primero el elemento de esa estación en bicicletasPorEstacion.\n\nEn el primer bucle, sigue cuánto vale bicicletas justo al comenzar la vuelta y cuánto vale después de ejecutar bicicletas += 2. La segunda cantidad corresponde a la previsión de esa estación.\n\nEn el segundo bucle, comprueba de dónde obtiene su valor registradas. Consulta el elemento de la misma estación en el vector y escribe la cantidad que recibe la variable.",
+            "correct": "En la primera estación, bicicletas recibe una copia del primer elemento del vector, que vale 5. La suma bicicletas += 2 guarda 7 en la copia. En el segundo bucle, registradas recibe el 5 que sigue guardado en el vector.\n\nEn la segunda estación hay cero bicicletas al inicio. La variable bicicletas recibe 0 y pasa a 2 después de la suma. La previsión indica cuántas bicicletas habría si llegaran dos. El elemento del vector conserva 0, que es el valor que recibe registradas en el segundo recorrido.\n\nEn la tercera estación, bicicletas recibe una copia del tercer elemento del vector, que vale 5. Después de sumarle dos, bicicletas vale 7. En el segundo recorrido, registradas recibe el 5 de la tercera estación.\n\nEn cada vuelta del primer bucle, la variable bicicletas se inicializa con una copia del elemento correspondiente del vector. La suma modifica esa variable. Por eso, al recorrer de nuevo el vector, registradas recibe las cantidades originales de las tres estaciones."
           }
         },
         {
@@ -2548,37 +2548,177 @@
       {
         "block": "block_0002_0008",
         "path": "/feedback/correct",
+        "sourceSha256": "acc060304084de76c3bbc07eab7a41eadef65e82011d3327d6aad37588c3d7a2",
         "spans": [
           {
-            "start": 371,
-            "end": 381,
-            "text": "bicicletas",
-            "role": "cpp",
-            "reading": "technical"
-          }
-        ],
-        "sourceSha256": "60d09a761cd0303b4654f5e38513f361fd68dc56716423b52610cdc94d342d44"
-      },
-      {
-        "block": "block_0002_0008",
-        "path": "/feedback/incorrect",
-        "spans": [
-          {
-            "start": 88,
-            "end": 98,
+            "start": 24,
+            "end": 34,
             "text": "bicicletas",
             "role": "cpp",
             "reading": "technical"
           },
           {
-            "start": 136,
-            "end": 147,
+            "start": 93,
+            "end": 94,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 104,
+            "end": 119,
+            "text": "bicicletas += 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 127,
+            "end": 128,
+            "text": "7",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 163,
+            "end": 174,
+            "text": "registradas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 185,
+            "end": 186,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 287,
+            "end": 297,
+            "text": "bicicletas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 305,
+            "end": 306,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 316,
+            "end": 317,
+            "text": "2",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 433,
+            "end": 434,
+            "text": "0",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 463,
+            "end": 474,
+            "text": "registradas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 525,
+            "end": 535,
+            "text": "bicicletas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 594,
+            "end": 595,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 621,
+            "end": 631,
+            "text": "bicicletas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 637,
+            "end": 638,
+            "text": "7",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 665,
+            "end": 676,
+            "text": "registradas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 687,
+            "end": 688,
+            "text": "5",
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 759,
+            "end": 769,
+            "text": "bicicletas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 911,
+            "end": 922,
             "text": "registradas",
             "role": "cpp",
             "reading": "technical"
           }
-        ],
-        "sourceSha256": "46418afbf0efa0cf5b5759c62126568c59151a9945baee79a49c8aaa2794fa44"
+        ]
+      },
+      {
+        "block": "block_0002_0008",
+        "path": "/feedback/incorrect",
+        "sourceSha256": "7e6b76e9ab0435685c6ce455fee8a41a69e6cbcba858df45c49ac15b53cd60d9",
+        "spans": [
+          {
+            "start": 71,
+            "end": 92,
+            "text": "bicicletasPorEstacion",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 133,
+            "end": 143,
+            "text": "bicicletas",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 206,
+            "end": 221,
+            "text": "bicicletas += 2",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 345,
+            "end": 356,
+            "text": "registradas",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
       },
       {
         "block": "block_0002_0008",
@@ -8500,6 +8640,11 @@
             }
           ]
         }
+      },
+      {
+        "id": "block_0002_0008",
+        "beforeSha256": "a387153dbc4e902267eca88264d4c128135824c43c0872da6c3ab053f476e051",
+        "afterSha256": "79eba3e7abec3a9347c0fb3f321f9d8f7a855c2655874436455781fa16b7bd4f"
       }
     ],
     "sourceFormatRevisions": [
@@ -8610,6 +8755,51 @@
           "path": "/prompt",
           "spans": [],
           "sourceSha256": "e39d07052ceaf93433044da565080752343a6bc1e9b3e9e0ee7486616bf7247a"
+        }
+      },
+      {
+        "id": "block_0002_0008",
+        "field": "/feedback/correct",
+        "rawJson": "{\"type\":\"math_puzzle\",\"schemaVersion\":1,\"id\":\"copias_simular_tres_pedidos\",\"prompt\":\"Una fila representa una estación. Sigue el programa de las bicicletas. Para cada estación, escribe el entero que recibe la copia al empezar su vuelta, el valor de esa copia después de sumar dos y el valor que el segundo recorrido lee del vector para la misma estación.\",\"representations\":[],\"tools\":[],\"responses\":[{\"id\":\"por_vuelta\",\"type\":\"math_multi_input\",\"label\":\"Bicicletas por estación\",\"layout\":\"table\",\"headers\":[\"Estación\",\"Bicicletas al empezar la vuelta\",\"Bicicletas en la copia tras sumar dos\",\"Bicicletas en el vector después del recorrido\"],\"rows\":[[\"1\",{\"field\":\"inicio_1\"},{\"field\":\"ajuste_1\"},{\"field\":\"registro_1\"}],[\"2\",{\"field\":\"inicio_2\"},{\"field\":\"ajuste_2\"},{\"field\":\"registro_2\"}],[\"3\",{\"field\":\"inicio_3\"},{\"field\":\"ajuste_3\"},{\"field\":\"registro_3\"}]],\"fields\":[{\"id\":\"inicio_1\",\"type\":\"numeric\",\"label\":\"Estación 1. Bicicletas al empezar la vuelta\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ajuste_1\",\"type\":\"numeric\",\"label\":\"Estación 1. Bicicletas en la copia tras sumar dos\",\"keyboard\":\"NUMERIC\"},{\"id\":\"registro_1\",\"type\":\"numeric\",\"label\":\"Estación 1. Bicicletas en el vector después del recorrido\",\"keyboard\":\"NUMERIC\"},{\"id\":\"inicio_2\",\"type\":\"numeric\",\"label\":\"Estación 2. Bicicletas al empezar la vuelta\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ajuste_2\",\"type\":\"numeric\",\"label\":\"Estación 2. Bicicletas en la copia tras sumar dos\",\"keyboard\":\"NUMERIC\"},{\"id\":\"registro_2\",\"type\":\"numeric\",\"label\":\"Estación 2. Bicicletas en el vector después del recorrido\",\"keyboard\":\"NUMERIC\"},{\"id\":\"inicio_3\",\"type\":\"numeric\",\"label\":\"Estación 3. Bicicletas al empezar la vuelta\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ajuste_3\",\"type\":\"numeric\",\"label\":\"Estación 3. Bicicletas en la copia tras sumar dos\",\"keyboard\":\"NUMERIC\"},{\"id\":\"registro_3\",\"type\":\"numeric\",\"label\":\"Estación 3. Bicicletas en el vector después del recorrido\",\"keyboard\":\"NUMERIC\"}],\"validator\":{\"type\":\"fields\",\"fields\":{\"inicio_1\":{\"type\":\"numeric\",\"expected\":\"5\"},\"ajuste_1\":{\"type\":\"numeric\",\"expected\":\"7\"},\"registro_1\":{\"type\":\"numeric\",\"expected\":\"5\"},\"inicio_2\":{\"type\":\"numeric\",\"expected\":\"0\"},\"ajuste_2\":{\"type\":\"numeric\",\"expected\":\"2\"},\"registro_2\":{\"type\":\"numeric\",\"expected\":\"0\"},\"inicio_3\":{\"type\":\"numeric\",\"expected\":\"5\"},\"ajuste_3\":{\"type\":\"numeric\",\"expected\":\"7\"},\"registro_3\":{\"type\":\"numeric\",\"expected\":\"5\"}}}}],\"feedback\":{\"incorrect\":\"Localiza el elemento de esa estación en el vector inicial. Sigue la suma en la variable bicicletas. Después, comprueba de dónde obtiene registradas su valor en el segundo recorrido.\",\"correct\":\"La primera estación tiene cinco bicicletas. Al simular la llegada de dos, la copia pasa a siete. El vector conserva cinco. En la segunda estación la copia pasa de cero a dos y el vector conserva cero. La tercera estación tiene su propio registro de cinco bicicletas. En su vuelta la copia también pasa de cinco a siete y el vector conserva cinco. Al empezar cada vuelta, bicicletas recibe el valor del siguiente elemento del vector.\"}}",
+        "semanticBefore": {
+          "block": "block_0002_0008",
+          "path": "/feedback/correct",
+          "spans": [
+            {
+              "start": 371,
+              "end": 381,
+              "text": "bicicletas",
+              "role": "cpp",
+              "reading": "technical"
+            }
+          ],
+          "sourceSha256": "60d09a761cd0303b4654f5e38513f361fd68dc56716423b52610cdc94d342d44"
+        }
+      },
+      {
+        "id": "block_0002_0008",
+        "field": "/feedback/incorrect",
+        "rawJson": "{\"type\":\"math_puzzle\",\"schemaVersion\":1,\"id\":\"copias_simular_tres_pedidos\",\"prompt\":\"Una fila representa una estación. Sigue el programa de las bicicletas. Para cada estación, escribe el entero que recibe la copia al empezar su vuelta, el valor de esa copia después de sumar dos y el valor que el segundo recorrido lee del vector para la misma estación.\",\"representations\":[],\"tools\":[],\"responses\":[{\"id\":\"por_vuelta\",\"type\":\"math_multi_input\",\"label\":\"Bicicletas por estación\",\"layout\":\"table\",\"headers\":[\"Estación\",\"Bicicletas al empezar la vuelta\",\"Bicicletas en la copia tras sumar dos\",\"Bicicletas en el vector después del recorrido\"],\"rows\":[[\"1\",{\"field\":\"inicio_1\"},{\"field\":\"ajuste_1\"},{\"field\":\"registro_1\"}],[\"2\",{\"field\":\"inicio_2\"},{\"field\":\"ajuste_2\"},{\"field\":\"registro_2\"}],[\"3\",{\"field\":\"inicio_3\"},{\"field\":\"ajuste_3\"},{\"field\":\"registro_3\"}]],\"fields\":[{\"id\":\"inicio_1\",\"type\":\"numeric\",\"label\":\"Estación 1. Bicicletas al empezar la vuelta\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ajuste_1\",\"type\":\"numeric\",\"label\":\"Estación 1. Bicicletas en la copia tras sumar dos\",\"keyboard\":\"NUMERIC\"},{\"id\":\"registro_1\",\"type\":\"numeric\",\"label\":\"Estación 1. Bicicletas en el vector después del recorrido\",\"keyboard\":\"NUMERIC\"},{\"id\":\"inicio_2\",\"type\":\"numeric\",\"label\":\"Estación 2. Bicicletas al empezar la vuelta\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ajuste_2\",\"type\":\"numeric\",\"label\":\"Estación 2. Bicicletas en la copia tras sumar dos\",\"keyboard\":\"NUMERIC\"},{\"id\":\"registro_2\",\"type\":\"numeric\",\"label\":\"Estación 2. Bicicletas en el vector después del recorrido\",\"keyboard\":\"NUMERIC\"},{\"id\":\"inicio_3\",\"type\":\"numeric\",\"label\":\"Estación 3. Bicicletas al empezar la vuelta\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ajuste_3\",\"type\":\"numeric\",\"label\":\"Estación 3. Bicicletas en la copia tras sumar dos\",\"keyboard\":\"NUMERIC\"},{\"id\":\"registro_3\",\"type\":\"numeric\",\"label\":\"Estación 3. Bicicletas en el vector después del recorrido\",\"keyboard\":\"NUMERIC\"}],\"validator\":{\"type\":\"fields\",\"fields\":{\"inicio_1\":{\"type\":\"numeric\",\"expected\":\"5\"},\"ajuste_1\":{\"type\":\"numeric\",\"expected\":\"7\"},\"registro_1\":{\"type\":\"numeric\",\"expected\":\"5\"},\"inicio_2\":{\"type\":\"numeric\",\"expected\":\"0\"},\"ajuste_2\":{\"type\":\"numeric\",\"expected\":\"2\"},\"registro_2\":{\"type\":\"numeric\",\"expected\":\"0\"},\"inicio_3\":{\"type\":\"numeric\",\"expected\":\"5\"},\"ajuste_3\":{\"type\":\"numeric\",\"expected\":\"7\"},\"registro_3\":{\"type\":\"numeric\",\"expected\":\"5\"}}}}],\"feedback\":{\"incorrect\":\"Localiza el elemento de esa estación en el vector inicial. Sigue la suma en la variable bicicletas. Después, comprueba de dónde obtiene registradas su valor en el segundo recorrido.\",\"correct\":\"La primera estación tiene cinco bicicletas. Al simular la llegada de dos, la copia pasa a siete. El vector conserva cinco. En la segunda estación la copia pasa de cero a dos y el vector conserva cero. La tercera estación tiene su propio registro de cinco bicicletas. En su vuelta la copia también pasa de cinco a siete y el vector conserva cinco. Al empezar cada vuelta, bicicletas recibe el valor del siguiente elemento del vector.\"}}",
+        "semanticBefore": {
+          "block": "block_0002_0008",
+          "path": "/feedback/incorrect",
+          "spans": [
+            {
+              "start": 88,
+              "end": 98,
+              "text": "bicicletas",
+              "role": "cpp",
+              "reading": "technical"
+            },
+            {
+              "start": 136,
+              "end": 147,
+              "text": "registradas",
+              "role": "cpp",
+              "reading": "technical"
+            }
+          ],
+          "sourceSha256": "46418afbf0efa0cf5b5759c62126568c59151a9945baee79a49c8aaa2794fa44"
         }
       }
     ]
