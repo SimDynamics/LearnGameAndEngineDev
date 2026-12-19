@@ -17,6 +17,7 @@
 #include "presentation/windows/math_puzzle_view.hpp"
 #include "presentation/windows/reader_theme.hpp"
 #include "presentation/windows/window_frame.hpp"
+#include "presentation/windows/window_activation_focus.hpp"
 #include "presentation/windows/window_fullscreen.hpp"
 #include "presentation/windows/window_placement.hpp"
 #include "presentation/windows/ui_language.hpp"
@@ -68,6 +69,7 @@ struct WindowState {
     bool painted = false;
     bool remember_placement=false,last_maximized=false;
     int exit_code = 0;
+    lgaed::presentation::WindowActivationFocus activation_focus;
     HWND lesson = nullptr;
     HWND catalog = nullptr,settings=nullptr,tool=nullptr;
     std::shared_ptr<lgaed::windows::NarrationWorker> narrator;
@@ -465,8 +467,17 @@ LRESULT CALLBACK window_procedure(HWND window, UINT message, WPARAM wparam, LPAR
     LRESULT themed{};
     if (lgaed::presentation::reader_theme::control_color(message, wparam, lparam, themed)) return themed;
     switch (message) {
+    case WM_ACTIVATE: {
+        const auto internal=lgaed::presentation::active_internal_window(window);
+        const auto surface=internal?internal:state->settings?state->settings:
+            state->lesson?state->lesson:state->tool?state->tool:state->catalog;
+        return state->activation_focus.activate(window,wparam,lparam,surface);
+    }
     case WM_ACTIVATEAPP:
-        if(!wparam&&state->lesson)lgaed::presentation::cancel_lesson_navigation(state->lesson);
+        if(!wparam){
+            state->activation_focus.remember(window);
+            if(state->lesson)lgaed::presentation::cancel_lesson_navigation(state->lesson);
+        }
         break;
     case WM_COMMAND:
         if(LOWORD(wparam)==IDCANCEL){navigate_back(window,*state);return 0;}

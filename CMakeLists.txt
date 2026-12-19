@@ -1177,6 +1177,12 @@ function(lgaed_add_window_placement_tests)
     add_test(NAME native.window_frame COMMAND lgaed_window_frame_tests)
     set_tests_properties(native.window_frame PROPERTIES TIMEOUT 20 RUN_SERIAL TRUE)
 
+    add_executable(lgaed_window_activation_focus_tests native/presentation/windows/window_activation_focus_tests.cpp)
+    target_link_libraries(lgaed_window_activation_focus_tests PRIVATE lgaed_host_options user32 comctl32)
+    target_include_directories(lgaed_window_activation_focus_tests PRIVATE "${CMAKE_SOURCE_DIR}/native")
+    add_test(NAME native.window_activation_focus COMMAND lgaed_window_activation_focus_tests)
+    set_tests_properties(native.window_activation_focus PROPERTIES TIMEOUT 20 RUN_SERIAL TRUE)
+
     add_executable(lgaed_window_fullscreen_tests
         native/presentation/windows/window_fullscreen_tests.cpp
         native/presentation/windows/window_fullscreen.cpp)
@@ -3125,7 +3131,8 @@ if(BUILD_TESTING)
     add_custom_target(lgaed_curricular_color_checks DEPENDS LearnGameAndEngineDev
         lgaed_rich_text_tests lgaed_reading_shade_tests lgaed_technical_context_view_tests lgaed_remainder_context_view_tests
         lgaed_lesson_reader_tests lgaed_current_reference_reader_tests lgaed_cpp_fill_view_tests
-        lgaed_math_puzzle_view_tests lgaed_window_frame_tests lgaed_window_fullscreen_tests lgaed_catalog_view_tests)
+        lgaed_math_puzzle_view_tests lgaed_window_frame_tests lgaed_window_activation_focus_tests
+        lgaed_window_fullscreen_tests lgaed_catalog_view_tests)
     add_custom_target(lgaed_compiler_revision_checks DEPENDS LearnGameAndEngineDev
         lgaed_lesson_tests lgaed_state_tests lgaed_compiler_revision_view_tests
         lgaed_lesson_reader_tests lgaed_choice_revision_view_tests lgaed_exact_prediction_view_tests)
