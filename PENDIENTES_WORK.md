@@ -30,9 +30,17 @@ U5L11, «Mediana y posiciones centrales», incorporada en siete páginas. Se pra
 
 U5L12, «Informes y transferencia con datos propios», incorporada en diez páginas. Se practicó cómo preparar un informe de asistencias, buscar la primera visita y contar zonas distintas, conservar los valores previos a una corrección y seleccionar en otro vector. Los cuatro editores permiten ensayos con datos propios.
 
-**El próximo `+1` corresponde a U5L13, «Contar frecuencias y conservar los empates».** Preparar una lección completa por turno y comprobarla en dos lecturas según las maestras. En cada ejercicio contrastar qué elemento se modifica, cuál se consulta y qué resultado pide cada campo. Incluir los casos de posiciones distintas y de una misma posición cuando correspondan.
+U5L13, «Contar frecuencias y conservar los empates», completa la unidad 5 en diez páginas. Se practicó cómo contar grupos en una copia ordenada, conservar todos los valores de frecuencia máxima y distinguir una lista vacía de una etiqueta sin caracteres. Se integraron la simulación de etiquetas, la relación de comparaciones y los nombres descriptivos de la edición activa.
 
-La edición española local contiene 45 lecciones ya preparadas hasta U5L12. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
+U6L1, «Nombrar cálculos y llamar funciones», abre la unidad 6 en nueve páginas. Se practicó cómo recibe un parámetro el valor de un argumento, cómo vuelve el resultado a quien hizo la llamada y qué cambia al modificar el dato de una llamada o la regla común. En las tarjetas se puede cambiar el orden de la directiva «using namespace std» y las dos declaraciones de enteros antes de la lectura.
+
+U6L2, «Declaraciones y tipos de las llamadas», disponible en 18 páginas. En dos perfiles aislados de Windows se comprobaron 20 puzles y 14 editores, incluida la reapertura. En las páginas 15, 16 y 18 se evalúan la identificación de la causa y la reparación. Queda pendiente acreditar también el diagnóstico producido por el compilador o el enlazador antes de reparar. Cuando se habilite la capacidad `diagnosticos_compilacion_ediciones_curriculares`, incorporar las tres comprobaciones y verificar la reapertura antes de cerrar la ficha.
+
+U6L3, «Retorno y caminos de una función», incorporada en siete páginas. Se practicó cómo distinguir el valor devuelto de la instrucción que lo entrega, qué llamadas escriben en la consola y qué caminos puede seguir una función. El ejercicio final combina tres funciones para ajustar el volumen y avisar solo cuando cambia el nivel solicitado.
+
+**El próximo `+1` corresponde a U6L4, «Parámetros por valor y ámbito».** Preparar una lección completa por turno y comprobarla en dos lecturas según las maestras. En cada ejercicio contrastar qué elemento se modifica, cuál se consulta y qué resultado pide cada campo. Incluir los casos de posiciones distintas y de una misma posición cuando correspondan.
+
+La edición española local contiene 49 lecciones disponibles hasta U6L3. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 
 En la edición española, U4L2 presenta el encabezado del `for`, el diagrama de flujo, la tarjeta de pasos, la tabla de vueltas y las fichas de salida junto al ejemplo que escribe `0:1:2:3:Fin`. De U4L2 a U5L4 se incorporaron 19 recursos a ejemplos resueltos. Al preparar U5L5 y las lecciones siguientes, elegir el recurso según lo que el estudiante necesita seguir. Por ejemplo, una tabla permite comparar varias vueltas y una tarjeta permite retroceder al instante en que cambió una variable. La [guía de autoría](docs/SIMULATIONS.md) explica cómo declarar los pasos y comprobar su salida con C++ y sus controles en el lector. También incluye la simulación de etiquetas vacías de U5L13.
 
@@ -51,16 +59,6 @@ La correspondencia global del catálogo legado con las 136 entradas del Excel y 
 Work incorpora cada mejora al llegar a la lección indicada en la revisión de la edición española. Los fallos del motor que impiden usar una capacidad se atienden en [PENDIENTES_RECURSOS_CURRICULARES.md](PENDIENTES_RECURSOS_CURRICULARES.md).
 
 La ordenación directa de tarjetas `math_ordering_drag` está disponible en la autoría de Programación 1 desde la integración 804149a7. La candidata de U4L8 está en `C:/LGAED-QA/u4l8-revision/candidata_orden_directo.json`. Se comprobaron sus identidades y órdenes iniciales, el rechazo de las vueltas intercambiadas, la corrección y la reapertura nativa. U4L8, página 2, ya evalúa esa secuencia mediante la actividad publicada de posiciones numeradas. La variante de orden directo queda disponible para futuras actividades.
-
-### SIMULACION_ARRAY_RUNS_ETIQUETAS_VACIAS
-
-- **PENDIENTE EXCLUSIVAMENTE PARA WORK.** Al incorporar U5L13 a la edición española activa de Programación 1, insertar la simulación de frecuencias después de la explicación de los candidatos y antes de la primera construcción con etiquetas. La ruta histórica `colecciones_y_recorridos/lesson_contar_frecuencias_y_conservar_empates.json` sirve de referencia.
-- El borrador de edición activa está en `C:/LGAED-QA/work-format-edicion-futura-59z9kvis/edition_es_1__colecciones_y_recorridos/lesson_contar_frecuencias_y_conservar_empates.json`. Conservar `[]` sin grupos, `[""]` con frecuencia máxima uno, `["", "patio", "patio"]` con frecuencias uno y dos, y `["", " "]` como dos valores distintos. Mantener el caso de la etiqueta vacía del editor y su comprobación al activar la lección.
-
-### CPP_RENOMBRADO_COMPATIBLE_DE_IDENTIFICADORES
-
-- **PENDIENTE EXCLUSIVAMENTE PARA WORK.**
-- **Programación 1 U5L13.** Incorporar en orden el borrador de edición activa, junto con la simulación de la ficha anterior. Incluye seis fuentes y la relación `comparaciones_al_transferir_frecuencias`. Usar `frecuencia_maxima_encontrada`, `etiquetas_mas_frecuentes` y `valores_mas_frecuentes` según el tipo de datos. Conservar los rótulos `Maxima:` y `Mayores:`, los resultados y las asociaciones. Verificar la publicación al activar la lección.
 
 ### TRANSVERSAL_LEGIBILIDAD_CODIGO_Y_SEPARADORES_OPCIONALES
 
