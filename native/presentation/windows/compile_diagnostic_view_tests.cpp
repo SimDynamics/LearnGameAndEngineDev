@@ -58,13 +58,13 @@ struct View {
     void replace(std::size_t block,std::string_view source){const auto edit=control(block,10);check(IsWindowEnabled(edit),"The diagnostic source is unexpectedly locked");
         CHARRANGE range{0,-1};SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&range));const auto value=wide(source);
         SendMessageW(edit,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(value.c_str()));pump();check(text(block,10)==source,"Editing changed supplied diagnostic source bytes");}
-    void run(std::size_t block){const auto button=control(block,11);check(IsWindowEnabled(button),"Diagnostic compilation was already busy");
-        check(window_text(button)=="Compilar y comprobar diagnóstico","Diagnostic goal uses an execution action label");
+    void run(std::size_t block,bool diagnostic=true){const auto button=control(block,11);check(IsWindowEnabled(button),"Diagnostic compilation was already busy");
+        if(diagnostic)check(window_text(button)=="Compilar y comprobar diagnóstico","Diagnostic goal uses an execution action label");
         SendMessageW(button,BM_CLICK,0,0);pump();
         const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(125);
         while(!IsWindowEnabled(button)&&std::chrono::steady_clock::now()<deadline){MsgWaitForMultipleObjects(0,nullptr,FALSE,10,QS_ALLINPUT);pump();}
         check(IsWindowEnabled(button),"Fresh diagnostic compilation did not finish");
-        check(text(block,34).find("El programa no se ejecutó.")!=std::string::npos,"Diagnostic status lost its compilation-only outcome");
+        if(diagnostic)check(text(block,34).find("El programa no se ejecutó.")!=std::string::npos,"Diagnostic status lost its compilation-only outcome");
         check(!IsWindowVisible(host),"A compile operation activated the isolated QA host");
     }
     void reset(std::size_t block){SendMessageW(control(block,12),BM_CLICK,0,0);pump();}
@@ -365,13 +365,127 @@ void five_real_diagnostic_views(){
     }
     std::cout<<"PASS "<<completed<<" hidden real U9 diagnostic editors: immutable pre-contract adoption exactly reconstructs each current authored block/explanation; fresh initial/error/expected rejection, no runtime, sticky credit/draft/selection, gates, scoped Reset, original preferences/hearts/assets; other stdout receipts explicitly synthetic\n";
 }
+void edition_projects(const std::filesystem::path& dir){
+    using namespace curriculum;
+    const auto load=[&](const char* name){
+        const auto bytes=state::read_bytes(dir/name);
+        return windows::parse_lesson_json(std::string_view(reinterpret_cast<const char*>(bytes.data()),bytes.size()),"es");
+    };
+    const auto initial=load("original.json");
+    const auto full=load("full.json");
+    const auto catalog=windows::parse_lesson_progress_metadata(full.raw_json,"es");
+    state::StateData progress;state::prepare_lesson_state(progress,initial);
+    state::prepare_lesson_state(progress,full);
+    const std::array ids{"diagnostico_enlace","diagnostico_retorno","diagnostico_cabecera"};
+    const std::array codes{"LNK2019","C2556","C1083"};
+    const auto lesson=load("small.json");
+    for(std::size_t i=0;i<ids.size();++i){
+        const auto at=stable_block_position(full,ids[i]);
+        check(at&&at->page==(i==2?17:14+i),"Wrong U6L2 publication position");
+        const auto& target=full.pages.at(at->page).blocks.at(at->block);
+        const auto& fix=full.pages.at(at->page).blocks.at(at->block+1);
+        const auto& isolated=lesson.pages.at(i).blocks.at(0);
+        check(target.compile_check==isolated.compile_check&&target.project_files==isolated.project_files
+            &&target.source_files==isolated.source_files&&fix.project_files==target.project_files&&fix.output_check
+            &&target.compile_check==catalog.pages.at(at->page).blocks.at(at->block).compile_check
+            &&exercise_key(full,target)!=exercise_key(full,fix)&&!windows::compiler_puzzle_completed(progress,full,target),
+            "Runtime, catalog, independent repair or initial progress changed");
+    }
+    // Same projects in a fresh edition with just the six objectives. No
+    // synthetic receipts, user profile, curriculum writes or audio playback.
+    state::StateData data;data.preferences["native_windows"]["ui_language"]=std::string("es");
+    View f(lesson,data);
+    const auto tab=[&](std::size_t block,int file){
+        const auto button=descendant(f.control(block,5),1000+file);
+        check(button&&IsWindowEnabled(button),"Missing project tab");
+        SendMessageW(button,BM_CLICK,0,0);pump();
+    };
+    const auto change=[&](std::size_t block,std::size_t i,bool repair){
+        tab(block,i==2?2:1);
+        if(i==0){
+            const auto toggle=descendant(f.control(block,5),303);
+            check(toggle,"Missing source selection");SendMessageW(toggle,BM_CLICK,0,0);pump();
+        }else{
+            auto code=f.text(block,10);
+            const std::string from=i==1?"double":"diferencia_ausente.h";
+            const std::string to=i==1?(repair?"int":"float"):(repair?"diferencia.h":"otro.h");
+            code.replace(code.find(from),from.size(),to);f.replace(block,code);
+        }
+    };
+    for(std::size_t i=0;i<ids.size();++i){
+        const auto& target=f.lesson.pages[i].blocks[0];const auto& fix=f.lesson.pages[i].blocks[1];
+        const auto done=[&](const Block& block){return windows::compiler_puzzle_completed(f.saved(),f.lesson,block);};
+        const auto pending=[&]{
+            check(lesson_page_state(f.view).index==i&&!lesson_page_state(f.view).can_next
+                &&!navigate_lesson_view(f.view,i+1)&&!done(target)&&!done(fix),"A pending diagnostic released its page");
+            // A preceding required editor hides the entire next activity.
+            check(!descendant(f.view,control_id(1,10))&&!descendant(f.view,control_id(1,11))
+                &&std::ranges::none_of(lesson_reading_regions(f.view),[](const auto& region){
+                    return region.block_index==1&&region.is_exercise;}),
+                "The repair editor opened before the requested rejection");
+            reader_goal(f.view,0,false);explanation_region(f.view,0,target.compile_check->explanation,false);
+        };
+        pending();
+        if(!i){
+            tab(0,2);
+            auto code=f.text(0,10);code.replace(code.find("diferencia(9"),10,"otra");
+            f.replace(0,"int otra(int, int);\n"+code);
+        }else change(0,i,false);
+        f.run(0);pending();
+        const auto retry=f.text(0,4);
+        check(f.text(0,14).find(codes[i])!=std::string::npos&&retry.find("distinto")!=std::string::npos,
+            "Same-family error from a different cause lost its retry guide");
+        const auto bad=f.text(0,10);
+        f.reopen();pending();tab(0,i==1?1:2);
+        check(f.text(0,4)==retry&&f.text(0,10)==bad,"Wrong diagnostic draft or attempt lost on reopen");
+        f.replace(0,target.project_files[i==1?1:2].second);
+        change(0,i,true);f.run(0);pending();
+        check(f.text(0,4).find("aceptada")!=std::string::npos,"Unexpected success did not retain a retry");
+        f.reopen();pending();tab(0,i==2?2:1);
+        if(!i){
+            check(SendMessageW(descendant(f.control(0,5),303),BM_GETCHECK,0,0)==BST_CHECKED,
+                "Selected implementation was lost on reopen");
+            change(0,i,false);
+        }else f.replace(0,target.project_files[i==2?2:1].second);
+        f.run(0);
+        check(done(target)&&!done(fix)&&!lesson_page_state(f.view).can_next&&f.text(0,14).find(codes[i])!=std::string::npos,
+            "Expected diagnostic failed or automatically credited its repair");
+        reader_goal(f.view,0,true);explanation_region(f.view,0,target.compile_check->explanation,true);
+        f.reopen();check(done(target)&&!done(fix),"Diagnostic did not reopen independently");
+        explanation_region(f.view,0,target.compile_check->explanation,true);
+        change(1,i,true);f.run(1,false);
+        check(done(fix)&&done(target)&&lesson_page_state(f.view).can_next,"Real repair did not unlock the page");
+        f.reopen();check(done(fix)&&done(target)&&navigate_lesson_view(f.view,i+1),"Reopened receipts did not allow navigation");
+        pump();std::cout<<"PASS "<<ids[i]<<" native rejection, different cause, unexpected success, retry, repair and reopen\n";
+    }
+    auto saved=f.saved();
+    const auto edited=load("edited.json");
+    state::prepare_lesson_state(saved,edited);
+    const auto& updated=edited.pages[0].blocks[0];
+    check(windows::compiler_puzzle_completed(saved,edited,updated)&&
+        windows::compiler_puzzle_feedback(saved,edited,updated).find(updated.compile_check->explanation)!=std::string::npos,
+        "Wording change discarded valid credit or displayed the old explanation");
+    const auto changed=load("changed.json");
+    state::prepare_lesson_state(saved,changed);
+    check(!windows::compiler_puzzle_completed(saved,changed,changed.pages[0].blocks[0])
+        &&windows::compiler_puzzle_completed(saved,changed,changed.pages[0].blocks[1])
+        &&windows::compiler_puzzle_completed(saved,changed,changed.pages[1].blocks[0]),
+        "Project revision inherited stale credit or reset another objective");
+    View revised(changed,data);
+    revised.run(0);
+    revised.reopen();
+    check(windows::compiler_puzzle_completed(revised.saved(),revised.lesson,revised.lesson.pages[0].blocks[0])
+        &&!lesson_page_state(revised.view).can_next,"The renamed project did not earn independent credit");
+}
 }
 int main(int argc,char** argv){
     const bool paths_only=argc==2&&std::string_view(argv[1])=="--diagnostic-paths";
-    if(argc>1&&!paths_only)return 2;
+    const bool edition=argc==3&&std::string_view(argv[1])=="--edition-projects";
+    if(argc>1&&!paths_only&&!edition)return 2;
     const auto apartment=OleInitialize(nullptr);if(FAILED(apartment))return 2;
     INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};InitCommonControlsEx(&common);int result=0;
-    try{compact_diagnostic_path_cases();if(!paths_only)five_real_diagnostic_views();}
+    try{compact_diagnostic_path_cases();if(edition)edition_projects(argv[2]);else if(!paths_only)five_real_diagnostic_views();}
+    catch(const winrt::hresult_error& error){std::cerr<<winrt::to_string(error.message())<<'\n';result=1;}
     catch(const std::exception& error){std::cerr<<error.what()<<'\n';result=1;}
     OleUninitialize();return result;
 }

@@ -2394,6 +2394,55 @@ El prototipo general sigue libre. Los bloques retirados conservan sus datos hist
 
 ## Rechazos de compilación intencionales en Windows
 
+### Proyectos de autoría abierta en español
+
+Cada diagnóstico ocupa un editor `cpp_compiler` propio con `projectFiles`,
+`sourceFiles` explícito y `compileCheck`. Conserva el código inicial del
+proyecto. Omite `outputCheck`, `cmake` e `initialStandardInput`. La explicación
+es obligatoria y el lector la presenta al acreditar el diagnóstico.
+
+Los tres ejemplos de U6L2 usan estos campos de `compileCheck`.
+
+| Página | `diagnostic` | `source` | `symbol` | `actual` | `expected` | Fuente seleccionada |
+| --- | --- | --- | --- | --- | --- | --- |
+| 15 | `project-unselected-definition` | `diferencia.cpp` | `diferencia` | — | — | Solo `main.cpp` |
+| 16 | `project-conflicting-return` | `diferencia.cpp` | `diferencia` | `double` | `int` | Ambas |
+| 18 | `project-missing-header` | `main.cpp` | — | `diferencia_ausente.h` | `diferencia.h` | Ambas |
+
+Omite las claves marcadas con guion. Por ejemplo, para la página 16 se usa
+
+```json
+"compileCheck": {
+  "diagnostic": "project-conflicting-return",
+  "source": "diferencia.cpp",
+  "symbol": "diferencia",
+  "actual": "double",
+  "expected": "int",
+  "explanation": "La cabecera declara que diferencia devuelve int. La definición devuelve double para los mismos parámetros."
+}
+```
+
+En cada intento Windows genera una copia de control. Según el objetivo,
+incorpora la fuente omitida al enlace, sustituye el tipo de retorno de
+una definición única o corrige una inclusión entre comillas. Usa una función
+global con definición simple y un solo identificador por tipo de retorno.
+La cabecera solicitada debe faltar y la de control debe existir en el proyecto.
+El control debe pasar. El proyecto del alumno debe conservar la selección y
+los elementos léxicos del ejemplo, y MSVC debe rechazarlo en la fase prevista
+con los códigos y el símbolo o las líneas de la fuente correspondientes.
+No se ejecuta el programa para evaluar un diagnóstico.
+
+Usa `course_edition.prepare_edition_lesson` para una lección nueva y
+`publication_history.revise` para revisar una publicada con `stateLayout` v2.
+En `activityAfter`, añade el diagnóstico a los requisitos de la reparación.
+Conserva los requisitos anteriores. Para U6L2, los pares son
+`diagnostico_enlace` → `block_0014_0014`, `diagnostico_retorno` → `block_0015_0014`
+y `diagnostico_cabecera` → `block_0017_0012`. Cada reparación sigue exigiendo
+su propia salida `7`. La revisión de la explicación conserva el acierto.
+Una modificación del objetivo requiere comprobar el nuevo proyecto.
+
+### Contratos históricos
+
 Diecisiete editores españoles admiten un objetivo independiente de stdout:
 cinco de fuente única en U9 y doce multifichero en U6.
 

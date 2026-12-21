@@ -499,6 +499,7 @@ struct CppProjectAvailability {
 // was not obtained. Both control and candidate must have fully succeeded in
 // the requested compile/link phase; technical/incomplete results have no grade.
 [[nodiscard]] bool accepted_compile_diagnostic(const CppRunRequest&, const CppRunResult&);
+[[nodiscard]] bool different_project_diagnostic(const CppRunRequest&, const CppRunResult&);
 // Reconstruct the closed lesson objective from this exact visible snapshot.
 // Unrelated edits retain diagnostics but leave the accreditation fields empty.
 [[nodiscard]] CppDiagnosticRequest prepare_cpp_diagnostic_request(const curriculum::Block&, const CppRunRequest&);

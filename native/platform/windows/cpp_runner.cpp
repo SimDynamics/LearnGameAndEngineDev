@@ -3118,13 +3118,13 @@ void run_project_diagnostic(const CppRunRequest& request,CppRunResult& result,co
     evidence.errors=compilation_errors(result.compilation,result.run_directory/L"candidate");
     evidence.expected_rejection=expected_compile_diagnostic(request,result);
 }
-bool expected_project_diagnostic(const CppRunRequest& request,const CppRunResult& result) {
+bool expected_project_diagnostic(const CppRunRequest& request,const CppRunResult& result,bool review_only=false) {
     if(!request.diagnostic->project||request.project_files.empty()||request.cmake||!request.stdin_utf8.empty())return false;
     const auto& plan=*request.diagnostic->project;const auto& evidence=*result.diagnostic;
     curriculum::validate_cpp_project(request.project_files,request.source_files);
     curriculum::validate_cpp_project(plan.control_files,plan.control_sources);
     if(!request.diagnostic->control_source_utf8.empty()||!request.diagnostic->expected_error_code.empty()||
-            request.diagnostic->first_line||request.diagnostic->last_line||plan.error_codes.empty()||
+            request.diagnostic->first_line||request.diagnostic->last_line||(!review_only&&plan.error_codes.empty())||
             evidence.source_sha256!=diagnostic_project_hash(request.project_files,request.source_files)||
             evidence.control_sha256!=diagnostic_project_hash(plan.control_files,plan.control_sources))return false;
     const auto valid_units=[&](const auto& units,const auto& sources,bool control) {
@@ -3143,6 +3143,15 @@ bool expected_project_diagnostic(const CppRunRequest& request,const CppRunResult
     if(!failed(result.compilation)||!compilation_errors(evidence.control,result.run_directory/L"control").empty())return false;
     const auto errors=compilation_errors(result.compilation,result.run_directory/L"candidate");
     if(errors.empty()||errors!=evidence.errors)return false;
+    if(review_only){
+        // A different, completed rejection can receive retry guidance, never
+        // a completion receipt. Ignore interrupted builds and tool failures.
+        if(plan.link?!evidence.control_link.succeeded():!unused_phase(evidence.control_link))return false;
+        if(failed(evidence.candidate_units.back().phase))
+            return unused_phase(evidence.candidate_link);
+        return plan.link&&evidence.candidate_units.back().phase.succeeded()
+            &&evidence.candidate_units.size()==request.source_files.size()&&failed(evidence.candidate_link);
+    }
     const auto includes=[&](std::string_view code){return std::ranges::find(plan.error_codes,code)!=plan.error_codes.end();};
     if(!std::ranges::all_of(errors,[&](const auto& error){return includes(error.code);}))return false;
     for(const auto& code:plan.error_codes)if(!std::ranges::any_of(errors,[&](const auto& error){return error.code==code;}))return false;
@@ -3468,6 +3477,15 @@ bool expected_compile_diagnostic(const CppRunRequest& request,const CppRunResult
     const auto source=result.run_directory/L"candidate/main.cpp";
     return std::ranges::all_of(errors,[&](const auto& item){return item.code==objective.expected_error_code&&item.column&&
         item.line>=objective.first_line&&item.line<=objective.last_line&&same_diagnostic_source(item.source,source);});
+}catch(const std::exception&){return false;}catch(const winrt::hresult_error&){return false;}
+
+bool different_project_diagnostic(const CppRunRequest& request,const CppRunResult& result) try {
+    return request.diagnostic&&request.diagnostic->project&&result.diagnostic&&
+        request.action==CppRunRequest::Action::compile_run&&request.request_id==result.request_id&&
+        request.revision==result.revision&&result.error_utf8.empty()&&!result.run_directory.empty()&&
+        result.artifact.empty()&&!result.executable&&result.target_type.empty()&&
+        unused_phase(result.execution)&&unused_phase(result.configuration)&&
+        !expected_compile_diagnostic(request,result)&&expected_project_diagnostic(request,result,true);
 }catch(const std::exception&){return false;}catch(const winrt::hresult_error&){return false;}
 
 bool accepted_compile_diagnostic(const CppRunRequest& request,const CppRunResult& result) try {

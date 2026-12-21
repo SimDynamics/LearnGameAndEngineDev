@@ -17,6 +17,10 @@ bool translation_input(std::string_view path){if(is_cpp_source_file(path))return
 void framed(std::string& out,std::string_view value){const auto length=static_cast<std::uint32_t>(value.size());for(int shift=24;shift>=0;shift-=8)out.push_back(static_cast<char>(length>>shift));out.append(value);}
 }
 bool is_cpp_source_file(std::string_view path){const auto dot=path.rfind('.');if(dot==path.npos)return false;const auto extension=lower(path.substr(dot+1));return extension=="cpp"||extension=="cc"||extension=="cxx"||extension=="c++";}
+bool cpp_project_contains_path(const CppProjectFiles& files,std::string_view path){
+    const auto key=lower(path);
+    return std::ranges::any_of(files,[&](const auto& item){return lower(item.first)==key;});
+}
 void validate_cpp_project_path(std::string_view path){
     require(!path.empty()&&!std::isspace(static_cast<unsigned char>(path.front()))&&!std::isspace(static_cast<unsigned char>(path.back())),"A project file needs a relative path without outer whitespace");
     require(std::ranges::none_of(path,[](unsigned char ch){return ch<32||ch==127||std::string_view("\\:<>\"|?*").find(static_cast<char>(ch))!=std::string_view::npos;}),"Invalid project path character");

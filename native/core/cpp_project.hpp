@@ -30,6 +30,7 @@ struct CppProjectDiagnostic {
 // Portable paths plus Windows device/case/normalization safeguards. This
 // validates virtual paths; materialization also checks real reparse points.
 void validate_cpp_project_path(std::string_view);
+bool cpp_project_contains_path(const CppProjectFiles&,std::string_view);
 void validate_cpp_project_files(const CppProjectFiles&);
 void validate_cpp_project(const CppProjectFiles&,const std::vector<std::string>& sources);
 void validate_cmake_config(const CmakeConfig&);

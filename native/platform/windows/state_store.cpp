@@ -932,7 +932,10 @@ std::string compile_check_key(const curriculum::Lesson& lesson) {
 }
 std::map<std::string,std::string> compile_check_contracts(const curriculum::Lesson& lesson) {
     std::map<std::string,std::string> contracts;
-    const auto collect=[&](const curriculum::Block& block){if(block.compile_check){
+    // The append-only list protects adoption of historical, fixed recipes.
+    // Authored projects use v2 publication history and a receipt keyed by the
+    // full project, source selection and goal, independent of the explanation.
+    const auto collect=[&](const curriculum::Block& block){if(block.compile_check&&!block.compile_check->project){
         JsonArray row;row.Append(JsonValue::CreateStringValue(wide(block.stable_id)));
         row.Append(JsonValue::CreateStringValue(wide(block.compile_check->diagnostic)));
         row.Append(JsonValue::CreateStringValue(wide(sha256(
@@ -1269,7 +1272,10 @@ void prepare_lesson_state(StateData& data,const curriculum::Lesson& lesson) {
         &&lesson.state_layout.compiler_revisions.empty()&&!find(data,"learning_progress",compiler_revision_key(lesson))
         &&lesson.state_layout.compiler_case_order_revisions.empty()&&!find(data,"learning_progress",compiler_case_order_key(lesson))
         &&lesson.state_layout.compiler_case_revisions.empty()&&!find(data,"learning_progress",compiler_case_revision_key(lesson))
-        &&compile_check_contracts(lesson).empty()&&!find(data,"learning_progress",compile_check_key(lesson))
+        &&std::ranges::none_of(lesson.pages,[](const auto& page){
+            return std::ranges::any_of(page.blocks,[](const auto& block){return block.compile_check.has_value();});})
+        &&std::ranges::none_of(lesson.retired_blocks,[](const auto& block){return block.compile_check.has_value();})
+        &&!find(data,"learning_progress",compile_check_key(lesson))
         &&!find(data,"learning_progress",editorial_returns_key(lesson))&&!has_editorial_return(lesson)) {
         // Preserve legacy map-node lifetime when no compiler expansion,
         // case revision, editorial return or pinned rollback needs adoption.

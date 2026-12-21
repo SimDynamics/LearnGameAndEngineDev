@@ -296,9 +296,20 @@ const ReviewedCompileCheck* reviewed_compile_check(std::string_view diagnostic) 
     return found==values.end()?nullptr:&*found;
 }
 CompileCheck read_compile_check(const JsonObject& source) {
-    allowed_keys(source,{"diagnostic","explanation"});
     CompileCheck result{text(source,"diagnostic"),optional_text(source,"explanation")};
-    require(reviewed_compile_check(result.diagnostic)!=nullptr,"Unknown reviewed compilation diagnostic");
+    if(result.diagnostic=="project-unselected-definition"||result.diagnostic=="project-conflicting-return"||
+            result.diagnostic=="project-missing-header"){
+        if(result.diagnostic=="project-unselected-definition")
+            allowed_keys(source,{"diagnostic","source","symbol","explanation"},true);
+        else if(result.diagnostic=="project-conflicting-return")
+            allowed_keys(source,{"diagnostic","source","symbol","actual","expected","explanation"},true);
+        else allowed_keys(source,{"diagnostic","source","actual","expected","explanation"},true);
+        result.project=ProjectDiagnosticGoal{text(source,"source"),optional_text(source,"symbol"),
+            optional_text(source,"actual"),optional_text(source,"expected")};
+    }else{
+        allowed_keys(source,{"diagnostic","explanation"});
+        require(reviewed_compile_check(result.diagnostic)!=nullptr,"Unknown reviewed compilation diagnostic");
+    }
     if(source.HasKey(L"explanation")){const auto wording=key(result.explanation);require(std::ranges::any_of(wording,[](wchar_t c){return !narration_space(c);}),"Blank compilation diagnostic explanation");}
     return result;
 }
@@ -307,6 +318,11 @@ void validate_compile_check_payload(const JsonObject& source) {
     for(const auto field:{L"outputCheck",L"cmake",L"initialStandardInput"})
         require(!source.HasKey(field),"A reviewed compilation diagnostic has no runtime objective, CMake or input");
     const auto check=read_compile_check(source.GetNamedObject(L"compileCheck"));
+    if(check.project){
+        require(source.HasKey(L"projectFiles")&&source.HasKey(L"sourceFiles"),
+            "An authored diagnostic requires explicit project files and selected sources");
+        return;
+    }
     const auto spec=reviewed_compile_check(check.diagnostic);
     if(spec->project)require(source.HasKey(L"projectFiles")&&source.HasKey(L"sourceFiles"),
         "A reviewed project diagnostic retains its complete project and source selection");
@@ -840,7 +856,9 @@ std::string state_fingerprint(const JsonObject& original) {
     const auto type = text(value, "type");
     if(value.HasKey(L"compileCheck")) {
         validate_compile_check_payload(value);
-        value.Remove(L"compileCheck");
+        const auto config=value.GetNamedObject(L"compileCheck");
+        if(read_compile_check(config).project)config.Remove(L"explanation");
+        else value.Remove(L"compileCheck");
     }
     if(reviewed_intentional_exit_goal(value))value.Remove(L"outputCheck");
     if(reviewed_crt_output_original(value)) {
@@ -4736,7 +4754,7 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
             const auto digest=exact_math?original_document.exact_fingerprint(original_blocks.at(p).at(b)):
                 state_fingerprint(normalized_choice);
             validate_choice_pair(projected,reviewed_choice_owner(lesson_id,id));
-            if(projected.HasKey(L"compileCheck")) {
+            if(projected.HasKey(L"compileCheck")&&!read_compile_check(projected.GetNamedObject(L"compileCheck")).project) {
                 const auto spec=reviewed_compile_check(text(projected.GetNamedObject(L"compileCheck"),"diagnostic"));
                 require(spec&&result.version==2&&locale=="es"&&lesson_id==spec->lesson&&id==spec->identity,
                     "A reviewed compilation diagnostic belongs to its original Spanish v2 editor");
@@ -4884,9 +4902,18 @@ StateLayout read_layout(const JsonObject& metadata, const JsonArray& pages, std:
                     const auto normalized=general!=general_choice_revisions.end()?
                         general_choice_projection(projected,general->second,true,true,array(metadata,"editorial")):projected;
                     const auto digest = state_fingerprint(normalized);
-                    if(source.HasKey(L"compileCheck"))require(editorial_nodes.contains(id)&&
-                        std::ranges::find(editorial_nodes.at(id),fingerprint(source))!=editorial_nodes.at(id).end(),
-                        "A historical compilation diagnostic needs an exact occurrence in its owner's published editorial chain");
+                    if(source.HasKey(L"compileCheck")){
+                        collect_actual();
+                        const auto owner=return_actual_blocks.find(id);
+                        require(owner!=return_actual_blocks.end()&&owner->second.HasKey(L"compileCheck")&&
+                            fingerprint(without_compiler_guidance(owner->second).GetNamedObject(L"compileCheck"))==
+                            fingerprint(without_compiler_guidance(source).GetNamedObject(L"compileCheck")),
+                            "A historical compilation diagnostic must retain its current archived or active objective");
+                        if(!read_compile_check(source.GetNamedObject(L"compileCheck")).project)
+                            require(editorial_nodes.contains(id)&&
+                                std::ranges::find(editorial_nodes.at(id),fingerprint(source))!=editorial_nodes.at(id).end(),
+                                "A historical compilation diagnostic needs an exact occurrence in its owner's published editorial chain");
+                    }
                     validate_choice_pair(projected,reviewed_choice_owner(lesson_id,id));
                     snapshot_contracts.emplace(id,digest);
                     if(reviewed_compiler_payload(digest))require(revised_compilers.contains(id)&&revised_compilers.at(id)->lesson==lesson_id&&locale=="es",
@@ -5245,7 +5272,12 @@ Block read_block(const JsonObject& value,std::string_view original,
             result.output_check = read_output_check(value.GetNamedObject(L"outputCheck"),
                 source.text(source.member(source.root(),"outputCheck")),result.cmake.has_value());
         }
-        if(value.HasKey(L"compileCheck"))result.compile_check=read_compile_check(value.GetNamedObject(L"compileCheck"));
+        if(value.HasKey(L"compileCheck")){
+            result.compile_check=read_compile_check(value.GetNamedObject(L"compileCheck"));
+            if(result.compile_check->project)
+                require(prepare_project_compile_diagnostic_source(result,result.project_files,result.source_files).has_value(),
+                    "The diagnostic does not match its authored project, source selection or correction");
+        }
         if (!result.standard_input && result.output_check && std::ranges::any_of(result.output_check->cases,
             [](const auto& item) { return !item.standard_input.empty(); })) result.standard_input = "";
     }
@@ -5981,8 +6013,10 @@ void resolve_addresses(Lesson& lesson) {
             block.address = layout.version ? addresses.at(block.stable_id) : StateAddress{p, b, {}, page.stable_id};
             // The original adapters were verified against their complete source.
             // A revised payload is read and evaluated with its own authored contract.
+            if(block.compile_check&&block.compile_check->project)
+                require(layout.version==2&&lesson.locale=="es","Authored diagnostics require Spanish stateLayout v2");
             if(layout.revised_payloads.contains(block.stable_id)) {
-                if(block.compile_check) {
+                if(block.compile_check&&!block.compile_check->project) {
                     const auto spec=reviewed_compile_check(block.compile_check->diagnostic);
                     require(spec&&lesson.locale=="es"&&layout.version==2&&lesson.id==spec->lesson&&block.stable_id==spec->identity,
                         "A reviewed compilation diagnostic belongs to its original Spanish v2 editor");
@@ -6043,7 +6077,7 @@ void resolve_addresses(Lesson& lesson) {
                 block.compiler_case_revisions=history->second;
             if(const auto history=case_order_histories.find(block.stable_id);history!=case_order_histories.end())
                 block.compiler_client_epoch=history->second.versions.back().client_epoch;
-            if(block.compile_check) {
+            if(block.compile_check&&!block.compile_check->project) {
                 const auto spec=reviewed_compile_check(block.compile_check->diagnostic);
                 require(spec&&lesson.locale=="es"&&layout.version==2&&lesson.id==spec->lesson&&block.stable_id==spec->identity,
                     "A reviewed compilation diagnostic belongs to its original Spanish v2 editor");
@@ -6067,7 +6101,7 @@ void resolve_addresses(Lesson& lesson) {
             intentional_exit_owner(block,reviewed_source);
             crt_output_owner(block,reviewed_source);
         }
-        if(block.compile_check) {
+        if(block.compile_check&&!block.compile_check->project) {
             const auto spec=reviewed_compile_check(block.compile_check->diagnostic);
             require(spec&&lesson.locale=="es"&&layout.version==2&&lesson.id==spec->lesson&&block.stable_id==spec->identity,
                 "An archived compilation diagnostic belongs to its original Spanish v2 editor");
@@ -6131,16 +6165,10 @@ void resolve_addresses(Lesson& lesson) {
                     require(current&&reviewed_intentional_exit_goal(reviewed_compiler_source(*current,!active)),
                         "A historical intentional-exit objective must retain its current archived or active goal");
                 }
-                if(block.compile_check) {
+                if(block.compile_check&&!block.compile_check->project) {
                     const auto spec=reviewed_compile_check(block.compile_check->diagnostic);
                     require(spec&&lesson.locale=="es"&&layout.version==2&&lesson.id==spec->lesson&&block.stable_id==spec->identity,
                         "A historical compilation diagnostic belongs to its original Spanish v2 editor");
-                    const auto position=stable_block_position(lesson,block.stable_id);
-                    const auto archived_objective=std::ranges::find(lesson.retired_blocks,block.stable_id,&Block::stable_id);
-                    const auto current=position?&lesson.pages[position->page].blocks[position->block]:
-                        archived_objective!=lesson.retired_blocks.end()?&*archived_objective:nullptr;
-                    require(current&&current->compile_check&&current->compile_check->diagnostic==block.compile_check->diagnostic,
-                        "A historical compilation diagnostic must retain its current archived or active objective");
                 }
                 // A reading snapshot made before the split retains grouped
                 // cards and their original response. Only an already-refined

@@ -232,12 +232,65 @@ PROJECT_COMPILE_DIAGNOSTICS = {
 COMPILE_DIAGNOSTICS.update(PROJECT_COMPILE_DIAGNOSTICS)
 
 
+PROJECT_DIAGNOSTICS = {
+    "project-unselected-definition": {"source", "symbol"},
+    "project-conflicting-return": {"source", "symbol", "actual", "expected"},
+    "project-missing-header": {"source", "actual", "expected"},
+}
+
+
+def _validate_project_diagnostic(block: dict, config: dict) -> None:
+    diagnostic = config["diagnostic"]
+    require(set(config) == PROJECT_DIAGNOSTICS[diagnostic] | {"diagnostic", "explanation"}
+            and all(type(v) is str and v.strip() for v in config.values()),
+            "Incomplete or unexpected project diagnostic fields")
+    require(not ({"outputCheck", "cmake", "initialStandardInput"} & block.keys()),
+            "A diagnostic is a separate project without a runtime contract")
+    require("projectFiles" in block and "sourceFiles" in block,
+            "Project diagnostics require files and explicit source selection")
+    names, sources = _validated_project_sources(block)
+    files = {f["path"]: f["initialCode"] for f in block["projectFiles"]}
+    source = config["source"]
+    require(source in files and _project_is_source(source), "Invalid translation unit in diagnostic")
+    require((source not in sources) == (diagnostic == "project-unselected-definition"),
+            "Source selection does not reproduce the requested diagnostic")
+    tokens = tuple(t for t in code_format._cpp_tokens(files[source]) if not t.startswith("comment:"))
+    actual, expected = config.get("actual"), config.get("expected")
+    if diagnostic == "project-missing-header":
+        require(_project_valid_path(actual) and _project_folded(actual) not in names and expected in files,
+                "The requested header must be absent and the control header must exist")
+        include = r'directive:#\s*include\s*"' + re.escape(actual) + r'"\s*(?://.*)?'
+        require(sum(bool(re.fullmatch(include, token)) for token in tokens) == 1,
+                "Expected exactly one quoted include for the absent header")
+        return
+    require(all(re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", config[k])
+                for k in PROJECT_DIAGNOSTICS[diagnostic] - {"source"}), "Invalid function or type name")
+    definitions = []
+    for i in range(1, len(tokens) - 1):
+        if tokens[i:i+2] != ("id:" + config["symbol"], "op:("):
+            continue
+        depth = 1
+        for j in range(i+2, len(tokens)):
+            depth += (tokens[j] == "op:(") - (tokens[j] == "op:)")
+            if not depth:
+                if tokens[j+1:j+2] == ("op:{",):
+                    definitions.append(i)
+                break
+    require(len(definitions) == 1, "Expected a unique function definition in the diagnostic source")
+    if diagnostic == "project-conflicting-return":
+        require(actual != expected and tokens[definitions[0]-1] == "id:" + actual,
+                "The definition must have the specified conflicting return type")
+
+
 def validate_compile_check_contract(block: dict) -> dict | None:
-    """Validate a closed goal and its complete published source, without context."""
+    """Validate the project recipe or return the historical owner's closed specification."""
     if "compileCheck" not in block:
         return None
     require(block.get("type") == "cpp_compiler", "compileCheck belongs to a compiler editor")
     config = block["compileCheck"]
+    if type(config) is dict and type(config.get("diagnostic")) is str and config["diagnostic"] in PROJECT_DIAGNOSTICS:
+        _validate_project_diagnostic(block, config)
+        return None
     require(type(config) is dict and {"diagnostic"} <= set(config) <= {"diagnostic", "explanation"},
             "compileCheck requires a diagnostic and optional explanation only")
     diagnostic = config["diagnostic"]
@@ -619,6 +672,8 @@ def _compiler_payload(block: dict) -> dict:
     payload = deepcopy(historical_crt_output_payload(block))
     if validate_compile_check_contract(payload) is not None:
         payload.pop("compileCheck")
+    elif "compileCheck" in payload:
+        payload["compileCheck"].pop("explanation")
     if reviewed_intentional_exit_goal(payload):
         payload.pop("outputCheck")
     config = payload.get("outputCheck")
@@ -740,7 +795,8 @@ def state_payload(block: dict) -> dict:
         payload = _choice_payload(block)
         return historical_choice_payload(payload) if kind == "multiple_choice" else payload
     if kind == "cpp_compiler":
-        return historical_compiler_payload(_compiler_payload(block))
+        payload = _compiler_payload(block)
+        return payload if "compileCheck" in payload else historical_compiler_payload(payload)
     return historical_compiler_reference_payload(historical_math_payload(block))
 
 
@@ -1511,6 +1567,64 @@ def _compiler_client_cmake_config(config) -> None:
                 "A client CMake option must contain at most 4096 UTF-8 bytes without controls")
 
 
+_PROJECT_FOLD = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
+
+
+def _project_folded(value):
+    return value.translate(_PROJECT_FOLD)
+
+
+def _project_valid_path(value):
+    if (type(value) is not str or not value or value != value.strip(" \t\r\n\v\f")
+            or any(ord(char) < 32 or ord(char) == 127 or char in '\\:<>"|?*' for char in value)):
+        return False
+    for part in value.split("/"):
+        if not part or part in {".", ".."} or part.endswith((".", " ")):
+            return False
+        stem = _project_folded(part.split(".", 1)[0])
+        if (stem in {"con", "prn", "aux", "nul", "conin$", "conout$"}
+                or re.fullmatch(r"(?:com|lpt)[1-9¹²³]", stem)):
+            return False
+    return True
+
+
+def _project_is_source(value):
+    return "." in value and _project_folded(value.rsplit(".", 1)[1]) in {"cpp", "cc", "cxx", "c++"}
+
+
+def _validated_project_sources(block: dict):
+    cmake = "cmake" in block
+    files = block.get("projectFiles")
+    require(type(files) is list and 0 < len(files) <= (128 if cmake else 256),
+            "A client revision must retain a project within its native file count limit")
+    names, total = {}, 0
+    for index, entry in enumerate(files):
+        require(type(entry) is dict and set(entry) == {"path", "initialCode"}
+                and _project_valid_path(entry.get("path")) and type(entry.get("initialCode")) is str,
+                "A client revision must retain exact valid project files")
+        key = _project_folded(entry["path"])
+        require(key not in names, "A client project cannot contain ambiguous file paths")
+        size = len(entry["initialCode"].encode("utf-8"))
+        require(size <= 16 * 1024 * 1024, "A client project file exceeds 16 MiB")
+        total += size
+        names[key] = (index, entry["path"])
+    require(total <= (8 if cmake else 32) * 1024 * 1024,
+            "A client project exceeds its native total source byte limit")
+    for name in names:
+        require(not any(name.startswith(other + "/") for other in names),
+                "A client project path cannot also be a directory")
+    inferred = [entry["path"] for entry in files if _project_is_source(entry["path"])]
+    sources = block.get("sourceFiles", inferred)
+    require(type(sources) is list and sources, "A client project must compile at least one source")
+    selected = set()
+    for source in sources:
+        require(_project_valid_path(source) and _project_is_source(source) and _project_folded(source) in names
+                and names[_project_folded(source)][1] == source and _project_folded(source) not in selected,
+                "A client project needs unique exact existing compiled sources")
+        selected.add(_project_folded(source))
+    return names, sources
+
+
 def _compiler_client_project_index(block: dict, path: str) -> int | None:
     """Select an existing C++ file, or virtual main.cpp in a single-source editor."""
     require(type(block) is dict and block.get("type") == "cpp_compiler" and "compileCheck" not in block,
@@ -1528,54 +1642,11 @@ def _compiler_client_project_index(block: dict, path: str) -> int | None:
         require("sourceFiles" not in block, "A CMake client cannot override sourceFiles")
         require("initialCode" not in block or type(block["initialCode"]) is str,
                 "The independent CMake initialCode must remain text")
-    files = block.get("projectFiles")
-    require(type(files) is list and 0 < len(files) <= (128 if cmake else 256),
-            "A client revision must retain a project within its native file count limit")
-    lower = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
-    def folded(value):
-        return value.translate(lower)
-    def valid_path(value):
-        if (type(value) is not str or not value or value != value.strip(" \t\r\n\v\f")
-                or any(ord(char) < 32 or ord(char) == 127 or char in '\\:<>"|?*' for char in value)):
-            return False
-        for part in value.split("/"):
-            if not part or part in {".", ".."} or part.endswith((".", " ")):
-                return False
-            stem = folded(part.split(".", 1)[0])
-            if (stem in {"con", "prn", "aux", "nul", "conin$", "conout$"}
-                    or re.fullmatch(r"(?:com|lpt)[1-9¹²³]", stem)):
-                return False
-        return True
-    def is_source(value):
-        return "." in value and folded(value.rsplit(".", 1)[1]) in {"cpp", "cc", "cxx", "c++"}
-    names, total = {}, 0
-    for index, entry in enumerate(files):
-        require(type(entry) is dict and set(entry) == {"path", "initialCode"}
-                and valid_path(entry.get("path")) and type(entry.get("initialCode")) is str,
-                "A client revision must retain exact valid project files")
-        key = folded(entry["path"])
-        require(key not in names, "A client project cannot contain ambiguous file paths")
-        size = len(entry["initialCode"].encode("utf-8"))
-        require(size <= 16 * 1024 * 1024, "A client project file exceeds 16 MiB")
-        total += size
-        names[key] = (index, entry["path"])
-    require(total <= (8 if cmake else 32) * 1024 * 1024,
-            "A client project exceeds its native total source byte limit")
-    for name in names:
-        require(not any(name.startswith(other + "/") for other in names),
-                "A client project path cannot also be a directory")
-    inferred = [entry["path"] for entry in files if is_source(entry["path"])]
-    sources = block.get("sourceFiles", inferred)
-    require(type(sources) is list and sources, "A client project must compile at least one source")
-    selected = set()
-    for source in sources:
-        require(valid_path(source) and is_source(source) and folded(source) in names
-                and names[folded(source)][1] == source and folded(source) not in selected,
-                "A client project needs unique exact existing compiled sources")
-        selected.add(folded(source))
+    names, sources = _validated_project_sources(block)
+    files = block["projectFiles"]
     require(type(path) is str and path in sources,
             "The revised client must be an existing selected C++ source")
-    index = names[folded(path)][0]
+    index = names[_project_folded(path)][0]
     require(cmake or "initialCode" not in block or (type(block["initialCode"]) is str
             and block["initialCode"] == files[index]["initialCode"]),
             "The client initialCode alias must match the selected source exactly")
@@ -4000,7 +4071,7 @@ def _validate_retirement_history(document: dict) -> None:
 
 
 def _validate_compile_checks(document: dict) -> None:
-    """Bind new diagnostic goals to the exact Spanish owner in every presentation."""
+    """Validate Spanish v2 diagnostics and retain exact ownership for historical goals."""
     meta = document.get("stateLayout", {})
     annotated = any("compileCheck" in block for page in _pages(document) for block in page.get("blocks", []))
     if not annotated and type(meta) is dict:

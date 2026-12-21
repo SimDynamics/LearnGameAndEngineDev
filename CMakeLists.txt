@@ -2456,6 +2456,17 @@ if(BUILD_TESTING)
     target_link_libraries(lgaed_compile_diagnostic_view_tests PRIVATE lgaed_presentation_windows)
     add_test(NAME native.compile_diagnostic_view COMMAND lgaed_compile_diagnostic_view_tests)
     set_tests_properties(native.compile_diagnostic_view PROPERTIES TIMEOUT 240)
+    set(_diagnostic_qa_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/edition-diagnostics")
+    set(_diagnostic_authoring "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_project_diagnostic_publication.py")
+    add_test(NAME native.project_diagnostic_authoring COMMAND "${Python3_EXECUTABLE}" -B "${_diagnostic_authoring}")
+    add_test(NAME native.project_diagnostic_fixtures COMMAND "${Python3_EXECUTABLE}" -B "${_diagnostic_authoring}"
+        --fixtures "${_diagnostic_qa_dir}")
+    set_tests_properties(native.project_diagnostic_fixtures PROPERTIES FIXTURES_SETUP edition_diagnostics)
+    add_dependencies(lgaed_compile_diagnostic_view_tests lgaed_cpp_tool_host)
+    add_test(NAME native.project_diagnostic_edition COMMAND lgaed_compile_diagnostic_view_tests
+        --edition-projects "${_diagnostic_qa_dir}")
+    set_tests_properties(native.project_diagnostic_edition PROPERTIES TIMEOUT 240 RUN_SERIAL TRUE
+        FIXTURES_REQUIRED edition_diagnostics)
     add_executable(lgaed_cpp_diagnostic_runner_tests native/platform/windows/cpp_diagnostic_runner_tests.cpp)
     target_link_libraries(lgaed_cpp_diagnostic_runner_tests PRIVATE lgaed_platform_windows)
     add_test(NAME native.cpp_diagnostic_runner COMMAND lgaed_cpp_diagnostic_runner_tests)

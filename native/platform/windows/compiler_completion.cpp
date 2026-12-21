@@ -1985,7 +1985,8 @@ bool record_compiler_diagnostic_review(state::StateData& data,const curriculum::
         std::string_view feedback) {
     if(block.type!=curriculum::BlockType::cpp_compiler||!block.compile_check||block.output_check||feedback.empty()||
         !captured.diagnostic||*captured.diagnostic!=prepare_cpp_diagnostic_request(block,captured)||
-        !accepted_compile_diagnostic(captured,result))return false;
+        !(accepted_compile_diagnostic(captured,result)||
+          (block.compile_check->project&&different_project_diagnostic(captured,result))))return false;
     const auto key=base(lesson,block)+"review/",program=compiler_program_frame(captured),target=review_target(captured),
         rules=diagnostic_review_rules(block,captured);
     const std::vector<std::string> capture{"diagnostic-review/v1",std::to_string(result.request_id),std::to_string(result.revision),

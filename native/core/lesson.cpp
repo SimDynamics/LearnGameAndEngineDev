@@ -413,6 +413,9 @@ std::string reference_objective_frame(const Lesson& lesson, const Block& activit
     token(activity.source_format_original_initial_code.value_or(activity.initial_code)); token(activity.language);
     if (activity.compile_check) {
         token("compile-check-v1"); token(activity.compile_check->diagnostic);
+        if(const auto& goal=activity.compile_check->project) {
+            token(goal->source); token(goal->symbol); token(goal->actual); token(goal->expected);
+        }
         if(!activity.project_files.empty()) {
             token("compile-check-project-v1");
             const auto& files=activity.source_format_original_project_files.value_or(activity.project_files);

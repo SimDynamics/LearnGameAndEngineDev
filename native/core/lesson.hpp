@@ -192,10 +192,15 @@ inline bool same_output_check_runtime_requirements(
             current.integer_battery_failure_exit_code &&
         earlier.adjustment_project_check==current.adjustment_project_check;
 }
-// A closed compile-time rejection is a different objective from runtime stdout.
-// The loader binds each diagnostic to its reviewed Spanish editor and source.
+// New projects describe the single change needed for an independent control
+// build. Legacy goals continue to use their authenticated recipes.
+struct ProjectDiagnosticGoal {
+    std::string source, symbol, actual, expected;
+    bool operator==(const ProjectDiagnosticGoal&) const = default;
+};
 struct CompileCheck {
     std::string diagnostic, explanation;
+    std::optional<ProjectDiagnosticGoal> project;
     bool operator==(const CompileCheck&) const = default;
 };
 struct CompileDiagnosticSource {

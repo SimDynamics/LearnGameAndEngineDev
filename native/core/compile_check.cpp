@@ -20,8 +20,8 @@ struct Token { std::string_view text; std::size_t start, end; };
 bool space(unsigned char c) { return c==' '||c=='\t'||c=='\r'||c=='\n'||c=='\v'||c=='\f'; }
 bool identifier(unsigned char c) { return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='_'; }
 bool digit(unsigned char c) { return c>='0'&&c<='9'; }
-// This is a conservative lexer for five closed source exercises, not a C++
-// parser. Translation-phase splicing and alternative spellings are rejected;
+// Conservative lexer for source and project diagnostics.
+// Translation-phase splicing and alternative spellings are rejected;
 // a fresh native control compilation additionally checks all accepted spacing.
 std::optional<std::vector<Token>> lex(std::string_view source) {
     if(source.size()>8*1024*1024||source.find('\0')!=source.npos)return {};
@@ -179,10 +179,87 @@ std::optional<CompileDiagnosticSource> prepare_compile_diagnostic_source(const B
     return {};
 }
 
+namespace {
+// The candidate must still be the authored exercise. The control changes
+// only the proposed cause. MSVC independently has to accept that control.
+std::optional<CompileDiagnosticSource> authored_project(const Block& block,
+        const CppProjectFiles& files,const std::vector<std::string>& sources) {
+    const auto& check=*block.compile_check;
+    const auto& goal=*check.project;
+    if(files.size()!=block.project_files.size())return {};
+    try{validate_cpp_project(files,sources);}catch(const std::exception&){return {};}
+    for(std::size_t i=0;i<files.size();++i){
+        const auto& [name,code]=block.project_files[i];
+        if(name!=files[i].first||(code!=files[i].second&&!same_tokens(code,files[i].second)))return {};
+    }
+    CppProjectDiagnostic plan;
+    plan.control_files=files;plan.control_sources=sources;
+    auto* source=project_file(plan.control_files,goal.source);
+    if(!source||!is_cpp_source_file(goal.source))return {};
+    const bool omitted=check.diagnostic=="project-unselected-definition";
+    if(omitted==(std::ranges::find(sources,goal.source)!=sources.end()))return {};
+    const auto tokens=lex(*source);
+    if(!tokens)return {};
+    const auto name=[](std::string_view s){
+        return !s.empty()&&identifier(s.front())&&std::ranges::all_of(s,[](unsigned char c){return identifier(c)||digit(c);});
+    };
+    const auto interval=[&](std::size_t first,std::size_t last){
+        plan.expected_file=goal.source;
+        plan.first_line=line_at(*source,(*tokens)[first].start);
+        plan.last_line=line_at(*source,(*tokens)[last].end-1);
+    };
+    if(check.diagnostic=="project-missing-header"){
+        try{validate_cpp_project_path(goal.actual);validate_cpp_project_path(goal.expected);}
+        catch(const std::exception&){return {};}
+        if(cpp_project_contains_path(files,goal.actual)||!project_file(plan.control_files,goal.expected))return {};
+        const auto requested='"'+goal.actual+'"';
+        std::optional<std::size_t> pos;
+        for(std::size_t i=2;i<tokens->size();++i){
+            if((*tokens)[i-2].text=="#"&&(*tokens)[i-1].text=="include"&&(*tokens)[i].text==requested){
+                if(pos)return {};
+                pos=i;
+            }
+        }
+        if(!pos)return {};
+        interval(*pos-2,*pos);
+        if(plan.first_line!=plan.last_line)return {};
+        const auto& header=(*tokens)[*pos];
+        source->replace(header.start,header.end-header.start,'"'+goal.expected+'"');
+        plan.error_codes={"C1083"};
+    }else{
+        if(!name(goal.symbol))return {};
+        std::optional<std::size_t> definition;
+        std::size_t body=0;
+        for(std::size_t i=1;i<tokens->size();++i)if((*tokens)[i].text==goal.symbol){
+            const auto close=closing_token(*tokens,i+1,"(",")");
+            if(close&&*close+1<tokens->size()&&(*tokens)[*close+1].text=="{"){
+                if(definition)return {};
+                definition=i;body=*close+1;
+            }
+        }
+        if(!definition)return {};
+        if(omitted){
+            plan.link=true;plan.symbols={goal.symbol};plan.error_codes={"LNK2019","LNK1120"};
+            plan.control_sources.push_back(goal.source);
+        }else if(check.diagnostic=="project-conflicting-return"){
+            const auto& type=(*tokens)[*definition-1];
+            if(type.text!=goal.actual||!name(goal.actual)||!name(goal.expected)||goal.actual==goal.expected)return {};
+            interval(*definition-1,body);
+            source->replace(type.start,type.end-type.start,goal.expected);
+            plan.error_codes={"C2556","C2371"};
+        }else return {};
+    }
+    CompileDiagnosticSource result;
+    result.first_line=plan.first_line;result.last_line=plan.last_line;
+    result.expected_msvc_error=plan.error_codes.front();result.project=std::move(plan);
+    return result;
+}
+}
 std::optional<CompileDiagnosticSource> prepare_project_compile_diagnostic_source(const Block& block,
         const CppProjectFiles& candidate_files,const std::vector<std::string>& candidate_sources) {
     if(block.type!=BlockType::cpp_compiler||!block.compile_check||block.output_check||block.cmake||block.standard_input||
             block.project_files.empty()||candidate_sources!=block.source_files)return {};
+    if(block.compile_check->project)return authored_project(block,candidate_files,candidate_sources);
     const auto recipe=std::ranges::find(project_recipes,block.compile_check->diagnostic,&ProjectRecipe::name);
     if(recipe==project_recipes.end()||block.stable_id!=recipe->owner)return {};
     const auto shape=project_shape(recipe->family);

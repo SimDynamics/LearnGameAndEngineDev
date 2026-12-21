@@ -79,11 +79,13 @@ int main(int argc,char** argv) try {
             require(expected_compile_diagnostic(request,changed),"A summary boolean overrode captured evidence");
             changed=result;++changed.revision;require(!expected_compile_diagnostic(request,changed),"A stale capture granted credit");
             changed=result;changed.diagnostic->control_units.front().phase.exit_code=1;
-            require(!expected_compile_diagnostic(request,changed),"A failed control translation unit granted credit");
+            require(!expected_compile_diagnostic(request,changed)&&!different_project_diagnostic(request,changed),
+                "A failed control translation unit was graded as a student result");
             changed=result;changed.diagnostic->candidate_units.front().source="other.cpp";
             require(!expected_compile_diagnostic(request,changed),"An unrelated translation unit borrowed the rejection");
             changed=result;changed.compilation.status=CppPhaseStatus::output_limit;
-            require(!expected_compile_diagnostic(request,changed),"Truncated technical output granted credit");
+            require(!expected_compile_diagnostic(request,changed)&&!different_project_diagnostic(request,changed),
+                "Truncated technical output was graded as a student result");
             if(std::ranges::find(request.diagnostic->project->error_codes,"C2593")!=request.diagnostic->project->error_codes.end()){
                 changed=result;
                 auto& last=changed.diagnostic->candidate_units.back().phase;

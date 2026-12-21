@@ -5026,10 +5026,15 @@ struct LessonView {
                             data.preferences["native_windows"][reference_key(block(index))]=reference_seal(block(index));
                         mark_dirty();flush();refresh_references();
                     }
-                }else if(windows::accepted_compile_diagnostic(running_program,*result)){
-                    const auto text=verdict_text(false)+"\n"+ui("Esta compilación fue aceptada; aún falta obtener el rechazo solicitado.",
+                }else if(const bool mismatch=block(index).compile_check->project&&windows::different_project_diagnostic(running_program,*result);
+                        mismatch||windows::accepted_compile_diagnostic(running_program,*result)){
+                    const auto text=verdict_text(false)+"\n"+(mismatch
+                        ?ui("El diagnóstico obtenido es distinto del solicitado. Revisa la fuente, la selección de archivos y el mensaje de MSVC antes de reintentar.",
+                            "The diagnostic differs from the requested one. Check the source, selected files and MSVC message before retrying.",
+                            "Le diagnostic diffère de celui demandé. Vérifiez le code, les fichiers sélectionnés et le message de MSVC avant de réessayer.")
+                        :ui("Esta compilación fue aceptada; aún falta obtener el rechazo solicitado.",
                         "This compilation was accepted; the requested rejection is still pending.",
-                        "Cette compilation a été acceptée ; le rejet demandé reste à obtenir.");
+                        "Cette compilation a été acceptée ; le rejet demandé reste à obtenir."));
                     if(windows::record_compiler_diagnostic_review(data,lesson,block(index),running_program,*result,text)){
                         feedback(index,text,false,true,false,{},nullptr,false,true);publish_verdict(index,false);
                         mark_dirty();flush();

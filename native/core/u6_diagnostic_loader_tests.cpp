@@ -178,6 +178,13 @@ int main() try {
                 JsonArray::Parse(JsonObject::Parse(winrt::to_hstring(before.raw_json)).GetNamedObject(L"stateLayout").GetNamedArray(L"editorial").Stringify()));
             reject_both(removed,"An archived U6 goal disappeared from its current owner",
                 "A historical compilation diagnostic must retain its current archived or active objective");
+            const auto forged=JsonObject::Parse(retired.Stringify());
+            const auto archived=forged.GetNamedObject(L"stateLayout").GetNamedArray(L"retirementHistory")
+                .GetObjectAt(0).GetNamedArray(L"pages").GetObjectAt(static_cast<unsigned>(location->page))
+                .GetNamedArray(L"blocks").GetObjectAt(static_cast<unsigned>(location->block));
+            archived.GetNamedObject(L"compileCheck").Insert(L"explanation",JsonValue::CreateStringValue(L"Unpublished wording"));
+            reject_both(forged,"An unpublished diagnostic explanation entered a historical snapshot",
+                "A historical compilation diagnostic needs an exact occurrence");
         });
     }
     std::cout<<"U6 diagnostic loader: "<<passed<<" groups passed, "<<failed<<" failed; no compilation, UI or audio.\n";
