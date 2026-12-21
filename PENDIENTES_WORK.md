@@ -46,9 +46,23 @@ U6L6, «Referencias para modificar el estado», incorporada en quince páginas. 
 
 U6L7, «Contratos y casos de prueba», incorporada en diez páginas. Se comprueban los límites antes de repartir las piezas, el total y el resto después del cálculo, y el contenido de una caja tras atender o rechazar un pedido. El programa final distingue los datos fuera del dominio de un informe incorrecto sobre un reparto válido.
 
-**El próximo `+1` corresponde a U6L8, «Componer funciones pequeñas».** Preparar una lección completa por turno y comprobarla en dos lecturas según las maestras. En cada ejercicio contrastar qué elemento se modifica, cuál se consulta y qué resultado pide cada campo. Incluir los casos de posiciones distintas y de una misma posición cuando correspondan.
+U6L8, «Componer funciones pequeñas», incorporada en diez páginas. El recorrido distingue equipos y asientos al anidar llamadas. El plan de envío separa validación, suma, reparto y presentación. La construcción final añade una reserva para todo el lote, incluso cuando el vector está vacío.
 
-La edición española local contiene 53 lecciones disponibles hasta U6L7. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
+U6L9, «Raíz cuadrada: dominio y resultado aproximado», incorporada en doce páginas. Se distingue el valor guardado del que muestra la consola y se compara el área reconstruida con la original usando una tolerancia. El informe final cuenta los lados de hasta dos metros y medio solo cuando la función acepta el área.
+
+U6L10, «Conversión comprobada sin pérdida», incorporada en doce páginas. Se comprueba el valor recibido antes de convertir y se compara el resultado de vuelta con el original. Las dos reparaciones conservan el destino tras un rechazo y aceptan un entero aunque coincida con el valor anterior.
+
+U6L11, «Redondeo deliberado y conversión segura», incorporada en catorce páginas. La función comprueba la posición antes de redondear y resuelve los empates alejándose de cero. El registro conserva las marcas en orden de primera aparición y distingue las colisiones de los rechazos.
+
+U6L12, «Tipo de retorno explícito y deducido», incorporada en quince páginas. Se distingue el tipo escrito después de la flecha del que el compilador deduce de los retornos. El reparto de galletas y las temperaturas muestran cuándo se pierde la fracción. El informe de rondas separa la validación, la selección ordenada con repeticiones y la suma de los elementos elegidos.
+
+U6L13, «Hacer explícito el orden de las operaciones», incorporada en trece páginas. La marca conserva el orden de las llamadas. La práctica final registra primero el dígito derecho y después el izquierdo, pero calcula el izquierdo menos el derecho.
+
+U6L14, «Construir funciones desde un contrato», incorporada en quince páginas. El informe de luces separa la validación de las solicitudes, el ajuste de cada brillo, la modificación del vector y el recuento posterior. Se comprueba que el rechazo conserve los valores originales y se cambia el máximo de seis a cuatro.
+
+**El próximo `+1` corresponde a U6L15, «Recursión finita y comparación con bucles».** Preparar una lección completa por turno y comprobarla en dos lecturas según las maestras. En cada ejercicio contrastar qué elemento se modifica, cuál se consulta y qué resultado pide cada campo. Incluir los casos de posiciones distintas y de una misma posición cuando correspondan.
+
+La edición española local contiene 60 lecciones disponibles hasta U6L14. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 
 En la edición española, U4L2 presenta el encabezado del `for`, el diagrama de flujo, la tarjeta de pasos, la tabla de vueltas y las fichas de salida junto al ejemplo que escribe `0:1:2:3:Fin`. De U4L2 a U5L4 se incorporaron 19 recursos a ejemplos resueltos. Al preparar U5L5 y las lecciones siguientes, elegir el recurso según lo que el estudiante necesita seguir. Por ejemplo, una tabla permite comparar varias vueltas y una tarjeta permite retroceder al instante en que cambió una variable. La [guía de autoría](docs/SIMULATIONS.md) explica cómo declarar los pasos y comprobar su salida con C++ y sus controles en el lector. También incluye la simulación de etiquetas vacías de U5L13.
 
