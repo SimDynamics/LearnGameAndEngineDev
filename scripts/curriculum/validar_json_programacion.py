@@ -2047,7 +2047,7 @@ def preserves_previous_exercise(relative, pn, bn, old, current, *,
 def preserves_aligned_exercise(relative, pn, bn, old, current, *,
                                previous_document, current_document,
                                course_id="cpp_fundamentals"):
-    """Keep historical comparison separate from authored choice/prediction endpoints.
+    """Keep historical comparison separate from authored editorial endpoints.
 
     Both course validators receive a block whose options may be projected to
     their previous wording. A live editorial guard must see the actual owner,
@@ -2057,7 +2057,7 @@ def preserves_aligned_exercise(relative, pn, bn, old, current, *,
             relative, pn, bn, old, current, previous_document=previous_document,
             current_document=current_document, course_id=course_id):
         return True
-    if (old.get("type") not in {"multiple_choice", "output_prediction"}
+    if (old.get("type") not in {"multiple_choice", "output_prediction", "math_puzzle"}
             or current.get("type") != old.get("type")):
         return False
     try:
@@ -2073,7 +2073,17 @@ def preserves_aligned_exercise(relative, pn, bn, old, current, *,
                 or not isinstance(authored, dict) or authored == current):
             return False
         aligned = _state_layout.align_for_previous_validation(previous_document, current_document)
-        if aligned["pages"][page]["blocks"][block] != current:
+        projected = aligned["pages"][page]["blocks"][block]
+        if old["type"] == "math_puzzle":
+            # First-time archives are projected back, previously archived fields
+            # retain their current wording. Bind this mixed view to the exact
+            # ordered projection before validating the complete authored owner.
+            if _state_layout._math_ordered_json(projected) != _state_layout._math_ordered_json(current):
+                return False
+            return preserves_math_prompt_editorial_revision(
+                relative, pn, bn, old, authored, previous_document=previous_document,
+                current_document=current_document, course_id=course_id)
+        if projected != current:
             return False
         return (preserves_output_label_revision(
                     relative, pn, bn, old, authored, previous_document=previous_document,

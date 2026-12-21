@@ -1930,43 +1930,60 @@ void require_matching_text_only(std::string_view active,
     }
 }
 
-// Clarify a single-choice option or its feedback, or a multi-input puzzle's
-// feedback, while preserving the original ordered evaluation JSON.
+// The same closed path grammar drives both the ordered JSON comparison and
+// restoration of public strings for the immutable evaluation contract.
 std::vector<std::string> math_text_segments(std::string_view path) {
     if(path=="/prompt")return {"prompt"};
     if(path=="/feedback/correct")return {"feedback","correct"};
     if(path=="/feedback/incorrect")return {"feedback","incorrect"};
-    static const std::regex option(R"(^/responses/0/options/(0|[1-9][0-9]*)/label$)");
+    static const std::regex label(R"(^/responses/0/(options|fields)/(0|[1-9][0-9]*)/label$)");
+    static const std::regex header(R"(^/responses/0/headers/(0|[1-9][0-9]*)$)");
     std::smatch match;const auto value=std::string(path);
-    require(std::regex_match(value,match,option),
-        "Unsupported mathematical editorial text field");
-    return {"responses","0","options",match[1].str(),"label"};
+    if(std::regex_match(value,match,header))return {"responses","0","headers",match[1].str()};
+    require(std::regex_match(value,match,label),"Unsupported mathematical editorial text field");
+    return {"responses","0",match[1].str(),match[2].str(),"label"};
 }
-std::pair<JsonObject,std::string> math_text_location(
-        const JsonObject& block,std::string_view path) {
+IJsonValue math_text_value(const JsonObject& block,std::string_view path,
+        const IJsonValue& replacement=nullptr) {
     require(text(block,"type")=="math_puzzle"&&block.HasKey(L"prompt")&&!block.HasKey(L"question"),
         "A mathematical text archive requires its explicit prompt owner");
     const auto parts=math_text_segments(path);
-    if(path=="/prompt")return {block,"prompt"};
+    const auto member=[&](const JsonObject& parent,std::string_view name){
+        require(parent.HasKey(key(name)),"A revised mathematical text field must already exist");
+        const auto value=parent.GetNamedValue(key(name));
+        if(replacement)parent.Insert(key(name),replacement);
+        return value;
+    };
+    if(path=="/prompt")return member(block,"prompt");
     const auto responses=array(block,"responses");
-    const bool feedback=parts.front()=="feedback";
-    require(responses.Size()==1&&(text(responses.GetObjectAt(0),"type")=="math_multiple_choice_single"||
-        (feedback&&text(responses.GetObjectAt(0),"type")=="math_multi_input")),
-        "Math option revisions require one single-choice response; "
-        "feedback revisions also support one multi-input response");
-    if(feedback)return {block.GetNamedObject(L"feedback"),parts.back()};
-    const auto options=array(responses.GetObjectAt(0),"options");
+    require(responses.Size()==1,"Expected one mathematical response");
+    const auto response=responses.GetObjectAt(0);
+    const auto kind=text(response,"type");
+    if(parts.front()=="feedback"){
+        require(kind=="math_multiple_choice_single"||kind=="math_multi_input",
+            "Unsupported mathematical feedback owner");
+        return member(block.GetNamedObject(L"feedback"),parts.back());
+    }
+    const bool option=parts[2]=="options";
+    require(option ? kind=="math_multiple_choice_single" :
+        kind=="math_multi_input"&&!response.HasKey(L"segments")&&text(response,"layout")=="table"
+            &&array(response,"rows").Size()>0,"Unsupported mathematical label owner");
+    const auto entries=array(response,parts[2]);
     const auto index=std::stoull(parts[3]);
-    require(index<options.Size(),"A mathematical text field refers to another option");
-    const auto option=options.GetObjectAt(static_cast<unsigned>(index));
-    require(!option.HasKey(L"content")||array(option,"content").Size()==0,
+    require(index<entries.Size(),"A mathematical text field is outside its array");
+    const auto position=static_cast<unsigned>(index);
+    if(parts[2]=="headers"){
+        const auto value=entries.GetAt(position);
+        if(replacement)entries.SetAt(position,replacement);
+        return value;
+    }
+    const auto entry=entries.GetObjectAt(position);
+    require(!option||!entry.HasKey(L"content")||array(entry,"content").Size()==0,
         "A revised option label must be its visible text");
-    return {option,"label"};
+    return member(entry,"label");
 }
 std::string math_text_source(const JsonObject& block,std::string_view path) {
-    const auto [parent,name]=math_text_location(block,path);
-    require(parent.HasKey(key(name)),"A revised mathematical text field must already exist");
-    const auto value=parent.GetNamedValue(key(name));
+    const auto value=math_text_value(block,path);
     require(value.ValueType()==JsonValueType::String,
         "A mathematical text field must remain a string");
     const auto authored=value.GetString();
@@ -2248,8 +2265,7 @@ JsonObject math_prompt_projection(const JsonObject& current,const JsonObject& pr
     for(const auto& path:fields) {
         const auto before=math_text_source(previous,path);
         (void)math_text_source(projected,path);
-        const auto [parent,name]=math_text_location(projected,path);
-        parent.Insert(key(name),JsonValue::CreateStringValue(key(before)));
+        (void)math_text_value(projected,path,JsonValue::CreateStringValue(key(before)));
     }
     require(fingerprint(projected)==fingerprint(previous),
         "A mathematical text revision changed an undeclared field");

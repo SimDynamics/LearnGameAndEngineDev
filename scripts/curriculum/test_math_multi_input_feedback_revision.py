@@ -1,4 +1,4 @@
-"""A published numeric table can revise its prompt and verdicts independently."""
+"""Published numeric tables keep their evaluation across mixed text revisions."""
 from copy import deepcopy
 import json
 from pathlib import Path
@@ -17,14 +17,14 @@ RELATIVE = ("app/src/main/assets/content/es/programming/cpp_fundamentals/"
 def fixture():
     ids = [f"r{row}c{col}" for row in range(1, 4) for col in range(1, 4)]
     response = dict(id="table", type="math_multi_input", label="Cantidades",
-                    layout="table", headers=["Fila", "Inicio", "Cambio", "Final"],
-                    rows=[[str(row)] + [{"field": f"r{row}c{col}"} for col in range(1, 4)]
-                          for row in range(1, 4)],
+                    layout="table", headers=["Inventario", "Índice", "Primera caja", "Última caja"],
+                    rows=[[inventory] + [{"field": f"r{row}c{col}"} for col in range(1, 4)]
+                          for row, inventory in enumerate(("{6}", "{6, 6}", "{6, 2, 1}"), 1)],
                     fields=[dict(id=id_, type="numeric", label=id_, keyboard="NUMERIC")
                             for id_ in ids],
                     validator=dict(type="fields", fields={
                         id_: dict(type="numeric", expected=str(value))
-                        for id_, value in zip(ids, [3, 5, 3, 0, 2, 0, 8, 10, 8])}))
+                        for id_, value in zip(ids, [0, 5, 5, 1, 6, 5, 2, 6, 0])}))
     block = dict(type="math_puzzle", schemaVersion=1, id="qa_table",
                  prompt="Completa la tabla.", representations=[], tools=[],
                  responses=[response], feedback=dict(correct="Bien.", incorrect="Revisa."))
@@ -51,7 +51,7 @@ def edit(text, token):
     return {"text": text, "spans": [layout.text_semantics.select(text, token, "data", reading="natural")]}
 
 
-def revision(before, second=False):
+def revision(before, second=False, *, captions=False):
     if second:
         edits = {"/prompt": {"text": "Completa las nueve celdas.", "spans": []},
                  "/feedback/correct": edit("Acierto final: 5.\n\nCada fila conserva su registro.", "5"),
@@ -59,6 +59,17 @@ def revision(before, second=False):
     else:
         edits = {"/feedback/correct": edit("Acierto inicial: 5.\n\nComprueba el registro.", "5"),
                  "/feedback/incorrect": edit("Error inicial: 3.\n\nComprueba el inicio.", "3")}
+    if captions:
+        if not second:
+            edits["/prompt"] = {"text": "Completa cada inventario.", "spans": []}
+        for column, (box, origin) in enumerate((("primera", "la última"), ("última", "esa")), 2):
+            heading = (f"Piezas restantes en la {box} caja después de retirar una pieza de {origin} caja"
+                       if second else f"Piezas restantes en la {box} caja")
+            edits[f"/responses/0/headers/{column}"] = edit(heading, box)
+            for row in range(3):
+                index = row * 3 + column - 1
+                label = f"Inventario {row + 1}. {heading}"
+                edits[f"/responses/0/fields/{index}/label"] = edit(label, str(row + 1))
     return layout.revise_math_text_editorial(before, OWNER, edits)
 
 
@@ -69,6 +80,36 @@ def compatible(before, after):
 
 
 class MathMultiInputFeedbackRevisionTests(unittest.TestCase):
+    def test_aligned_mixed_edits_use_the_published_owner_and_its_semantics(self):
+        before = fixture()
+        first = revision(before, captions=True)
+        second = revision(first, second=True, captions=True)
+        feedback = revision(before)
+        for previous, current in ((before, first), (first, second), (before, second),
+                                  (feedback, revision(feedback, second=True, captions=True))):
+            reopened = json.loads(json.dumps(current))
+            aligned = layout.align_for_previous_validation(previous, reopened)
+            self.assertTrue(contract.preserves_aligned_exercise(
+                RELATIVE, 0, 0, block(previous), block(aligned),
+                previous_document=previous, current_document=reopened, course_id=COURSE))
+            self.assertEqual(layout.original_projection(previous), layout.original_projection(reopened))
+            self.assertEqual(layout.lineage(previous), layout.lineage(reopened))
+            self.assertEqual(layout.validate(previous), layout.validate(reopened))
+            self.assertEqual(len(reopened["stateLayout"]["mathTextRevisions"]), 11)
+            forged = deepcopy(block(aligned))
+            forged["responses"][0]["fields"].reverse()
+            self.assertFalse(contract.preserves_aligned_exercise(
+                RELATIVE, 0, 0, block(previous), forged,
+                previous_document=previous, current_document=reopened, course_id=COURSE))
+
+    def test_repeated_prompt_with_first_feedback_matches_course_validation(self):
+        before = fixture()
+        revised = revision(before, second=True)
+        aligned = layout.align_for_previous_validation(before, revised)
+        self.assertTrue(contract.preserves_aligned_exercise(
+            RELATIVE, 0, 0, block(before), block(aligned),
+            previous_document=before, current_document=revised, course_id=COURSE))
+
     def test_successive_feedback_and_prompt_edits_keep_the_original_table(self):
         before = fixture()
         first = revision(before)
@@ -114,7 +155,9 @@ class MathMultiInputFeedbackRevisionTests(unittest.TestCase):
                     layout.validate(bad)
                 self.assertFalse(compatible(before, bad))
         for path in ("/responses/0/validator/fields/r1c1/expected",
-                     "/responses/0/fields/0/label", "/responses/0/options/0/label"):
+                     "/responses/0/fields/0/id", "/responses/0/options/0/label",
+                     "/responses/0/headers/01", "/responses/0/headers/4",
+                     "/responses/0/fields/9/label", "/responses/0/rows/0/0"):
             with self.subTest(path=path), self.assertRaises(layout.LayoutError):
                 layout.revise_math_text_editorial(before, OWNER, {path: {"text": "4", "spans": []}})
 
@@ -133,8 +176,8 @@ class MathMultiInputFeedbackRevisionTests(unittest.TestCase):
 def export(output):
     output.mkdir(parents=True, exist_ok=True)
     before = fixture()
-    first = revision(before)
-    second = revision(first, second=True)
+    first = revision(before, captions=True)
+    second = revision(first, second=True, captions=True)
     tampered = deepcopy(second)
     block(tampered)["responses"][0]["validator"]["fields"]["r1c1"]["expected"] = "4"
     tampered["stateLayout"]["editorial"][-1]["afterSha256"] = layout.fingerprint(block(tampered))

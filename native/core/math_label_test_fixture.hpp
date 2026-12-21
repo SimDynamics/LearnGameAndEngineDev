@@ -18,13 +18,15 @@ inline MathLabelFixture u11_domain_label_fixture(const curriculum::Lesson& sourc
     const auto ensure=[](bool value,const char* message){if(!value)throw std::runtime_error(message);};
     ensure(source.id=="cpp_fundamentals__texto_interpretacion_y_flujos__construir_un_interprete_con_historial_y_pruebas"&&source.locale=="es",
         "The U11 domain fixture requires its original Spanish lesson");
-    const auto validated=windows::parse_lesson_json(source.raw_json,source.locale);
+    auto validated=windows::parse_lesson_json(source.raw_json,source.locale);
+    validated.source_path=source.source_path;
     const auto at=curriculum::stable_block_position(validated,u11_domain_identity);
     ensure(at&&at->page==8&&at->block==2,"The U11 domain fixture lost its actual matching identity");
     const auto root=JsonObject::Parse(winrt::to_hstring(validated.raw_json));
     const auto block=root.GetNamedArray(L"pages").GetObjectAt(8).GetNamedArray(L"blocks").GetObjectAt(2);
     const auto digest=compile_check_test_fingerprint(block);
     ensure(digest==u11_domain_before||digest==u11_domain_after,"The U11 domain source differs from both complete reviewed payloads");
+    const auto card=block.GetNamedArray(L"responses").GetObjectAt(0).GetNamedArray(L"sources").GetObjectAt(5);
     if(digest==u11_domain_after){
         JsonArray retained;unsigned removed=0;
         for(const auto& value:root.GetNamedObject(L"stateLayout").GetNamedArray(L"editorial")){
@@ -36,13 +38,26 @@ inline MathLabelFixture u11_domain_label_fixture(const curriculum::Lesson& sourc
         }
         ensure(removed==1,"An integrated U11 domain label requires its exact reviewed edge");
         root.GetNamedObject(L"stateLayout").Insert(L"editorial",retained);
-        block.GetNamedArray(L"responses").GetObjectAt(0).GetNamedArray(L"sources").GetObjectAt(5)
-            .Insert(L"label",JsonValue::CreateStringValue(L"100+1;"));
+        // The original card (c2adbfff) predates textSemantics. Its archived
+        // reader region also has no descriptor. Only detach this card's
+        // later annotation in the historical copy, after full validation.
+        if(root.HasKey(L"textSemantics")){
+            const auto fields=root.GetNamedObject(L"textSemantics").GetNamedArray(L"fields");
+            for(unsigned i=0;i<fields.Size();++i){
+                const auto field=fields.GetObjectAt(i);
+                if(field.GetNamedString(L"block")==winrt::to_hstring(u11_domain_identity)
+                    &&field.GetNamedString(L"path")==L"/responses/0/sources/5/label"){
+                    fields.RemoveAt(i);
+                    break;
+                }
+            }
+        }
+        card.SetNamedValue(L"label",JsonValue::CreateStringValue(L"100+1;"));
     }
     ensure(compile_check_test_fingerprint(block)==u11_domain_before,"The complete original U11 domain block was not authenticated");
     auto before=windows::parse_lesson_json(winrt::to_string(root.Stringify()),source.locale);before.source_path=source.source_path;
-    block.GetNamedArray(L"responses").GetObjectAt(0).GetNamedArray(L"sources").GetObjectAt(5)
-        .Insert(L"label",JsonValue::CreateStringValue(L"99+2;"));
+    if(digest==u11_domain_after)return {std::move(before),std::move(validated),*at};
+    card.SetNamedValue(L"label",JsonValue::CreateStringValue(L"99+2;"));
     ensure(compile_check_test_fingerprint(block)==u11_domain_after,"The U11 domain fixture changed more than the exact label");
     JsonObject proof;proof.Insert(L"id",JsonValue::CreateStringValue(L"block_0008_0002"));
     proof.Insert(L"beforeSha256",JsonValue::CreateStringValue(winrt::to_hstring(u11_domain_before)));

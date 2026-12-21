@@ -925,13 +925,17 @@ def _math_text_field(block: dict, path: str) -> str:
         responses = block.get("responses")
         feedback = path in {"/feedback/correct", "/feedback/incorrect"}
         option = re.fullmatch(r"/responses/0/options/(0|[1-9][0-9]*)/label", path)
-        require(feedback or option is not None, "Unsupported mathematical editorial text field")
+        table = re.fullmatch(r"/responses/0/(?:headers/(?:0|[1-9][0-9]*)|fields/(?:0|[1-9][0-9]*)/label)", path)
         require(type(responses) is list and len(responses) == 1
-                and type(responses[0]) is dict
-                and (responses[0].get("type") == "math_multiple_choice_single"
-                     or (feedback and responses[0].get("type") == "math_multi_input")),
-                "Math option revisions require one single-choice response; "
-                "feedback revisions also support one multi-input response")
+                and type(responses[0]) is dict, "Expected one mathematical response")
+        response = responses[0]
+        kind = response.get("type")
+        require((kind == "math_multiple_choice_single" and (feedback or option is not None))
+                or (kind == "math_multi_input" and (feedback or (
+                    table is not None and response.get("layout") == "table"
+                    and "segments" not in response and type(response.get("rows")) is list
+                    and bool(response["rows"])))),
+                "Unsupported mathematical editorial text field")
     fields = text_semantics.public_text_fields(block)
     value = fields.get(path)
     require(type(value) is str and bool(value.strip()),
@@ -946,7 +950,13 @@ def _set_math_text_field(block: dict, path: str, value: str) -> None:
     elif path.startswith("/feedback/"):
         block["feedback"][path.rsplit("/", 1)[1]] = value
     else:
-        block["responses"][0]["options"][int(path.split("/")[4])]["label"] = value
+        parts = path.split("/")
+        entries = block["responses"][0][parts[3]]
+        index = int(parts[4])
+        if parts[3] == "headers":
+            entries[index] = value
+        else:
+            entries[index]["label"] = value
 
 
 def _math_ordered_json(value: object) -> str:

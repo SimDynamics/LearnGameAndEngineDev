@@ -370,6 +370,70 @@ private:
     windows::NarrationWorker& worker_;
 };
 
+// A saved page alone is not a valid linear history. Use the original
+// lesson's evaluators for every earlier exercise, leaving compiler receipts
+// separate so that the locked and unlocked paths can both be tested.
+void prepare_matching_history(state::StateData& data, const curriculum::Lesson& lesson,
+    std::size_t target_page, windows::NarrationWorker& worker) {
+    using curriculum::BlockType;
+    for (std::size_t page = 0; page < target_page; ++page) {
+        state::save_current_page(data, lesson, page);
+        for (const auto& block : lesson.pages.at(page).blocks) {
+            state::Response response;
+            if (block.type == BlockType::multiple_choice) {
+                require(block.correct_index.has_value(), "Missing prior choice in matching QA");
+                response.selected = static_cast<std::int64_t>(*block.correct_index);
+                response.correct = curriculum::evaluate_choice(block, *block.correct_index).correct;
+            } else if (block.type == BlockType::output_prediction || block.type == BlockType::fill_code) {
+                require(!block.answers.empty(), "Missing prior text answer in matching QA");
+                response.answer = block.answers.front();
+                response.correct = curriculum::evaluate_text_answer(block, response.answer).correct;
+            } else if (block.type == BlockType::math_puzzle) {
+                const auto source = curriculum::math_evaluation_source(block);
+                JsonObject answers;
+                for (const auto& entry : JsonObject::Parse(wide(source)).GetNamedArray(L"responses")) {
+                    const auto input = entry.GetObject();
+                    require(input.GetNamedString(L"type") == L"math_multi_input",
+                        "Unsupported earlier math activity in matching QA");
+                    JsonObject values, fields;
+                    for (const auto& item : input.GetNamedObject(L"validator").GetNamedObject(L"fields"))
+                        values.Insert(item.Key(), item.Value().GetObject().GetNamedValue(L"expected"));
+                    fields.Insert(L"type", JsonValue::CreateStringValue(L"fields"));
+                    fields.Insert(L"values", values);
+                    answers.Insert(input.GetNamedString(L"id"), fields);
+                }
+                const auto reply = JsonObject::Parse(wide(worker.validate_math(source, utf8(answers.Stringify()), lesson.locale)));
+                response.correct = reply.GetNamedBoolean(L"evaluable") && reply.GetNamedBoolean(L"correct");
+                JsonObject payload;
+                payload.Insert(L"responses", answers);
+                payload.Insert(L"correct", reply.GetNamedValue(L"correct"));
+                payload.Insert(L"contentFingerprint", reply.GetNamedValue(L"contentFingerprint"));
+                response.raw_json = utf8(payload.Stringify());
+            } else {
+                require(block.type != BlockType::order_code && block.type != BlockType::inline_fill_code
+                    && block.type != BlockType::drag_fill_code, "Unsupported matching prerequisite " + block.stable_id);
+                continue;
+            }
+            require(response.correct && !state::get_response(data, lesson, block),
+                "Invalid or duplicate matching prerequisite " + block.stable_id);
+            state::put_response(data, lesson, block, response);
+        }
+    }
+    state::save_current_page(data, lesson, target_page);
+}
+
+void verify_matching_page(const MountedLesson& mounted, std::size_t expected) {
+    // During authentication the requested index is provisional. Wait for
+    // navigation to be live before checking the gate or looking for cards.
+    wait_for([&] {
+        const auto page = lesson_page_state(mounted.view);
+        return page.can_previous || page.index == 0;
+    }, "Matching entry did not finish verifying prior answers");
+    const auto actual = lesson_page_state(mounted.view).index;
+    require(actual == expected, "Matching QA expected page " + std::to_string(expected + 1)
+        + " but entered page " + std::to_string(actual + 1));
+}
+
 void run_case(const curriculum::Lesson& legacy, const curriculum::Lesson& current,
     windows::NarrationWorker& worker, std::string_view mode) {
     const auto& old_block = matching_block(legacy);
@@ -395,7 +459,7 @@ void run_case(const curriculum::Lesson& legacy, const curriculum::Lesson& curren
     state::StateData initial;
     state::prepare_lesson_state(initial, legacy);
     state::put_response(initial, legacy, old_block, response);
-    state::save_current_page(initial, legacy, 7);
+    prepare_matching_history(initial, legacy, 7, worker);
     initial.preferences["native_windows"]["ui_language"] = std::string("es");
     auto& reserve = initial.preferences["attempt_reserve_seconds_test"];
     reserve["recovery_interval_programming"] = attempts::recovery_millis;
@@ -437,11 +501,11 @@ void run_case(const curriculum::Lesson& legacy, const curriculum::Lesson& curren
         require(mounted.new_feedback_events == 0,
             "Reopening an existing matching answer emitted a fresh submission/narration event");
     };
+    verify_matching_page(mounted, 6);
+    require(!lesson_page_state(mounted.view).can_next, "U9 allowed advancing past missing compiler prerequisites");
     for (const auto& region : lesson_reading_regions(mounted.view))
         require(region.source_text.find(revised_label) == std::string::npos,
             "A prerequisite-locked matching label leaked into the reader");
-    require(lesson_page_state(mounted.view).index < 7 || !descendant(mounted.view, 1105),
-        "The saved matching answer bypassed its unresolved compiler prerequisites");
     unchanged();
     mounted.close();
     {
@@ -456,11 +520,11 @@ void run_case(const curriculum::Lesson& legacy, const curriculum::Lesson& curren
     const auto current_reply = JsonObject::Parse(wide(worker.validate_math(block.raw_json, utf8(answers.Stringify()), "es")));
     const auto expected_feedback = mode == "partial" ? std::string{} : utf8(current_reply.GetNamedString(L"feedback"));
     const auto verify = [&] {
+        verify_matching_page(mounted, 7);
         wait_for([&] {
             const auto feedback = mounted.feedback();
             return feedback && edit_text(feedback) == expected_feedback;
         }, "The current matching guide/success did not restore after fingerprint verification");
-        require(lesson_page_state(mounted.view).index == 7, "QA prerequisites did not restore the original saved page");
         const auto regions = lesson_reading_regions(mounted.view);
         const auto find_region = [&](std::string_view suffix) -> const LessonReadingRegion& {
             const auto found = std::ranges::find_if(regions, [&](const auto& region) { return region.key.ends_with(suffix); });
@@ -503,6 +567,10 @@ void run_u11_domain(windows::NarrationWorker& worker){
     const auto source=std::filesystem::path(build::source_root)/"app/src/main/assets/content/es/programming/cpp_fundamentals/texto_interpretacion_y_flujos/lesson_construir_un_interprete_con_historial_y_pruebas.json";
     const auto bytes=state::read_bytes(source);const auto fixture=test::u11_domain_label_fixture(windows::load_lesson(source));
     const auto& old=fixture.before.pages[8].blocks[2];const auto& revised=fixture.after.pages[8].blocks[2];
+    constexpr auto label_path="/responses/0/sources/5/label";
+    require(!old.text_semantics.contains(label_path) && revised.text_semantics.contains(label_path)
+        && revised.text_semantics.at(label_path).source=="99+2;",
+        "The U11 domain reading must belong only to the published label");
     const auto authored=JsonObject::Parse(wide(old.raw_json));
     const auto expected=authored.GetNamedArray(L"responses").GetObjectAt(0).GetNamedObject(L"validator").GetNamedObject(L"expected");
     const auto answers=[&](std::string_view mode){
@@ -513,7 +581,8 @@ void run_u11_domain(windows::NarrationWorker& worker){
         JsonObject result;result.Insert(L"casos",value);return result;
     };
     for(const auto mode:{"empty","partial","incorrect","correct"}){
-        state::StateData initial;state::prepare_lesson_state(initial,fixture.before);state::save_current_page(initial,fixture.before,8);
+        state::StateData initial;state::prepare_lesson_state(initial,fixture.before);
+        prepare_matching_history(initial,fixture.before,fixture.position.page,worker);
         initial.preferences["native_windows"]["ui_language"]=std::string("es");
         initial.preferences["u11_domain_qa"]["opaque"]=std::string(" \t unchanged\r\n");
         for(const auto& page:fixture.before.pages)for(const auto& block:page.blocks)
@@ -546,9 +615,10 @@ void run_u11_domain(windows::NarrationWorker& worker){
                 "U11 label adoption rewrote historical pairs, attempts, metadata or reviewed state");
             require(data.preferences.at("u11_domain_qa")==opaque&&narration::read_history(data)==history&&mounted.new_feedback_events==0,
                 "U11 label restoration altered unrelated data/bookmark or emitted a fresh feedback event");
-            require(lesson_page_state(mounted.view).index==8,"The explicit compiler QA prerequisites did not retain U11 page nine");
             const auto label=find_region("casos/source/dominio");
-            require(label.source_text=="99+2;"&&edit_text(label.target)=="99+2;","U11 restored card or reader retained the literal-domain example");
+            require(label.source_text=="99+2;"&&edit_text(label.target)=="99+2;"
+                &&label.text_semantics==revised.text_semantics.at(label_path),
+                "U11 restored card or reader lost the published label or its reading");
             std::size_t sources=0,targets=0;for(const auto& region:regions()){
                 sources+=region.key.find("casos/source/")!=std::string::npos;targets+=region.key.find("casos/target/")!=std::string::npos;}
             require(sources==6&&targets==6,"U11 label adoption removed a source or target identity");
@@ -558,7 +628,8 @@ void run_u11_domain(windows::NarrationWorker& worker){
         require(utf8(revised_reply.GetNamedString(L"contentFingerprint"))==test::u11_domain_android_before,
             "The reviewed U11 label did not retain the authentic historical response fingerprint");
         const auto expected_feedback=historical_feedback?utf8(JsonObject::Parse(wide(worker.validate_math(revised.raw_json,utf8(original_answers.Stringify()),"es"))).GetNamedString(L"feedback")):std::string{};
-        const auto verify=[&]{wait_for([&]{const auto feedback=descendant(mounted.view,1204);return feedback&&edit_text(feedback)==expected_feedback;},
+        const auto verify=[&]{verify_matching_page(mounted,fixture.position.page);
+            wait_for([&]{const auto feedback=descendant(mounted.view,1204);return feedback&&edit_text(feedback)==expected_feedback;},
             "The U11 matching historical guide/success did not finish its compatible restoration");preserved();};
         verify();mounted.reopen();verify();
         const auto tap=[&](std::string_view key){const auto item=find_region(key).target;
@@ -1142,6 +1213,23 @@ void run_multi_input_feedback(windows::NarrationWorker& worker, const std::files
                     &&lesson_page_state(mounted.view).can_next==saved_response.correct,
                     "The numeric feedback revision changed the page progression gate");
                 const auto regions=lesson_reading_regions(mounted.view);
+                auto next_caption=regions.begin();
+                const auto verify_caption=[&](const std::string& path){
+                    const auto& marker=current.text_semantics.at(path);
+                    const auto caption=std::find_if(next_caption,regions.end(),[&](const auto& region){
+                        return region.block_index==0&&region.source_text==marker.source;
+                    });
+                    require(caption!=regions.end()&&edit_text(caption->target)==marker.source
+                        &&caption->text_semantics&&caption->text_semantics->spans.size()==1
+                        &&caption->text_semantics->spans.front().text==marker.spans.at(0).text
+                        &&caption->text_semantics->spans.front().role==marker.spans.at(0).role,
+                        "Reopened table lost its visible caption, reading order or authored semantics");
+                    next_caption=caption+1;
+                };
+                for(const auto column:{2,3})
+                    verify_caption("/responses/0/headers/"+std::to_string(column));
+                for(const auto index:{1,2,4,5,7,8})
+                    verify_caption("/responses/0/fields/"+std::to_string(index)+"/label");
                 const auto verdict=std::ranges::find_if(regions,[](const auto& region){
                     return region.block_index==0&&region.feedback;
                 });
