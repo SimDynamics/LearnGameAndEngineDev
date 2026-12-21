@@ -16,9 +16,23 @@ U5L4, «Modificar elementos mediante referencias», revisada en las cinco págin
 
 U5L5, «Recorrer índices y justificar cada acceso», incorporada en seis páginas. Incluye el recorrido por posición, las comparaciones entre vecinos, la modificación de elementos y la cuenta inversa. Se practicó la diferencia entre un registro vacío y otro con un valor cero.
 
-**El próximo `+1` corresponde a U5L6, «Acumular, contar y formar otra colección».** Preparar una lección completa por turno y comprobarla en dos lecturas según las maestras. En cada ejercicio contrastar qué elemento se modifica, cuál se consulta y qué resultado pide cada campo. Incluir los casos de posiciones distintas y de una misma posición cuando correspondan.
+U5L6, «Acumular, contar y formar otra colección», incorporada en seis páginas. Se practicaron la suma con signo, el recuento por condición y la copia de los valores elegidos en orden, con repeticiones y con vectores vacíos.
 
-La edición española local contiene 38 lecciones ya preparadas hasta U5L5. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
+U5L7, «Buscar y representar que no se encontró», incorporada en seis páginas. Se practicó cómo recordar una coincidencia, guardar el índice de la primera y usar el tamaño del vector para indicar ausencia. La práctica final pide elegir la primera sala con plazas suficientes y consultar su capacidad tras validar el índice.
+
+U5L8, «Encontrar extremos sin inventar datos», incorporada en seis páginas. Se practicó cómo iniciar el mínimo y el máximo con un dato del vector, distinguir un registro vacío de una medición de cero grados y conservar el primer índice del mínimo cuando hay empates.
+
+U5L9, «Calcular la media cuando existen datos», incorporada en seis páginas. Se practicó cómo contar los datos incluidos, conservar las fracciones al dividir y distinguir una media de cero de un registro vacío o sin valores elegidos.
+
+U5L10, «Ordenar y conservar el significado de los datos», incorporada en ocho páginas. Se practicó cómo ordenar una copia, conservar las repeticiones, distinguir el orden numérico del orden de las etiquetas de texto y buscar en el registro original la primera aparición de la etiqueta menor.
+
+U5L11, «Mediana y posiciones centrales», incorporada en siete páginas. Se practicó cómo localizar las posiciones centrales y sus índices, promediar las dos temperaturas centrales sin perder medio grado, distinguir la media de la mediana y conservar el orden de llegada al ordenar una copia.
+
+U5L12, «Informes y transferencia con datos propios», incorporada en diez páginas. Se practicó cómo preparar un informe de asistencias, buscar la primera visita y contar zonas distintas, conservar los valores previos a una corrección y seleccionar en otro vector. Los cuatro editores permiten ensayos con datos propios.
+
+**El próximo `+1` corresponde a U5L13, «Contar frecuencias y conservar los empates».** Preparar una lección completa por turno y comprobarla en dos lecturas según las maestras. En cada ejercicio contrastar qué elemento se modifica, cuál se consulta y qué resultado pide cada campo. Incluir los casos de posiciones distintas y de una misma posición cuando correspondan.
+
+La edición española local contiene 45 lecciones ya preparadas hasta U5L12. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 
 En la edición española, U4L2 presenta el encabezado del `for`, el diagrama de flujo, la tarjeta de pasos, la tabla de vueltas y las fichas de salida junto al ejemplo que escribe `0:1:2:3:Fin`. De U4L2 a U5L4 se incorporaron 19 recursos a ejemplos resueltos. Al preparar U5L5 y las lecciones siguientes, elegir el recurso según lo que el estudiante necesita seguir. Por ejemplo, una tabla permite comparar varias vueltas y una tarjeta permite retroceder al instante en que cambió una variable. La [guía de autoría](docs/SIMULATIONS.md) explica cómo declarar los pasos y comprobar su salida con C++ y sus controles en el lector. También incluye la simulación de etiquetas vacías de U5L13.
 
