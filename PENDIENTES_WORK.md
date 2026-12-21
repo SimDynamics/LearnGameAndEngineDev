@@ -12,9 +12,9 @@ U5L1, «Una colección ordenada en un vector», revisada en sus cinco páginas. 
 
 U5L3, «Recorrer una colección por sus valores», revisada en sus cinco páginas. En la prueba del lector de Windows se conservaron los once aciertos, los dos programas con sus entradas y los diez casos. Se comprobaron los quince pasos del recorrido. Las explicaciones de acierto y error de la tabla de bicicletas están revisadas y conservan las nueve respuestas originales.
 
-**El próximo `+1` corresponde a U5L4, «Modificar elementos mediante referencias».** Revisar una lección completa por turno en orden, incluida la segunda lectura de todas las explicaciones y los puzles. Aplicar las pautas actualizadas de contexto, párrafos, código, salidas, títulos y controles presentes. Distinguir lo que introduce el usuario de las consultas del programa. Usar recuadros de código para las líneas largas y los fragmentos de varias líneas, también en explicaciones.
+U5L4, «Modificar elementos mediante referencias», revisada en las cinco páginas. En Windows se conservaron los once aciertos, los tres programas, sus entradas y los trece casos. En U5L2, página 5, se aclararon las dos consultas del inventario antes de la tabla y en las explicaciones. La edición de los rótulos se sigue en el registro único.
 
-La primera revisión llegó a U5L4, «Modificar elementos mediante referencias». U5L5, «Recorrer índices y justificar cada acceso», sigue siendo la primera lección por incorporar después de revisar de nuevo U5L4. Incorporar los pendientes de cada lección cuando le corresponda.
+**El próximo `+1` corresponde a U5L5, «Recorrer índices y justificar cada acceso».** Es la primera lección por incorporar a la edición española. Preparar una lección completa por turno y comprobarla en dos lecturas según las maestras. En cada ejercicio contrastar qué elemento se modifica, cuál se consulta y qué resultado pide cada campo. Incluir los casos de posiciones distintas y de una misma posición cuando correspondan.
 
 La edición española local contiene 37 lecciones ya preparadas hasta U5L4. Esta cifra describe el material disponible. El resto del curso se conserva en los archivos de la edición anterior. Al llegar a U9L13, U12L6 y U12L22, se pueden consultar los borradores comprobados en C:/LGAED-QA/work-tres-fichas-edicion-v9eu7ahu. Las convenciones nuevas de C++ se enseñan desde U4L1.
 

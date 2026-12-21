@@ -908,7 +908,11 @@
         },
         {
           "type": "heading",
-          "text": "Qué queda en la primera y en la última caja después de una retirada"
+          "text": "Consultar la primera y la última caja tras retirar una pieza de la última"
+        },
+        {
+          "type": "paragraph",
+          "text": "En cada inventario se retira una sola pieza de la última caja. Después de esa operación, el programa hace dos consultas al vector.\n\nLa columna «Piezas en la primera tras retirar una» pide la cantidad que queda en la primera caja después de retirar una pieza de la última caja.\n\nLa columna «Piezas en la última tras retirar una» pide la cantidad que queda en la última caja después de esa misma retirada.\n\nSi el inventario contiene una sola caja, piensa qué posición del vector corresponde a cada consulta."
         },
         {
           "type": "math_puzzle",
@@ -1067,8 +1071,8 @@
             }
           ],
           "feedback": {
-            "incorrect": "Cuenta cuántas cajas hay en esa fila y resta uno para obtener el índice de la última. Resta una pieza solo a la caja de ese índice. Consulta después los valores del índice cero y del último índice.",
-            "correct": "Con {6} el último índice es cero. La única caja pasa de seis a cinco piezas, así que ambas consultas dan cinco. Con {6, 6} el último índice es uno. La primera caja conserva seis piezas y la segunda pasa de seis a cinco. Con {6, 2, 1} el último índice es dos. La primera caja conserva seis y la tercera pasa de una pieza a cero. La tercera caja sigue registrada."
+            "incorrect": "Cuenta las cajas de la fila que estás revisando. Para calcular el índice de la última caja, resta uno al número de cajas.\n\nAhora localiza la cantidad de piezas que hay en esa última caja. Resta una pieza a esa cantidad una sola vez.\n\nPara la segunda casilla, consulta el índice cero después de la retirada. Para la tercera, consulta el último índice después de la misma retirada. ¿Coinciden esos dos índices en esta fila?",
+            "correct": "En el inventario {6} hay una sola caja. Su índice es cero. La retirada deja cinco piezas en esa caja. Al consultar la primera y la última, el programa consulta dos veces el índice cero. Los tres valores de la fila son 0, 5 y 5.\n\nEn el inventario {6, 6} hay dos cajas distintas con seis piezas cada una. La última tiene el índice uno. El programa retira una pieza de esa caja. La primera conserva sus seis piezas y la última queda con cinco. Los tres valores de la fila son 1, 6 y 5.\n\nEn el inventario {6, 2, 1} la última caja tiene el índice dos. El programa retira su única pieza. La primera caja conserva seis piezas, la segunda conserva dos y la última queda vacía. Como la pregunta pide las cantidades de la primera y de la última, los tres valores de la fila son 2, 6 y 0."
           }
         },
         {
@@ -4770,7 +4774,7 @@
       {
         "block": "block_0004_0004",
         "path": "/text",
-        "sourceSha256": "793c02bb258496d4e824e3187a1334edcc91f6a0ae46f960f91bc6a8d9778346",
+        "sourceSha256": "9ff0bd206fa903039cad9c2025f18c5d3e2c68269caf31e6e297daea3338628a",
         "spans": []
       },
       {
@@ -4790,35 +4794,56 @@
       {
         "block": "block_0004_0005",
         "path": "/feedback/correct",
-        "sourceSha256": "31917c8a165bcda10137918de287bb3280306c660c9f49ca4f42128bfda18179",
+        "sourceSha256": "66f6ae2939a50a99a821204a5fbc940c5f9b9170ec648fd13a882b1acab1cf9a",
         "spans": [
           {
-            "start": 4,
-            "end": 7,
+            "start": 17,
+            "end": 20,
             "text": "{6}",
-            "role": "cpp",
-            "reading": "technical"
+            "role": "data",
+            "reading": "natural"
           },
           {
-            "start": 116,
-            "end": 122,
+            "start": 218,
+            "end": 226,
+            "text": "0, 5 y 5",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 246,
+            "end": 252,
             "text": "{6, 6}",
-            "role": "cpp",
-            "reading": "technical"
+            "role": "data",
+            "reading": "natural"
           },
           {
-            "start": 224,
-            "end": 233,
+            "start": 473,
+            "end": 481,
+            "text": "1, 6 y 5",
+            "role": "output",
+            "reading": "natural"
+          },
+          {
+            "start": 501,
+            "end": 510,
             "text": "{6, 2, 1}",
-            "role": "cpp",
-            "reading": "technical"
+            "role": "data",
+            "reading": "natural"
+          },
+          {
+            "start": 768,
+            "end": 776,
+            "text": "2, 6 y 0",
+            "role": "output",
+            "reading": "natural"
           }
         ]
       },
       {
         "block": "block_0004_0005",
         "path": "/feedback/incorrect",
-        "sourceSha256": "745a643904efb224846741691d036abf8b04b7f591c826b15cb4732f013da63e",
+        "sourceSha256": "8e5360bfae501f4482dd7e642e29e74c3618d42a89cd4aef36ee398decaf9114",
         "spans": []
       },
       {
@@ -5735,6 +5760,12 @@
             "reading": "natural"
           }
         ]
+      },
+      {
+        "block": "u5l2_consultas_despues_de_retirar",
+        "path": "/text",
+        "sourceSha256": "112e4ec871ed409ed117d54647c71c96846fc1f5987768bba7225b33b479a7cb",
+        "spans": []
       }
     ],
     "rootFields": [
@@ -6396,6 +6427,7 @@
           "u5l2_5_3_3",
           "u5l2_5_3_4",
           "block_0004_0004",
+          "u5l2_consultas_despues_de_retirar",
           "block_0004_0005",
           "block_0004_0006",
           "block_0004_0007",
@@ -7548,6 +7580,15 @@
           "page": 5,
           "block": 69
         }
+      },
+      {
+        "id": "u5l2_consultas_despues_de_retirar",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 5,
+          "block": 70
+        },
+        "progressPage": "page_0004"
       }
     ],
     "editorial": [
@@ -10513,6 +10554,16 @@
         "id": "block_0004_0026",
         "beforeSha256": "5b7f6cbdc71d9e5423afbce4d79ccc1bda9262fb079651cf091f54b9e8ca3ace",
         "afterSha256": "13ae61677af919a57fd5d1c8c8940fe5447231fd05e2fea953c3428f20dc860d"
+      },
+      {
+        "id": "block_0004_0004",
+        "beforeSha256": "9cac825438595158b6a6bbf4344cdf6a8d62a7253c4c94e417251930b427cee2",
+        "afterSha256": "a2971861d4e4bb1b5e99114720e3b77e7935ee3d3893205f515df4241709e7eb"
+      },
+      {
+        "id": "block_0004_0005",
+        "beforeSha256": "ee031868f1593b2eb3034ffe413671bb54eec95ce6461fb681a7f195d77f6ef3",
+        "afterSha256": "70c6d8a6f6859181e1f998d624b9e1d1a240c5795c903f63da15b753eb1f1e29"
       }
     ],
     "retired": [
@@ -15106,6 +15157,50 @@
             }
           ],
           "sourceSha256": "4d452afee46651039848dc59b896993b82bde799ce80b1dca9a7c3be3f2d5c4d"
+        }
+      },
+      {
+        "id": "block_0004_0005",
+        "field": "/feedback/incorrect",
+        "rawJson": "{\"type\":\"math_puzzle\",\"schemaVersion\":1,\"id\":\"indices_retirar_pieza_tres_inventarios\",\"prompt\":\"En cada fila se ejecuta el programa anterior con otra lista de valores iniciales para piezasPorCaja. Cada fila empieza con las cantidades que figuran entre llaves. El programa retira una pieza de la última caja una sola vez. Escribe el índice de esa caja y las cantidades que quedan en la primera y en la última.\",\"representations\":[],\"tools\":[],\"responses\":[{\"id\":\"cajas\",\"type\":\"math_multi_input\",\"label\":\"Una retirada en cada inventario\",\"layout\":\"table\",\"headers\":[\"Inventario inicial\",\"Índice de la última caja\",\"Piezas en la primera tras retirar una\",\"Piezas en la última tras retirar una\"],\"rows\":[[\"{6}\",{\"field\":\"indice_1\"},{\"field\":\"primera_1\"},{\"field\":\"ultima_1\"}],[\"{6, 6}\",{\"field\":\"indice_2\"},{\"field\":\"primera_2\"},{\"field\":\"ultima_2\"}],[\"{6, 2, 1}\",{\"field\":\"indice_3\"},{\"field\":\"primera_3\"},{\"field\":\"ultima_3\"}]],\"fields\":[{\"id\":\"indice_1\",\"type\":\"numeric\",\"label\":\"Inventario 1. Índice de la última caja\",\"keyboard\":\"NUMERIC\"},{\"id\":\"primera_1\",\"type\":\"numeric\",\"label\":\"Inventario 1. Piezas en la primera tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ultima_1\",\"type\":\"numeric\",\"label\":\"Inventario 1. Piezas en la última tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"indice_2\",\"type\":\"numeric\",\"label\":\"Inventario 2. Índice de la última caja\",\"keyboard\":\"NUMERIC\"},{\"id\":\"primera_2\",\"type\":\"numeric\",\"label\":\"Inventario 2. Piezas en la primera tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ultima_2\",\"type\":\"numeric\",\"label\":\"Inventario 2. Piezas en la última tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"indice_3\",\"type\":\"numeric\",\"label\":\"Inventario 3. Índice de la última caja\",\"keyboard\":\"NUMERIC\"},{\"id\":\"primera_3\",\"type\":\"numeric\",\"label\":\"Inventario 3. Piezas en la primera tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ultima_3\",\"type\":\"numeric\",\"label\":\"Inventario 3. Piezas en la última tras retirar una\",\"keyboard\":\"NUMERIC\"}],\"validator\":{\"type\":\"fields\",\"fields\":{\"indice_1\":{\"type\":\"numeric\",\"expected\":\"0\"},\"primera_1\":{\"type\":\"numeric\",\"expected\":\"5\"},\"ultima_1\":{\"type\":\"numeric\",\"expected\":\"5\"},\"indice_2\":{\"type\":\"numeric\",\"expected\":\"1\"},\"primera_2\":{\"type\":\"numeric\",\"expected\":\"6\"},\"ultima_2\":{\"type\":\"numeric\",\"expected\":\"5\"},\"indice_3\":{\"type\":\"numeric\",\"expected\":\"2\"},\"primera_3\":{\"type\":\"numeric\",\"expected\":\"6\"},\"ultima_3\":{\"type\":\"numeric\",\"expected\":\"0\"}}}}],\"feedback\":{\"incorrect\":\"Cuenta cuántas cajas hay en esa fila y resta uno para obtener el índice de la última. Resta una pieza solo a la caja de ese índice. Consulta después los valores del índice cero y del último índice.\",\"correct\":\"Con {6} el último índice es cero. La única caja pasa de seis a cinco piezas, así que ambas consultas dan cinco. Con {6, 6} el último índice es uno. La primera caja conserva seis piezas y la segunda pasa de seis a cinco. Con {6, 2, 1} el último índice es dos. La primera caja conserva seis y la tercera pasa de una pieza a cero. La tercera caja sigue registrada.\"}}",
+        "semanticBefore": {
+          "block": "block_0004_0005",
+          "path": "/feedback/incorrect",
+          "sourceSha256": "745a643904efb224846741691d036abf8b04b7f591c826b15cb4732f013da63e",
+          "spans": []
+        }
+      },
+      {
+        "id": "block_0004_0005",
+        "field": "/feedback/correct",
+        "rawJson": "{\"type\":\"math_puzzle\",\"schemaVersion\":1,\"id\":\"indices_retirar_pieza_tres_inventarios\",\"prompt\":\"En cada fila se ejecuta el programa anterior con otra lista de valores iniciales para piezasPorCaja. Cada fila empieza con las cantidades que figuran entre llaves. El programa retira una pieza de la última caja una sola vez. Escribe el índice de esa caja y las cantidades que quedan en la primera y en la última.\",\"representations\":[],\"tools\":[],\"responses\":[{\"id\":\"cajas\",\"type\":\"math_multi_input\",\"label\":\"Una retirada en cada inventario\",\"layout\":\"table\",\"headers\":[\"Inventario inicial\",\"Índice de la última caja\",\"Piezas en la primera tras retirar una\",\"Piezas en la última tras retirar una\"],\"rows\":[[\"{6}\",{\"field\":\"indice_1\"},{\"field\":\"primera_1\"},{\"field\":\"ultima_1\"}],[\"{6, 6}\",{\"field\":\"indice_2\"},{\"field\":\"primera_2\"},{\"field\":\"ultima_2\"}],[\"{6, 2, 1}\",{\"field\":\"indice_3\"},{\"field\":\"primera_3\"},{\"field\":\"ultima_3\"}]],\"fields\":[{\"id\":\"indice_1\",\"type\":\"numeric\",\"label\":\"Inventario 1. Índice de la última caja\",\"keyboard\":\"NUMERIC\"},{\"id\":\"primera_1\",\"type\":\"numeric\",\"label\":\"Inventario 1. Piezas en la primera tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ultima_1\",\"type\":\"numeric\",\"label\":\"Inventario 1. Piezas en la última tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"indice_2\",\"type\":\"numeric\",\"label\":\"Inventario 2. Índice de la última caja\",\"keyboard\":\"NUMERIC\"},{\"id\":\"primera_2\",\"type\":\"numeric\",\"label\":\"Inventario 2. Piezas en la primera tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ultima_2\",\"type\":\"numeric\",\"label\":\"Inventario 2. Piezas en la última tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"indice_3\",\"type\":\"numeric\",\"label\":\"Inventario 3. Índice de la última caja\",\"keyboard\":\"NUMERIC\"},{\"id\":\"primera_3\",\"type\":\"numeric\",\"label\":\"Inventario 3. Piezas en la primera tras retirar una\",\"keyboard\":\"NUMERIC\"},{\"id\":\"ultima_3\",\"type\":\"numeric\",\"label\":\"Inventario 3. Piezas en la última tras retirar una\",\"keyboard\":\"NUMERIC\"}],\"validator\":{\"type\":\"fields\",\"fields\":{\"indice_1\":{\"type\":\"numeric\",\"expected\":\"0\"},\"primera_1\":{\"type\":\"numeric\",\"expected\":\"5\"},\"ultima_1\":{\"type\":\"numeric\",\"expected\":\"5\"},\"indice_2\":{\"type\":\"numeric\",\"expected\":\"1\"},\"primera_2\":{\"type\":\"numeric\",\"expected\":\"6\"},\"ultima_2\":{\"type\":\"numeric\",\"expected\":\"5\"},\"indice_3\":{\"type\":\"numeric\",\"expected\":\"2\"},\"primera_3\":{\"type\":\"numeric\",\"expected\":\"6\"},\"ultima_3\":{\"type\":\"numeric\",\"expected\":\"0\"}}}}],\"feedback\":{\"incorrect\":\"Cuenta cuántas cajas hay en esa fila y resta uno para obtener el índice de la última. Resta una pieza solo a la caja de ese índice. Consulta después los valores del índice cero y del último índice.\",\"correct\":\"Con {6} el último índice es cero. La única caja pasa de seis a cinco piezas, así que ambas consultas dan cinco. Con {6, 6} el último índice es uno. La primera caja conserva seis piezas y la segunda pasa de seis a cinco. Con {6, 2, 1} el último índice es dos. La primera caja conserva seis y la tercera pasa de una pieza a cero. La tercera caja sigue registrada.\"}}",
+        "semanticBefore": {
+          "block": "block_0004_0005",
+          "path": "/feedback/correct",
+          "sourceSha256": "31917c8a165bcda10137918de287bb3280306c660c9f49ca4f42128bfda18179",
+          "spans": [
+            {
+              "start": 4,
+              "end": 7,
+              "text": "{6}",
+              "role": "cpp",
+              "reading": "technical"
+            },
+            {
+              "start": 116,
+              "end": 122,
+              "text": "{6, 6}",
+              "role": "cpp",
+              "reading": "technical"
+            },
+            {
+              "start": 224,
+              "end": 233,
+              "text": "{6, 2, 1}",
+              "role": "cpp",
+              "reading": "technical"
+            }
+          ]
         }
       }
     ]
