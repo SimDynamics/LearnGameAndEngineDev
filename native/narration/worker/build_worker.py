@@ -1316,8 +1316,21 @@ def launcher_native_tools(*, scope: str = "Application", cmake: Path | None = No
         "-ExecutionPolicy", "Bypass", "-Command", script], text=True, encoding="utf-8"))
     tools = resolved["tools"]
     if (tools["Scope"] != scope or Path(tools["Manifest"]).resolve() != manifest.resolve() or
-        tools["MSVCToolset"] != native["msvcToolset"] or tools["WindowsSdk"] != native["windowsSdk"]):
+        tools["WindowsSdk"] != native["windowsSdk"]):
         raise RuntimeError("Windows tool selection does not match this checkout's manifest")
+    def parts(value):
+        if not re.fullmatch(r"\d+(?:\.\d+)+", value):
+            raise ValueError("Invalid selected MSVC version")
+        return tuple(map(int, value.split(".")))
+    package, compiler_version = parts(tools["MSVCToolset"]), parts(tools["MSVCCompilerVersion"])
+    minimum, compiler_minimum = parts(native["msvcToolset"]), parts(native["compilerVersion"])
+    if (package[0] != minimum[0] or package < minimum or
+            compiler_version[0] != compiler_minimum[0] or compiler_version[1] != package[1] or
+            compiler_version < compiler_minimum or
+            (os.environ.get("LGAED_HOSTED_MSVC_QA") == "1" and
+             (package != minimum or compiler_version != compiler_minimum))):
+        raise RuntimeError("The selected MSVC is incompatible with the Windows profile")
+    native = dict(native, msvcToolset=tools["MSVCToolset"], compilerVersion=tools["MSVCCompilerVersion"])
     for field, requested in (("CMake", cmake), ("Python", python), ("Git", git),
                              ("JavaHome", java_home), ("FFmpeg", ffmpeg)):
         if requested is not None and Path(tools[field]).resolve() != requested.resolve():

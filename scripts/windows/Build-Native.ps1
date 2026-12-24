@@ -34,6 +34,7 @@ foreach ($name in @('JAVA_HOME','LGAED_JAVA_HOME','LGAED_PYTHON_EXECUTABLE','LGA
 try {
 # The native build uses only the pinned MSVC C++23 toolchain.
 $tools = & (Join-Path $PSScriptRoot 'Resolve-NativeTools.ps1')
+Write-Host "MSVC seleccionado: $($tools.MSVCToolset) / cl.exe $($tools.MSVCCompilerVersion)"
 $vcvars = $tools.VcVars
 $cmake = $tools.CMake
 $ctest = $tools.CTest
@@ -42,6 +43,30 @@ $ctest = $tools.CTest
 # vcvarsall changes this child process, never the PC's persistent environment.
 foreach ($commandPath in @($sourceRoot, $vcvars, $cmake, $ctest)) {
     if ($commandPath -match '["%!?&|<>^\r\n]') { throw "Unsupported command metacharacter in path: $commandPath" }
+}
+$cachePath = Join-Path $sourceRoot "out\build\$Preset\CMakeCache.txt"
+if (Test-Path -LiteralPath $cachePath -PathType Leaf) {
+    $cacheText = Get-Content -LiteralPath $cachePath -Raw
+    $homeMatch = [regex]::Match($cacheText,'(?m)^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)\r?$')
+    if (-not $homeMatch.Success -or [IO.Path]::GetFullPath($homeMatch.Groups[1].Value.Trim()) -ine $sourceRoot) {
+        throw 'La cache pertenece a otro proyecto; no se regenerara.'
+    }
+    $compilerMatch = [regex]::Match($cacheText,'(?m)^CMAKE_CXX_COMPILER:FILEPATH=(.+)\r?$')
+    $selectedCompiler = Join-Path $tools.VsRoot "VC\Tools\MSVC\$($tools.MSVCToolset)\bin\Hostx64\x64\cl.exe"
+    $compilerState = Join-Path (Split-Path -Parent $cachePath) 'CMakeFiles'
+    $versionMismatch = $false
+    foreach ($metadata in @(Get-ChildItem -LiteralPath $compilerState -Directory -ErrorAction SilentlyContinue)) {
+        $compilerMetadata = Join-Path $metadata.FullName 'CMakeCXXCompiler.cmake'
+        if (Test-Path -LiteralPath $compilerMetadata -PathType Leaf) {
+            $previous = [regex]::Match((Get-Content -LiteralPath $compilerMetadata -Raw),
+                'set\(CMAKE_CXX_COMPILER_VERSION "([^"]+)"\)')
+            if ($previous.Success -and [version]$previous.Groups[1].Value -ne [version]$tools.MSVCCompilerVersion) { $versionMismatch = $true }
+        }
+    }
+    if ($versionMismatch -or ($compilerMatch.Success -and [IO.Path]::GetFullPath($compilerMatch.Groups[1].Value.Trim()) -ine $selectedCompiler)) {
+        $Fresh = $true
+        Write-Host 'MSVC cambio: se regenera la cache de CMake del preset seleccionado.'
+    }
 }
 $freshArgument = if ($Fresh) { '--fresh ' } else { '' }
 $cleanArgument = if ($CleanFirst) { ' --clean-first' } else { '' }

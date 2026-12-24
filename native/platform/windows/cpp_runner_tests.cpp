@@ -7,6 +7,7 @@
 #include "platform/windows/compiler_completion.hpp"
 #include "platform/windows/state_store.hpp"
 #include "native_build_config.hpp"
+#include "platform/windows/educational_msvc.hpp"
 
 #include <windows.h>
 #include <winrt/Windows.Data.Json.h>
@@ -76,9 +77,13 @@ void successful(const CppRunResult& result) {
     const auto toolset = toolchain.substr(5, toolset_end - 5);
     require(toolset.find_first_not_of("0123456789.") == std::string::npos,
         "The recorded MSVC toolset must name a version directory");
-    const std::filesystem::path vc{lgaed::build::educational_vc_root};
-    require(std::filesystem::equivalent(vc / L".." / toolset, vc),
-        "Recorded MSVC toolset differs from the configured compiler directory");
+    const auto selected=resolve_educational_msvc(lgaed::build::educational_vc_root,
+        lgaed::build::educational_msvc_version,lgaed::build::educational_strict_msvc);
+    require(selected.has_value(),"The test requires an installed compatible MSVC");
+    const auto& vc=selected->root;
+    require(toolset==vc.filename().string(),"Recorded toolset differs from actual selected MSVC");
+    require(toolchain.find("\ncompilerVersion="+winrt::to_string(selected->file_version)+"\n")!=std::string::npos,
+        "The run must record the physical compiler version");
     require(toolchain.find("\nSDK=" +
         std::filesystem::path(lgaed::build::educational_sdk_version).string() + "\n") !=
         std::string::npos, "Pinned Windows SDK provenance");
@@ -201,6 +206,18 @@ int main(int argc, char** argv) {
             generic.find("missing.exe")!=std::string::npos&&
             generic.find("application-control policy")==std::string::npos,
             "An unrelated launch failure was falsely labelled as a policy denial");
+    });
+
+    test("C++23 compatible MSVC discovery rejects unknown and strict missing pins", [&] {
+        const std::filesystem::path configured{lgaed::build::educational_vc_root};
+        auto root=configured.lexically_normal(); if(root.filename().empty())root=root.parent_path();
+        const auto missing=root.parent_path()/L"14.0.0";
+        require(!resolve_educational_msvc(missing,L"19.0.0.0",true),"Strict QA must not fall back");
+        const auto selected=resolve_educational_msvc(missing,L"19.0.0.0",false);
+        require(selected&&selected->fallback&&std::filesystem::is_regular_file(selected->root/L"bin/Hostx64/x64/cl.exe"),
+            "Compatible discovery must recover a missing toolset from physical siblings");
+        require(!resolve_educational_msvc(root.parent_path()/L"15.0.0",L"20.0.0.0",false),
+            "An unverified new major family must not be accepted");
     });
 
     test("C++23 single-file compilation executes consteval/runtime branches and expected success/error", [&] {

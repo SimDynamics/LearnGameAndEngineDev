@@ -62,7 +62,29 @@ if ($LASTEXITCODE -ne 0 -or $instances.Count -ne 1 -or $instances[0].isPrereleas
     throw 'Se requiere Visual Studio 2026 estable con las herramientas C++ x64; no se selecciona Insiders.'
 }
 $vsRoot = [IO.Path]::GetFullPath([string]$instances[0].installationPath)
+# Prefer the reproducibility pin, then a complete forward-compatible stable
+# MSVC package in the same major family. Hosted QA never falls back.
 $msvcToolset = [string]$versions.visualStudio.msvcToolset
+$preferred = [version]$msvcToolset
+$preferredCompiler = [version]$versions.visualStudio.compilerVersion
+$msvcCandidates = @(foreach ($dir in Get-ChildItem -LiteralPath (Join-Path $vsRoot 'VC\Tools\MSVC') -Directory) {
+    if ($dir.Name -notmatch '^\d+\.\d+\.\d+$') { continue }
+    $v = [version]$dir.Name
+    if ($v.Major -ne $preferred.Major -or $v -lt $preferred) { continue }
+    $candidate = Join-Path $dir.FullName 'bin\Hostx64\x64\cl.exe'
+    $required = @('bin\Hostx64\x64\cl.exe','bin\Hostx64\x64\link.exe','bin\Hostx64\x64\c1xx.dll',
+        'include\expected','include\vector','lib\x64\libcpmt.lib','atlmfc\include\atlbase.h')
+    if ($required | Where-Object { -not (Test-Path -LiteralPath (Join-Path $dir.FullName $_) -PathType Leaf) }) { continue }
+    $fileVersion = [version](Get-Item -LiteralPath $candidate).VersionInfo.FileVersion
+    if ($fileVersion.Major -ne $preferredCompiler.Major -or $fileVersion.Minor -ne $v.Minor -or $fileVersion -lt $preferredCompiler) { continue }
+    $exact = $v -eq $preferred -and $fileVersion -eq $preferredCompiler
+    if ($env:LGAED_HOSTED_MSVC_QA -eq '1' -and -not $exact) { continue }
+    [pscustomobject]@{ Toolset=$dir.Name; Version=$v; Compiler=$fileVersion; Exact=$exact }
+})
+$selected = $msvcCandidates | Sort-Object -Property @{Expression='Exact';Descending=$true},@{Expression='Version';Descending=$true},@{Expression='Compiler';Descending=$true} | Select-Object -First 1
+if (-not $selected) { throw "No hay MSVC x64 completo compatible con $preferred (perfil C++23). No se seleccionara otra familia." }
+$msvcToolset = [string]$selected.Toolset
+$selectedCompilerVersion = [string]$selected.Compiler
 $windowsSdk = [string]$versions.visualStudio.windowsSdk
 $vcvars = Join-Path $vsRoot 'VC\Auxiliary\Build\vcvarsall.bat'
 $cl = Join-Path $vsRoot "VC\Tools\MSVC\$msvcToolset\bin\Hostx64\x64\cl.exe"
@@ -105,8 +127,8 @@ if ($LASTEXITCODE -ne 0) { throw 'Las herramientas Windows deben estar en instal
 if (-not (Test-Path -LiteralPath $atl -PathType Leaf)) {
     throw 'La narracion Windows requiere C++ ATL para el toolset elegido. Instala Microsoft.VisualStudio.Component.VC.ATL en Visual Studio Installer.'
 }
-if ((Get-Item -LiteralPath $cl).VersionInfo.FileVersion -ne $versions.visualStudio.compilerVersion) {
-    throw "El compilador MSVC no corresponde a $($versions.visualStudio.compilerVersion); revisa la instalacion estable y el manifiesto."
+if ((Get-Item -LiteralPath $cl).VersionInfo.FileVersion -ne $selectedCompilerVersion) {
+    throw "El compilador MSVC cambio durante la seleccion; reinicia la compilacion."
 }
 Read-ToolVersion $cmake @('--version') ('(?m)^cmake version ' + [regex]::Escape($versions.cmake.version) + '\r?$') $versions.cmake.version
 Read-ToolVersion $ctest @('--version') ('(?m)^ctest version ' + [regex]::Escape($versions.cmake.version) + '\r?$') $versions.cmake.version
@@ -197,6 +219,6 @@ $pathEntries = foreach ($entry in @($toolDirectories) + @($env:PATH -split ';'))
 $env:PATH = $pathEntries -join ';'
 [pscustomobject]@{
     Scope=$Scope
-    VsRoot=$vsRoot; CMake=$cmake; CTest=$ctest; VcVars=$vcvars; MSVCToolset=$msvcToolset; WindowsSdk=$windowsSdk
+    VsRoot=$vsRoot; CMake=$cmake; CTest=$ctest; VcVars=$vcvars; MSVCToolset=$msvcToolset; MSVCCompilerVersion=$selectedCompilerVersion; WindowsSdk=$windowsSdk
     WindowsSdkRoot=$sdkRoot; Ninja=$ninja; Python=$python; Git=$git; FFmpeg=$ffmpeg; VulkanSDK=$vulkan; JavaHome=$javaHome; Manifest=$manifestPath
 }

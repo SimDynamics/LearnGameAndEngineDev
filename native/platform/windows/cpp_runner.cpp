@@ -17,6 +17,7 @@
 #include "platform/windows/state_store.hpp"
 #include "platform/windows/winrt_apartment.hpp"
 #include "native_build_config.hpp"
+#include "platform/windows/educational_msvc.hpp"
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.Collections.h>
 
@@ -118,6 +119,24 @@ struct CaseInsensitive {
     }
 };
 
+const std::optional<EducationalMsvc>& selected_msvc() {
+    // One immutable selection for this process; restart after Visual Studio updates.
+    static const auto selected = resolve_educational_msvc(build::educational_vc_root,
+        build::educational_msvc_version, build::educational_strict_msvc);
+    return selected;
+}
+const EducationalMsvc& educational_msvc() {
+    const auto& selected = selected_msvc();
+    if (!selected) throw std::runtime_error(
+        "No compatible complete MSVC x64 compiler is installed in the configured Visual Studio instance. "
+        "Install a stable compatible C++ toolset and restart the application.");
+    return *selected;
+}
+std::string educational_identity() {
+    const auto& selected = selected_msvc();
+    if (!selected) return "MSVC-unavailable";
+    return utf8(selected->root.wstring()) + "/" + utf8(selected->file_version);
+}
 std::vector<wchar_t> compiler_environment() {
     std::map<std::wstring, std::wstring, CaseInsensitive> values;
     const auto block = GetEnvironmentStringsW();
@@ -128,7 +147,7 @@ std::vector<wchar_t> compiler_environment() {
         if (equals != std::wstring::npos) values[value.substr(0, equals)] = value.substr(equals + 1);
     }
     FreeEnvironmentStringsW(block);
-    const std::filesystem::path vc{build::educational_vc_root};
+    const auto& vc = educational_msvc().root;
     const std::filesystem::path sdk{build::educational_sdk_root};
     const std::wstring version{build::educational_sdk_version};
     values[L"INCLUDE"] = (vc / L"include").wstring() + L";" +
@@ -394,7 +413,7 @@ std::filesystem::path create_run_directory(const CppRunRequest& request) {
 using winrt::Windows::Data::Json::JsonObject;
 using winrt::Windows::Data::Json::JsonValue;
 std::filesystem::path project_path(std::string_view path){return std::filesystem::path(winrt::to_hstring(path).c_str());}
-std::string fingerprint(const CppRunRequest& request,bool configuration=false){return state::sha256(curriculum::cpp_project_frame(request.project_files,request.source_files,request.cmake,configuration)+utf8(build::educational_vc_root)+utf8(build::educational_sdk_version)+utf8(build::educational_cmake)+utf8(build::educational_ninja)
+std::string fingerprint(const CppRunRequest& request,bool configuration=false){return state::sha256(curriculum::cpp_project_frame(request.project_files,request.source_files,request.cmake,configuration)+educational_identity()+utf8(build::educational_sdk_version)+utf8(build::educational_cmake)+utf8(build::educational_ninja)
     +"/windows-cpp-profile-v1/"+std::to_string(build::cpp_standard)+'/'+utf8(build::cpp_standard_option)+"/Zc:__cplusplus/cmake-rules-v1");}
 // A new capture domain binds the same compiled source and private stdin goals
 // to this request, revision and execution settings. Public inputs stay editable.
@@ -2806,7 +2825,7 @@ void merge_phase(CppPhaseResult& total,CppPhaseResult part,std::size_t limit){co
 void run_multifile(const CppRunRequest& request,CppRunResult& result,const std::filesystem::path& input,const std::filesystem::path& compiler_input,std::stop_token stop){
     validate_request_project(request);result.project_fingerprint=fingerprint(request);const auto source=result.run_directory/L"project",objects=result.run_directory/L"objects",executable=result.run_directory/L"program.exe";
     result.diagnostic_source_directory=source;
-    materialize(request.project_files,source);std::filesystem::create_directory(objects);const std::filesystem::path compiler=std::filesystem::path(build::educational_vc_root)/L"bin/Hostx64/x64/cl.exe";std::vector<std::wstring> link{L"/nologo",L"/Fe:"+executable.wstring()};
+    materialize(request.project_files,source);std::filesystem::create_directory(objects);const std::filesystem::path compiler=educational_msvc().root/L"bin/Hostx64/x64/cl.exe";std::vector<std::wstring> link{L"/nologo",L"/Fe:"+executable.wstring()};
     const auto start=std::chrono::steady_clock::now();const auto remaining=[&]{return request.compile_timeout-std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start);};
     std::size_t sequence=0;for(const auto& file:request.source_files){if(remaining().count()<=0){result.compilation.status=CppPhaseStatus::timed_out;return;}const auto object=objects/(std::to_wstring(sequence)+L".obj");const std::vector<std::wstring> args{L"/nologo",L"/c",L"/EHsc",build::cpp_standard_option,L"/Zc:__cplusplus",L"/permissive-",L"/utf-8",L"/W4",L"/diagnostics:column",L"/I"+source.wstring(),L"/Fo:"+object.wstring(),(source/project_path(file)).wstring()};
         merge_phase(result.compilation,run_phase(compiler,args,result.run_directory,compiler_input,L"compile-"+std::to_wstring(sequence++),remaining(),request.output_limit_bytes,true,stop,true),request.output_limit_bytes);if(!result.compilation.succeeded())return;link.push_back(object.wstring());}
@@ -2831,7 +2850,7 @@ void run_cmake_unlocked(const CppRunRequest& request,CppRunResult& result,
     const bool configure=action==CppRunRequest::Action::configure||
         (action==CppRunRequest::Action::compile_run&&
          (!availability.configured||missing_trace));
-    const auto cmake=std::filesystem::path(build::educational_cmake),ninja=std::filesystem::path(build::educational_ninja),compiler=std::filesystem::path(build::educational_vc_root)/L"bin/Hostx64/x64/cl.exe";
+    const auto cmake=std::filesystem::path(build::educational_cmake),ninja=std::filesystem::path(build::educational_ninja),compiler=educational_msvc().root/L"bin/Hostx64/x64/cl.exe";
     if(!std::filesystem::is_regular_file(cmake)||!std::filesystem::is_regular_file(ninja)||!std::filesystem::is_regular_file(compiler))throw std::runtime_error("Pinned CMake, Ninja or MSVC is unavailable");
     if(configure){(void)verify_workspace_identity(request,true);materialize(request.project_files,source);state::require_safe_path(build_directory);std::filesystem::create_directories(build_directory);state::require_safe_path(build_directory);
         JsonObject saved;save_json(state_file,saved);const auto query=build_directory/L".cmake/api/v1/query/client-lgaed";state::require_safe_path(query);std::filesystem::create_directories(query);state::require_safe_path(query);write_exact(query/L"codemodel-v2","");
@@ -6435,18 +6454,44 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
         const auto input = result.run_directory / L"stdin.bin";
         const auto compiler_input = result.run_directory / L"compiler-stdin.bin";
         const auto executable = result.run_directory / L"program.exe";
-        const std::filesystem::path vc{build::educational_vc_root};
+        const auto& vc = educational_msvc().root;
         const auto compiler = vc / L"bin/Hostx64/x64/cl.exe";
         write_exact(input, request.stdin_utf8);
         write_exact(compiler_input, "");
         if (!std::filesystem::is_regular_file(compiler))
-            throw std::runtime_error("Pinned educational MSVC compiler is unavailable");
+            throw std::runtime_error("Selected educational MSVC disappeared; restart after the Visual Studio update.");
+        // The fingerprint and all compilation paths use the same selected root.
+        // Do not combine a replaced MSVC executable with earlier headers or libraries.
+        if (msvc_file_version(compiler) != educational_msvc().file_version)
+            throw std::runtime_error("Selected educational MSVC changed; restart the application.");
+        if (educational_msvc().fallback) {
+            static std::once_flag verified;
+            std::call_once(verified, [&] {
+                const auto probe = result.run_directory / L"msvc-compatibility";
+                std::filesystem::create_directory(probe);
+                write_exact(probe / L"main.cpp",
+                    "#include <expected>\n#include <vector>\n"
+                    "static_assert(__cplusplus == 202302L && _MSVC_LANG == 202302L);\n"
+                    "constexpr int f(){if consteval {return 23;} else {return 0;}}\n"
+                    "static_assert(f()==23);\n"
+                    "int main(){std::expected<int,int> x=23; std::vector<int> v{*x}; return v[0]!=23;}\n");
+                const auto compiled = run_phase(compiler, single_file_arguments(probe), probe,
+                    compiler_input, L"compilation", request.compile_timeout,
+                    request.output_limit_bytes, true, stop, true);
+                if (!compiled.succeeded()) throw std::runtime_error("Replacement MSVC failed the exact C++23 compatibility probe: " + compiled.stdout_bytes + compiled.stderr_bytes);
+                const auto executed = run_phase(probe / L"program.exe", {}, probe, compiler_input,
+                    L"execution", request.execution_timeout, request.output_limit_bytes, false, stop);
+                if (!executed.succeeded()) throw std::runtime_error("Replacement MSVC failed the x64 executable compatibility probe.");
+            });
+        }
         auto toolset_directory=vc.lexically_normal();
         if(toolset_directory.filename().empty())
             toolset_directory=toolset_directory.parent_path();
         const auto initial_toolchain=std::string("MSVC=")+
             utf8(toolset_directory.filename().wstring())+"\nSDK="+
-            utf8(build::educational_sdk_version)+"\ncompiler="+utf8(compiler.wstring())+"\n";
+            utf8(build::educational_sdk_version)+"\ncompiler="+utf8(compiler.wstring())+
+            "\ncompilerVersion="+utf8(educational_msvc().file_version)+
+            "\nselection="+(educational_msvc().fallback?"compatible-fallback":"configured")+"\n";
         write_exact(result.run_directory/L"toolchain.txt",initial_toolchain);
         if(request.diagnostic){
             if(request.diagnostic->project)run_project_diagnostic(request,result,compiler,compiler_input,stop);

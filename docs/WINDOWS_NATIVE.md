@@ -48,13 +48,25 @@ archivos históricos Gradle todavía conservados tienen dependencias internas
 propias, que no deben retirarse sin examinar sus consumidores.
 
 
-Herramientas seleccionadas: paquete MSVC v145 `14.51.36231`
-(compilador instalado `19.51.36260.0`), host/destino x64, Windows SDK y UCRT
+Herramientas de referencia: paquete MSVC v145 `14.51.36231`
+(compilador `19.51.36260.0`), host/destino x64, Windows SDK y UCRT
 `10.0.28000.0`, CMake `4.4.5` y Ninja `1.13.2`. MSVC, ATL y Ninja se reutilizan de
 Visual Studio 2026 estable. CMake se selecciona en `C:\LGAED-Dep\CMake\4.4.5\bin\cmake.exe`,
 según `toolchains/windows.versions.json`.
-Una selección incompatible
-falla con un diagnóstico, en lugar de cambiar silenciosamente de herramientas.
+Para las compilaciones locales se prefiere el par exacto del manifiesto.
+Si Visual Studio lo retira, se selecciona de forma determinista un paquete posterior
+completo de la misma familia estable (14.x / 19.x), mediante comparación numérica
+y manteniendo el SDK, x64 y el contrato C++23. La configuración verifica el
+compilador y su biblioteca mediante una compilación real. La app prefiere el
+MSVC con el que se construyó; si desaparece, busca un paquete posterior en esa
+misma instalación, exige una compilación y ejecución privada de compatibilidad
+C++23 y fija la selección durante el proceso. Registra ruta, paquete y versión
+física en cada ejecución, incluyendo la identidad en las huellas CMake.
+No busca cl.exe en PATH ni sustituye SDK, arquitectura o estándar; el perfil de
+QA hospedada conserva su pin exacto. Si cambia la ruta durante una compilación
+se regenera exclusivamente la configuración del preset existente. Si no hay
+un paquete compatible, se muestra un diagnóstico en lugar de aceptar un
+resultado incorrecto. Reiniciar la aplicación tras actualizar Visual Studio.
 
 **Política de compiladores para el producto Windows:** MSVC es el compilador
 principal para la aplicación, los editores y las comprobaciones nativas C++.

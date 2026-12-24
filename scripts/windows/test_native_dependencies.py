@@ -1,5 +1,6 @@
 """Exercise the MSVC/Ninja header repair using isolated real compiler objects."""
 import os
+import json
 from pathlib import Path
 import subprocess
 import tempfile
@@ -13,15 +14,17 @@ REPOSITORY = Path(__file__).resolve().parents[2]
 class NativeDependenciesTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        vswhere = Path(os.environ["ProgramFiles(x86)"]) / "Microsoft Visual Studio/Installer/vswhere.exe"
-        vs = Path(subprocess.check_output([
-            str(vswhere), "-latest", "-version", "[18.0,19.0)", "-products", "*",
-            "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", "installationPath",
-        ], text=True).strip())
-        cls.cmake = vs / "Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe"
-        cls.ninja = vs / "Common7/IDE/CommonExtensions/Microsoft/CMake/Ninja/ninja.exe"
-        cls.compiler = vs / "VC/Tools/MSVC/14.51.36231/bin/Hostx64/x64/cl.exe"
-        cls.vcvars = vs / "VC/Auxiliary/Build/vcvarsall.bat"
+        resolver = REPOSITORY / "scripts/windows/Resolve-NativeTools.ps1"
+        script = ("$ErrorActionPreference='Stop'; [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false); "
+                  + "& '" + str(resolver).replace("'", "''") + "' | ConvertTo-Json -Compress")
+        selected = json.loads(subprocess.check_output(["powershell.exe", "-NoProfile", "-NonInteractive",
+            "-ExecutionPolicy", "Bypass", "-Command", script], encoding="utf-8"))
+        vs = Path(selected["VsRoot"])
+        cls.cmake = Path(selected["CMake"])
+        cls.ninja = Path(selected["Ninja"])
+        cls.toolset = selected["MSVCToolset"]
+        cls.compiler = vs / f"VC/Tools/MSVC/{cls.toolset}/bin/Hostx64/x64/cl.exe"
+        cls.vcvars = Path(selected["VcVars"])
         cls.version = subprocess.check_output([str(cls.cmake), "--version"], text=True).splitlines()[0].split()[-1]
         (REPOSITORY / "out/qa").mkdir(parents=True, exist_ok=True)
 
@@ -30,7 +33,7 @@ class NativeDependenciesTest(unittest.TestCase):
         # code page. It never changes the user's console or Windows preferences.
         command = f"chcp {codepage} >nul && " + subprocess.list2cmdline([str(item) for item in arguments])
         if tool_environment:
-            command = f'chcp {codepage} >nul && call "{self.vcvars}" x64 10.0.28000.0 -vcvars_ver=14.51.36231 >nul && ' + subprocess.list2cmdline([str(item) for item in arguments])
+            command = f'chcp {codepage} >nul && call "{self.vcvars}" x64 10.0.28000.0 -vcvars_ver={self.toolset} >nul && ' + subprocess.list2cmdline([str(item) for item in arguments])
         startup = subprocess.STARTUPINFO()
         startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startup.wShowWindow = subprocess.SW_HIDE

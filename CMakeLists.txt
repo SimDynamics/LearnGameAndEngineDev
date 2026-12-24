@@ -119,6 +119,10 @@ endif()
 file(TO_CMAKE_PATH "${LGAED_DEP_ROOT}" LGAED_DEP_ROOT)
 file(TO_CMAKE_PATH "$ENV{VCToolsInstallDir}" LGAED_EDUCATIONAL_VC_ROOT)
 file(TO_CMAKE_PATH "$ENV{WindowsSdkDir}" LGAED_EDUCATIONAL_SDK_ROOT)
+set(LGAED_EDUCATIONAL_STRICT_MSVC false)
+if("$ENV{LGAED_HOSTED_MSVC_QA}" STREQUAL "1")
+    set(LGAED_EDUCATIONAL_STRICT_MSVC true)
+endif()
 configure_file(cmake/native_build_config.hpp.in generated/native_build_config.hpp @ONLY)
 
 add_library(lgaed_host_options INTERFACE)
@@ -166,7 +170,7 @@ set_source_files_properties(native/platform/windows/cpp_runner.cpp
     PROPERTIES COMPILE_OPTIONS "/bigobj")
 target_link_libraries(lgaed_platform_windows PUBLIC lgaed_core lgaed_host_options)
 add_dependencies(lgaed_platform_windows lgaed_cpp_tool_host)
-target_link_libraries(lgaed_platform_windows PRIVATE shell32 shlwapi sapi ole32 oleaut32 advapi32 windowsapp runtimeobject bcrypt xmllite)
+target_link_libraries(lgaed_platform_windows PRIVATE shell32 shlwapi sapi ole32 oleaut32 advapi32 windowsapp runtimeobject bcrypt xmllite version)
 
 # Reuse the same real Windows state-test executable for full builds and the
 # ReaderBuild/StateImport QA profiles. These three focused CLI modes read the
