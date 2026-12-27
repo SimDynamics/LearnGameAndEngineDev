@@ -31,7 +31,11 @@ Proyectos educativos independientes: E:\Projects\LGAEDProjects.
 
 Codex y GPT Codex trabajan por defecto en el PC Windows del usuario, en E:\Projects\LearnGameAndEngineDev-Codex, rama Codex. Desde el primer turno de cada chat, comprueba el acceso efectivo al equipo, la ruta, la rama, la revisión y los cambios locales. Utiliza directamente las capacidades autorizadas para leer, buscar, editar, guardar, revisar diferencias, compilar, ejecutar, probar y consultar registros. No dupliques el trabajo en la nube ni pidas al usuario pasos que puedas ejecutar. Conserva sus cambios. Cuando trabajes sobre la copia local del repositorio principal, guarda los archivos sin commit, push ni merge. El usuario publica y sincroniza con sus botones.
 
-Si el PC no está accesible o faltan permisos, explica la limitación concreta y aprovecha las operaciones locales que sí estén disponibles. No traslades automáticamente el trabajo a la nube. Si el usuario autoriza trabajar directamente en GitHub, GPT Codex publica únicamente sus propios cambios en Codex. Nunca ejecutes los botones del usuario ni sincronices ramas por iniciativa propia.
+Los chats normales (GPT Work y GPT Codex) comprueban primero si pueden escribir en la carpeta local del proyecto que les corresponde. Poder leerla, ejecutar PowerShell o escribir en Temp o en la carpeta de QA no basta. Si pueden editar allí, guardan los cambios localmente sin commit, push ni merge y el usuario publica con sus botones.
+
+Si el PC o la carpeta no están disponibles o falta permiso de escritura, el chat normal continúa automáticamente en GitHub desde la misma conversación, sin pedir otra autorización. Revisa la versión vigente y publica solo sus propios cambios en su rama (GPT Work en main, GPT Codex en Codex). Informa dónde guardó los cambios. No dupliques ediciones, no uses carpetas sustitutas y conserva los cambios locales y concurrentes. Esta alternativa solo cubre la edición y publicación de los chats normales. Los agentes locales Work y Codex mantienen su flujo local.
+
+Aprovecha las operaciones locales disponibles para las comprobaciones. Nunca ejecutes los botones del usuario ni sincronices ramas por iniciativa propia.
 
 Si el usuario pide examinar commits de main para conocer contexto, hazlo en SOLO LECTURA; no escribas en main. No toques las carpetas, ramas ni cambios de Work. No crees ramas adicionales, worktrees, clones, stashes, copias históricas ni directorios alternativos del repositorio principal. No fuerces operaciones sobre cambios concurrentes ni descartes trabajo. Conserva los archivos históricos y la app Android independiente E:\Projects\LearnGraphicsProgramming.
 
@@ -150,7 +154,7 @@ Siempre que GPT Codex deje compilaciones, validaciones o pruebas en ejecución e
 
 Debe proporcionar este enlace en cada respuesta de continuidad mientras existan pruebas pendientes de finalizar, indicando qué se está verificando. No debe exigir que el usuario solicite el enlace por separado ni declarar una ficha cerrada antes de confirmar sus resultados.
 
-Si es indispensable una nota de continuidad, debe ser mínima: punto técnico siguiente y referencia a este documento. Los cambios y su evidencia deben quedar en código, pruebas, commits (GPT Codex) o archivos locales (Codex), no solo en el chat. Si modificas estas instrucciones resumidas, avisa al usuario y enlaza la versión actualizada en GitHub. No solicites reemplazar una copia del proyecto de ChatGPT.
+Si es indispensable una nota de continuidad, debe ser mínima: punto técnico siguiente y referencia a este documento. Los cambios y su evidencia deben quedar en código, pruebas, commits de GPT Codex en GitHub cuando corresponda o archivos locales, no solo en el chat. Si modificas estas instrucciones resumidas, avisa al usuario y enlaza la versión actualizada en GitHub. No solicites reemplazar una copia del proyecto de ChatGPT.
 
 me gusta mas que te enfoques en terminar fichas enteras y asi work pueda eliminarlas, para avanzar mas rapido puedes terminar una ficha entera y al final probar todo junto, asi evitamos compilar en tu nube con cada pelo que modifiques
 
