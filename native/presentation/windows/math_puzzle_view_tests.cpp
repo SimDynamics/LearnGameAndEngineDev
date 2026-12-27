@@ -720,6 +720,65 @@ JsonObject authored_puzzle(std::string_view relative,unsigned page,std::string_v
     }
     throw std::runtime_error("The authored mathematical regression location is absent");
 }
+void numeric_table_reader_test(){
+    struct OleScope {
+        OleScope(){require(SUCCEEDED(OleInitialize(nullptr)),"Cannot initialize table reader");}
+        ~OleScope(){OleUninitialize();}
+    } ole;
+    reader_theme::prepare_fonts();
+    const auto puzzle=authored_puzzle("app/src/main/assets/content/es/programming/cpp_fundamentals/"
+        "edition_es_1__colecciones_y_recorridos/lesson_acumular_contar_y_seleccionar.json",2,"acumular_cajas_y_piezas_por_vuelta");
+    const auto fixture=lgaed::windows::parse_lesson_json(std::string(
+        R"({"id":"qa__numeric_table","title":"QA","pages":[{"blocks":[)")+winrt::to_string(puzzle.Stringify())+
+        R"(]},{"blocks":[{"type":"paragraph","text":"Fin"}]}]})","es");
+    lgaed::windows::NarrationWorker worker(std::filesystem::path(lgaed::build::source_root)/"out/narration/runtime.json");
+    OrderingReaderSession mounted(fixture,worker);
+    const auto& block=mounted.lesson.pages.front().blocks.front();
+    const auto response=puzzle.GetNamedArray(L"responses").GetObjectAt(0);
+    const auto feedback=puzzle.GetNamedObject(L"feedback");
+    const auto wrong="\u2717 "+winrt::to_string(feedback.GetNamedString(L"incorrect"))+"\n"+
+        winrt::to_string(response.GetNamedString(L"label"))+": "+
+        winrt::to_string(response.GetNamedArray(L"fields").GetObjectAt(7).GetNamedString(L"label"));
+    const auto right=winrt::to_string(feedback.GetNamedString(L"correct"));
+    const auto cells=[&]{
+        auto fields=edits(mounted.view);
+        std::erase_if(fields,[](HWND field){return math_field_keyboard_context(field).empty();});
+        require(fields.size()==8,"Expected eight numeric cells");
+        return fields;
+    };
+    const auto wait_review=[&](bool correct){
+        ordering_wait_for([&]{
+            const auto saved=lgaed::state::get_response(mounted.saved(),mounted.lesson,block);
+            if(!saved||saved->correct!=correct||(!correct&&!lgaed::state::response_reviewed(*saved,block))||
+                lesson_page_state(mounted.view).narration_verification_pending)return false;
+            const auto text=edit_text(ordering_control(mounted.view,1004));
+            if(correct?!text.ends_with(right):text!=wrong)return false;
+            return std::ranges::any_of(lesson_reading_regions(mounted.view),[&](const auto& region){
+                return region.feedback&&region.correct==correct&&region.source_text==text;
+            });
+        },correct?"Missing four-row explanation":"Wrong visible or spoken numeric hint");
+    };
+    std::vector<std::string> values{"0","0","1","4","2","10","2","0"};
+    const auto initial=cells();
+    for(std::size_t i=0;i<values.size();++i)replace(initial[i],values[i]);
+    for(const bool correct:{false,true}){
+        if(correct){values.back()="10";replace(cells().back(),values.back());}
+        SendMessageW(ordering_control(mounted.view,1003),BM_CLICK,0,0);
+        wait_review(correct);
+        if(!correct)require(!navigate_lesson_view(mounted.view,1),"Wrong answer unlocked next page");
+        const auto before=mounted.saved();
+        const auto events=mounted.feedback_events;
+        mounted.close();mounted.open();wait_review(correct);
+        const auto restored=cells();
+        for(std::size_t i=0;i<values.size();++i)require(edit_text(restored[i])==values[i],"Changed cell on reopen");
+        const auto after=mounted.saved();
+        require(events==mounted.feedback_events&&before.preferences.at("attempt_reserve_seconds_test")==after.preferences.at("attempt_reserve_seconds_test")&&
+            lgaed::state::get_response(before,mounted.lesson,block)->raw_json==lgaed::state::get_response(after,mounted.lesson,block)->raw_json,
+            "Reopen changed attempts or reviewed response");
+    }
+    require(navigate_lesson_view(mounted.view,1)&&lesson_page_state(mounted.view).index==1,"Correct table did not unlock advance");
+    std::cout<<"PASS U5L6 numeric table: visible and reading feedback, eight cells, attempts, reopen and advance\n";
+}
 std::vector<HWND> class_targets(HWND parent,std::wstring_view name){
     auto result=descendants(parent);std::erase_if(result,[&](HWND item){wchar_t type[100]{};GetClassNameW(item,type,100);return _wcsicmp(type,std::wstring(name).c_str())!=0;});return result;
 }
@@ -1452,6 +1511,7 @@ int main(int argc,char** argv) {
         lgaed::windows::ensure_winrt_apartment(); INITCOMMONCONTROLSEX common{sizeof(common),ICC_BAR_CLASSES}; InitCommonControlsEx(&common); Host host;
         require(host.window != nullptr,"Cannot create isolated QA host");
         if(argc>1&&std::string_view(argv[1])=="--ordering"){ordering_events_contract_tests(host.window);return 0;}
+        if(argc>1&&std::string_view(argv[1])=="--numeric-table"){numeric_table_reader_test();return 0;}
         tom_probe(host.window);
         if(argc>1&&std::string_view(argv[1])=="--locale-technical"){mathematical_labels_keep_their_content_locale(host.window);return 0;}
         canvas_viewport_tests(host.window);

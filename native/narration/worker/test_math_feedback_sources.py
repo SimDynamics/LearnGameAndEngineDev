@@ -42,6 +42,40 @@ class MathFeedbackSourcesTest(unittest.TestCase):
             previous = item["end"]
         return [(item["path"], selected(reply["feedback"], item["start"], item["end"])) for item in sources]
 
+    def test_numeric_table_hint_fallback_diagnostics_and_mixed_choice(self):
+        block = self.block()
+        choice = block["responses"].pop()
+        block["responses"].append(dict(id="t", type="math_multi_input", label="Totales",
+            layout="table", headers=["Suma"], rows=[[{"field": "n"}]],
+            fields=[dict(id="n", type="numeric", label="Fila uno")],
+            validator=dict(type="fields", fields=dict(n=dict(type="numeric", expected="10")))))
+        answer = {"t": {"type": "fields", "values": {"n": "0"}}}
+        hint = block["feedback"]["incorrect"]
+        reply = self.evaluate(block, answer)
+        self.assertTrue(reply["evaluable"])
+        self.assertFalse(reply["correct"])
+        self.assertEqual(f"\u2717 {hint}\nTotales: Fila uno", reply["feedback"])
+        self.assertEqual([("/feedback/incorrect", hint), ("/responses/0/label", "Totales"),
+                          ("/responses/0/fields/0/label", "Fila uno")], self.origins(reply))
+        for value, code in [("", "math_ui_complete_answer"), ("bad", "math_ui_valid_number_fraction")]:
+            answer["t"]["values"]["n"] = value
+            reply = self.evaluate(block, answer)
+            self.assertFalse(reply["evaluable"])
+            self.assertEqual(code, reply["results"][0]["code"])
+            self.assertEqual("Totales: Fila uno: " + reply["results"][0]["message"], reply["feedback"])
+        answer["t"]["values"]["n"] = "0"
+        block["feedback"].pop("incorrect")
+        fallback = self.evaluate(block, answer)["feedback"]
+        self.assertIn("Totales: Fila uno: Revisa qu\u00e9 relaci\u00f3n", fallback)
+        block["feedback"]["incorrect"] = hint
+        block["responses"].append(choice)
+        answer["q"] = {"type": "choice", "selected": ["a"]}
+        mixed = self.evaluate(block, answer)["feedback"]
+        self.assertIn(fallback, mixed)
+        self.assertIn("Revisa 3:2", mixed)
+        self.assertNotIn(hint, mixed)
+        self.assertNotIn("HIDDEN_REVIEW", mixed)
+
     def test_incorrect_review_retains_only_typed_selected_sources_with_unicode(self):
         reply = self.evaluate(self.block(), {"q": {"type": "choice", "selected": ["a"]}})
         self.assertTrue(reply["evaluable"])

@@ -499,6 +499,19 @@ internal object WindowsMathBridge {
             MathPuzzleFeedback.fieldMessage(response,result.fieldId,message) { text("math_ui_field",it) }
         fun label(response: MathResponseSpec, index: Int) =
             MathPuzzleFeedback.responseLabel(response,text("math_ui_response",index+1))
+        val selected = spec.responses.any(MathPuzzleFeedback::hasSelection)
+        // The authored heading already guides the learner. Keep the cell's
+        // identity in both renderings, replacing only the generic verdict.
+        fun labelOnly(response: MathResponseSpec, result: MathValidationResult): Boolean {
+            if (selected || spec.incorrectFeedback.isBlank() || result.fieldId == null ||
+                result.uiMessage?.resourceId != "math_ui_incorrect" ||
+                response.type != "math_multi_input" || response.config.optString("layout") != "table") return false
+            val fields = response.config.optJSONArray("fields") ?: return false
+            return (0 until fields.length()).any {
+                val field = fields.getJSONObject(it)
+                field.optString("id") == result.fieldId && field.optString("type") == "numeric"
+            }
+        }
         val feedback = when {
             !evaluable -> results.mapIndexedNotNull { index,(response,result) ->
                 if (result.evaluable) null else "${label(response,index)}: ${field(response,result,resolve(result))}"
@@ -508,7 +521,6 @@ internal object WindowsMathBridge {
             else -> {
                 // Reuse the same selected-option safeguards as Android. In an incorrect
                 // mixed submission, no absent alternative or correct subset is disclosed.
-                val selected = spec.responses.any(MathPuzzleFeedback::hasSelection)
                 val details = results.mapIndexedNotNull { index,(response,result) ->
                     fun process() = MathPuzzleFeedback.processMessage(result,text("math_ui_review_process")) { resolve(result) }
                     val message = if (MathPuzzleFeedback.hasSelection(response)) {
@@ -523,7 +535,8 @@ internal object WindowsMathBridge {
                         (reviews+listOfNotNull(diagnostic)).joinToString("\n")
                     } else {
                         if (result.correct) return@mapIndexedNotNull null
-                        field(response,result,process())
+                        if (labelOnly(response,result)) field(response,result,"").removeSuffix(": ")
+                        else field(response,result,process())
                     }
                     message.takeIf { it.isNotBlank() }?.let { "${label(response,index)}: $it" }
                 }
@@ -559,6 +572,7 @@ internal object WindowsMathBridge {
                 .takeUnless { it.isBlank() || it == id } else null
             val prefix = label?.let { authoredFeedback(it,responsePath(index) + "/fields/$at/label") }
                 ?: FeedbackPiece(text("math_ui_field",if (at < 0) 1 else at + 1))
+            if (labelOnly(response,result)) return prefix
             return prefix + FeedbackPiece(": " + message.removePrefix("$id: "))
         }
         fun reviewPieces(response: MathResponseSpec, index: Int, answer: MathAnswer): List<FeedbackPiece> {
@@ -601,7 +615,6 @@ internal object WindowsMathBridge {
             correct -> FeedbackPiece(text("math_ui_correct_heading")) + if (spec.correctFeedback.isNotBlank())
                 FeedbackPiece("\n") + authoredFeedback(spec.correctFeedback,"/feedback/correct") else FeedbackPiece("")
             else -> {
-                val selected = spec.responses.any(MathPuzzleFeedback::hasSelection)
                 val details = results.mapIndexedNotNull { index,(response,result) ->
                     fun process() = MathPuzzleFeedback.processMessage(result,text("math_ui_review_process")) { resolve(result) }
                     val message = if (MathPuzzleFeedback.hasSelection(response)) {
