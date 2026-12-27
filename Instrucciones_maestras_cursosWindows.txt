@@ -45,7 +45,9 @@ Por instrucción posterior expresa del usuario, rehacer Programación 1 desde el
 
 En la nueva edición española de Programación 1, incorpora al menú cada lección cuando termines de revisarla y comprobar sus ejercicios. Continúa en orden desde la última lección revisada y ten en cuenta en la siguiente las observaciones que dé el estudiante mientras avanza. El material posterior se conserva para incorporarlo cuando llegue su turno.
 
-Por indicación del estudiante, la nueva revisión de Programación 1 se retoma en U4L10. Cada «+1» encarga la revisión, corrección y comprobación de una lección completa en orden, incluso si ya está incorporada. Al concluir U4L10 sigue U5L1. Consulta en la nota de continuidad la última que ya pasó esta revisión. Conserva el material posterior hasta que le toque.
+Por indicación del estudiante, la revisión editorial se retoma en Programación 1, U5L6, «Acumular, contar y formar otra colección». U5L5 y las anteriores quedan como antecedentes de los ejemplos del apartado 5. No las edites por esta indicación. Cada «+1» encarga una lección completa en orden, aunque ya esté disponible en la app. Después de U5L6 sigue U5L7. Conserva el trabajo posterior y revísalo cuando le toque. Distingue en la nota de continuidad hasta dónde hay material disponible y hasta dónde se ha verificado con este criterio.
+
+El mismo nivel de exigencia rige para los 45 cursos de la aplicación y para el material que se incorpore después. Aplica el control del apartado 14 al redactar y al revisar cada lección, en el orden de estudio. Comprueba también las actividades ya publicadas. Una regla añadida al maestro orienta la revisión progresiva. Por sí sola no acredita ninguna lección.
 
 RUTA DE PROGRAMACIÓN A LARGO PLAZO
 
@@ -294,6 +296,109 @@ El usuario autoriza estudiar documentación oficial y código fuente de Unreal E
 Revisa las referencias oficiales, versiones y requisitos profesionales pertinentes al desarrollar los cursos correspondientes. Las necesidades futuras de la industria son hipótesis que deben revisarse con evidencia nueva, no hechos seguros conocidos de antemano. Este estudio complementa los libros asignados y no elimina contenidos de la ruta.
 
 5. REDACCIÓN CLARA Y PRESENTACIÓN VISUAL
+
+MÁXIMA PROFUNDIDAD TÉCNICA CON MÁXIMA CLARIDAD PEDAGÓGICA
+
+La dificultad debe estar en aprender y dominar los conceptos. Si el estudiante tiene que descifrar la intención del autor, reescribe el pasaje. Enséñale desde cero sin poner un techo intelectual. Trátalo como a alguien capaz de llegar a estudiar los siete Problemas del Milenio, diseñar algoritmos de investigación y desarrollar motores gráficos de nivel AAA. Conserva la complejidad matemática y técnica, los términos especializados, los supuestos, los límites y las demostraciones. Enseña primero las bases de cada paso. Presenta el problema en palabras corrientes, muestra un caso concreto y nombra la relación técnica que ilustra. Al generalizar, explica qué se cumple, bajo qué condiciones y cómo se demuestra.
+
+Escribe con la naturalidad de un excelente profesor que explica personalmente una idea a un amigo que acaba de empezar. La lección debe servir para aprender de forma autónoma y para volver a consultarla durante la vida profesional. El estudiante escucha a velocidad triple. Si hacen falta dos o tres veces más palabras para entender un paso difícil a la primera, úsalas. Separa las ideas en párrafos y repite el nombre preciso al retomar un dato tras una pausa, un recuadro o un cambio de ejemplo.
+
+Antes de relacionar varias numeraciones, magnitudes, versiones o momentos, representa qué significa cada uno. Usa una tabla o un diagrama del lector y explica la misma relación en palabras para quien escucha. Evita «sus números», «ambas» o «el cuatro» si caben varias interpretaciones. Una explicación o una retroalimentación debe mostrar la escena completa. Repite los datos, señala el código exacto que se ve, explica el efecto de cada paso y vincúlalo con el resultado. Si la solución es abierta, muestra la versión del curso antes de explicarla. Reserva para el puzle la decisión que debe practicar el estudiante. Una pista debe orientar hacia la operación que conviene comprobar sin resolverla por adelantado.
+
+EJEMPLOS DE PROGRAMACIÓN 1, U5L5, PARA APLICAR EN LAS LECCIONES SIGUIENTES
+
+Partidas consecutivas
+
+Evita «la segunda partida del primer par». En {6, 2, 5}, seis y dos son números pares. La palabra «par» puede sugerir que hay que buscar puntuaciones divisibles entre dos.
+
+El programa debe mostrar las puntuaciones de dos partidas consecutivas cada vez. Primero muestra 6 y 2, después 2 y 5. La puntuación de la segunda partida aparece dos veces porque esa partida va después de la primera y antes de la tercera.
+
+Número de caja, índice y piezas, página 4
+
+Tenemos cuatro cajas y queremos añadir una pieza a las cajas cuyos índices sean pares. Cada columna corresponde a una caja.
+
+Número de caja     1    2    3    4
+Índice en C++      0    1    2    3
+Piezas al inicio   5    4    3    2
+Añadir una pieza   Sí   No   Sí   No
+
+En C++, la primera caja tiene el índice 0 y la tercera tiene el índice 2. Elegimos esas cajas porque sus índices son pares, independientemente de cuántas piezas contengan. La segunda caja contiene cuatro piezas, una cantidad par, pero su índice es 1 y por eso no le añadimos ninguna.
+
+El cero también es par. Al dividir 0 entre 2, el resto es 0. La expresión indice % 2 calcula el resto de dividir el índice entre dos. La comparación indice % 2 == 0 comprueba si el resto es cero.
+
+for (size_t indice{}; indice < piezas.size(); ++indice) {
+    if (indice % 2 == 0) {
+        ++piezas[indice];
+    }
+}
+
+Antes      5   4   3   2
+Después    6   4   4   2
+
+En la primera caja, cinco piezas pasan a ser seis. En la tercera, tres pasan a ser cuatro. La segunda conserva cuatro piezas y la cuarta conserva dos.
+
+Explicar una copia en la retroalimentación, página 4
+
+Evita «Con el índice uno, el programa consulta el cuatro de la primera caja y lo guarda en la segunda». Muestra el origen y el destino en cada vuelta.
+
+vector<int> piezas{4, 9, 2};
+
+for (size_t indice{1}; indice < piezas.size(); ++indice) {
+    piezas[indice] = piezas[indice - 1];
+}
+
+Número de caja           1   2   3
+Índice en C++            0   1   2
+Piezas al inicio         4   9   2
+Tras la primera copia    4   4   2
+Tras la segunda copia    4   4   4
+
+En la primera vuelta, indice vale 1. Al sustituir ese valor, la asignación equivale a esta línea.
+
+piezas[1] = piezas[0];
+
+A la derecha del signo igual, piezas[0] indica cuántas piezas hay registradas en la primera caja. Son cuatro. A la izquierda, piezas[1] indica dónde se guarda la copia. La segunda caja tenía registradas nueve piezas y ahora tiene cuatro. El programa copia una cantidad en el registro. La primera caja conserva su valor.
+
+En la segunda vuelta, indice vale 2. La asignación equivale a esta otra línea.
+
+piezas[2] = piezas[1];
+
+El programa consulta la segunda caja después de la primera copia. Por eso obtiene cuatro, aunque al principio había nueve. En la tercera caja sustituye la cantidad anterior, dos, por cuatro.
+
+Dos reglas y dos informes, página 4
+
+«Cada informe muestra las cantidades finales de las dos cajas» deja sin decir cuántos informes se generan y qué regla produce cada uno. Evita también «Con {2, 5} ambas dejan {3, 5}».
+
+Cada regla trabaja con una copia independiente del mismo inventario inicial. La regla A añade una pieza a cada caja cuyo índice sea par y genera el informe A. La regla B añade una pieza a cada caja cuya cantidad inicial de piezas sea par y genera el informe B. Cada informe muestra primero la cantidad final de la primera caja y luego la de la segunda.
+
+Con el inventario inicial {2, 5}, la primera caja tiene índice 0 y contiene dos piezas. La regla A la elige porque su índice es par. La regla B la elige porque dos es una cantidad par. La segunda caja tiene índice 1 y cinco piezas. Ninguna de las dos reglas la elige.
+
+Informe A    {3, 5}
+Informe B    {3, 5}
+
+Los informes son iguales, aunque las dos cajas del inventario inicial contenían cantidades distintas. Si la pregunta pide encontrar una entrada que distinga las reglas, reserva para la retroalimentación el caso que la resuelve.
+
+Detectar un día que el programa no revisa, página 6
+
+Evita «El programa termina el recorrido una vuelta antes de tiempo», «Si todas las demás operaciones son correctas» y «Si se omite el último par, esa subida desaparece del informe». Identifica el fallo que se quiere detectar y el resultado que se puede observar.
+
+Enunciado
+
+Un programa recibe las ventas de tres días y debe imprimir el número de cada día en el que se vendieron más unidades que el día anterior. El primer día sirve de referencia para comparar las ventas del segundo.
+
+Sospechas que el programa no revisa el tercer día.
+
+¿Qué datos introducirías para comprobar si existe ese error?
+
+Retroalimentación
+
+Con {8, 3, 7}, el primer día se vendieron ocho unidades. El segundo se vendieron tres. Como tres es menor que ocho, el programa no imprime el segundo día.
+
+El tercer día se vendieron siete unidades y el segundo día se vendieron tres. Como siete es mayor que tres, el programa debe imprimir el siguiente renglón.
+
+Dia 3
+
+Si el programa no revisa el tercer día, no imprimirá nada. Esta diferencia permite detectar el error. Al construir las opciones, comprueba que solo la respuesta prevista muestre la diferencia que pide el enunciado, o permite elegir todas las respuestas válidas.
 
 El estilo debe ser el de una buena explicación de ChatGPT cuando se le pide explicar bien: claro, natural, accesible, completo y sin complejidad innecesaria. Explica los conceptos con palabras comprensibles y desarrolla el razonamiento paso a paso cuando sea necesario, utilizando ejemplos concretos que permitan entender qué sucede, cómo funciona y por qué.
 
@@ -913,6 +1018,19 @@ Conserva contenido, preguntas e IDs útiles. No elimines práctica para embellec
 No inicies otro curso ni abras rutas paralelas para evitar terminar lo pendiente, salvo encargo expreso. Tras verificar completamente un curso, continúa al siguiente y crea su carpeta independiente.
 
 14. VALIDACIÓN Y CRITERIO DE TERMINACIÓN
+
+CONTROL EDITORIAL OBLIGATORIO PARA TODOS LOS CURSOS
+
+Aplica estas preguntas a cada actividad y a la explicación que la prepara, antes de aprobarla.
+
+1. ¿Puede un principiante identificar qué recibe, qué debe hacer, en qué control responde y qué resultado se pide de qué elemento y en qué momento?
+2. ¿Existe otra interpretación razonable? Nombra el referente de cada pronombre, la unidad de cada cantidad y la colección a la que pertenece cada posición. Representa antes de explicar cualquier correspondencia que el estudiante tendría que reconstruir.
+3. ¿Se puede decir de forma más natural sin perder precisión? Lee en orden el texto que se oirá, incluidas las etiquetas y las opciones. Comprueba que siga teniendo sentido al pasar un recuadro de código en silencio.
+4. ¿La retroalimentación muestra por qué se obtuvo ese resultado? Repite los datos necesarios, señala el código concreto y sigue las operaciones. Contrasta cada distractor con el error que explica y separa la pista de reintento de la solución.
+5. ¿Qué conocimiento técnico hay que aplicar para resolver el ejercicio? Comprueba que la elección dependa de ese conocimiento y que ningún ejemplo previo, formato o diferencia de redacción entregue la respuesta.
+6. ¿Puede el estudiante resolverlo sin aclaraciones externas? Resuelve primero con el material que ve antes de contestar. Contrasta luego tu respuesta con la clave, cada opción, la tabla, los rótulos, la solución de referencia y lo que verá al acertar o fallar. Corrige y vuelve a leer la página si queda una duda.
+
+Documenta el resultado en la nota de continuidad existente, en el punto que identifica la lección revisada. Deja constancia breve del alcance por páginas, una ambigüedad concreta que se comprobó, cómo se resolvió y qué dato, ejemplo o contraste permitió verificarlo. Distingue las dudas pendientes, la revisión editorial de la versión final, las pruebas técnicas y la escucha humana. Una compilación, un validador o un recuento de actividades por sí solos nunca acreditan claridad pedagógica.
 
 Valida progresivamente y repite las pruebas afectadas por tus cambios. Reutiliza resultados pertinentes sin ejecutar baterías largas por costumbre. Distingue un problema de contenido de uno del motor y JSON válido de aprendizaje correcto.
 
