@@ -37,10 +37,15 @@ int main() {
                 "Explicit same-output mode is invalid or omitted from equality");
         changed.probes[0].outputs={"x\n","x\r\n"};
         require(!cpp_input_check_valid(changed),"Same-output mode accepts duplicate alternatives");
-        changed=original;changed.allow_same_output=true;changed.probes.resize(9);
+        changed=original;
+        for(int i=3;i<9;++i)changed.probes.push_back({"input "+std::to_string(i),{"ok"}});
+        require(cpp_input_check_valid(changed),"Ninth independent probe rejected");
+        changed.allow_same_output=true;
+        require(cpp_input_check_valid(changed),"Ninth same-output probe rejected");
+        changed.probes.push_back({"extra",{"ok"}});
         require(!cpp_input_check_valid(changed),"Same-output mode removes the private execution limit");
         require(!cpp_input_check_valid({}),"Empty checks accepted");
-        changed=original;changed.probes.resize(9);
+        changed.allow_same_output=false;
         require(!cpp_input_check_valid(changed),"Unbounded probe count accepted");
         changed=original;changed.probes.push_back(original.probes[0]);
         require(!cpp_input_check_valid(changed),"Repeated input accepted");

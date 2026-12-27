@@ -1382,6 +1382,17 @@ std::string input_completion_seal(std::string_view key,std::string_view program,
     }
     return state::sha256(frame);
 }
+// Read-only compatibility for an earned eight-probe witness. Never use this
+// predicate to grade a run, restore stale feedback or create a new receipt.
+bool matches_input_witness(std::string_view receipt,std::string_view key,
+        std::string_view program,const curriculum::CppInputCheck& spec) {
+    if(receipt.empty())return false;
+    if(receipt==input_completion_seal(key,program,spec))return true;
+    if(spec.probes.size()!=9)return false;
+    auto previous=spec;
+    previous.probes.pop_back();
+    return receipt==input_completion_seal(key,program,previous);
+}
 std::string local_role_completion_seal(std::string_view key,std::string_view program,
         const curriculum::CppLocalRoleCheck& spec) {
     return state::sha256(std::string("compiler-local-role-complete-v1/")+
@@ -1603,8 +1614,8 @@ static bool stdout_or_diagnostic_completed(const state::StateData& data,const cu
     const auto captured=state::string_value(data,"native_windows",key+"program");
     const auto proofs=case_proofs(data,key);
     if(block.input_check&&
-       state::string_value(data,"native_windows",key+"witness")!=
-           input_completion_seal(key,captured,*block.input_check))return false;
+       !matches_input_witness(state::string_value(data,"native_windows",key+"witness"),
+           key,captured,*block.input_check))return false;
     if(block.local_role_check&&
        state::string_value(data,"native_windows",key+"witness")!=
            local_role_completion_seal(key,captured,*block.local_role_check))return false;
@@ -2052,7 +2063,7 @@ void validate_compiler_puzzle_state(const state::StateData& data,const curriculu
             const auto program=state::string_value(data,"native_windows",key+"program");
             const auto cases=case_proofs(data,key);
             if(!receipt||program.empty()||
-               *receipt!=input_completion_seal(key,program,*block.input_check)||
+               !matches_input_witness(*receipt,key,program,*block.input_check)||
                !valid_completion_seal(block,key,program,cases,
                    state::string_value(data,"native_windows",key+"completed")))
                 throw std::runtime_error(

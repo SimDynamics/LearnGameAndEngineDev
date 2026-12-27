@@ -135,7 +135,7 @@ void validate_schema(const Lesson& original,const Lesson& reviewed) {
         case 9:entry.Insert(L"probes",JsonArray{});break;
         case 10:{
             JsonArray too_many;
-            for(unsigned index=0;index<9;++index) {
+            for(unsigned index=0;index<10;++index) {
                 const auto extra=JsonObject::Parse(L"{\"standardInput\":\"x\",\"outputs\":[\"different\"]}");
                 extra.Insert(L"standardInput",JsonValue::CreateStringValue(
                     winrt::to_hstring("input "+std::to_string(index))));
@@ -235,7 +235,7 @@ void validate_same_output_schema(const Lesson& original,const Lesson& reviewed) 
         case 3:entry.Remove(L"activity");break;
         case 4:entry.Remove(L"probes");break;
         case 5:
-            while(probes.Size()<9) {
+            while(probes.Size()<10) {
                 const auto extra=JsonObject::Parse(probes.GetObjectAt(1).Stringify());
                 extra.Insert(L"standardInput",JsonValue::CreateStringValue(
                     winrt::to_hstring("private "+std::to_string(probes.Size()))));
@@ -1319,14 +1319,116 @@ void run_extended_inputs(const std::filesystem::path& root) {
     }
 }
 
+void run_input_extension(const std::filesystem::path& folder) {
+    const auto before=load_lesson(folder/"before.json");
+    const auto after=load_lesson(folder/"after.json");
+    const auto metadata=parse_lesson_progress_metadata(after.raw_json,"es");
+    for(const auto& [owner,reference]:std::array<std::pair<std::string_view,std::string_view>,2>{{
+            {"block_0006_0020","block_0006_0033"},{"block_0002_0013","block_0002_0027"}}}) {
+        const auto& former=block_at(before,owner);
+        const auto& current=block_at(after,owner);
+        const auto& projected=block_at(metadata,owner);
+        require(former.input_check&&former.input_check->probes.size()==8&&
+                current.input_check&&current.input_check->probes.size()==9&&
+                current.input_check==projected.input_check&&
+                current.input_check->probes.back().standard_input=="2 1 2"&&
+                current.output_check&&former.output_check&&
+                same_public_cases(*former.output_check,*current.output_check),
+            "The ninth check altered the public contract or the progress projection");
+        const auto source=block_at(before,reference).code;
+        const auto wrong=replace_once(source,
+            "mediana = (static_cast<double>(izquierda) + derecha) / 2.0;",
+            "mediana = (izquierda + derecha) / 2;");
+        const auto env=resolve_windows_environment(LaunchOptions{ProfileId::Codex,
+            L"input-extension-"+std::to_wstring(GetCurrentProcessId())+L"-"+
+            std::to_wstring(GetTickCount64()),false});
+        require(env.options.qa_instance&&!env.options.qa_instance->empty(),"Missing QA profile");
+        initialize_profile_directories(env.paths);
+        state::StateData historical,fresh;
+        state::prepare_lesson_state(historical,before);
+        state::prepare_lesson_state(fresh,after);
+        std::uint64_t sequence=100;
+        const auto run=[&](const Lesson& lesson,const Block& editor,state::StateData& data,
+                           std::string program,bool correct) {
+            CppRunRequest request;
+            request.request_id=++sequence;request.revision=sequence+100;
+            request.project_key="isolated-input-extension";
+            request.projects_directory=env.paths.projects;
+            request.source_utf8=std::move(program);
+            request.stdin_utf8=editor.standard_input.value_or("");
+            request.input_check=editor.input_check;
+            request.compile_timeout=std::chrono::seconds(60);
+            request.execution_timeout=std::chrono::seconds(8);
+            require(compiler_runtime_request_allowed(editor,request),"Invalid extension request");
+            const auto result=run_cpp(request);
+            const auto proof=capture_cpp_execution(request,result);
+            const auto& probes=request.input_check->probes;
+            require(result.error_utf8.empty()&&result.compilation.succeeded()&&
+                    result.execution.succeeded()&&result.input_evidence.size()==probes.size()&&
+                    proof.input_check_correct==correct,"Unexpected MSVC input result: "+result.error_utf8);
+            for(std::size_t i=0;i<probes.size();++i) {
+                const auto& evidence=result.input_evidence[i];
+                require(evidence.execution.succeeded()&&evidence.standard_input==probes[i].standard_input&&
+                        cpp_input_expected_output(evidence.execution.stdout_bytes,probes[i])==
+                            (correct||i<8),"Wrong private execution or mismatch location");
+            }
+            require(record_compiler_puzzle_case(data,lesson,editor,request,proof,"QA")==correct&&
+                    compiler_puzzle_completed(data,lesson,editor)==correct&&
+                    compiler_puzzle_case_count(data,lesson,editor)==(correct?1u:0u),
+                "The first public case did not respect its private checks");
+            if(!correct) {
+                require(record_compiler_puzzle_review(data,lesson,editor,request,proof,
+                    "Revisa el cálculo con otros datos."),"Missing rejected-attempt review");
+                require(!compiler_puzzle_review(data,lesson,editor,request).empty(),
+                    "Rejected attempt lost its review");
+            }
+        };
+        // Only page seven's original eight checks miss the integer division.
+        run(before,former,historical,owner=="block_0006_0020"?wrong:source,true);
+        state::Draft draft;
+        draft.source=wrong;draft.input="2 1 2";draft.selection_start=1;draft.selection_end=5;
+        state::put_draft(historical,draft_key("programming",before,former),draft);
+        const auto reopen=[&](const state::StateData& saved,bool earned) {
+            {state::StateStore writer(env.paths.root);(void)writer.load();writer.save(saved);}
+            state::StateStore reader(env.paths.root);
+            const auto data=reader.load();
+            state::validate_lesson_state(data,after);
+            validate_compiler_puzzle_state(data,after,current);
+            validate_compiler_puzzle_state(data,metadata,projected);
+            require(data==saved&&compiler_puzzle_completed(data,after,current)==earned&&
+                    compiler_puzzle_completed(data,metadata,projected)==earned,
+                "Reopening changed progress or attempt data");
+            return data;
+        };
+        const auto restored=reopen(historical,true);
+        const auto actual=state::get_draft(restored,draft_key("programming",after,current),current.initial_code);
+        require(actual.has_saved&&actual.input==draft.input&&actual.source==draft.source&&
+                actual.selection_start==1&&actual.selection_end==5,"Draft or selection changed");
+        if(owner=="block_0006_0020") {
+            run(after,current,fresh,wrong,false);
+            fresh=reopen(fresh,false);
+        }
+        auto newline=fresh;
+        run(after,current,fresh,source,true);
+        (void)reopen(fresh,true);
+        auto variant=source;
+        variant.insert(variant.rfind('}'),"    cout << '\\n';\n");
+        run(after,current,newline,variant,true);
+        std::cout<<"PASS input extension "<<owner<<"\n";
+    }
+}
+
 } // namespace
 
 int main(int argc,char** argv) {
     const bool extended=argc==3&&std::string_view(argv[1])=="--extended-input";
     try {
+        if(argc==3&&std::string_view(argv[1])=="--input-extension"){
+            run_input_extension(std::filesystem::path(argv[2]));return 0;
+        }
         if(extended){run_extended_inputs(std::filesystem::path(argv[2]));return 0;}
         require(argc==2&&std::string_view(argv[1])!="--extended-input",
-            "Usage: input_dependency_state_tests <u2l9-fixture-directory> | --extended-input <root>");
+            "Usage: input_dependency_state_tests <u2l9-fixture-directory> | --extended-input <root> | --input-extension <folder>");
         const auto directory=std::filesystem::path(argv[1]);
         // load_lesson initializes WinRT before any JsonObject is constructed.
         const auto original=load_lesson(directory/"before.json");
@@ -1340,7 +1442,7 @@ int main(int argc,char** argv) {
             run_owner(original,reviewed,metadata,index);
         return 0;
     }catch(const std::exception& error) {
-        std::cerr<<(extended?"FAIL extended input dependency: ":"FAIL U2L9 input dependency: ")<<error.what()<<'\n';
+        std::cerr<<(extended?"FAIL extended input dependency: ":"FAIL input dependency: ")<<error.what()<<'\n';
         return 1;
     }
 }

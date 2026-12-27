@@ -97,7 +97,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
         document = input_fixture()
         document["compilerInputChecks"].append(deepcopy(document["compilerInputChecks"][0]))
         self.rejects(document)
-        for count in (0, 9):
+        for count in (0, 10):
             document = input_fixture()
             document["compilerInputChecks"][0]["probes"] = [
                 {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]}
@@ -105,7 +105,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
             self.rejects(document)
         document = input_fixture()
         document["compilerInputChecks"][0]["probes"] = [
-            {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]} for i in range(8)]
+            {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]} for i in range(9)]
         self.valid(document)
         template = deepcopy(document["pages"][0]["blocks"][0])
         document["pages"][0]["blocks"] = [deepcopy(template) for _ in range(32)]
@@ -199,7 +199,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
         for change in (
             lambda c: c.update(probes=[]),
             lambda c: c.update(probes=[{"standardInput": f"Probe {i}", "outputs": ["x"]}
-                                       for i in range(9)]),
+                                       for i in range(10)]),
             lambda c: c["probes"][0].update(outputs=["Rita: 7\n", "Rita: 7\r\n"]),
             lambda c: c["probes"][0].update(outputs=["a", "b", "c", "d", "e"]),
             lambda c: c["probes"][0].update(outputs=["é" * 2049]),

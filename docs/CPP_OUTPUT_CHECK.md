@@ -4222,7 +4222,7 @@ editor de cajas y los cuatro del editor de paquetes, y añade únicamente:
 ]
 ```
 
-El contrato admite de 1 a 32 propietarios distintos y de 1 a 8 ejecuciones
+El contrato admite de 1 a 32 propietarios distintos y de 1 a 9 ejecuciones
 privadas por propietario. Cada entrada contiene exactamente `standardInput`
 y `outputs`; este último admite de 1 a 4 alternativas. Las cadenas pueden
 estar vacías, deben carecer de NUL y no pueden superar 4096 bytes UTF-8 cada
@@ -4240,6 +4240,17 @@ igual que en el evaluador nativo. Un espacio Unicode no se transforma
 silenciosamente en un separador ASCII. Las salidas privadas deben diferir
 de las alternativas del primer resultado público, salvo la opción explícita
 descrita a continuación.
+
+### Ampliación de un editor publicado con ocho comprobaciones
+
+Se permite añadir una novena sonda al final de `probes`. Se conservan el
+orden de propietarios, la opción `allowSameOutput`, las ocho entradas y
+todas sus alternativas en el mismo orden. Puede reutilizarse la entrada de
+un caso público opcional sin convertirlo en obligatorio ni acreditarlo.
+La ejecución inicial debe superar las nueve comprobaciones. Al reabrir se
+reconoce también un acierto ya sellado para las ocho primeras con idéntico
+programa, propietario y política. Ese sello no sirve para validar un intento
+nuevo. Un fallo privado conserva el diagnóstico general sin revelar la prueba.
 
 ### Entradas distintas que deben conservar el resultado
 

@@ -40,6 +40,11 @@ function(lgaed_add_input_dependency_state_tests source_root)
         VERBATIM)
     add_custom_target(lgaed_continued_input_fixtures DEPENDS ${_extended_input_files})
     add_dependencies(lgaed_input_dependency_state_tests lgaed_continued_input_fixtures)
+    add_test(NAME native.input_extension
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${source_root}/scripts/curriculum/check_input_extension.py"
+            "$<TARGET_FILE:lgaed_input_dependency_state_tests>")
+    set_tests_properties(native.input_extension PROPERTIES TIMEOUT 420 RUN_SERIAL TRUE)
     add_test(NAME native.input_dependency_state
         COMMAND lgaed_input_dependency_state_tests "${_input_fixture_dir}")
     set_tests_properties(native.input_dependency_state PROPERTIES TIMEOUT 420 RUN_SERIAL TRUE)

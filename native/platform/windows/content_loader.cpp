@@ -6328,8 +6328,8 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                     "An input-check owner cannot share another compiler runtime objective.");
         }
         const auto probes=array(item,"probes");
-        require(probes.Size()>0&&probes.Size()<=8,
-            "An input check requires 1..8 private executions.");
+        require(probes.Size()>0&&probes.Size()<=9,
+            "An input check requires 1..9 private executions.");
         const auto raw_probes=original.elements(original.member(raw_item,"probes"));
         require(raw_probes.size()==probes.Size(),
             "Original private-input count differs from the parsed declaration.");

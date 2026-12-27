@@ -7824,6 +7824,22 @@ def _input_case_key(value: str, comparison: str):
     return value
 
 
+def _preserve_input_checks(baseline: dict, current: dict) -> None:
+    published = baseline.get("compilerInputChecks", [])
+    checks = current.get("compilerInputChecks", [])
+    require(type(checks) is list and len(checks) >= len(published),
+            "Published input checks cannot be removed")
+    for previous, updated in zip(published, checks):
+        if previous == updated:
+            continue
+        # Only the former full capacity may grow. Keep owner, policy and
+        # ordered input/output alternatives byte-for-byte at the JSON value level.
+        require(type(updated) is dict and len(previous["probes"]) == 8 and
+                type(updated.get("probes")) is list and len(updated["probes"]) == 9 and
+                updated == {**previous, "probes": previous["probes"] + [updated["probes"][-1]]},
+                "Published input checks may only extend eight probes with a ninth")
+
+
 def _validate_compiler_input_checks(document: dict) -> None:
     """Require private input sensitivity while retaining all public cases."""
     if "compilerInputChecks" not in document:
@@ -7889,8 +7905,8 @@ def _validate_compiler_input_checks(document: dict) -> None:
                                 for item in related),
                         "An input-check owner cannot share another runtime objective")
         probes = check["probes"]
-        require(type(probes) is list and 1 <= len(probes) <= 8,
-                "An input check requires 1..8 private executions")
+        require(type(probes) is list and 1 <= len(probes) <= 9,
+                "An input check requires 1..9 private executions")
         known = {_input_case_key(first["standardInput"], comparison)}
         visible = {value.replace("\r\n", "\n") for value in first["outputs"]}
         distinguishes_first = False
@@ -9082,11 +9098,7 @@ def _validate_transition_v2(previous: dict, current: dict) -> None:
              current["compilerLocalRoleChecks"][:len(baseline["compilerLocalRoleChecks"])] ==
              baseline["compilerLocalRoleChecks"]),
             "Published local-role observations may only be appended")
-    require(not baseline.get("compilerInputChecks") or
-            (type(current.get("compilerInputChecks")) is list and
-             current["compilerInputChecks"][:len(baseline["compilerInputChecks"])] ==
-             baseline["compilerInputChecks"]),
-            "Published input checks cannot be removed, reordered or rewritten")
+    _preserve_input_checks(baseline, current)
     require(not baseline.get("compilerLocalStringChecks") or
             (type(current.get("compilerLocalStringChecks")) is list and
              current["compilerLocalStringChecks"][:len(baseline["compilerLocalStringChecks"])] ==
@@ -9841,11 +9853,7 @@ def validate_transition(previous: dict, current: dict) -> None:
              current["compilerLocalRoleChecks"][:len(baseline["compilerLocalRoleChecks"])] ==
              baseline["compilerLocalRoleChecks"]),
             "Published local-role observations may only be appended")
-    require(not baseline.get("compilerInputChecks") or
-            (type(current.get("compilerInputChecks")) is list and
-             current["compilerInputChecks"][:len(baseline["compilerInputChecks"])] ==
-             baseline["compilerInputChecks"]),
-            "Published input checks cannot be removed, reordered or rewritten")
+    _preserve_input_checks(baseline, current)
     require(not baseline.get("compilerLocalStringChecks") or
             (type(current.get("compilerLocalStringChecks")) is list and
              current["compilerLocalStringChecks"][:len(baseline["compilerLocalStringChecks"])] ==

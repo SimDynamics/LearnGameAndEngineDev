@@ -53,7 +53,7 @@ inline std::string cpp_input_case_key(std::string_view text,bool token_compariso
 }
 
 inline bool cpp_input_check_valid(const CppInputCheck& check) {
-    if(check.probes.empty()||check.probes.size()>8)return false;
+    if(check.probes.empty()||check.probes.size()>9)return false;
     std::set<std::string> inputs;
     for(const auto& probe:check.probes) {
         if(probe.standard_input.size()>4096||
