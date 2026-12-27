@@ -3730,7 +3730,14 @@ def _validate_state_layout(document: dict) -> dict[tuple[int, int], tuple[int, i
     pages = _pages(document)
     meta = document.get("stateLayout")
     if type(meta) is dict and publication_history.FIELD in meta:
-        return publication_history.validate(document, validate, state_fingerprint)
+        mapping = publication_history.validate(document, validate, state_fingerprint)
+        # A publication can span multiple revisions. Check each adjacent pair
+        # so that a later restoration cannot hide an intermediate replacement.
+        current = document
+        for edge in reversed(meta[publication_history.FIELD]):
+            _preserve_input_checks(edge["source"], current)
+            current = edge["source"]
+        return mapping
     if type(meta) is not dict or meta.get("version") != 2:
         require(not any(reviewed_math_label(block) is not None
                         for page in pages for block in page.get("blocks", [])),

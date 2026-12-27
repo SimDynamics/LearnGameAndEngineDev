@@ -33,6 +33,13 @@ using namespace lgaed::curriculum;
 using namespace lgaed::windows;
 using namespace winrt::Windows::Data::Json;
 
+WindowsEnvironment input_qa_environment(const LaunchOptions& options) {
+    if(!options.qa_instance||options.qa_instance->empty())throw std::runtime_error("Expected a QA instance");
+    auto env=resolve_windows_environment(options);
+    const auto root=std::filesystem::current_path()/L"input-qa";
+    env.paths=make_profile_paths(root,root,options.profile,*options.qa_instance);
+    return env;
+}
 constexpr std::array<std::string_view,2> identities{
     "p1u2l9_reparar_lectura_de_cajas","block_0009_0003"};
 constexpr std::array<std::string_view,2> references{
@@ -431,7 +438,7 @@ void run_owner(const Lesson& original,const Lesson& reviewed,const Lesson& metad
     const auto options=LaunchOptions{ProfileId::Codex,
         L"input-dependency-u2l9-"+std::to_wstring(index)+L"-"+
         std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false};
-    const auto environment=resolve_windows_environment(options);
+    const auto environment=input_qa_environment(options);
     require(environment.options.qa_instance&&!environment.options.qa_instance->empty(),
         "U2L9 execution or persistence would target a personal profile");
     initialize_profile_directories(environment.paths);
@@ -596,7 +603,7 @@ void run_owner(const Lesson& original,const Lesson& reviewed,const Lesson& metad
     {
         const auto partial_options=LaunchOptions{ProfileId::Codex,
             *environment.options.qa_instance+L"-partial",false};
-        const auto partial_environment=resolve_windows_environment(partial_options);
+        const auto partial_environment=input_qa_environment(partial_options);
         require(partial_environment.options.qa_instance&&!partial_environment.options.qa_instance->empty(),
             "A partial U2L9 save would target a personal profile");
         initialize_profile_directories(partial_environment.paths);
@@ -1028,7 +1035,7 @@ void run_extended_owner(const ExtendedInputPlan& plan,const Lesson& original,
     const auto options=LaunchOptions{ProfileId::Codex,
         L"input-dependency-"+std::wstring(winrt::to_hstring(plan.name).c_str())+L"-"+
         std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false};
-    const auto environment=resolve_windows_environment(options);
+    const auto environment=input_qa_environment(options);
     require(environment.options.qa_instance&&!environment.options.qa_instance->empty()&&
             !std::filesystem::exists(environment.paths.root),
         "Extended input QA requires a fresh isolated profile");
@@ -1186,7 +1193,7 @@ void run_extended_owner(const ExtendedInputPlan& plan,const Lesson& original,
             compiler_puzzle_case_count(partial,reviewed,current)==1&&!has_input_witness(partial)&&
             !extended_reference_available(partial,reviewed,plan),
         "An optional-only extended observation completed or unlocked the mandatory first case");
-    const auto partial_environment=resolve_windows_environment({ProfileId::Codex,
+    const auto partial_environment=input_qa_environment({ProfileId::Codex,
         *environment.options.qa_instance+L"-optional",false});
     require(!std::filesystem::exists(partial_environment.paths.root),
         "The optional extended QA profile is not fresh");
@@ -1320,8 +1327,8 @@ void run_extended_inputs(const std::filesystem::path& root) {
 }
 
 void run_input_extension(const std::filesystem::path& folder) {
-    const auto before=load_lesson(folder/"before.json");
-    const auto after=load_lesson(folder/"after.json");
+    const auto before=parse_lesson_json(file_bytes_as_string(folder/"before.json"),"es");
+    const auto after=parse_lesson_json(file_bytes_as_string(folder/"after.json"),"es");
     const auto metadata=parse_lesson_progress_metadata(after.raw_json,"es");
     for(const auto& [owner,reference]:std::array<std::pair<std::string_view,std::string_view>,2>{{
             {"block_0006_0020","block_0006_0033"},{"block_0002_0013","block_0002_0027"}}}) {
@@ -1330,6 +1337,7 @@ void run_input_extension(const std::filesystem::path& folder) {
         const auto& projected=block_at(metadata,owner);
         require(former.input_check&&former.input_check->probes.size()==8&&
                 current.input_check&&current.input_check->probes.size()==9&&
+                std::equal(former.input_check->probes.begin(),former.input_check->probes.end(),current.input_check->probes.begin())&&
                 current.input_check==projected.input_check&&
                 current.input_check->probes.back().standard_input=="2 1 2"&&
                 current.output_check&&former.output_check&&
@@ -1339,7 +1347,7 @@ void run_input_extension(const std::filesystem::path& folder) {
         const auto wrong=replace_once(source,
             "mediana = (static_cast<double>(izquierda) + derecha) / 2.0;",
             "mediana = (izquierda + derecha) / 2;");
-        const auto env=resolve_windows_environment(LaunchOptions{ProfileId::Codex,
+        const auto env=input_qa_environment(LaunchOptions{ProfileId::Codex,
             L"input-extension-"+std::to_wstring(GetCurrentProcessId())+L"-"+
             std::to_wstring(GetTickCount64()),false});
         require(env.options.qa_instance&&!env.options.qa_instance->empty(),"Missing QA profile");

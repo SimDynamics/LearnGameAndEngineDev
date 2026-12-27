@@ -27,7 +27,9 @@ def main():
     for owner in owners:
         check = next(c for c in after["compilerInputChecks"] if c["activity"] == owner)
         check["probes"].append(additions[owner])
-        state.validate_transition(before, after)
+    # Publish both additions as one revision of the same original document.
+    after = state.publication_history.revise(before, after, before["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+    state.validate_transition(before, after)
     for change in ("remove", "swap", "input", "output", "policy", "owner", "tenth", "duplicate"):
         bad = deepcopy(after)
         checks = bad["compilerInputChecks"]
@@ -54,7 +56,7 @@ def main():
         except state.LayoutError:
             continue
         raise AssertionError("Invalid input extension accepted: " + change)
-    with tempfile.TemporaryDirectory() as folder:
+    with tempfile.TemporaryDirectory(dir=Path.cwd(), prefix="input-extension-") as folder:
         for name, doc in (("before", before), ("after", after)):
             (Path(folder) / (name + ".json")).write_bytes(
                 json.dumps(doc, ensure_ascii=False).encode("utf-8"))
