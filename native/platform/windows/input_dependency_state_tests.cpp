@@ -1580,12 +1580,150 @@ int main(){int n;std::cin>>n;avisarSiTermino(n);std::cout<<"Fin";}
     check(replace_once(s3,R"(if(pendientes!=0)return;std::cout<<"Todo listo\n";)",R"(if(pendientes==0)std::cout<<"Todo listo\n";)"),"0",p3,false,true);
 }
 
+
+void run_u6l4_procedures(const std::filesystem::path& directory) {
+    const auto before=parse_lesson_json(file_bytes_as_string(directory/"before.json"),"es");
+    const auto after=parse_lesson_json(file_bytes_as_string(directory/"after.json"),"es");
+    const auto metadata=parse_lesson_progress_metadata(after.raw_json,"es");
+    struct Case {std::string_view owner,reference;};
+    const std::array<Case,3> cases{{{"block_0002_0024","block_0002_0034"},
+        {"block_0005_0004","block_0005_0006"},{"block_0006_0016","block_0006_0026"}}};
+    const auto env=input_qa_environment(LaunchOptions{ProfileId::Codex,
+        L"u6l4-procedures-"+std::to_wstring(GetCurrentProcessId())+L"-"+
+        std::to_wstring(GetTickCount64()),false});
+    initialize_profile_directories(env.paths);
+    state::StateData data;state::prepare_lesson_state(data,before);
+    std::uint64_t sequence=100;
+    const auto run=[&](const Lesson& lesson,const Block& editor,std::string program,
+                       bool should_credit,bool review=false,bool require_unexecuted_step=false) {
+        CppRunRequest request;
+        request.request_id=++sequence;request.revision=sequence+100;
+        request.project_key=draft_key("programming",lesson,editor);
+        request.projects_directory=env.paths.projects;
+        request.source_utf8=std::move(program);request.stdin_utf8=editor.standard_input.value_or("");
+        request.input_check=editor.input_check;
+        request.compile_timeout=std::chrono::seconds(60);request.execution_timeout=std::chrono::seconds(8);
+        require(compiler_runtime_request_allowed(editor,request),"U6L4 runner denied authored contract");
+        const auto result=run_cpp(request);
+        const auto proof=capture_cpp_execution(request,result);
+        require(result.error_utf8.empty()&&result.compilation.succeeded()&&result.execution.succeeded(),
+            "U6L4 ordinary program failed: "+result.error_utf8+result.compilation.stdout_bytes+result.compilation.stderr_bytes);
+        const auto& public_case=editor.output_check->cases.front();
+        require(cpp_input_expected_output(result.execution.stdout_bytes,
+            {public_case.standard_input,public_case.outputs}),"U6L4 equivalence did not reproduce public output");
+        if(request.input_check) {
+            require(result.input_evidence.size()==request.input_check->probes.size(),"U6L4 incomplete ordinary input evidence");
+            for(std::size_t i=0;i<result.input_evidence.size();++i)
+                require(result.input_evidence[i].execution.succeeded()&&
+                    cpp_input_expected_output(result.input_evidence[i].execution.stdout_bytes,request.input_check->probes[i]),
+                    "A variant did not preserve the 21 whole-program outputs");
+            if(require_unexecuted_step)
+                require(result.input_procedure_evidence.size()==1&&
+                    result.input_procedure_evidence.front().compilation.succeeded()&&
+                    result.input_procedure_evidence.front().execution.succeeded()&&
+                    result.input_procedure_evidence.front().execution.stderr_bytes.find("LGAED procedure step ")==std::string::npos,
+                    "Unexecuted procedure must be rejected by the real private trace, not just the lexical gate");
+            require(proof.input_check_correct==should_credit,
+                "U6L4 procedural verdict disagrees: "+std::string(editor.stable_id)+" / "+proof.input_check_feedback+
+                (result.input_procedure_evidence.empty()?" / no instrumented evidence":
+                    result.input_procedure_evidence.front().compilation.stdout_bytes+
+                    result.input_procedure_evidence.front().compilation.stderr_bytes+
+                    result.input_procedure_evidence.front().execution.stderr_bytes));
+        }
+        require(file_bytes_as_string(result.run_directory/L"main.cpp")==request.source_utf8&&
+            file_bytes_as_string(result.run_directory/L"stdin.bin")==request.stdin_utf8&&
+            file_bytes_as_string(result.run_directory/L"execution-stdout.bin")==result.execution.stdout_bytes&&
+            file_bytes_as_string(result.run_directory/L"execution-stderr.bin")==result.execution.stderr_bytes,
+            "An instrumented phase replaced the original run artifacts");
+        require(record_compiler_puzzle_case(data,lesson,editor,request,proof,"QA")==should_credit,
+            "U6L4 wrong completion verdict");
+        if(review) {
+            require(!proof.input_check_feedback.empty()&&record_compiler_puzzle_review(data,lesson,editor,request,proof,
+                proof.input_check_feedback),"Missing specific procedural review");
+            require(!compiler_puzzle_review(data,lesson,editor,request).empty(),"Procedure review not persisted");
+        }
+        return request;
+    };
+    const auto& unaffected=block_at(before,"block_0005_0016");
+    const auto independent=block_at(before,"block_0005_0030").code;
+    run(before,unaffected,independent,true);
+    require(compiler_puzzle_completed(data,before,unaffected),"Unrelated editor was not earned");
+    for(std::size_t i=0;i<cases.size();++i) {
+        const auto& plan=cases[i];const auto& former=block_at(before,plan.owner);
+        const auto& current=block_at(after,plan.owner);const auto& projected=block_at(metadata,plan.owner);
+        require(current.input_check&&current.input_check==projected.input_check&&
+            current.input_check->procedure_checks.size()==1&&same_public_cases(*former.output_check,*current.output_check),
+            "Procedure objectives do not survive both loaders or changed public cases");
+        if(i==1)require(!former.input_check&&current.input_check->probes.empty(),"Standalone procedure gained additional inputs");
+        else require(former.input_check&&former.input_check->probes==current.input_check->probes&&
+            current.input_check->probes.size()==20,"Published full input checks were changed");
+        auto program=block_at(before,plan.reference).code;
+        // Published blocks are CRLF or LF; canonicalize only the disposable QA source.
+        program=cpp_input_normalize_newlines(program);
+        auto wrong=program,alternative=program;
+        if(i==0) {
+            wrong=replace_once(program,"int total{precio};\n\n    if (precio >= 10) {\n        total = precio - 2;\n    }\n\n    return total;",
+                "if (precio >= 10) { return precio - 2; }\n    return precio;");
+            alternative=replace_once(program,"total = precio - 2;","total -= 2;");
+        } else if(i==1) {
+            const auto both=std::string("nivel = siguiente(nivel);\n    nivel = siguiente(nivel);");
+            wrong=replace_once(program,both,"nivel = siguiente(nivel);\n    nivel = 5;");
+            alternative=replace_once(program,both,"nivel = (siguiente((nivel)));\n    (nivel) = siguiente(nivel);");
+        } else {
+            wrong=replace_once(program,"puntos = propuesta;\n    puntos = trasRonda(puntos);",
+                "puntos = trasRonda(propuesta);");
+            alternative=replace_once(program,"puntos = propuesta;\n    puntos = trasRonda(puntos);",
+                "puntos = (propuesta);\n    puntos = (trasRonda((puntos)));");
+        }
+        // Old output-only contracts admit these observationally equivalent wrong programs.
+        const auto legacy=run(before,former,wrong,true);
+        require(compiler_puzzle_completed(data,before,former),"Expected historical completion not recorded");
+        state::Draft draft;draft.source=wrong;draft.input=legacy.stdin_utf8;draft.selection_start=1;draft.selection_end=5;
+        state::put_draft(data,draft_key("programming",before,former),draft);
+        state::prepare_lesson_state(data,after);
+        require(!compiler_puzzle_completed(data,after,current),"Old stdout receipts certified new procedure without verification");
+        require(compiler_puzzle_completed(data,after,block_at(after,unaffected.stable_id)),"Unrelated completion was lost");
+        const auto old_draft=state::get_draft(data,draft_key("programming",after,current),current.initial_code);
+        require(old_draft.has_saved&&old_draft.source==draft.source&&old_draft.input==draft.input,
+            "New procedure erased saved draft");
+        if(i==0) {
+            auto dead=replace_once(program,"int total{precio};","int total{precio>=10?precio-2:precio};");
+            dead=replace_once(dead,"if (precio >= 10)","if (precio >= 10 && precio < 0)");
+            run(after,current,dead,false,true,true);
+        }
+        const auto rejected=run(after,current,wrong,false,true);
+        const auto reopen=[&] {
+            {state::StateStore store(env.paths.root);(void)store.load();store.save(data);}
+            state::StateStore reader(env.paths.root);data=reader.load();
+            state::prepare_lesson_state(data,after);
+        };
+        reopen();
+        require(!compiler_puzzle_review(data,after,current,rejected).empty()&&
+                !compiler_puzzle_completed(data,after,current),"Rejected attempt was lost or credited on reopen");
+        run(after,current,alternative,true);
+        // Reference and alternative are both executed. Only one submitted public case is required.
+        run(after,current,program,true);
+        draft.source=program;state::put_draft(data,draft_key("programming",after,current),draft);
+        for(int k=0;k<2;++k) {
+            reopen();
+            require(compiler_puzzle_completed(data,after,current)&&compiler_puzzle_case_count(data,after,current)==1&&
+                compiler_puzzle_progress_completed(data,metadata,projected),
+                "Procedural completion or access disappeared after reopening");
+            const auto d=state::get_draft(data,draft_key("programming",after,current),current.initial_code);
+            require(d.has_saved&&d.source==draft.source&&d.input==draft.input,"Corrected draft disappeared");
+            require(compiler_puzzle_completed(data,after,block_at(after,unaffected.stable_id)),"Unrelated editor lost its receipt");
+        }
+        std::cout<<"PASS U6L4 procedure "<<plan.owner<<"\n"<<std::flush;
+    }
+}
+
 } // namespace
 
 int main(int argc,char** argv) {
     const bool extended=argc==3&&std::string_view(argv[1])=="--extended-input";
     try {
         if(argc==2&&std::string_view(argv[1])=="--u6l3-functions"){run_u6l3_functions();return 0;}
+        if(argc==3&&std::string_view(argv[1])=="--u6l4-procedures"){run_u6l4_procedures(std::filesystem::path(argv[2]));return 0;}
         if(argc==3&&std::string_view(argv[1])=="--input-extension"){
             run_input_extension(std::filesystem::path(argv[2]));return 0;
         }

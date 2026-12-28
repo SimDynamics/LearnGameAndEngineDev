@@ -7845,7 +7845,7 @@ def _preserve_input_checks(baseline: dict, current: dict) -> None:
                 len(prefix) <= len(updated["probes"]) <= 20 and
                 updated["probes"][:len(prefix)] == prefix and
                 all(updated.get(k) == value for k, value in previous.items() if k != "probes") and
-                set(updated) <= set(previous) | {"functionCases", "earlyReturns", "inputLimits"},
+                set(updated) <= set(previous) | {"functionCases", "earlyReturns", "inputLimits", "procedureChecks"},
                 "Published input checks only allow appending private probes")
 
 
@@ -7874,7 +7874,7 @@ def _validate_compiler_input_checks(document: dict) -> None:
     }
     for check in checks:
         require(type(check) is dict and {"activity", "probes"} <= set(check) <=
-                {"activity", "probes", "allowSameOutput", "functionCases", "earlyReturns", "inputLimits"},
+                {"activity", "probes", "allowSameOutput", "functionCases", "earlyReturns", "inputLimits", "procedureChecks"},
                 "An input check requires activity and probes, with optional functionCases and earlyReturns")
         def valid_function(name):
             return (type(name) is str and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name)
@@ -7940,9 +7940,48 @@ def _validate_compiler_input_checks(document: dict) -> None:
                 require(not any(type(item) is dict and item.get("activity") == identity
                                 for item in related),
                         "An input-check owner cannot share another runtime objective")
+        if "procedureChecks" in check:
+            procedures = check["procedureChecks"]
+            require(type(procedures) is list and 1 <= len(procedures) <= 4,
+                    "Procedure checks require 1..4 assignment objectives")
+            seen_procedures = set()
+            for proc in procedures:
+                require(type(proc) is dict and set(proc) == {
+                    "kind", "function", "variable", "callee", "sourceVariable",
+                    "standardInput", "expectedSteps", "expectedOutputs"},
+                    "A procedure check requires its exact authored fields")
+                kind, fn, var, callee, source = (proc[k] for k in
+                    ("kind", "function", "variable", "callee", "sourceVariable"))
+                valid_name = lambda name: name == "main" or bool(valid_function(name))
+                require(kind in ("conditionalAssignment", "consecutiveCalls", "copyThenCall") and
+                        valid_name(fn) and bool(valid_function(var)),
+                        "Procedure kinds must name an existing function and variable")
+                require((fn != "main" and callee == source == "") if kind == "conditionalAssignment" else
+                        (bool(valid_function(callee)) and callee != fn and
+                         (source == "" if kind == "consecutiveCalls" else
+                          bool(valid_function(source)) and source != var)),
+                        "Procedure kind has incompatible function or source role")
+                steps = proc["expectedSteps"]
+                require(type(steps) is list and len(steps) == (1 if kind == "conditionalAssignment" else 2)
+                        and all(type(x) is int and -(2**31) <= x < 2**31 for x in steps),
+                        "Procedure steps must be bounded integers in order")
+                value, outputs = proc["standardInput"], proc["expectedOutputs"]
+                require(type(value) is str and "\x00" not in value and len(value.encode("utf-8")) <= 4096
+                        and type(outputs) is list and 1 <= len(outputs) <= 4
+                        and all(type(x) is str and "\x00" not in x and len(x.encode("utf-8")) <= 4096 for x in outputs),
+                        "Procedure witness requires bounded input and output alternatives")
+                canonical = [x.replace("\r\n", "\n") for x in outputs]
+                require(len(set(canonical)) == len(canonical) and any(
+                    _input_case_key(value, comparison) == _input_case_key(case["standardInput"], comparison)
+                    and set(canonical) == {x.replace("\r\n", "\n") for x in case["outputs"]}
+                    for case in output_check["cases"]),
+                    "Procedure witness must match a previously authored public input and output")
+                require((fn, var) not in seen_procedures, "Repeated procedure target")
+                seen_procedures.add((fn, var))
         probes = check["probes"]
-        require(type(probes) is list and 1 <= len(probes) <= 20,
-                "An input check requires 1..20 private executions")
+        require(type(probes) is list and len(probes) <= 20 and
+                (len(probes)>0 or (bool(check.get("procedureChecks")) and not allow_same_output and "inputLimits" not in check)),
+                "An input check requires 1..20 private executions, or a standalone procedure")
         known = {_input_case_key(first["standardInput"], comparison)}
         visible = {value.replace("\r\n", "\n") for value in first["outputs"]}
         distinguishes_first = False
@@ -7967,7 +8006,7 @@ def _validate_compiler_input_checks(document: dict) -> None:
                     (allow_same_output or distinguishes),
                     "Private output must be distinct and distinguish the first public result")
             distinguishes_first |= distinguishes
-        require(distinguishes_first,
+        require(distinguishes_first or not probes,
                 "An input check needs a probe whose alternatives all distinguish the first public result")
 
 

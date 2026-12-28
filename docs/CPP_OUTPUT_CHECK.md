@@ -4289,6 +4289,59 @@ Para indicar qué límite incumple una entrada fallida, se puede declarar
 `"inputLimits": [2, 6]` en la página 6 y `"inputLimits": [0, 5]` en la página 7.
 Esta pista opcional no revela la entrada privada ni cambia el sello de acierto.
 
+### Pasos de asignación y llamada observados (U6L4)
+
+Cuando el enunciado pide un procedimiento explícito (no solo la salida),
+Work puede añadir `procedureChecks` a un propietario de
+`compilerInputChecks`. Cada obligación define función, variable, tipo de
+asignación, un caso público ya existente y los valores de los pasos en orden.
+
+```json
+{
+  "kind": "conditionalAssignment",
+  "function": "precioFinal",
+  "variable": "total",
+  "callee": "",
+  "sourceVariable": "",
+  "standardInput": "12",
+  "expectedSteps": [10],
+  "expectedOutputs": ["10", "10\n"]
+}
+```
+
+Tipos:
+
+- `conditionalAssignment`: variable declarada en el bloque exterior,
+  una asignación de la misma variable dentro del condicional y retorno exterior
+  de dicha variable. Acepta asignaciones compuestas y expresiones equivalentes
+  que producen el paso observado. Requiere un valor intermedio.
+- `consecutiveCalls`: dos asignaciones consecutivas a la variable, llamando
+  a `callee` con la propia variable actualizada. Por ejemplo,
+  `function: "main"`, `variable: "nivel"`, `callee: "siguiente"`,
+  `sourceVariable: ""`, `standardInput: ""`, `expectedSteps: [4, 5]`,
+  `expectedOutputs: ["3 4\n5", "3 4\n5\n"]`.
+- `copyThenCall`: primero copiar `sourceVariable` en la variable de estado,
+  después llamar a `callee` con ese estado y guardar el retorno. Por ejemplo,
+  `function: "main"`, `variable: "puntos"`, `sourceVariable: "propuesta"`,
+  `callee: "trasRonda"`, `standardInput: "4"`, `expectedSteps: [6, 9]`,
+  `expectedOutputs: ["4 6\n9", "4 6\n9\n"]`.
+
+Se admiten hasta cuatro obligaciones y nombres distintos de objetivos
+(función/variable). La sonda usa una copia instrumentada del código, no la
+consola del estudiante; comprueba valores reales, orden de los pasos y salida
+del caso público. Los comentarios y los pasos no ejecutados no acreditan
+la obligación. Es un análisis conservador del subconjunto educativo de C++,
+no una prueba general de equivalencia semántica. No se exige un texto idéntico.
+El mensaje de ayuda distingue la declaración/asignación, el segundo avance
+y la puntuación de la primera ronda sin mostrar el código de referencia.
+
+Para un editor sin variación de entrada, puede declararse `"probes": []`
+sólo junto a `procedureChecks`; no se crea una entrada manual nueva.
+Si ya tiene comprobaciones privadas se conservan todas. Las obligaciones
+se añaden al sello con un dominio independiente: los aciertos previos
+no se borran, pero por sí solos no acreditan el requisito nuevo. Los otros
+editores, borradores, intentos y resultados ajenos permanecen intactos.
+
 ### Entradas distintas que deben conservar el resultado
 
 Una decisión puede producir la misma respuesta para varias entradas correctas:

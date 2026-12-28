@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#include "core/cpp_procedure_contract.hpp"
 
 namespace lgaed::curriculum {
 
@@ -35,6 +36,7 @@ struct CppInputCheck {
     std::vector<std::string> early_returns;
     // UI-only hint metadata: no change to the grading objective or old seals.
     std::optional<std::pair<int,int>> input_limits;
+    std::vector<CppProcedureCheck> procedure_checks;
     bool operator==(const CppInputCheck&) const = default;
 };
 
@@ -74,7 +76,7 @@ inline bool cpp_input_function_name(std::string_view name) {
 }
 
 inline bool cpp_input_has_extended_objective(const CppInputCheck& check) {
-    return !check.function_cases.empty()||!check.early_returns.empty();
+    return !check.function_cases.empty()||!check.early_returns.empty()||!check.procedure_checks.empty();
 }
 
 // A length-prefixed suffix; legacy plans add no bytes at all.
@@ -88,6 +90,18 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
     }
     frame+=field(std::to_string(check.early_returns.size()));
     for(const auto& name:check.early_returns)frame+=field(name);
+    // Old v2 objectives retain exactly their earlier seal. Only a new
+    // procedure appends this separately tagged frame.
+    if(!check.procedure_checks.empty()) {
+        frame+="procedure-v1/"+field(std::to_string(check.procedure_checks.size()));
+        for(const auto& p:check.procedure_checks) {
+            frame+=field(p.kind)+field(p.function)+field(p.variable)+field(p.callee)+
+                field(p.source_variable)+field(p.standard_input)+field(std::to_string(p.expected_steps.size()));
+            for(int step:p.expected_steps)frame+=field(std::to_string(step));
+            frame+=field(std::to_string(p.expected_outputs.size()));
+            for(const auto& output:p.expected_outputs)frame+=field(output);
+        }
+    }
     return frame;
 }
 
@@ -108,7 +122,13 @@ inline int cpp_input_limit_direction(const CppInputCheck& check,std::string_view
 
 inline bool cpp_input_check_valid(const CppInputCheck& check) {
     if(check.input_limits&&check.input_limits->first>=check.input_limits->second)return false;
-    if(check.probes.empty()||check.probes.size()>CppInputCheck::max_probes)return false;
+    if(check.probes.size()>CppInputCheck::max_probes||
+       (check.probes.empty()&&(check.procedure_checks.empty()||check.allow_same_output||check.input_limits)))return false;
+    if(check.procedure_checks.size()>4)return false;
+    std::set<std::pair<std::string,std::string>> procedure_owners;
+    for(const auto& procedure:check.procedure_checks)
+        if(!cpp_procedure_check_valid(procedure)||
+           !procedure_owners.emplace(procedure.function,procedure.variable).second)return false;
     std::set<std::string> inputs;
     for(const auto& probe:check.probes) {
         if(probe.standard_input.size()>4096||

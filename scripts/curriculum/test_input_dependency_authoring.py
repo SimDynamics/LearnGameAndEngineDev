@@ -468,10 +468,10 @@ class ExtendedInputDependencyAuthoringTests(unittest.TestCase):
 
 
     def test_u6l3_exact_private_extensions_and_independent_objectives(self):
-        path = Path(__file__).resolve().parents[2] / (
-            "app/src/main/assets/content/es/programming/cpp_fundamentals/"
-            "edition_es_1__funciones_y_contratos/lesson_retorno_y_caminos.json")
-        before = state.parse_json(path.read_text(encoding="utf-8-sig"))
+        from publication_history_fixture import u6l3_published, u6l3_reworded
+        before = u6l3_published("previous")
+        published = u6l3_published("published")
+        state.validate_transition(before, published)
         current = deepcopy(before)
         plans = {c["activity"]: c for c in current["compilerInputChecks"]}
         blocks = state._blocks(before)
@@ -505,6 +505,12 @@ class ExtendedInputDependencyAuthoringTests(unittest.TestCase):
         final = state.publication_history.revise(
             grown, current, grown["stateLayout"]["current"], {}, {}, state.state_fingerprint)
         state.validate_transition(grown, final)
+        # The independently constructed requirements must coincide with the
+        # actual published procedures, never with an inferred active lesson.
+        self.assertEqual(final["compilerInputChecks"], published["compilerInputChecks"])
+        later = u6l3_reworded(published)
+        state.validate_transition(published, later)
+        self.assertEqual(published["compilerInputChecks"], later["compilerInputChecks"])
         self.assertEqual(original_probes,
             [{k:v for k,v in c.items() if k not in ("functionCases", "earlyReturns")}
              for c in final["compilerInputChecks"]])

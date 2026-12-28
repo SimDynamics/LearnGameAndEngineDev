@@ -190,6 +190,10 @@ struct CppInputFunctionEvidence {
     std::string source_sha256, driver_sha256;
     CppPhaseResult compilation, execution;
 };
+struct CppInputProcedureEvidence {
+    std::string source_sha256, driver_sha256, standard_input;
+    CppPhaseResult compilation, execution;
+};
 struct CppLocalIntEvidence {
     std::string instrumented_source_sha256;
     CppPhaseResult compilation, execution;
@@ -431,6 +435,7 @@ struct CppRunResult {
     std::string input_request_fingerprint, input_executable_sha256;
     std::vector<CppInputEvidence> input_evidence;
     std::optional<CppInputFunctionEvidence> input_function_evidence;
+    std::vector<CppInputProcedureEvidence> input_procedure_evidence;
     std::optional<CppLocalRoleEvidence> local_role_evidence;
     std::string local_role_request_fingerprint;
 };

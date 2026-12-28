@@ -160,6 +160,8 @@ void publication_u6l3_source_format(const fs::path& versions) {
     const auto before=windows::parse_lesson_json(bytes(versions/"u6l3-format-v1.json"),"es");
     const auto after=windows::parse_lesson_json(bytes(versions/"u6l3-format-v2.json"),"es");
     const auto indexed=windows::parse_lesson_progress_metadata(bytes(versions/"u6l3-format-v2.json"),"es");
+    const auto published=windows::parse_lesson_json(bytes(versions/"u6l3-published.json"),"es");
+    const auto reworded=windows::parse_lesson_json(bytes(versions/"u6l3-reworded.json"),"es");
     const auto owner=[](const curriculum::Lesson& lesson)->const curriculum::Block& {
         const auto pos=curriculum::stable_block_position(lesson,"block_0002_0029");
         require(pos.has_value()&&pos->page==2,"U6L3 lost its published page-three editor");
@@ -173,6 +175,11 @@ void publication_u6l3_source_format(const fs::path& versions) {
     const auto peer=[](const curriculum::Lesson& lesson)->const curriculum::Block& {
         const auto pos=curriculum::stable_block_position(lesson,"block_0005_0019");
         require(pos.has_value()&&pos->page==5,"U6L3 lost its other page-six compiler");
+        return lesson.pages.at(pos->page).blocks.at(pos->block);
+    };
+    const auto unaffected=[](const curriculum::Lesson& lesson)->const curriculum::Block& {
+        const auto pos=curriculum::stable_block_position(lesson,"block_0001_0024");
+        require(pos.has_value()&&pos->page==1,"U6L3 lost its unchanged page-two editor");
         return lesson.pages.at(pos->page).blocks.at(pos->block);
     };
     const auto& original=owner(before);
@@ -194,10 +201,35 @@ void publication_u6l3_source_format(const fs::path& versions) {
     });
     require(reference!=before.pages.at(2).blocks.end(),"Missing authentic published U6L3 reference program");
     const auto& program=reference->code;
+    require(original.input_check&&formatted.input_check&&owner(published).input_check&&owner(reworded).input_check&&
+        original.input_check==formatted.input_check&&owner(published).input_check==owner(reworded).input_check&&
+        owner(published).input_check->early_returns==std::vector<std::string>{"avisarSiTermino"}&&
+        unaffected(before).input_check==unaffected(published).input_check&&
+        owner(published).initial_code==formatted.initial_code&&owner(reworded).initial_code==formatted.initial_code,
+        "The isolated publications failed to separate the format-only and new procedure objectives");
+    const auto unaffected_reference=std::ranges::find_if(before.pages.at(1).blocks,[](const auto& block){
+        return block.type==curriculum::BlockType::code&&block.code.find("int signo(int valor)")!=std::string::npos&&
+            block.code.find("int main()")!=std::string::npos&&block.code.find("if (valor > 0)")!=std::string::npos;
+    });
+    require(unaffected_reference!=before.pages.at(1).blocks.end(),"Missing unchanged U6L3 page-two reference");
+    Profile reference_profile(L"u6l3-unaffected-reference");
+    windows::CppRunRequest unchanged_request;unchanged_request.request_id=800;unchanged_request.revision=800;
+    unchanged_request.source_utf8=unaffected_reference->code;unchanged_request.stdin_utf8="0";
+    unchanged_request.input_check=unaffected(before).input_check;
+    unchanged_request.project_key=curriculum::draft_key("programming",before,unaffected(before));
+    unchanged_request.projects_directory=reference_profile.environment.paths.root/"msvc-reference";
+    require(windows::compiler_runtime_request_allowed(unaffected(before),unchanged_request),"Unchanged reference did not meet its objective");
+    const auto unchanged_result=windows::run_cpp(unchanged_request);
+    const auto unchanged_capture=windows::capture_cpp_execution(unchanged_request,unchanged_result);
+    require(unchanged_capture.execution_completed&&windows::evaluate_cpp_output_check(*unaffected(before).output_check,unchanged_capture,unchanged_request.revision).verdict==curriculum::OutputVerdict::correct,
+        "Unchanged U6L3 reference execution failed");
     for(const unsigned count:{0u,1u,3u}) {
         Profile profile(count==0?L"u6l3-format-draft":count==1?L"u6l3-format-one":L"u6l3-format-three");
         state::StateData data;
         state::prepare_lesson_state(data,before);
+        (void)windows::record_compiler_puzzle_case(data,before,unaffected(before),unchanged_request,unchanged_capture,"QA unchanged execution");
+        require(windows::compiler_puzzle_case_count(data,before,unaffected(before))==1&&windows::compiler_puzzle_completed(data,before,unaffected(before)),
+            "Unchanged U6L3 execution did not earn its original case");
         state::Response partial;partial.raw_json=R"({"responses":{"comparaciones_y_nivelcampos":{"type":"fields","values":{"dato_1_1":"1","dato_1_2":"2","dato_3_1":"2"}}}})";
         state::put_response(data,before,table(before),partial);
         const auto partial_saved=state::get_response(data,before,table(before));
@@ -248,6 +280,29 @@ void publication_u6l3_source_format(const fs::path& versions) {
                 "The publication modified an unrelated U6L3 compiler draft");
             profile.save(saved);
         }
+        // Do not move a profile from a synthetic publication to a different
+        // real journal. Restart from its exact common origin; then migrate
+        // through the actual new procedural requirements and a later prose edit.
+        profile.save(data);
+        for(const auto* lesson:{&published,&reworded,&reworded}) {
+            auto saved=profile.load();state::prepare_lesson_state(saved,*lesson);
+            const auto& activity=owner(*lesson);
+            require(windows::compiler_puzzle_case_count(saved,*lesson,activity)==0&&
+                !windows::compiler_puzzle_completed(saved,*lesson,activity)&&
+                !windows::compiler_puzzle_progress_completed(saved,*lesson,activity),
+                "New early return requirement reused a receipt that never tested the procedure");
+            require(windows::compiler_puzzle_case_count(saved,*lesson,unaffected(*lesson))==1&&
+                windows::compiler_puzzle_completed(saved,*lesson,unaffected(*lesson)),
+                "A new procedure reset an unrelated unchanged compiler");
+            const auto restored=state::get_draft(saved,curriculum::draft_key("programming",*lesson,activity),activity.initial_code,"0");
+            require(restored.has_saved&&restored.source==draft.source&&restored.input==draft.input&&
+                restored.selection_start==draft.selection_start&&restored.selection_end==draft.selection_end,
+                "New procedural requirements replaced a previously saved draft");
+            const auto partial_restored=state::get_response(saved,*lesson,table(*lesson));
+            require(partial_restored&&!partial_restored->correct&&partial_restored->raw_json==partial_saved->raw_json,
+                "The actual procedural publication modified the partial table");
+            profile.save(saved);
+        }
     }
     const auto revision=bytes(versions/"u6l3-format-v2.json");
     const auto corrupt=changed(revision,[](JsonObject root){
@@ -263,7 +318,7 @@ void publication_u6l3_source_format(const fs::path& versions) {
     });
     rejects([&]{(void)windows::parse_lesson_json(corrupt,"es");},"A claimed format revision changed C++ tokens");
     rejects([&]{(void)windows::parse_lesson_progress_metadata(corrupt,"es");},"Catalog accepted executable changes as formatting");
-    std::cout<<"PASS U6L3 publication formatting: original completion proofs, 0/1/3 runs, draft, partial page-six table, unrelated editor, two reopenings, both loaders and invalid executable mutation.\n";
+    std::cout<<"PASS U6L3 publication formatting: original completion proofs, 0/1/3 runs, draft, partial page-six table, unrelated editor, two reopenings, both loaders, published procedure and later prose edit, independent unchanged compiler, invalid executable mutation.\n";
 }
 void publication_catalog_test(const fs::path& versions){
     publication_u6l3_source_format(versions);

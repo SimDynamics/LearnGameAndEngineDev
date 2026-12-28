@@ -11,6 +11,7 @@ import course_edition
 import exact_math_json
 import publication_history
 import stable_state_layout as state
+from format_batch_history import Publication, publication_bytes
 
 
 def write_resources(root):
@@ -183,9 +184,39 @@ def math_revisions():
     return first, second, third
 
 
+# The previous exercise, format-only proposal, and separately published
+# procedural requirements must never be inferred from mutable lesson bytes.
+# These two complete publications are byte-pinned, including their journals.
+U6L3_PATH = ("app/src/main/assets/content/es/programming/cpp_fundamentals/"
+             "edition_es_1__funciones_y_contratos/lesson_retorno_y_caminos.json")
+U6L3_PUBLICATIONS = {
+    "previous": Publication("60f788048b94b242e1dde11fdcdaaf156630301b",
+                           "ed436df09cae6ed7af0f837984323f4aac3cf902cc029b938e7d2165198e9b92"),
+    "published": Publication("de2d751c88b5dbc489d4c5b776b4672b7358af08",
+                            "21914b3711569df8de68728d2039de7d083146762b7da8902609e2328cbce3cf"),
+}
+
+
+def u6l3_published(name):
+    root = Path(__file__).resolve().parents[2]
+    return state.parse_json(publication_bytes(root, U6L3_PATH, U6L3_PUBLICATIONS[name]).decode("utf-8-sig"))
+
+
+def u6l3_reworded(previous):
+    draft = deepcopy(previous)
+    # A separate public reading change exercises one more publication edge,
+    # with semantic text descriptors updated from their own original bytes.
+    draft["title"] += " (QA nueva revision)"
+    for index, field in enumerate(draft["textSemantics"].get("rootFields", [])):
+        if field.get("path") == "/title" and "block" not in field:
+            draft["textSemantics"]["rootFields"][index] = state.text_semantics.make_root_field(draft, "/title", field["spans"])
+    revised = publication_history.revise(previous, draft, previous["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+    state.validate_publication_transition(previous, revised)
+    return revised
+
+
 def u6l3_format_revisions():
-    path = Path(__file__).resolve().parents[2] / "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__funciones_y_contratos/lesson_retorno_y_caminos.json"
-    original = state.load(path)
+    original = u6l3_published("previous")
     draft = deepcopy(original)
     block = state._blocks(draft)["block_0002_0029"]
     source = block["initialCode"]
@@ -205,6 +236,9 @@ def u6l3_format_revisions():
 if __name__ == "__main__":
     target=Path(sys.argv[1]);target.mkdir(parents=True,exist_ok=True)
     write_resources(target)
+    published = u6l3_published("published")
+    for name, doc in (("published", published), ("reworded", u6l3_reworded(published))):
+        (target/f"u6l3-{name}.json").write_text(exact_math_json.dumps(doc,indent=2)+"\n",encoding="utf-8")
     for index, doc in enumerate(u6l3_format_revisions(), 1):
         (target/f"u6l3-format-v{index}.json").write_text(exact_math_json.dumps(doc,indent=2)+"\n",encoding="utf-8")
     for index,doc in enumerate(revisions(),1):

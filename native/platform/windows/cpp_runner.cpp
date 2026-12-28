@@ -1,6 +1,7 @@
 #include "platform/windows/cpp_runner.hpp"
 #include "core/lesson.hpp"
 #include "core/cpp_early_return_check.hpp"
+#include "core/cpp_procedure_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
 #include "core/named_rule_constant_variation_check.hpp"
@@ -3880,6 +3881,46 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                 if(!passed)fresh.input_check_feedback=
                     "Comprueba que la función devuelve el resultado al comparar los argumentos recibidos, también al llamarla por separado.";
             }
+            if(passed&&!request.input_check->procedure_checks.empty()) {
+                const auto& procedures=request.input_check->procedure_checks;
+                passed=result.input_procedure_evidence.size()==procedures.size();
+                for(std::size_t i=0;i<procedures.size();++i) {
+                    const auto& p=procedures[i];
+                    const auto driver=curriculum::cpp_procedure_instrument(request.source_utf8,p);
+                    bool observed=false;
+                    if(passed&&driver) {
+                        const auto& proof=result.input_procedure_evidence[i];
+                        std::vector<std::string> steps;
+                        std::string_view stderr_text=proof.execution.stderr_bytes;
+                        const auto normalized=curriculum::cpp_input_normalize_newlines(stderr_text);
+                        std::string_view lines=normalized;
+                        while(!lines.empty()) {
+                            const auto end=lines.find('\n');
+                            const auto line=lines.substr(0,end);
+                            if(line.starts_with("LGAED procedure step "))steps.emplace_back(line);
+                            if(end==lines.npos)break;
+                            lines.remove_prefix(end+1);
+                        }
+                        std::vector<std::string> expected;
+                        for(int step:p.expected_steps)expected.push_back("LGAED procedure step "+std::to_string(step));
+                        observed=proof.source_sha256==source&&proof.driver_sha256==state::sha256(*driver)&&
+                            proof.standard_input==p.standard_input&&proof.compilation.succeeded()&&proof.execution.succeeded()&&
+                            steps==expected&&curriculum::cpp_input_expected_output(proof.execution.stdout_bytes,
+                                curriculum::CppInputProbe{p.standard_input,p.expected_outputs});
+                    }
+                    if(!observed) {
+                        passed=false;
+                        if(p.kind=="conditionalAssignment")fresh.input_check_feedback=
+                            "Declara "+p.variable+" antes del condicional y actualiza esa misma variable dentro del bloque antes de devolverla.";
+                        else if(p.kind=="consecutiveCalls")fresh.input_check_feedback=
+                            "El segundo avance debe llamar a "+p.callee+" con el valor que quedó guardado en "+p.variable+" tras el primero.";
+                        else fresh.input_check_feedback=
+                            "Guarda primero "+p.source_variable+" en "+p.variable+"; después llama a "+p.callee+
+                            " con la puntuación que quedó guardada.";
+                        break;
+                    }
+                }
+            }
             fresh.input_check_correct=passed;
             if(passed)fresh.input_check_feedback.clear();
         }
@@ -5516,6 +5557,30 @@ void complete_input_function_cases(const CppRunRequest& request,CppRunResult& re
             },stop))result.input_function_evidence=std::move(captured);
 }
 
+// Execute instrumented copies against authored existing public cases, not
+// against arbitrary learner-selected input. The helper restores the real
+// public executable, source, streams and selected input after each phase.
+void complete_input_procedures(const CppRunRequest& request,CppRunResult& result,
+        const std::filesystem::path& compiler,const std::vector<wchar_t>& environment,
+        std::string_view initial_toolchain,std::stop_token stop) {
+    if(!request.input_check||!result.compilation.succeeded()||!result.execution.succeeded()||
+       !result.error_utf8.empty()||stop.stop_requested())return;
+    for(const auto& p:request.input_check->procedure_checks) {
+        const auto driver=curriculum::cpp_procedure_instrument(request.source_utf8,p);
+        if(!driver||stop.stop_requested())return;
+        auto private_request=request;
+        private_request.stdin_utf8=p.standard_input;
+        std::optional<CppInputProcedureEvidence> captured;
+        if(!execute_private_single_file_phases(private_request,result,compiler,environment,initial_toolchain,1,
+            [&](std::size_t){return driver;},
+            [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution) {
+                captured=CppInputProcedureEvidence{state::sha256(request.source_utf8),
+                    state::sha256(*driver),p.standard_input,compilation,execution};
+            },stop)||!captured)return;
+        result.input_procedure_evidence.push_back(std::move(*captured));
+    }
+}
+
 // CMake private phases keep the same physical workspace, target and process
 // inputs. Snapshots live only in memory; no phase-labelled source, object or
 // cache remains observable while either the public or private program runs.
@@ -6669,6 +6734,7 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
         complete_local_role_check(request,result,compiler,private_environment,initial_toolchain,stop);
         complete_input_check(request,result,private_environment,initial_toolchain,input_executable,stop);
         complete_input_function_cases(request,result,compiler,private_environment,initial_toolchain,stop);
+        complete_input_procedures(request,result,compiler,private_environment,initial_toolchain,stop);
     } catch (const std::exception& exception) {
         result.error_utf8 = exception.what();
         auto& phase = request.diagnostic?result.compilation:request.cmake&&request.action==CppRunRequest::Action::configure?result.configuration:

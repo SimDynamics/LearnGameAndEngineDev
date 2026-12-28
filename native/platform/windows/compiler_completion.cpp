@@ -2025,6 +2025,12 @@ std::size_t compiler_puzzle_case_count(const state::StateData& data,const curric
         !selective_history_receipt_valid(data,lesson,block))return 0;
     if(block.compile_check)return compiler_puzzle_completed(data,lesson,block)?1:0;
     const auto key=completed_read_base(data,lesson,block),captured=state::string_value(data,"native_windows",key+"program");
+    // An optional-only attempt may legitimately have no completion witness.
+    // But a completed private objective requires its authenticated witness:
+    // older general publication adoption could copy a stdout completion into
+    // the new procedure namespace without ever running that procedure.
+    if(block.input_check&&state::find(data,"native_windows",key+"completed")&&
+       !matches_input_witness(state::string_value(data,"native_windows",key+"witness"),key,captured,*block.input_check))return 0;
     const auto proofs=case_proofs(data,key);std::size_t count=0;
     for(std::size_t index=0;index<std::min(proofs.size(),block.output_check->cases.size());++index)
         if(proofs[index]==proof(key,captured,index,block.output_check->cases[index]))++count;
@@ -2401,6 +2407,19 @@ static void adopt_compiler_case_stage(state::StateData& data,const curriculum::L
     bool added=false;
     for(auto version=previous_versions.rbegin();version!=previous_versions.rend();++version) {
         if(!version->output_check)continue;
+        // A current stdout match does not prove an independently authored
+        // private input/function/procedure check. Only the exact same grading
+        // requirements can share a case across publication epochs; inputLimits
+        // are feedback metadata and deliberately do not change the witness.
+        if(after.input_check.has_value()!=version->input_check.has_value())continue;
+        if(after.input_check) {
+            auto current=*after.input_check,prior=*version->input_check;
+            current.input_limits.reset();prior.input_limits.reset();
+            if(current.probes.size()<prior.probes.size()||
+               !std::equal(prior.probes.begin(),prior.probes.end(),current.probes.begin()))continue;
+            current.probes.resize(prior.probes.size());
+            if(current!=prior)continue;
+        }
         const auto old_key=base(lesson,*version);
         if(old_key==key)continue;
         const auto historical_program=state::string_value(data,"native_windows",old_key+"program");

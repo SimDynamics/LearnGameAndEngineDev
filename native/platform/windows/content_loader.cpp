@@ -6323,7 +6323,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
         (void)original.member(raw_item,"activity");
         (void)original.member(raw_item,"probes");
         const bool allow_same_output=item.HasKey(L"allowSameOutput");
-        allowed_keys(item,{"activity","probes","allowSameOutput","functionCases","earlyReturns","inputLimits"});
+        allowed_keys(item,{"activity","probes","allowSameOutput","functionCases","earlyReturns","inputLimits","procedureChecks"});
         if(allow_same_output) {
             (void)original.member(raw_item,"allowSameOutput");
             const auto flag=item.GetNamedValue(L"allowSameOutput");
@@ -6389,8 +6389,8 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                     "An input-check owner cannot share another compiler runtime objective.");
         }
         const auto probes=array(item,"probes");
-        require(probes.Size()>0&&probes.Size()<=curriculum::CppInputCheck::max_probes,
-            "An input check requires 1..20 private executions.");
+        require(probes.Size()<=curriculum::CppInputCheck::max_probes&&(probes.Size()>0||item.HasKey(L"procedureChecks")),
+            "An input check requires 1..20 private executions, or a standalone procedure.");
         const auto raw_probes=original.elements(original.member(raw_item,"probes"));
         require(raw_probes.size()==probes.Size(),
             "Original private-input count differs from the parsed declaration.");
@@ -6443,6 +6443,42 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             spec.early_returns=strings(array(item,"earlyReturns"),true);
             require(!spec.early_returns.empty(),"Early-return list cannot be empty.");
         }
+        if(item.HasKey(L"procedureChecks")) {
+            const auto procedures=array(item,"procedureChecks");
+            const auto raw_procedures=original.elements(original.member(raw_item,"procedureChecks"));
+            require(procedures.Size()>0&&procedures.Size()<=4&&raw_procedures.size()==procedures.Size(),
+                "Procedure checks require 1..4 assignment objectives.");
+            std::size_t procedure_index=0;
+            for(const auto& value:procedures) {
+                const auto proc=value.GetObject();const auto raw=raw_procedures.at(procedure_index++);
+                allowed_keys(proc,{"kind","function","variable","callee","sourceVariable","standardInput","expectedSteps","expectedOutputs"},true);
+                for(const auto* name:{"kind","function","variable","callee","sourceVariable","standardInput","expectedSteps","expectedOutputs"})
+                    (void)original.member(raw,name);
+                curriculum::CppProcedureCheck p;
+                p.kind=text(proc,"kind");p.function=text(proc,"function");p.variable=text(proc,"variable");
+                p.callee=text(proc,"callee");p.source_variable=text(proc,"sourceVariable");
+                p.standard_input=text(proc,"standardInput");p.expected_outputs=strings(array(proc,"expectedOutputs"),true);
+                const auto steps=array(proc,"expectedSteps");
+                require(steps.Size()>0&&steps.Size()<=2,"Procedure requires 1 or 2 steps.");
+                for(const auto& step:steps) {
+                    require(step.ValueType()==JsonValueType::Number,"Procedure step must be numeric.");
+                    const auto n=step.GetNumber();
+                    require(std::isfinite(n)&&n>=-2147483648.0&&n<=2147483647.0&&std::floor(n)==n,
+                        "Procedure step must be a bounded integer.");
+                    p.expected_steps.push_back(static_cast<int>(n));
+                }
+                const auto normalized=[](const std::vector<std::string>& values) {
+                    std::set<std::string> result;
+                    for(const auto& v:values)result.insert(cpp_input_normalize_newlines(v));
+                    return result;
+                };
+                require(curriculum::cpp_procedure_check_valid(p)&&std::ranges::any_of(output.cases,[&](const auto& sample) {
+                    return cpp_input_case_key(p.standard_input,tokens)==cpp_input_case_key(sample.standard_input,tokens)&&
+                        normalized(p.expected_outputs)==normalized(sample.outputs);
+                }),"Procedure witness must match an existing public input and output.");
+                spec.procedure_checks.push_back(std::move(p));
+            }
+        }
         bool distinguishes_first=false;
         std::size_t probe_index=0;
         for(const auto& variant:probes) {
@@ -6467,7 +6503,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             distinguishes_first=distinguishes_first||distinct;
             spec.probes.push_back(std::move(next));
         }
-        require(distinguishes_first,
+        require(distinguishes_first||spec.probes.empty(),
             "At least one whole private input result must distinguish the first public output.");
         require(cpp_input_check_valid(spec),
             "Invalid, repeated or unbounded private input execution.");

@@ -6,7 +6,7 @@ import unittest
 from copy import deepcopy
 
 import stable_state_layout as state
-from publication_history_fixture import revisions, write_resources, choice_revisions, u4l10_choice_revisions, u6l3_format_revisions
+from publication_history_fixture import revisions, write_resources, choice_revisions, u4l10_choice_revisions, u6l3_format_revisions, u6l3_published, u6l3_reworded
 import validar_json_programacion as validator
 from unittest.mock import patch
 
@@ -33,6 +33,35 @@ class PublicationHistoryTest(unittest.TestCase):
                 wrong["stateLayout"]["sourceFormatRevisions"].append(deepcopy(archive))
             with self.subTest(change=change), self.assertRaises(ValueError):
                 state.validate(wrong)
+
+    def test_u6l3_published_and_later_revision_keep_original_contract(self):
+        before, spaced = u6l3_format_revisions()
+        current = u6l3_published("published")
+        revised = u6l3_reworded(current)
+        owner = "block_0002_0029"
+        original = state._blocks(before)[owner]
+        self.assertEqual(state._blocks(current)[owner], state._blocks(spaced)[owner])
+        self.assertEqual(state._blocks(revised)[owner], state._blocks(current)[owner])
+        self.assertEqual(before["compilerInputChecks"], spaced["compilerInputChecks"])
+        self.assertNotEqual(spaced["compilerInputChecks"], current["compilerInputChecks"])
+        self.assertEqual(current["compilerInputChecks"], revised["compilerInputChecks"])
+        for document in (spaced, current, revised):
+            state.validate_publication_transition(before, document)
+            self.assertEqual(state.validate(before), state.validate(document))
+            archives = {item["id"]: item["block"] for item in document["stateLayout"]["sourceFormatRevisions"]}
+            self.assertEqual(archives[owner], original)
+        state.validate_publication_transition(current, revised)
+        # An active copy someone later edits cannot be used to authenticate a
+        # false formatting archive or reinterpret a private execution result.
+        tampered = deepcopy(revised)
+        block = state._blocks(tampered)[owner]
+        block["initialCode"] = block["initialCode"].replace("pendientes != 0", "pendientes == 0")
+        # The archive's original edge authenticates the source. To test a
+        # forged format claim, mutate the published snapshot of that edge.
+        tampered["stateLayout"]["publicationHistory"][-1]["source"] = deepcopy(tampered)
+        tampered["stateLayout"]["publicationHistory"][-1]["source"]["stateLayout"].pop("publicationHistory")
+        with self.assertRaises(ValueError):
+            state.validate(tampered)
 
     def test_direct_and_staged_slots(self):
         state.validate_publication_transition(self.first,self.third)

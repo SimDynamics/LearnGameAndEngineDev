@@ -65,6 +65,31 @@ function(lgaed_add_input_dependency_state_tests source_root)
     add_test(NAME native.early_return_check COMMAND lgaed_early_return_check_tests)
     add_test(NAME native.u6l3_input_functions COMMAND lgaed_input_dependency_state_tests --u6l3-functions)
     set_tests_properties(native.u6l3_input_functions PROPERTIES TIMEOUT 420 RUN_SERIAL TRUE)
+    add_executable(lgaed_procedure_check_tests
+        "${source_root}/native/core/cpp_procedure_check_tests.cpp")
+    target_include_directories(lgaed_procedure_check_tests PRIVATE "${source_root}/native")
+    target_link_libraries(lgaed_procedure_check_tests PRIVATE lgaed_host_options)
+    add_test(NAME native.procedure_check COMMAND lgaed_procedure_check_tests)
+    set(_procedure_fixture_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/u6l4-procedure")
+    add_custom_command(OUTPUT "${_procedure_fixture_dir}/before.json" "${_procedure_fixture_dir}/after.json"
+        COMMAND "${Python3_EXECUTABLE}" -B
+            "${source_root}/scripts/curriculum/procedure_fixture_source.py"
+            --output-dir "${_procedure_fixture_dir}"
+        DEPENDS "${source_root}/scripts/curriculum/procedure_fixture_source.py"
+            "${source_root}/scripts/curriculum/format_batch_history.py"
+            "${source_root}/scripts/curriculum/stable_state_layout.py"
+            "${source_root}/scripts/curriculum/publication_history.py"
+        VERBATIM)
+    add_custom_target(lgaed_procedure_fixtures
+        DEPENDS "${_procedure_fixture_dir}/before.json" "${_procedure_fixture_dir}/after.json")
+    add_dependencies(lgaed_input_dependency_state_tests lgaed_procedure_fixtures)
+    add_test(NAME native.u6l4_procedure_state
+        COMMAND lgaed_input_dependency_state_tests --u6l4-procedures "${_procedure_fixture_dir}")
+    set_tests_properties(native.u6l4_procedure_state PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    add_test(NAME native.procedure_authoring
+        COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+            -s "${source_root}/scripts/curriculum" -p test_procedure_authoring.py -v)
+    set_tests_properties(native.procedure_authoring PROPERTIES TIMEOUT 60)
     add_test(NAME native.input_dependency_authoring
         COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
             -s "${source_root}/scripts/curriculum" -p test_input_dependency_authoring.py -v)
