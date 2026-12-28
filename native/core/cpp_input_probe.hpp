@@ -128,9 +128,10 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
                 for(auto call:c.expected_calls)frame+=field(std::to_string(call));
                 frame+=field(std::to_string(c.expected_outputs.size()));
                 for(const auto& out:c.expected_outputs)frame+=field(out);
-                if(cpp_sqrt_kind(ref.kind)) {
-                    frame+="sqrt-areas-v1/"+field(std::to_string(c.expected_areas.size()));
+                if(cpp_numeric_reference_kind(ref.kind)) {
+                    frame+=(cpp_conversion_kind(ref.kind)?"conversion-areas-v1/":"sqrt-areas-v1/")+field(std::to_string(c.expected_areas.size()));
                     for(const auto& area:c.expected_areas)frame+=field(area);
+                    if(cpp_conversion_kind(ref.kind))frame+=field(c.initial_destination?std::to_string(*c.initial_destination):std::string{});
                 }
             }
         }

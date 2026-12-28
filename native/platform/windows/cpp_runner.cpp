@@ -5,6 +5,7 @@
 #include "core/cpp_read_reference_usage_check.hpp"
 #include "core/cpp_guarded_usage_check.hpp"
 #include "core/cpp_sqrt_usage_check.hpp"
+#include "core/cpp_conversion_usage_check.hpp"
 #include "core/cpp_reference_sequence_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
@@ -3821,14 +3822,16 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
         }
         curriculum::CppReferenceSequenceCheck seq{ref.kind,matches.front().name};
         auto witnesses=ref.cases;
-        if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage"||curriculum::cpp_sqrt_kind(ref.kind))
+        if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage"||curriculum::cpp_numeric_reference_kind(ref.kind))
             std::stable_partition(witnesses.begin(),witnesses.end(),[&](const auto& c){
                 return c.mode=="ordinary"&&curriculum::cpp_input_case_key(c.standard_input,true)==
                     curriculum::cpp_input_case_key(request.stdin_utf8,true);
             });
         for(const auto& witness:witnesses) {
             std::optional<std::string> source;
-            if(curriculum::cpp_sqrt_kind(ref.kind)) {
+            if(curriculum::cpp_conversion_kind(ref.kind)) {
+                source=curriculum::make_cpp_conversion_usage_probe(request.source_utf8,ref,witness,matches.front(),nonce,false);
+            }else if(curriculum::cpp_sqrt_kind(ref.kind)) {
                 source=curriculum::make_cpp_sqrt_usage_probe(request.source_utf8,ref,witness,matches.front(),nonce,false);
             }else if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage") {
                 const auto usage=curriculum::make_cpp_guarded_usage_probe(request.source_utf8,ref,witness,matches,nonce);
@@ -3855,8 +3858,10 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             for(const auto& sig:ref.signatures)entry.names.push_back(sig.name);
             entry.witness_mode=witness.mode;entry.forced_index=witness.function_index;
         }
-        if(curriculum::cpp_sqrt_kind(ref.kind)) {
-            auto source=curriculum::make_cpp_sqrt_usage_probe(request.source_utf8,ref,ref.cases.front(),matches.front(),nonce,true);
+        if(curriculum::cpp_numeric_reference_kind(ref.kind)) {
+            auto source=curriculum::cpp_conversion_kind(ref.kind)?
+                curriculum::make_cpp_conversion_usage_probe(request.source_utf8,ref,ref.cases.front(),matches.front(),nonce,true):
+                curriculum::make_cpp_sqrt_usage_probe(request.source_utf8,ref,ref.cases.front(),matches.front(),nonce,true);
             if(!source)return {};
             plan.push_back({*source+typed,"",nonce,ref.kind,{""},{},seq,true});
             plan.back().names.push_back(matches.front().name);
@@ -3869,6 +3874,13 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     return plan;
 }
 std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
+    if(curriculum::cpp_conversion_kind(plan.kind)) {
+        if(plan.independent)return "Comprueba el dominio, la igualdad exacta de vuelta y el destino de "+plan.names.front()+" al rechazar.";
+        if(plan.witness_mode=="forceRejected")return "Usa la respuesta de "+plan.names.front()+"; que el entero sea igual al inicial no implica rechazo.";
+        if(plan.witness_mode=="forceInteger")return "Utiliza el entero que guarda "+plan.names.front()+" en el destino, no un entero recalculado.";
+        if(plan.witness_mode=="forceComparisonFalse")return "Usa el resultado real de comparar el vector de medidas con su copia anterior.";
+        return "Llama a "+plan.names.front()+" y utiliza su respuesta y el destino almacenado.";
+    }
     if(curriculum::cpp_sqrt_kind(plan.kind)) {
         if(plan.independent)return "Comprueba el dominio finito, los extremos y la conservaci\u00f3n de la referencia al rechazar.";
         if(plan.witness_mode=="forceRejected")return "Usa la respuesta de "+plan.names.front()+" para decidir qu\u00e9 se cuenta o se escribe.";
@@ -4096,12 +4108,20 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             expected.nonce,*expected.guarded_spec,*expected.guarded_case,request.source_utf8,
                             expected.guarded_case->mode=="ordinary"&&curriculum::cpp_input_case_key(expected.input,true)==curriculum::cpp_input_case_key(request.stdin_utf8,true));
                     }
-                    if(curriculum::cpp_sqrt_kind(expected.kind)&&proof.source_sha256==source&&
+                    if(curriculum::cpp_numeric_reference_kind(expected.kind)&&proof.source_sha256==source&&
                         proof.driver_sha256==state::sha256(expected.driver)&&proof.standard_input==expected.input&&proof.compilation.succeeded()) {
-                        guarded_feedback=curriculum::cpp_sqrt_usage_feedback(proof.execution.stderr_bytes,expected.nonce);
+                        guarded_feedback=curriculum::cpp_conversion_kind(expected.kind)?curriculum::cpp_conversion_usage_feedback(proof.execution.stderr_bytes,expected.nonce):curriculum::cpp_sqrt_usage_feedback(proof.execution.stderr_bytes,expected.nonce);
+                        // An ordinary witness verifies the vector itself first. If a
+                        // changed response or integer subsequently changes its required
+                        // contents, identify the ignored result, not a missing vector.
+                        if(curriculum::cpp_conversion_kind(expected.kind)&&
+                            curriculum::cpp_conversion_usage_event(proof.execution.stderr_bytes,expected.nonce)=="INT_VECTOR"&&
+                            (expected.witness_mode=="forceRejected"||expected.witness_mode=="forceInteger"))
+                            guarded_feedback=reference_usage_feedback(expected);
                     }
                     if(same) {
-                        if(curriculum::cpp_sqrt_kind(expected.kind))trace=guarded_feedback.empty()&&
+                        if(curriculum::cpp_conversion_kind(expected.kind))trace=guarded_feedback.empty()&&curriculum::cpp_conversion_usage_verified(proof.execution.stderr_bytes,expected.nonce);
+                        else if(curriculum::cpp_sqrt_kind(expected.kind))trace=guarded_feedback.empty()&&
                             curriculum::cpp_sqrt_usage_verified(proof.execution.stderr_bytes,expected.nonce);
                         else if(expected.kind=="guardedUsage"||expected.kind=="compositionUsage")trace=expected.guarded_spec&&expected.guarded_case&&guarded_feedback.empty();
                         else if(expected.independent)trace=curriculum::cpp_reference_sequence_independent_verified(proof.execution.stderr_bytes);

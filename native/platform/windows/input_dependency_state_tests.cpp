@@ -1721,6 +1721,7 @@ void run_u6l4_procedures(const std::filesystem::path& directory) {
 #include "guarded_state_test.hpp"
 #include "composition_state_test.hpp"
 #include "sqrt_state_test.hpp"
+#include "conversion_state_test.hpp"
 
 } // namespace
 
@@ -1736,6 +1737,9 @@ int main(int argc,char** argv) {
         if(argc==3&&std::string_view(argv[1])=="--u6l9-sqrt"){run_u6l9_sqrt_state(std::filesystem::path(argv[2]));return 0;}
         if(argc==3&&std::string_view(argv[1])=="--u6l9-sqrt-valid"){run_u6l9_sqrt_state(std::filesystem::path(argv[2]),true);return 0;}
         if(argc==3&&std::string_view(argv[1])=="--u6l9-sqrt-adversaries"){run_u6l9_sqrt_state(std::filesystem::path(argv[2]),false,true);return 0;}
+        if(argc==3&&std::string_view(argv[1])=="--u6l10-conversion"){run_u6l10_conversion_state(std::filesystem::path(argv[2]));return 0;}
+        if(argc==3&&std::string_view(argv[1])=="--u6l10-conversion-valid"){run_u6l10_conversion_state(std::filesystem::path(argv[2]),true);return 0;}
+        if(argc==3&&std::string_view(argv[1])=="--u6l10-conversion-adversaries"){run_u6l10_conversion_state(std::filesystem::path(argv[2]),false,true);return 0;}
         if(argc==4&&std::string_view(argv[1])=="--u6-reference-state"){run_u6_reference_state(std::filesystem::path(argv[2]),std::stoi(argv[3]));return 0;}
         if(argc==3&&std::string_view(argv[1])=="--input-extension"){
             run_input_extension(std::filesystem::path(argv[2]));return 0;

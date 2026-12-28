@@ -14,6 +14,7 @@ struct CppReferenceCase {
     int forced_value=0;
     std::vector<std::size_t> expected_calls;
     std::vector<std::string> expected_areas;
+    std::optional<int> initial_destination;
     bool operator==(const CppReferenceCase&) const = default;
 };
 struct CppReferenceCheck {
@@ -30,6 +31,10 @@ inline bool cpp_reference_case_text(std::string_view s) {
 inline bool cpp_sqrt_kind(std::string_view kind) {
     return kind=="sqrtSequence"||kind=="sqrtApproximation"||kind=="sqrtReport";
 }
+inline bool cpp_conversion_kind(std::string_view kind) {
+    return kind=="conversionSequence"||kind=="conversionSingle"||kind=="conversionReport";
+}
+inline bool cpp_numeric_reference_kind(std::string_view kind) {return cpp_sqrt_kind(kind)||cpp_conversion_kind(kind);}
 inline std::optional<double> cpp_sqrt_area(std::string_view text) {
     double v{};
     if(text.empty()||text.size()>40)return {};
@@ -37,10 +42,12 @@ inline std::optional<double> cpp_sqrt_area(std::string_view text) {
     if(r.ec!=std::errc{}||r.ptr!=text.data()+text.size()||!std::isfinite(v))return {};
     return v;
 }
-inline bool cpp_sqrt_contract_valid(const CppReferenceCheck& spec) {
+inline bool cpp_numeric_contract_valid(const CppReferenceCheck& spec) {
+    const bool conversion=cpp_conversion_kind(spec.kind);
+    const bool report=spec.kind=="sqrtReport"||spec.kind=="conversionReport";
     if(spec.signatures.size()!=1||!cpp_procedure_identifier(spec.signatures[0].name)||
         spec.signatures[0].name=="main"||spec.signatures[0].return_type!="bool"||
-        spec.signatures[0].parameters!=std::vector<std::string>{"doubleValue","doubleRef"}||
+        spec.signatures[0].parameters!=std::vector<std::string>{"doubleValue",conversion?"intRef":"doubleRef"}||
         spec.cases.empty()||spec.cases.size()>12||!spec.argument_sources.empty()||!spec.guarded_operations.empty())return false;
     std::set<std::tuple<std::string,std::string,int>> unique;
     std::set<std::string> modes;
@@ -48,13 +55,17 @@ inline bool cpp_sqrt_contract_valid(const CppReferenceCheck& spec) {
         if(!cpp_reference_case_text(c.standard_input)||c.expected_outputs.empty()||c.expected_outputs.size()>4||
             c.function_index!=0||c.expected_areas.size()>8||c.expected_calls!=std::vector<std::size_t>(c.expected_areas.size(),0)||
             !unique.emplace(c.standard_input,c.mode,c.forced_value).second)return false;
+        if(conversion!=c.initial_destination.has_value())return false;
+        if(c.initial_destination&&(*c.initial_destination<-1000000||*c.initial_destination>1000000))return false;
+        if(spec.kind=="conversionSequence"&&(c.expected_areas.size()<2||!c.standard_input.empty()))return false;
+        if(spec.kind=="conversionSingle"&&c.expected_areas.size()!=1)return false;
         if(spec.kind=="sqrtSequence"&&c.expected_areas.size()!=3)return false;
         if(spec.kind=="sqrtApproximation"&&c.expected_areas.size()!=1)return false;
-        if(spec.kind!="sqrtReport"&&!c.standard_input.empty())return false;
+        if(!conversion&&!report&&!c.standard_input.empty())return false;
         bool accepted=false;
         for(const auto& area:c.expected_areas) {
             const auto x=cpp_sqrt_area(area);if(!x)return false;
-            accepted|=*x>=0&&*x<=100;
+            accepted|=conversion?(*x>=-100&&*x<=100&&std::trunc(*x)==*x):(*x>=0&&*x<=100);
         }
         std::set<std::string> seen;
         for(const auto& out:c.expected_outputs) {
@@ -62,22 +73,25 @@ inline bool cpp_sqrt_contract_valid(const CppReferenceCheck& spec) {
         }
         if(c.mode=="ordinary"||c.mode=="forceRejected") {
             if(c.forced_value!=0||(c.mode=="forceRejected"&&!accepted))return false;
-        } else if(c.mode=="forceLength") {
+        } else if(c.mode=="forceLength"&&!conversion) {
             if(!accepted||c.forced_value<0||c.forced_value>10)return false;
+        } else if(c.mode=="forceInteger"&&conversion) {
+            if(!accepted||c.forced_value<-100||c.forced_value>100)return false;
         } else if(c.mode=="forceComparisonFalse") {
-            if(spec.kind!="sqrtReport"||c.forced_value!=0)return false;
+            if(!report||c.forced_value!=0)return false;
         } else return false;
         if(c.mode!="ordinary"&&std::ranges::none_of(spec.cases,[&](const auto& w){
-            return w.mode=="ordinary"&&w.standard_input==c.standard_input&&w.expected_areas==c.expected_areas;
+            return w.mode=="ordinary"&&w.standard_input==c.standard_input&&w.expected_areas==c.expected_areas&&w.initial_destination==c.initial_destination;
         }))return false;
         modes.insert(c.mode);
     }
-    return modes.contains("ordinary")&&modes.contains("forceRejected")&&modes.contains("forceLength")&&
-        (spec.kind!="sqrtReport"||modes.contains("forceComparisonFalse"));
+    return modes.contains("ordinary")&&modes.contains("forceRejected")&&modes.contains(conversion?"forceInteger":"forceLength")&&
+        (!report||modes.contains("forceComparisonFalse"));
 }
+inline bool cpp_sqrt_contract_valid(const CppReferenceCheck& spec) {return cpp_sqrt_kind(spec.kind)&&cpp_numeric_contract_valid(spec);}
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
-    if(cpp_sqrt_kind(spec.kind))return cpp_sqrt_contract_valid(spec);
-    if(std::ranges::any_of(spec.cases,[](const auto& c){return !c.expected_areas.empty();}))return false;
+    if(cpp_numeric_reference_kind(spec.kind))return cpp_numeric_contract_valid(spec);
+    if(std::ranges::any_of(spec.cases,[](const auto& c){return !c.expected_areas.empty()||c.initial_destination.has_value();}))return false;
     const bool guarded=spec.kind=="guardedUsage";
     const bool composition=spec.kind=="compositionUsage";
     const bool read=spec.kind=="readUsage"||guarded||composition;

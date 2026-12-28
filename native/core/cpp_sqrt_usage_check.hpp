@@ -13,6 +13,34 @@ inline void replace_all(std::string& s,std::string_view a,std::string_view b) {
     std::size_t p=0;while((p=s.find(a,p))!=s.npos){s.replace(p,a.size(),b);p+=b.size();}
 }
 inline std::string marker(std::string_view nonce){return "LGAED_SQRT_"+std::string(nonce)+":";}
+// Shared observation of a real copy and its later comparison in numeric report probes.
+inline constexpr std::string_view vector_observation=R"CPP(struct Copy {unsigned original,copy;};
+inline ::std::vector<Copy> copies;
+struct Vector:Base {
+    using Base::Base;
+    unsigned id=++next_id;
+    Vector()=default;
+    Vector(const Vector& other):Base(other) {record(other);}
+    Vector(Vector&& other) noexcept:Base(::std::move(other)){}
+    Vector& operator=(const Vector& other){Base::operator=(other);record(other);return *this;}
+    Vector& operator=(Vector&& other) noexcept{Base::operator=(::std::move(other));return *this;}
+    using Base::operator=;
+    void record(const Vector& other){
+        if(calls==0&&!running&&id!=other.id&&static_cast<const Base&>(other)==expected)
+            copies.push_back({other.id,id});
+    }
+    friend bool operator==(const Vector& a,const Vector& b){
+        const bool actual=static_cast<const Base&>(a)==static_cast<const Base&>(b);
+        if(report&&calls==expected.size()&&!running){
+            for(const auto& c:copies)if((c.original==a.id&&c.copy==b.id)||(c.original==b.id&&c.copy==a.id)){
+                if(!actual||static_cast<const Base&>(a)!=expected)fail("COPY");
+                compared=true;return mode==3?false:actual;
+            }
+        }
+        return actual;
+    }
+};
+)CPP";
 }
 inline std::optional<std::string> make_cpp_sqrt_usage_probe(std::string_view source,const CppReferenceCheck& spec,
     const CppReferenceCase& witness,const CppFunctionSignatureMatch& match,std::string_view nonce,bool independent) {
@@ -105,33 +133,7 @@ inline bool finish(bool accepted,double& dest){
     }
     return accepted;
 }
-struct Copy {unsigned original,copy;};
-inline ::std::vector<Copy> copies;
-struct Vector:Base {
-    using Base::Base;
-    unsigned id=++next_id;
-    Vector()=default;
-    Vector(const Vector& other):Base(other) {record(other);}
-    Vector(Vector&& other) noexcept:Base(::std::move(other)){}
-    Vector& operator=(const Vector& other){Base::operator=(other);record(other);return *this;}
-    Vector& operator=(Vector&& other) noexcept{Base::operator=(::std::move(other));return *this;}
-    using Base::operator=;
-    void record(const Vector& other){
-        if(calls==0&&!running&&id!=other.id&&static_cast<const Base&>(other)==expected)
-            copies.push_back({other.id,id});
-    }
-    friend bool operator==(const Vector& a,const Vector& b){
-        const bool actual=static_cast<const Base&>(a)==static_cast<const Base&>(b);
-        if(report&&calls==expected.size()&&!running){
-            for(const auto& c:copies)if((c.original==a.id&&c.copy==b.id)||(c.original==b.id&&c.copy==a.id)){
-                if(!actual||static_cast<const Base&>(a)!=expected)fail("COPY");
-                compared=true;return mode==3?false:actual;
-            }
-        }
-        return actual;
-    }
-};
-struct Completion {
+@VECTOR_OBSERVATION@struct Completion {
     ~Completion(){
         if(running||calls!=expected.size()){event("CALL");return;}
         if(report&&!compared){event(copies.empty()?"COPY":"COMPARE");return;}
@@ -141,6 +143,7 @@ struct Completion {
 };
 }
 )CPP";
+    replace_all(pre,"@VECTOR_OBSERVATION@",vector_observation);
     replace_all(pre,"@N@",ns);
     replace_all(pre,"@MARK@",marker(nonce));
     replace_all(pre,"@AREAS@",areas);
