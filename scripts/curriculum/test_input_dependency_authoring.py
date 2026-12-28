@@ -97,7 +97,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
         document = input_fixture()
         document["compilerInputChecks"].append(deepcopy(document["compilerInputChecks"][0]))
         self.rejects(document)
-        for count in (0, 10):
+        for count in (0, 11):
             document = input_fixture()
             document["compilerInputChecks"][0]["probes"] = [
                 {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]}
@@ -105,7 +105,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
             self.rejects(document)
         document = input_fixture()
         document["compilerInputChecks"][0]["probes"] = [
-            {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]} for i in range(9)]
+            {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]} for i in range(10)]
         self.valid(document)
         template = deepcopy(document["pages"][0]["blocks"][0])
         document["pages"][0]["blocks"] = [deepcopy(template) for _ in range(32)]
@@ -199,7 +199,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
         for change in (
             lambda c: c.update(probes=[]),
             lambda c: c.update(probes=[{"standardInput": f"Probe {i}", "outputs": ["x"]}
-                                       for i in range(10)]),
+                                       for i in range(11)]),
             lambda c: c["probes"][0].update(outputs=["Rita: 7\n", "Rita: 7\r\n"]),
             lambda c: c["probes"][0].update(outputs=["a", "b", "c", "d", "e"]),
             lambda c: c["probes"][0].update(outputs=["é" * 2049]),
@@ -282,6 +282,33 @@ class InputDependencyAuthoringTests(unittest.TestCase):
         state.validate_transition(before, partial)
         state.validate_transition(partial, after)
 
+    def test_batched_and_successive_private_extensions(self):
+        _, original = fixture.published_pair()
+        original["compilerInputChecks"][0]["allowSameOutput"] = True
+
+        def grow(document, sizes):
+            updated = deepcopy(document)
+            for check, size in zip(updated["compilerInputChecks"], sizes):
+                for i in range(len(check["probes"]), size):
+                    check["probes"].append({"standardInput": f"Extra {i}", "outputs": [f"Result {i}"]})
+            state.validate_transition(document, updated)
+            return updated
+
+        start = grow(original, (6, 7))
+        batch = grow(start, (8, 9))
+        middle = grow(start, (7, 8))
+        self.assertEqual(batch, grow(middle, (8, 9)))
+        final = grow(batch, (10, 10))
+        state.validate_transition(start, final)
+        for change in (lambda c: c.pop("allowSameOutput"),
+                       lambda c: c["probes"].pop(2),
+                       lambda c: c["probes"].reverse(),
+                       lambda c: c["probes"][6].update(outputs=["changed"])):
+            altered = deepcopy(final)
+            change(altered["compilerInputChecks"][0])
+            with self.assertRaises(state.LayoutError):
+                state.validate_transition(batch, altered)
+
     def test_published_same_output_mode_and_probes_are_immutable(self):
         before, after = fixture.published_pair()
         after["compilerInputChecks"][0]["allowSameOutput"] = True
@@ -289,7 +316,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
         for change in (lambda c: c.pop("allowSameOutput"),
                        lambda c: c.update(allowSameOutput=False),
                        lambda c: c["probes"][0].update(outputs=["Rita: 7"]),
-                       lambda c: c["probes"].append({"standardInput": "Nora 2", "outputs": ["Nora: 5"]})):
+                       lambda c: c["probes"].insert(0, {"standardInput": "Nora 2", "outputs": ["Nora: 5"]})):
             altered = deepcopy(after)
             change(altered["compilerInputChecks"][0])
             with self.assertRaises(state.LayoutError):

@@ -7839,12 +7839,13 @@ def _preserve_input_checks(baseline: dict, current: dict) -> None:
     for previous, updated in zip(published, checks):
         if previous == updated:
             continue
-        # Only the former full capacity may grow. Keep owner, policy and
-        # ordered input/output alternatives byte-for-byte at the JSON value level.
-        require(type(updated) is dict and len(previous["probes"]) == 8 and
-                type(updated.get("probes")) is list and len(updated["probes"]) == 9 and
-                updated == {**previous, "probes": previous["probes"] + [updated["probes"][-1]]},
-                "Published input checks may only extend eight probes with a ninth")
+        # The entire published declaration must survive, including policy and order.
+        prefix = previous["probes"]
+        require(type(updated) is dict and type(updated.get("probes")) is list and
+                len(prefix) < len(updated["probes"]) <= 10 and
+                updated["probes"][:len(prefix)] == prefix and
+                updated == {**previous, "probes": updated["probes"]},
+                "Published input checks only allow appending private probes")
 
 
 def _validate_compiler_input_checks(document: dict) -> None:
@@ -7912,8 +7913,8 @@ def _validate_compiler_input_checks(document: dict) -> None:
                                 for item in related),
                         "An input-check owner cannot share another runtime objective")
         probes = check["probes"]
-        require(type(probes) is list and 1 <= len(probes) <= 9,
-                "An input check requires 1..9 private executions")
+        require(type(probes) is list and 1 <= len(probes) <= 10,
+                "An input check requires 1..10 private executions")
         known = {_input_case_key(first["standardInput"], comparison)}
         visible = {value.replace("\r\n", "\n") for value in first["outputs"]}
         distinguishes_first = False

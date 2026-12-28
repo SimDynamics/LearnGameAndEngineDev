@@ -17,6 +17,7 @@ struct CppInputProbe {
     bool operator==(const CppInputProbe&) const = default;
 };
 struct CppInputCheck {
+    static constexpr std::size_t max_probes = 10;
     std::vector<CppInputProbe> probes;
     // The loader still requires a whole probe to distinguish the first case.
     // An absent option retains the historical per-probe requirement.
@@ -53,7 +54,7 @@ inline std::string cpp_input_case_key(std::string_view text,bool token_compariso
 }
 
 inline bool cpp_input_check_valid(const CppInputCheck& check) {
-    if(check.probes.empty()||check.probes.size()>9)return false;
+    if(check.probes.empty()||check.probes.size()>CppInputCheck::max_probes)return false;
     std::set<std::string> inputs;
     for(const auto& probe:check.probes) {
         if(probe.standard_input.size()>4096||

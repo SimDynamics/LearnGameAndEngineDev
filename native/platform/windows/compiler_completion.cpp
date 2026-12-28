@@ -1382,16 +1382,18 @@ std::string input_completion_seal(std::string_view key,std::string_view program,
     }
     return state::sha256(frame);
 }
-// Read-only compatibility for an earned eight-probe witness. Never use this
+// Read-only compatibility for an earned nonempty prefix witness. Never use this
 // predicate to grade a run, restore stale feedback or create a new receipt.
 bool matches_input_witness(std::string_view receipt,std::string_view key,
         std::string_view program,const curriculum::CppInputCheck& spec) {
     if(receipt.empty())return false;
     if(receipt==input_completion_seal(key,program,spec))return true;
-    if(spec.probes.size()!=9)return false;
     auto previous=spec;
-    previous.probes.pop_back();
-    return receipt==input_completion_seal(key,program,previous);
+    while(previous.probes.size()>1) {
+        previous.probes.pop_back();
+        if(receipt==input_completion_seal(key,program,previous))return true;
+    }
+    return false;
 }
 std::string local_role_completion_seal(std::string_view key,std::string_view program,
         const curriculum::CppLocalRoleCheck& spec) {
