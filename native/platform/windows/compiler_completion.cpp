@@ -25,8 +25,14 @@ std::string base(const curriculum::Lesson& lesson, const curriculum::Block& bloc
     auto key=legacy_base(lesson,block);
     // The new objective may be solved with a different source than the old
     // stdout-only achievement. Keep both programs and all historical bytes.
-    if(block.input_check)key+=curriculum::cpp_input_has_extended_objective(*block.input_check)
-        ?"input/v2/":"input/v1/";
+    if(block.input_check) {
+        const auto& check=*block.input_check;
+        // A guarded contract can extend an existing v2 function-test owner.
+        // Its new procedure is not certified by the earlier execution seal.
+        if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="guardedUsage";}))
+            key+="input/guarded-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
+        else key+=curriculum::cpp_input_has_extended_objective(check)?"input/v2/":"input/v1/";
+    }
     if(block.local_role_check)key+="local-roles/v1/";
     // V1 local-int/string proofs shared their stdout program and case keys.
     // New attempts need a separate epoch when the student corrects a fixed

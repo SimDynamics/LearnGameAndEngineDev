@@ -1718,6 +1718,7 @@ void run_u6l4_procedures(const std::filesystem::path& directory) {
 }
 
 #include "reference_state_test.hpp"
+#include "guarded_state_test.hpp"
 
 } // namespace
 
@@ -1726,6 +1727,7 @@ int main(int argc,char** argv) {
     try {
         if(argc==2&&std::string_view(argv[1])=="--u6l3-functions"){run_u6l3_functions();return 0;}
         if(argc==3&&std::string_view(argv[1])=="--u6l4-procedures"){run_u6l4_procedures(std::filesystem::path(argv[2]));return 0;}
+        if(argc==3&&std::string_view(argv[1])=="--u6l7-guarded"){run_u6l7_guarded_state(std::filesystem::path(argv[2]));return 0;}
         if(argc==4&&std::string_view(argv[1])=="--u6-reference-state"){run_u6_reference_state(std::filesystem::path(argv[2]),std::stoi(argv[3]));return 0;}
         if(argc==3&&std::string_view(argv[1])=="--input-extension"){
             run_input_extension(std::filesystem::path(argv[2]));return 0;

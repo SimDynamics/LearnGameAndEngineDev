@@ -112,6 +112,15 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
                 frame+=field(sig.name)+field(sig.return_type)+field(std::to_string(sig.parameters.size()));
                 for(const auto& parameter:sig.parameters)frame+=field(parameter);
             }
+            if(ref.kind=="guardedUsage") {
+                frame+="guarded-v1/"+field(std::to_string(ref.argument_sources.size()));
+                for(const auto& sources:ref.argument_sources) {
+                    frame+=field(std::to_string(sources.size()));
+                    for(auto index:sources)frame+=field(std::to_string(index));
+                }
+                frame+=field(std::to_string(ref.guarded_operations.size()));
+                for(const auto& op:ref.guarded_operations)frame+=field(op);
+            }
             frame+=field(std::to_string(ref.cases.size()));
             for(const auto& c:ref.cases) {
                 frame+=field(c.standard_input)+field(c.mode)+field(std::to_string(c.function_index))+

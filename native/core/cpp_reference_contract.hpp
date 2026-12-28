@@ -17,13 +17,16 @@ struct CppReferenceCheck {
     std::string kind;
     std::vector<CppFunctionSignatureRequirement> signatures;
     std::vector<CppReferenceCase> cases;
+    std::vector<std::vector<std::size_t>> argument_sources;
+    std::vector<std::string> guarded_operations;
     bool operator==(const CppReferenceCheck&) const = default;
 };
 inline bool cpp_reference_case_text(std::string_view s) {
     return s.size()<=4096&&s.find('\0')==s.npos;
 }
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
-    const bool read=spec.kind=="readUsage";
+    const bool guarded=spec.kind=="guardedUsage";
+    const bool read=spec.kind=="readUsage"||guarded;
     if(!read&&spec.kind!="vectorOriginal"&&spec.kind!="swapOnce"&&
         spec.kind!="swapAliases"&&spec.kind!="swapTwice")return false;
     if(spec.signatures.empty()||spec.signatures.size()>2||spec.cases.empty()||spec.cases.size()>12)return false;
@@ -32,10 +35,22 @@ inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
         if((!sig.name.empty()&&(!cpp_procedure_identifier(sig.name)||sig.name=="main"||
                 !owners.insert(sig.name).second))||
             (sig.return_type!="bool"&&sig.return_type!="int"&&sig.return_type!="void")||
-            sig.parameters.empty()||sig.parameters.size()>3)return false;
+            sig.parameters.empty()||sig.parameters.size()>(guarded?4:3))return false;
         for(const auto& p:sig.parameters)
             if(p!="constStringRef"&&p!="constIntVectorRef"&&p!="intValue"&&p!="intRef"&&p!="intVectorRef")return false;
     }
+    if(guarded) {
+        if(spec.signatures.size()!=2||spec.signatures[0].return_type!="bool"||
+            spec.argument_sources.size()!=spec.signatures.size()||spec.guarded_operations.size()>2)return false;
+        std::set<std::string> ops;
+        for(const auto& op:spec.guarded_operations)if((op!="/"&&op!="%")||!ops.insert(op).second)return false;
+        for(std::size_t i=0;i<spec.signatures.size();++i) {
+            const auto& sig=spec.signatures[i];
+            if(sig.name.empty()||sig.return_type=="void"||sig.parameters.size()!=spec.argument_sources[i].size()||
+                std::ranges::any_of(sig.parameters,[](const auto& p){return p!="intValue";})||
+                std::ranges::any_of(spec.argument_sources[i],[](auto j){return j>=32;}))return false;
+        }
+    } else if(!spec.argument_sources.empty()||!spec.guarded_operations.empty())return false;
     if(!read) {
         if(spec.signatures.size()!=1||spec.signatures[0].name.empty()||spec.signatures[0].return_type!="void")return false;
         const auto expected=spec.kind=="vectorOriginal"?std::vector<std::string>{"intVectorRef"}:
@@ -44,7 +59,7 @@ inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
     } else {
         for(const auto& sig:spec.signatures)
             if(sig.return_type=="void"||std::ranges::any_of(sig.parameters,[](const auto& p){return p=="intRef"||p=="intVectorRef";}))return false;
-        if(spec.signatures.size()==2&&
+        if(!guarded&&spec.signatures.size()==2&&
             (spec.signatures[0].return_type!="bool"||spec.signatures[1].return_type!="int"))return false;
     }
     bool ordinary=false;
@@ -73,9 +88,30 @@ inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
                 if(spec.signatures[c.function_index].return_type!="int"||c.forced_value<-1000||c.forced_value>1000)return false;
             } else return false;
         }
+        if(guarded) {
+            if(c.expected_calls.empty()||c.expected_calls.front()!=0||c.expected_calls.size()>2||
+                (c.expected_calls.size()==2&&c.expected_calls[1]!=1))return false;
+            // Never force acceptance of an invalid precondition. Only a false
+            // perturbation on an originally accepted input is permitted.
+            if(c.function_index==0&&c.mode!="ordinary"&&c.mode!="forceComparisonFalse")return false;
+            if(c.function_index==0&&c.mode=="forceComparisonFalse"&&c.expected_calls.size()!=1)return false;
+        }
         if(read) {
             if(c.expected_calls.empty())return false;
         } else if(!c.expected_calls.empty())return false;
+    }
+    if(guarded) {
+        bool gate_probe=false, result_probe=false;
+        for(const auto& c:spec.cases)if(c.mode!="ordinary") {
+            const auto original=std::ranges::find_if(spec.cases,[&](const auto& w) {
+                return w.mode=="ordinary"&&w.standard_input==c.standard_input&&w.expected_calls==std::vector<std::size_t>{0,1};
+            });
+            if(original==spec.cases.end())return false;
+            if(c.function_index==0)gate_probe=true;
+            else if(c.expected_calls==std::vector<std::size_t>{0,1})result_probe=true;
+            else return false;
+        }
+        if(!gate_probe||!result_probe)return false;
     }
     return ordinary;
 }

@@ -7987,10 +7987,10 @@ def _validate_compiler_input_checks(document: dict) -> None:
             require(type(refs) is list and len(refs) == 1,
                     "Reference checks require exactly one explicit objective")
             ref = refs[0]
-            require(type(ref) is dict and set(ref) == {"kind","signatures","cases"},
+            require(type(ref) is dict and set(ref) == ({"kind","signatures","cases","argumentSources","guardedOperations"} if ref.get("kind") == "guardedUsage" else {"kind","signatures","cases"}),
                     "Reference checks require exact kind, signatures and cases")
             kind = ref["kind"]
-            require(kind in ("readUsage","vectorOriginal","swapOnce","swapAliases","swapTwice"),
+            require(kind in ("readUsage","guardedUsage","vectorOriginal","swapOnce","swapAliases","swapTwice"),
                     "Invalid reference objective kind")
             sigs = ref["signatures"]
             require(type(sigs) is list and 1 <= len(sigs) <= 2,
@@ -8002,12 +8002,24 @@ def _validate_compiler_input_checks(document: dict) -> None:
                 name, ret, pars = (sig[k] for k in ("name","returnType","parameters"))
                 require(type(name) is str and (name == "" or bool(valid_function(name))) and
                         (not name or name not in seen_names) and ret in ("bool","int","void") and
-                        type(pars) is list and 1 <= len(pars) <= 3 and
+                        type(pars) is list and 1 <= len(pars) <= (4 if kind == "guardedUsage" else 3) and
                         all(p in ("constStringRef","constIntVectorRef","intValue","intRef","intVectorRef") for p in pars),
                         "Invalid reference signature")
                 if name:
                     seen_names.add(name)
-            if kind == "readUsage":
+            if kind == "guardedUsage":
+                sources, ops = ref["argumentSources"], ref["guardedOperations"]
+                require(len(sigs) == 2 and sigs[0]["returnType"] == "bool"
+                        and all(s["name"] and s["returnType"] in ("bool","int")
+                                and all(p == "intValue" for p in s["parameters"]) for s in sigs)
+                        and type(sources) is list and len(sources) == 2
+                        and all(type(a) is list and len(a) == len(s["parameters"])
+                                and all(type(i) is int and 0 <= i < 32 for i in a)
+                                for a,s in zip(sources,sigs))
+                        and type(ops) is list and len(ops) <= 2
+                        and all(op in ("/","%") for op in ops) and len(set(ops)) == len(ops),
+                        "Guarded usage needs two named integer-input functions and bounded argument sources")
+            elif kind == "readUsage":
                 require(all(s["returnType"] != "void" and not ({"intRef","intVectorRef"} & set(s["parameters"])) for s in sigs)
                         and (len(sigs) == 1 or [s["returnType"] for s in sigs] == ["bool","int"]),
                         "Read usage needs read-only signatures")
@@ -8035,14 +8047,19 @@ def _validate_compiler_input_checks(document: dict) -> None:
                     ordinary = True
                     require(fn == forced == 0, "Ordinary witness does not force a function return")
                 elif mode in ("forceComparisonFalse","forceComparisonTrue"):
-                    require(kind == "readUsage" and sigs[fn]["returnType"] == "bool" and forced == 0,
+                    require(kind in ("readUsage","guardedUsage") and sigs[fn]["returnType"] == "bool" and forced == 0,
                             "Forced boolean return requires a bool function")
                 elif mode == "forceCount":
-                    require(kind == "readUsage" and sigs[fn]["returnType"] == "int",
+                    require(kind in ("readUsage","guardedUsage") and sigs[fn]["returnType"] == "int",
                             "Forced integer return requires an int function")
                 else:
                     require(False, "Invalid reference usage mode")
-                require(bool(calls) if kind == "readUsage" else not calls, "Invalid explicit call trace")
+                require(bool(calls) if kind in ("readUsage","guardedUsage") else not calls, "Invalid explicit call trace")
+                if kind == "guardedUsage":
+                    require(calls in ([0],[0,1]) and
+                            (fn != 0 or mode in ("ordinary","forceComparisonFalse")) and
+                            (mode != "forceComparisonFalse" or fn != 0 or calls == [0]),
+                            "Guarded call trace must preserve validation before the second function")
                 canonical = [x.replace("\r\n","\n") for x in outputs]
                 matches = [c for c in output_check["cases"] if _input_case_key(value, comparison) ==
                            _input_case_key(c["standardInput"], comparison)]
@@ -8053,6 +8070,15 @@ def _validate_compiler_input_checks(document: dict) -> None:
                 require(expected == visible if mode == "ordinary" else expected.isdisjoint(visible),
                         "Ordinary reference witness must match visible output; forced output must differ")
             require(ordinary,"A reference check needs at least one ordinary witness")
+            if kind == "guardedUsage":
+                forced_cases = [c for c in cases if c["mode"] != "ordinary"]
+                accepted = {c["standardInput"] for c in cases if c["mode"] == "ordinary"
+                            and c["expectedCalls"] == [0,1]}
+                require(all(c["standardInput"] in accepted and
+                            (c["functionIndex"] == 0 or c["expectedCalls"] == [0,1])
+                            for c in forced_cases)
+                        and {c["functionIndex"] for c in forced_cases} == {0,1},
+                        "Guarded usage requires independent gate and result witnesses on accepted input")
         probes = check["probes"]
         require(type(probes) is list and len(probes) <= 20 and
                 (len(probes)>0 or (bool(check.get("procedureChecks") or check.get("referenceChecks")) and not allow_same_output and "inputLimits" not in check)),

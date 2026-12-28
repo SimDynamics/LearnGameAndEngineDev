@@ -3,6 +3,7 @@
 #include "core/cpp_early_return_check.hpp"
 #include "core/cpp_procedure_check.hpp"
 #include "core/cpp_read_reference_usage_check.hpp"
+#include "core/cpp_guarded_usage_check.hpp"
 #include "core/cpp_reference_sequence_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
@@ -3770,6 +3771,8 @@ struct ReferencePrivatePlan {
     std::vector<std::size_t> expected_calls;
     curriculum::CppReferenceSequenceCheck sequence;
     bool independent=false;
+    std::optional<curriculum::CppReferenceCheck> guarded_spec;
+    std::optional<curriculum::CppReferenceCase> guarded_case;
 };
 std::string reference_parameter_type(std::string_view parameter) {
     if(parameter=="constStringRef")return "const std::string&";
@@ -3797,7 +3800,7 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
                     for(const auto& p:sig.parameters){if(!params.empty())params+=", ";params+=reference_parameter_type(p);}
                     *feedback="Revisa "+(sig.name.empty()?std::string("la función solicitada"):sig.name)+
                         ": debe devolver "+sig.return_type+" y recibir ("+params+
-                        "). Un valor copiado y una referencia al objeto original no son equivalentes.";
+                        ")."+(ref.kind=="guardedUsage"?std::string{}:std::string{" Un valor copiado y una referencia al objeto original no son equivalentes."});
                 }
                 return {};
             }
@@ -3811,7 +3814,10 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
         curriculum::CppReferenceSequenceCheck seq{ref.kind,matches.front().name};
         for(const auto& witness:ref.cases) {
             std::optional<std::string> source;
-            if(ref.kind=="readUsage") {
+            if(ref.kind=="guardedUsage") {
+                const auto usage=curriculum::make_cpp_guarded_usage_probe(request.source_utf8,ref,witness,matches,nonce);
+                if(usage)source=usage->source;
+            }else if(ref.kind=="readUsage") {
                 using Mode=curriculum::CppReadReferenceUsageMode;
                 auto mode=Mode::ordinary;
                 if(witness.mode=="forceComparisonFalse")mode=Mode::force_comparison_false;
@@ -3828,8 +3834,9 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             }
             plan.push_back({*source+typed,witness.standard_input,nonce,ref.kind,
                 witness.expected_outputs,witness.expected_calls,seq,false});
+            if(ref.kind=="guardedUsage") { plan.back().guarded_spec=ref; plan.back().guarded_case=witness; }
         }
-        if(ref.kind!="readUsage") {
+        if(ref.kind!="readUsage"&&ref.kind!="guardedUsage") {
             const auto source=curriculum::cpp_reference_sequence_independent_probe(request.source_utf8,seq);
             if(!source)return {};
             plan.push_back({*source+typed,"",nonce,ref.kind,{""},{},seq,true});
@@ -3838,6 +3845,7 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     return plan;
 }
 std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
+    if(plan.kind=="guardedUsage")return "Revisa que uses el resultado de las funciones y respetes sus precondiciones.";
     if(plan.independent)return "Comprueba la función "+plan.sequence.function+
         " por separado, con valores distintos y cuando ambas referencias apuntan al mismo objeto.";
     if(plan.kind=="vectorOriginal")return "La función debe modificar el vector original a través de su parámetro por referencia; no basta corregir lo que se imprime.";
@@ -4020,14 +4028,22 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                         curriculum::cpp_input_expected_output(proof.execution.stdout_bytes,
                             curriculum::CppInputProbe{expected.input,expected.outputs});
                     bool trace=false;
+                    std::string guarded_feedback;
+                    if(expected.guarded_spec&&expected.guarded_case&&
+                        proof.source_sha256==source&&proof.driver_sha256==state::sha256(expected.driver)&&
+                        proof.standard_input==expected.input&&proof.compilation.succeeded()) {
+                        guarded_feedback=curriculum::cpp_guarded_usage_feedback(proof.execution.stderr_bytes,
+                            expected.nonce,*expected.guarded_spec,*expected.guarded_case);
+                    }
                     if(same) {
-                        if(expected.independent)trace=curriculum::cpp_reference_sequence_independent_verified(proof.execution.stderr_bytes);
+                        if(expected.kind=="guardedUsage")trace=expected.guarded_spec&&expected.guarded_case&&guarded_feedback.empty();
+                        else if(expected.independent)trace=curriculum::cpp_reference_sequence_independent_verified(proof.execution.stderr_bytes);
                         else if(expected.kind=="readUsage")trace=curriculum::validate_cpp_read_reference_usage_trace(
                             proof.execution.stderr_bytes,expected.nonce,expected.expected_calls);
                         else trace=curriculum::cpp_reference_sequence_verify(expected.sequence,proof.execution.stderr_bytes,expected.input);
                     }
                     passed=same&&trace;
-                    if(!passed)fresh.input_check_feedback=reference_usage_feedback(expected);
+                    if(!passed)fresh.input_check_feedback=guarded_feedback.empty()?reference_usage_feedback(expected):guarded_feedback;
                 }
             }
             fresh.input_check_correct=passed;

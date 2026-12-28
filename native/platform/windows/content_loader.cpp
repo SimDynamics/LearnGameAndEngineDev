@@ -6487,7 +6487,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             const auto raw_refs=original.elements(original.member(raw_item,"referenceChecks"));
             require(refs.Size()==1&&raw_refs.size()==1,"Reference checks require exactly one explicit objective.");
             const auto e=refs.GetAt(0).GetObject();const auto raw=raw_refs.at(0);
-            allowed_keys(e,{"kind","signatures","cases"},true);
+            allowed_keys(e,{"kind","signatures","cases","argumentSources","guardedOperations"});
             for(const auto* name:{"kind","signatures","cases"})(void)original.member(raw,name);
             curriculum::CppReferenceCheck spec_ref;spec_ref.kind=text(e,"kind");
             const auto signatures=array(e,"signatures");
@@ -6508,6 +6508,17 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 require(std::isfinite(n)&&n>=lo&&n<=hi&&std::floor(n)==n,"Reference witness integer out of bounds.");
                 return static_cast<int>(n);
             };
+            if(spec_ref.kind=="guardedUsage") {
+                (void)original.member(raw,"argumentSources");
+                (void)original.member(raw,"guardedOperations");
+                for(const auto& row:array(e,"argumentSources")) {
+                    std::vector<std::size_t> sources;
+                    for(const auto& value:row.GetArray())sources.push_back(static_cast<std::size_t>(bounded_integer(value,0,31)));
+                    spec_ref.argument_sources.push_back(std::move(sources));
+                }
+                spec_ref.guarded_operations=strings(array(e,"guardedOperations"),true);
+            } else require(!e.HasKey(L"argumentSources")&&!e.HasKey(L"guardedOperations"),
+                "Guarded metadata is only permitted for guardedUsage.");
             const auto canonical=[](const std::vector<std::string>& values) {
                 std::set<std::string> result;
                 for(const auto& v:values)result.insert(cpp_input_normalize_newlines(v));

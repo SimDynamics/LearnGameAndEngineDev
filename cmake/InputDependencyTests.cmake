@@ -86,7 +86,7 @@ function(lgaed_add_input_dependency_state_tests source_root)
     add_test(NAME native.u6l4_procedure_state
         COMMAND lgaed_input_dependency_state_tests --u6l4-procedures "${_procedure_fixture_dir}")
     set_tests_properties(native.u6l4_procedure_state PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
-    foreach(_reference_test IN ITEMS function_signature_check read_reference_usage_check reference_sequence_check)
+    foreach(_reference_test IN ITEMS function_signature_check read_reference_usage_check reference_sequence_check guarded_usage_check)
         add_executable(lgaed_${_reference_test}_tests
             "${source_root}/native/core/cpp_${_reference_test}_tests.cpp")
         target_include_directories(lgaed_${_reference_test}_tests PRIVATE "${source_root}/native")
