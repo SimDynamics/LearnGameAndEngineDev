@@ -436,13 +436,14 @@ void run_owner(const Lesson& original,const Lesson& reviewed,const Lesson& metad
         replace_once(source,"std::cout << nombre << \": \" << total;","std::cout << \"Iris: 22\";");
     require(fixed!=source,"The historical stdout source must differ from the corrected input solution");
     const auto options=LaunchOptions{ProfileId::Codex,
-        L"input-dependency-u2l9-"+std::to_wstring(index)+L"-"+
+        L"u2l9-"+std::to_wstring(index)+L"-"+
         std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false};
     const auto environment=input_qa_environment(options);
     require(environment.options.qa_instance&&!environment.options.qa_instance->empty(),
         "U2L9 execution or persistence would target a personal profile");
     initialize_profile_directories(environment.paths);
-    const auto projects=environment.paths.projects/L"U2L9 private input tests";
+    // Keep a space for quoting coverage and leave room for cpp-runs/<run ID>/compiler-stdin.bin.
+    const auto projects=environment.paths.projects/L"QA 9";
     std::uint64_t sequence=1000+static_cast<std::uint64_t>(index)*100;
     const auto make_request=[&](std::string program,bool checked=true,
                                std::optional<std::string> input=std::nullopt) {
