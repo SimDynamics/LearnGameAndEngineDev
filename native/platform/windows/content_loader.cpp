@@ -6492,7 +6492,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             curriculum::CppReferenceCheck spec_ref;spec_ref.kind=text(e,"kind");
             const auto signatures=array(e,"signatures");
             const auto raw_signatures=original.elements(original.member(raw,"signatures"));
-            require(signatures.Size()>0&&signatures.Size()<=2&&raw_signatures.size()==signatures.Size(),"Reference checks require one or two signatures.");
+            require(signatures.Size()>0&&signatures.Size()<=(spec_ref.kind=="compositionUsage"?4u:2u)&&raw_signatures.size()==signatures.Size(),"Reference checks require a bounded signature list.");
             std::size_t signature_index=0;
             for(const auto& entry:signatures) {
                 const auto s=entry.GetObject();const auto rs=raw_signatures.at(signature_index++);
@@ -6532,10 +6532,10 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 curriculum::CppReferenceCase witness;
                 witness.standard_input=text(q,"standardInput");witness.mode=text(q,"mode");
                 witness.expected_outputs=strings(array(q,"expectedOutputs"),true);
-                witness.function_index=static_cast<std::size_t>(bounded_integer(q.GetNamedValue(L"functionIndex"),0,1));
+                witness.function_index=static_cast<std::size_t>(bounded_integer(q.GetNamedValue(L"functionIndex"),0,static_cast<int>(spec_ref.signatures.size())-1));
                 witness.forced_value=bounded_integer(q.GetNamedValue(L"forcedValue"),-1000,1000);
                 for(const auto& call:array(q,"expectedCalls"))
-                    witness.expected_calls.push_back(static_cast<std::size_t>(bounded_integer(call,0,1)));
+                    witness.expected_calls.push_back(static_cast<std::size_t>(bounded_integer(call,0,static_cast<int>(spec_ref.signatures.size())-1)));
                 const bool ordinary=witness.mode=="ordinary";
                 const auto matching=std::ranges::find_if(output.cases,[&](const auto& sample) {
                     return cpp_input_case_key(sample.standard_input,tokens)==cpp_input_case_key(witness.standard_input,tokens);

@@ -26,10 +26,11 @@ inline bool cpp_reference_case_text(std::string_view s) {
 }
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
     const bool guarded=spec.kind=="guardedUsage";
-    const bool read=spec.kind=="readUsage"||guarded;
+    const bool composition=spec.kind=="compositionUsage";
+    const bool read=spec.kind=="readUsage"||guarded||composition;
     if(!read&&spec.kind!="vectorOriginal"&&spec.kind!="swapOnce"&&
         spec.kind!="swapAliases"&&spec.kind!="swapTwice")return false;
-    if(spec.signatures.empty()||spec.signatures.size()>2||spec.cases.empty()||spec.cases.size()>12)return false;
+    if(spec.signatures.empty()||spec.signatures.size()>(composition?4:2)||spec.cases.empty()||spec.cases.size()>12)return false;
     std::set<std::string> owners;
     for(const auto& sig:spec.signatures) {
         if((!sig.name.empty()&&(!cpp_procedure_identifier(sig.name)||sig.name=="main"||
@@ -51,7 +52,14 @@ inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
                 std::ranges::any_of(spec.argument_sources[i],[](auto j){return j>=32;}))return false;
         }
     } else if(!spec.argument_sources.empty()||!spec.guarded_operations.empty())return false;
-    if(!read) {
+    if(composition) {
+        const std::vector<std::vector<std::string>> params={{"constIntVectorRef","intValue","intValue"},
+            {"constIntVectorRef","intValue"},{"intValue","intValue"},{"intValue","intValue"}};
+        const std::vector<std::string> returns={"bool","int","int","void"};
+        if(spec.signatures.size()!=4)return false;
+        for(std::size_t i=0;i<4;++i)if(spec.signatures[i].name.empty()||
+            spec.signatures[i].parameters!=params[i]||spec.signatures[i].return_type!=returns[i])return false;
+    } else if(!read) {
         if(spec.signatures.size()!=1||spec.signatures[0].name.empty()||spec.signatures[0].return_type!="void")return false;
         const auto expected=spec.kind=="vectorOriginal"?std::vector<std::string>{"intVectorRef"}:
             std::vector<std::string>{"intRef","intRef"};
@@ -86,6 +94,8 @@ inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
                 if(spec.signatures[c.function_index].return_type!="bool"||c.forced_value!=0)return false;
             } else if(c.mode=="forceCount") {
                 if(spec.signatures[c.function_index].return_type!="int"||c.forced_value<-1000||c.forced_value>1000)return false;
+            } else if(c.mode=="suppressReport") {
+                if(!composition||c.function_index!=3||c.forced_value!=0||c.expected_outputs!=std::vector<std::string>{""})return false;
             } else return false;
         }
         if(guarded) {
@@ -95,6 +105,12 @@ inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
             // perturbation on an originally accepted input is permitted.
             if(c.function_index==0&&c.mode!="ordinary"&&c.mode!="forceComparisonFalse")return false;
             if(c.function_index==0&&c.mode=="forceComparisonFalse"&&c.expected_calls.size()!=1)return false;
+        }
+        if(composition) {
+            if(c.expected_calls!=std::vector<std::size_t>{0}&&c.expected_calls!=std::vector<std::size_t>{0,1,2,3})return false;
+            if(c.function_index==0&&c.mode!="ordinary"&&(c.mode!="forceComparisonFalse"||c.expected_calls.size()!=1))return false;
+            if(c.function_index>0&&(c.expected_calls.size()!=4||
+                (c.function_index==3?c.mode!="suppressReport":c.mode!="forceCount")))return false;
         }
         if(read) {
             if(c.expected_calls.empty())return false;
@@ -112,6 +128,18 @@ inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
             else return false;
         }
         if(!gate_probe||!result_probe)return false;
+    }
+    if(composition) {
+        std::set<std::size_t> forced;
+        bool rejected=false;
+        for(const auto& c:spec.cases) {
+            if(c.mode=="ordinary"&&c.expected_calls.size()==1)rejected=true;
+            if(c.mode=="ordinary")continue;
+            if(std::ranges::none_of(spec.cases,[&](const auto& w){return w.mode=="ordinary"&&
+                w.standard_input==c.standard_input&&w.expected_calls==std::vector<std::size_t>{0,1,2,3};}))return false;
+            forced.insert(c.function_index);
+        }
+        if(!rejected||forced!=std::set<std::size_t>{0,1,2,3})return false;
     }
     return ordinary;
 }

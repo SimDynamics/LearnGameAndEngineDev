@@ -493,7 +493,7 @@ std::optional<std::string> input_function_driver(const CppRunRequest& request) {
         }
         call+=")";
         driver+="static_assert(std::is_same_v<decltype("+call+"),bool>);\nif("+call+
-            (test.expected?" != true":" != false")+") return 1;\n";
+            (test.expected?" != true":" != false")+") { std::fputs(\"LGAED function failed: "+test.function+"\",stderr); return 1; }\n";
     }
     driver+="std::fputs(\""+std::string(input_function_marker)+"\",stderr);\nreturn 0;\n}\n";
     return driver;
@@ -3773,6 +3773,9 @@ struct ReferencePrivatePlan {
     bool independent=false;
     std::optional<curriculum::CppReferenceCheck> guarded_spec;
     std::optional<curriculum::CppReferenceCase> guarded_case;
+    std::vector<std::string> names;
+    std::string witness_mode;
+    std::size_t forced_index=0;
 };
 std::string reference_parameter_type(std::string_view parameter) {
     if(parameter=="constStringRef")return "const std::string&";
@@ -3798,9 +3801,11 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
                 if(feedback){
                     std::string params;
                     for(const auto& p:sig.parameters){if(!params.empty())params+=", ";params+=reference_parameter_type(p);}
-                    *feedback="Revisa "+(sig.name.empty()?std::string("la función solicitada"):sig.name)+
-                        ": debe devolver "+sig.return_type+" y recibir ("+params+
-                        ")."+(ref.kind=="guardedUsage"?std::string{}:std::string{" Un valor copiado y una referencia al objeto original no son equivalentes."});
+                    *feedback="Define "+(sig.name.empty()?std::string("la funci\u00f3n solicitada"):sig.name)+
+                        " con retorno "+sig.return_type+" y par\u00e1metros ("+params+").";
+                    if(std::ranges::any_of(sig.parameters,[](const auto& p){return p.ends_with("Ref");}))
+                        *feedback+=" Respeta la referencia solicitada; no copies el objeto.";
+
                 }
                 return {};
             }
@@ -3812,9 +3817,15 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             matches.push_back(*m);
         }
         curriculum::CppReferenceSequenceCheck seq{ref.kind,matches.front().name};
-        for(const auto& witness:ref.cases) {
+        auto witnesses=ref.cases;
+        if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage")
+            std::stable_partition(witnesses.begin(),witnesses.end(),[&](const auto& c){
+                return c.mode=="ordinary"&&curriculum::cpp_input_case_key(c.standard_input,true)==
+                    curriculum::cpp_input_case_key(request.stdin_utf8,true);
+            });
+        for(const auto& witness:witnesses) {
             std::optional<std::string> source;
-            if(ref.kind=="guardedUsage") {
+            if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage") {
                 const auto usage=curriculum::make_cpp_guarded_usage_probe(request.source_utf8,ref,witness,matches,nonce);
                 if(usage)source=usage->source;
             }else if(ref.kind=="readUsage") {
@@ -3834,9 +3845,12 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             }
             plan.push_back({*source+typed,witness.standard_input,nonce,ref.kind,
                 witness.expected_outputs,witness.expected_calls,seq,false});
-            if(ref.kind=="guardedUsage") { plan.back().guarded_spec=ref; plan.back().guarded_case=witness; }
+            if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage") { plan.back().guarded_spec=ref; plan.back().guarded_case=witness; }
+            auto& entry=plan.back();
+            for(const auto& sig:ref.signatures)entry.names.push_back(sig.name);
+            entry.witness_mode=witness.mode;entry.forced_index=witness.function_index;
         }
-        if(ref.kind!="readUsage"&&ref.kind!="guardedUsage") {
+        if(ref.kind!="readUsage"&&ref.kind!="guardedUsage"&&ref.kind!="compositionUsage") {
             const auto source=curriculum::cpp_reference_sequence_independent_probe(request.source_utf8,seq);
             if(!source)return {};
             plan.push_back({*source+typed,"",nonce,ref.kind,{""},{},seq,true});
@@ -3845,7 +3859,17 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     return plan;
 }
 std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
-    if(plan.kind=="guardedUsage")return "Revisa que uses el resultado de las funciones y respetes sus precondiciones.";
+    if(plan.kind=="guardedUsage"||plan.kind=="compositionUsage") {
+        if(plan.forced_index<plan.names.size()&&plan.witness_mode!="ordinary") {
+            const auto& name=plan.names[plan.forced_index];
+            if(plan.forced_index==0)return "La llamada a "+plan.names[1]+" debe depender del resultado de "+name+".";
+            if(plan.witness_mode=="suppressReport")return "Escribe el informe dentro de "+name+", no directamente en main.";
+            return "Utiliza el resultado que devuelve "+name+" en el informe o en la siguiente funci\u00f3n.";
+        }
+        return "Respeta el resultado de "+plan.names.front()+" antes de continuar y usa los resultados solicitados.";
+    }
+    if(plan.kind=="readUsage"&&plan.names.size()==1&&!plan.names.front().empty())
+        return "Llama a "+plan.names.front()+" y utiliza el valor que devuelve para obtener la salida.";
     if(plan.independent)return "Comprueba la función "+plan.sequence.function+
         " por separado, con valores distintos y cuando ambas referencias apuntan al mismo objeto.";
     if(plan.kind=="vectorOriginal")return "La función debe modificar el vector original a través de su parámetro por referencia; no basta corregir lo que se imprime.";
@@ -3972,8 +3996,25 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                 passed=driver&&proof&&proof->source_sha256==source&&
                     proof->driver_sha256==state::sha256(*driver)&&proof->compilation.succeeded()&&
                     proof->execution.succeeded()&&proof->execution.stderr_bytes==input_function_marker;
-                if(!passed)fresh.input_check_feedback=
-                    "Comprueba que la función devuelve el resultado al comparar los argumentos recibidos, también al llamarla por separado.";
+                if(!passed) {
+                    std::string signature_feedback;
+                    if(!request.input_check->reference_checks.empty())(void)input_reference_plan(request,&signature_feedback);
+                    if(!signature_feedback.empty())fresh.input_check_feedback=signature_feedback;
+                    else {
+                        std::string function;
+                        if(proof&&proof->source_sha256==source&&driver&&proof->driver_sha256==state::sha256(*driver)&&
+                           proof->compilation.succeeded()) {
+                            for(const auto& c:request.input_check->function_cases)
+                                if(proof->execution.stderr_bytes=="LGAED function failed: "+c.function)function=c.function;
+                        }
+                        if(function.empty()&&!request.input_check->function_cases.empty()) {
+                            const auto& first=request.input_check->function_cases.front().function;
+                            if(std::ranges::all_of(request.input_check->function_cases,[&](const auto& c){return c.function==first;}))function=first;
+                        }
+                        fresh.input_check_feedback="Comprueba "+(function.empty()?std::string("las funciones solicitadas"):function)+
+                            ": debe devolver el resultado al comparar los argumentos recibidos, tambi\u00e9n al llamarla por separado.";
+                    }
+                }
             }
             if(passed&&!request.input_check->procedure_checks.empty()) {
                 const auto& procedures=request.input_check->procedure_checks;
@@ -4033,10 +4074,11 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                         proof.source_sha256==source&&proof.driver_sha256==state::sha256(expected.driver)&&
                         proof.standard_input==expected.input&&proof.compilation.succeeded()) {
                         guarded_feedback=curriculum::cpp_guarded_usage_feedback(proof.execution.stderr_bytes,
-                            expected.nonce,*expected.guarded_spec,*expected.guarded_case);
+                            expected.nonce,*expected.guarded_spec,*expected.guarded_case,request.source_utf8,
+                            expected.guarded_case->mode=="ordinary"&&curriculum::cpp_input_case_key(expected.input,true)==curriculum::cpp_input_case_key(request.stdin_utf8,true));
                     }
                     if(same) {
-                        if(expected.kind=="guardedUsage")trace=expected.guarded_spec&&expected.guarded_case&&guarded_feedback.empty();
+                        if(expected.kind=="guardedUsage"||expected.kind=="compositionUsage")trace=expected.guarded_spec&&expected.guarded_case&&guarded_feedback.empty();
                         else if(expected.independent)trace=curriculum::cpp_reference_sequence_independent_verified(proof.execution.stderr_bytes);
                         else if(expected.kind=="readUsage")trace=curriculum::validate_cpp_read_reference_usage_trace(
                             proof.execution.stderr_bytes,expected.nonce,expected.expected_calls);

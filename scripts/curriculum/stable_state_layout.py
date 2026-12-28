@@ -7990,10 +7990,10 @@ def _validate_compiler_input_checks(document: dict) -> None:
             require(type(ref) is dict and set(ref) == ({"kind","signatures","cases","argumentSources","guardedOperations"} if ref.get("kind") == "guardedUsage" else {"kind","signatures","cases"}),
                     "Reference checks require exact kind, signatures and cases")
             kind = ref["kind"]
-            require(kind in ("readUsage","guardedUsage","vectorOriginal","swapOnce","swapAliases","swapTwice"),
+            require(kind in ("readUsage","guardedUsage","compositionUsage","vectorOriginal","swapOnce","swapAliases","swapTwice"),
                     "Invalid reference objective kind")
             sigs = ref["signatures"]
-            require(type(sigs) is list and 1 <= len(sigs) <= 2,
+            require(type(sigs) is list and 1 <= len(sigs) <= (4 if kind == "compositionUsage" else 2),
                     "Reference checks require one or two signatures")
             seen_names = set()
             for sig in sigs:
@@ -8019,6 +8019,12 @@ def _validate_compiler_input_checks(document: dict) -> None:
                         and type(ops) is list and len(ops) <= 2
                         and all(op in ("/","%") for op in ops) and len(set(ops)) == len(ops),
                         "Guarded usage needs two named integer-input functions and bounded argument sources")
+            elif kind == "compositionUsage":
+                require(len(sigs) == 4 and all(s["name"] for s in sigs) and
+                        [s["returnType"] for s in sigs] == ["bool","int","int","void"] and
+                        [s["parameters"] for s in sigs] == [["constIntVectorRef","intValue","intValue"],
+                            ["constIntVectorRef","intValue"],["intValue","intValue"],["intValue","intValue"]],
+                        "Composition objective requires gate, total, allocation and report signatures")
             elif kind == "readUsage":
                 require(all(s["returnType"] != "void" and not ({"intRef","intVectorRef"} & set(s["parameters"])) for s in sigs)
                         and (len(sigs) == 1 or [s["returnType"] for s in sigs] == ["bool","int"]),
@@ -8047,19 +8053,27 @@ def _validate_compiler_input_checks(document: dict) -> None:
                     ordinary = True
                     require(fn == forced == 0, "Ordinary witness does not force a function return")
                 elif mode in ("forceComparisonFalse","forceComparisonTrue"):
-                    require(kind in ("readUsage","guardedUsage") and sigs[fn]["returnType"] == "bool" and forced == 0,
+                    require(kind in ("readUsage","guardedUsage","compositionUsage") and sigs[fn]["returnType"] == "bool" and forced == 0,
                             "Forced boolean return requires a bool function")
                 elif mode == "forceCount":
-                    require(kind in ("readUsage","guardedUsage") and sigs[fn]["returnType"] == "int",
+                    require(kind in ("readUsage","guardedUsage","compositionUsage") and sigs[fn]["returnType"] == "int",
                             "Forced integer return requires an int function")
+                elif mode == "suppressReport":
+                    require(kind == "compositionUsage" and fn == 3 and forced == 0 and outputs == [""],
+                            "Report suppression requires the reporting function")
                 else:
                     require(False, "Invalid reference usage mode")
-                require(bool(calls) if kind in ("readUsage","guardedUsage") else not calls, "Invalid explicit call trace")
+                require(bool(calls) if kind in ("readUsage","guardedUsage","compositionUsage") else not calls, "Invalid explicit call trace")
                 if kind == "guardedUsage":
                     require(calls in ([0],[0,1]) and
                             (fn != 0 or mode in ("ordinary","forceComparisonFalse")) and
                             (mode != "forceComparisonFalse" or fn != 0 or calls == [0]),
                             "Guarded call trace must preserve validation before the second function")
+                if kind == "compositionUsage":
+                    require(calls in ([0],[0,1,2,3]) and
+                            (fn != 0 or mode == "ordinary" or (mode == "forceComparisonFalse" and calls == [0])) and
+                            (fn == 0 or (mode == ("suppressReport" if fn == 3 else "forceCount") and calls == [0,1,2,3])),
+                            "Composition requires validation then total, allocation and report")
                 canonical = [x.replace("\r\n","\n") for x in outputs]
                 matches = [c for c in output_check["cases"] if _input_case_key(value, comparison) ==
                            _input_case_key(c["standardInput"], comparison)]
@@ -8070,6 +8084,13 @@ def _validate_compiler_input_checks(document: dict) -> None:
                 require(expected == visible if mode == "ordinary" else expected.isdisjoint(visible),
                         "Ordinary reference witness must match visible output; forced output must differ")
             require(ordinary,"A reference check needs at least one ordinary witness")
+            if kind == "compositionUsage":
+                forced_cases = [c for c in cases if c["mode"] != "ordinary"]
+                accepted = {c["standardInput"] for c in cases if c["mode"] == "ordinary" and c["expectedCalls"] == [0,1,2,3]}
+                require(any(c["mode"] == "ordinary" and c["expectedCalls"] == [0] for c in cases) and
+                        all(c["standardInput"] in accepted for c in forced_cases) and
+                        {c["functionIndex"] for c in forced_cases} == {0,1,2,3},
+                        "Composition requires rejected-gate and both effective result witnesses")
             if kind == "guardedUsage":
                 forced_cases = [c for c in cases if c["mode"] != "ordinary"]
                 accepted = {c["standardInput"] for c in cases if c["mode"] == "ordinary"

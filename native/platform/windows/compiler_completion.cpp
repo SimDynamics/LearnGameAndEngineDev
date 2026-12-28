@@ -31,6 +31,8 @@ std::string base(const curriculum::Lesson& lesson, const curriculum::Block& bloc
         // Its new procedure is not certified by the earlier execution seal.
         if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="guardedUsage";}))
             key+="input/guarded-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
+        else if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="compositionUsage";}))
+            key+="input/composition-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
         else key+=curriculum::cpp_input_has_extended_objective(check)?"input/v2/":"input/v1/";
     }
     if(block.local_role_check)key+="local-roles/v1/";
