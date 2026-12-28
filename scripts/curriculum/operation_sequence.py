@@ -19,7 +19,10 @@ def attach(document, activity, operations, cases, *, minimum, maximum, writer=No
     check = next((c for c in checks if c["activity"] == activity), None)
     previous = next((c for c in obligations if c["activity"] == activity), None)
     if previous is not None or (check is not None and "referenceChecks" in check):
-        if previous == requirement and check and check.get("referenceChecks") == [spec]:
+        # A later flow may already have appended its own obligations. Replaying
+        # the same first objective must preserve those additional contracts.
+        if (previous and check and check.get("referenceChecks", [])[:1] == [spec]
+                and previous["requires"][:len(requirement["requires"])] == requirement["requires"]):
             return
         raise ValueError("Cannot replace an existing procedure objective")
     if check is None:
@@ -55,7 +58,7 @@ def validate_requirements(document, require):
         for ref in refs:
             require(type(ref) is dict and type(ref.get("kind")) is str, "Missing reference kind")
             available.add(ref["kind"])
-            if ref["kind"] == "operationSequence":
+            if ref["kind"] in ("operationSequence", "functionFlow"):
                 steps = ref.get("operations")
                 require(type(steps) is list and all(type(s) is str for s in steps) and
                         {"referenceChecks", *steps} <= names, "Declare every required operation")

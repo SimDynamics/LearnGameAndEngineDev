@@ -25,6 +25,9 @@ struct CppReferenceCheck {
     std::vector<std::string> guarded_operations;
     std::vector<std::string> operations;
     int minimum=0,maximum=0;
+    std::vector<std::string> forms;
+    std::string placement;
+    int max_count=0,revision=0;
     bool operator==(const CppReferenceCheck&) const = default;
 };
 inline bool cpp_reference_case_text(std::string_view s) {
@@ -154,7 +157,86 @@ inline bool cpp_operation_contract_valid(const CppReferenceCheck& spec) {
     }
     return observed==required;
 }
+// One contract can bind independent scalar functions or a guarded vector
+// pipeline. Roles describe the observations, not names in the student's code.
+inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
+    const auto& ops=spec.operations;
+    const bool pipeline=ops==std::vector<std::string>{"validateRange","filterGreater","sum"};
+    if(spec.kind!="functionFlow"||spec.revision<1||spec.revision>1000000||
+       ops.empty()||ops.size()>3||spec.signatures.size()!=ops.size()||spec.forms.size()!=ops.size()||
+       (spec.placement!="beforeMain"&&spec.placement!="prototypeBeforeMain")||
+       !spec.argument_sources.empty()||!spec.guarded_operations.empty()||
+       spec.minimum < -10000||spec.minimum>=spec.maximum||spec.maximum>10000||
+       (pipeline?(spec.max_count<1||spec.max_count>32||spec.minimum<0):spec.max_count!=0)||
+       spec.cases.empty()||spec.cases.size()>12)return false;
+    std::set<std::string> roles,names;
+    std::set<std::pair<std::string,std::size_t>> mandatory;
+    for(std::size_t i=0;i<ops.size();++i){
+        const auto& fn=spec.signatures[i];
+        if(!roles.insert(ops[i]).second||!cpp_procedure_identifier(fn.name)||fn.name=="main"||
+           !names.insert(fn.name).second||(!pipeline&&ops[i]!="mean"&&ops[i]!="maximum")||
+           (spec.forms[i]!="trailing"&&(spec.forms[i]!="deduced"||spec.placement!="beforeMain")))return false;
+        const auto type=ops[i]=="mean"?"double":ops[i]=="validateRange"?"bool":ops[i]=="filterGreater"?"intVector":"int";
+        std::vector<std::string> args{pipeline?"constIntVectorRef":"intValue"};
+        if(ops[i]!="sum")args.emplace_back("intValue");
+        if(fn.return_type!=type||fn.parameters!=args)return false;
+        if(!pipeline||ops[i]=="sum")mandatory.emplace("forceResult",i);
+    }
+    if(pipeline){
+        mandatory.emplace("forceRejected",0);
+        mandatory.emplace("forceSelection",0);
+        mandatory.emplace("forceOriginalSize",0);
+    }
+    std::set<std::tuple<std::string,std::string,std::size_t>> seen;
+    bool ordinary=false;
+    for(const auto& c:spec.cases){
+        if(!cpp_reference_case_text(c.standard_input)||c.expected_outputs.empty()||c.expected_outputs.size()>4||
+           !seen.emplace(c.standard_input,c.mode,c.function_index).second||c.initial_destination.has_value()!=pipeline||
+           c.function_index>=ops.size()||c.expected_areas.size()>33||(!pipeline&&c.expected_areas.size()!=2))return false;
+        std::set<std::string> outputs;
+        for(const auto& out:c.expected_outputs)if(!cpp_reference_case_text(out)||!outputs.insert(out).second)return false;
+        bool valid=!pipeline||(c.expected_areas.size()<=static_cast<std::size_t>(spec.max_count)&&
+            *c.initial_destination>=spec.minimum&&*c.initial_destination<=spec.maximum);
+        std::vector<int> values;
+        for(const auto& token:c.expected_areas){
+            int value{};
+            const auto parsed=std::from_chars(token.data(),token.data()+token.size(),value);
+            if(parsed.ec!=std::errc{}||parsed.ptr!=token.data()+token.size()||value < -1000000||value>1000000)return false;
+            valid=valid&&value>=spec.minimum&&value<=spec.maximum;
+            values.push_back(value);
+        }
+        if(!pipeline&&!valid)return false;
+        if(c.mode=="ordinary")ordinary=true;
+        else{
+            if(!valid||std::ranges::none_of(spec.cases,[&](const auto& base){
+                return base.mode=="ordinary"&&base.standard_input==c.standard_input&&
+                    base.expected_areas==c.expected_areas&&base.initial_destination==c.initial_destination;
+            }))return false;
+            mandatory.erase({c.mode,c.function_index});
+        }
+        if(c.mode=="forceResult"){
+            if((pipeline&&c.function_index!=2)||c.forced_value < -1000000||c.forced_value>1000000)return false;
+            double expected=0;
+            if(pipeline){for(int v:values)if(v>*c.initial_destination)expected+=v;}
+            else expected=ops[c.function_index]=="mean"?(values[0]+values[1])/2.0:std::max(values[0],values[1]);
+            if(expected==c.forced_value)return false;
+        }else if(c.mode=="forceOriginalSize"){
+            if(!pipeline||c.function_index||c.forced_value<0||c.forced_value>1000||
+               c.forced_value==static_cast<int>(values.size()))return false;
+        }else if(c.function_index||c.forced_value)return false;
+        if(c.mode=="forceSelection"){
+            if(!pipeline||c.expected_calls.empty()||c.expected_calls.size()>32)return false;
+            std::vector<std::size_t> selected;
+            for(int v:values)if(v>*c.initial_destination)selected.push_back(static_cast<std::size_t>(v));
+            if(c.expected_calls.size()==selected.size()||std::ranges::any_of(c.expected_calls,[](auto v){return v>10000;}))return false;
+        }else if(!c.expected_calls.empty()||
+            (c.mode!="ordinary"&&c.mode!="forceResult"&&!(pipeline&&(c.mode=="forceRejected"||c.mode=="forceOriginalSize"))))return false;
+    }
+    return ordinary&&mandatory.empty();
+}
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
+    if(spec.kind=="functionFlow")return cpp_flow_contract_valid(spec);
+    if(!spec.forms.empty()||!spec.placement.empty()||spec.max_count||spec.revision)return false;
     if(spec.kind=="operationSequence")return cpp_operation_contract_valid(spec);
     if(!spec.operations.empty()||spec.minimum||spec.maximum)return false;
     if(cpp_numeric_reference_kind(spec.kind))return cpp_numeric_contract_valid(spec);

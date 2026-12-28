@@ -199,7 +199,15 @@ void missing_evidence(const Lesson& lesson,const Block& editor,const CppRunReque
     undeclared.required_procedures.clear();
     require(!compiler_runtime_request_allowed(undeclared,req)&&
         !compiler_independent_checks_satisfied(undeclared,complete),"Allowed undeclared sequence");
-    auto partial=req;partial.input_check->reference_checks.clear();
+    auto partial=req;
+    if(partial.input_check->reference_checks.size()>1) {
+        partial.input_check->reference_checks.pop_back();
+        auto incomplete=editor;incomplete.input_check=partial.input_check;
+        require(!compiler_runtime_request_allowed(incomplete,partial)&&
+            !compiler_independent_checks_satisfied(incomplete,complete),
+            "One contract incorrectly substituted for another required contract");
+    }
+    partial.input_check->reference_checks.clear();
     require(!compiler_runtime_request_allowed(editor,partial),"Allowed request without required sequence");
     auto stripped=editor;stripped.input_check.reset();partial.input_check.reset();
     require(!compiler_runtime_request_allowed(stripped,partial)&&
@@ -214,8 +222,10 @@ void missing_evidence(const Lesson& lesson,const Block& editor,const CppRunReque
         !compiler_puzzle_completed(data,lesson,editor),"Incomplete evidence earned credit");
 }
 void run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& metadata,const Lesson& edited,
-        const state::StateData& initial,const Owner& owner,const Sample& sample,std::uint64_t sequence) {
-    const bool correct=sample.kind=="valida";
+        const state::StateData& initial,const Owner& owner,const Sample& sample,std::uint64_t sequence,
+        state::StateData* accumulated=nullptr) {
+    const bool solution=sample.kind=="referencia"||sample.name.ends_with("_reference");
+    const bool correct=sample.kind=="valida"||solution;
     const auto& editor=block_at(after,owner.editor);
     auto data=initial;
     require(!unlocked(data,after,owner),"Reference already open");
@@ -232,7 +242,7 @@ void run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& 
     const auto& feedback=public_match?proof.input_check_feedback:output.feedback;
     require(output.verdict!=OutputVerdict::unavailable,"Missing public verdict");
     require(public_match||sample.kind=="salida","Expected a matching public answer, got "+result.execution.stdout_bytes);
-    require((public_match&&proof.input_check_correct)==correct,"Unexpected verdict "+feedback);
+    require((public_match&&(!editor.input_check||proof.input_check_correct))==correct,"Unexpected verdict "+feedback);
     if(!correct&&public_match) {
         require(!feedback.empty(),"Missing procedural feedback");
         if(sample.name=="p7_borra_destino")require(feedback.find("destino")!=feedback.npos,
@@ -241,6 +251,12 @@ void run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& 
             "Missing conversion call not identified "+feedback);
         if(sample.name.ends_with("_sin_busqueda")||sample.name.ends_with("_busca_rechazo"))
             require(feedback.find("contiene")!=feedback.npos,"Missing lookup guidance "+feedback);
+        if(sample.name=="p13_omite_vacia")
+            require(feedback.contains("total")&&feedback.contains("vacía"),"Missing empty selection guidance "+feedback);
+        if(sample.name.ends_with("_media_deducida")||sample.name.ends_with("_media_explicita"))
+            require(feedback.contains("media"),"Missing mean return guidance "+feedback);
+        if(sample.name.ends_with("_mayor_explicito")||sample.name.ends_with("_mayor_deducido"))
+            require(feedback.contains("mayor"),"Missing maximum return guidance "+feedback);
         require(record_compiler_puzzle_review(data,after,editor,req,proof,feedback)&&
             compiler_puzzle_review(data,after,editor,req)==feedback,"Rejected attempt lost its review");
     }
@@ -249,9 +265,10 @@ void run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& 
         compiler_puzzle_case_count(data,after,editor)==(correct?1u:0u)&&
         compiler_puzzle_progress_completed(data,metadata,block_at(metadata,owner.editor))==correct&&
         unlocked(data,after,owner)==correct,"Receipt, progress or solution visibility differs");
-    if(sample.name.ends_with("_reference")||sample.kind=="procedimiento")
+    if(solution||sample.kind=="procedimiento")
         check_persistence(env.paths.root,data,edited,owner,req,correct,feedback);
-    if(sample.name.ends_with("_reference")&&owner.page!=6)missing_evidence(after,editor,req,result,initial);
+    if(solution&&!editor.required_procedures.empty())missing_evidence(after,editor,req,result,initial);
+    if(accumulated)*accumulated=std::move(data);
     std::cout<<sample.name<<" "<<(correct?"approved":"rejected")<<" "<<(correct?"":feedback)<<std::endl;
 }
 void legacy_case(const WindowsEnvironment& env,const Lesson& before,const Lesson& after,
@@ -410,12 +427,15 @@ struct HiddenReader {
         }
         require(IsWindowEnabled(button)&&!IsWindowVisible(host),"Reader compile did not finish in isolation");
     }
-    std::string verify(bool passed,const std::string& source,const std::string& input) const {
+    std::string verify(bool passed,const std::string& source,const std::string& input,bool flow) const {
+        const auto specific=[&](const std::string& text){
+            return passed||(flow?(text.contains("total")&&text.contains("vacía")):text.contains("destino"));
+        };
         require(flush_lesson_view(view),"Cannot persist reader state");
         const auto data=read_lesson_state(view);
         const auto& editor=model.pages.front().blocks.front();
         const auto feedback=edit_text(control(1004));
-        require(!feedback.empty()&&(passed||feedback.find("destino")!=feedback.npos),"Unexpected feedback "+feedback);
+        require(!feedback.empty()&&specific(feedback),"Unexpected feedback "+feedback);
         require(edit_text(control(1010))==source&&edit_text(control(1015))==input,"Changed source or stdin");
         require(compiler_puzzle_completed(data,model,editor)==passed&&
             lesson_page_state(view).can_next==passed&&((find(1101)!=nullptr||find(1105)!=nullptr)==passed),
@@ -423,23 +443,28 @@ struct HiddenReader {
         bool narrated=false;
         for(const auto& region:lesson_reading_regions(view))
             if(region.block_index==0&&region.feedback&&region.correct==passed&&region.required_compiler&&
-                (passed||region.source_text.find("destino")!=std::string::npos))narrated=true;
+                specific(region.source_text))narrated=true;
         require(narrated,"Missing or stale reader narration");
         return feedback;
     }
 };
-void test_reader(const WindowsEnvironment& env,const fs::path& dir) {
+std::string omit_empty_sum(std::string program) {
+    replace_one(program,"<< total(elegidos)","<< (elegidos.empty() ? 0 : total(elegidos))");
+    return program;
+}
+void test_reader(const WindowsEnvironment& env,const fs::path& dir,bool flow) {
     const auto lesson=parse_lesson_json(read_text(dir/"reader.json"),"es");
     require(lesson.pages.size()==2&&lesson.pages.front().blocks.size()==2,"Expected focused two-page reader");
     HiddenReader reader(env,lesson);reader.reopen();
     require(!reader.find(1101)&&!reader.find(1105)&&!lesson_page_state(reader.view).can_next,
         "Visible reference or open page before first attempt");
     const auto input=edit_text(reader.control(1015));
-    const auto source=reference(dir,7);
+    if(flow)require(input=="0 4","Reader did not open the required empty selection");
+    const auto source=flow?cpp_input_normalize_newlines(read_text(dir/"p13_referencia.cpp")):reference(dir,7);
     for(bool correct:{false,true}) {
-        const auto program=correct?source:hidden_mutation(source);
+        const auto program=correct?source:(flow?omit_empty_sum(source):hidden_mutation(source));
         reader.compile(program);
-        const auto feedback=reader.verify(correct,program,input);
+        const auto feedback=reader.verify(correct,program,input,flow);
         const auto balance=[](HWND view){
             const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
@@ -447,16 +472,18 @@ void test_reader(const WindowsEnvironment& env,const fs::path& dir) {
         };
         const auto attempts_before=balance(reader.view);
         reader.reopen();
-        require(reader.verify(correct,program,input)==feedback&&balance(reader.view)==attempts_before,
+        require(reader.verify(correct,program,input,flow)==feedback&&balance(reader.view)==attempts_before,
             "Reopening altered feedback or attempts");
     }
-    std::cout<<"OPERATION_READER_OK"<<std::endl;
+    std::cout<<(flow?"FLOW_READER_OK":"OPERATION_READER_OK")<<std::endl;
 }
+
+#include "function_flow_matrix.hpp"
 } // namespace
 
 int wmain(int argc,wchar_t** argv) {
     if(argc<3) {
-        std::cerr<<"Usage: lgaed_operation_sequence_tests fixtures qaRoot [--reader | "
+        std::cerr<<"Usage: lgaed_operation_sequence_tests fixtures qaRoot [--flow] [--reader | "
             "[--manifest manifest.json] [--only pageOrSample] [--contrasts-only]]\n";
         return 2;
     }
@@ -465,10 +492,11 @@ int wmain(int argc,wchar_t** argv) {
     try {
         fs::path manifest;
         std::string only;
-        bool reader=false,contrasts_only=false;
+        bool reader=false,contrasts_only=false,flow=false;
         for(int i=3;i<argc;++i){
             const std::wstring_view flag=argv[i];
             if(flag==L"--reader")reader=true;
+            else if(flag==L"--flow")flow=true;
             else if(flag==L"--contrasts-only")contrasts_only=true;
             else if(flag==L"--manifest"&&i+1<argc)manifest=argv[++i];
             else if(flag==L"--only"&&i+1<argc)only=winrt::to_string(argv[++i]);
@@ -480,7 +508,10 @@ int wmain(int argc,wchar_t** argv) {
             require(manifest.empty()&&only.empty()&&!contrasts_only,"Run --reader separately");
             INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};
             require(InitCommonControlsEx(&common)!=FALSE,"Failed to initialize controls");
-            test_reader(env,directory);
+            test_reader(env,directory,flow);
+        } else if(flow) {
+            require(!contrasts_only,"A flow manifest already includes its reference programs");
+            run_flow_matrix(env,directory,manifest,only);
         } else run_matrix(env,directory,manifest,only,contrasts_only);
     } catch(const winrt::hresult_error& error) {
         std::cerr<<winrt::to_string(error.message())<<std::endl;result=1;

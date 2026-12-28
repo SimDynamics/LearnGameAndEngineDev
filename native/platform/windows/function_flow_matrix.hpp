@@ -1,0 +1,270 @@
+// Included by operation_sequence_tests.cpp. The same receipt, reader and
+// evidence assertions apply to both kinds of authored procedure.
+namespace flow_matrix {
+// Unrelated exercise with its own bounds, labels and names. Both variants
+// produce the same public answer, but only one consumes the second result.
+void independent(const WindowsEnvironment& env) {
+    CppReferenceCheck spec;
+    spec.kind="functionFlow";spec.placement="beforeMain";spec.revision=1;
+    spec.minimum=-7;spec.maximum=12;
+    spec.operations={"mean","maximum"};spec.forms={"trailing","deduced"};
+    spec.signatures={{"puntoMedio","double",{"intValue","intValue"}},
+                     {"pico","int",{"intValue","intValue"}}};
+    const auto witness=[&](std::string mode,std::size_t index,int forced,std::string output) {
+        CppReferenceCase item;
+        item.standard_input="-3 8";item.expected_areas={"-3","8"};
+        item.mode=mode;item.function_index=index;item.forced_value=forced;item.expected_outputs={output};
+        spec.cases.push_back(item);
+    };
+    witness("ordinary",0,0,"2.5/8");
+    witness("forceResult",0,5,"5/8");
+    witness("forceResult",1,4,"2.5/4");
+    CppInputCheck check;check.reference_checks.push_back(spec);
+    require(cpp_input_check_valid(check),"Standalone flow configuration rejected");
+    const std::string program=R"CPP(#include <iostream>
+auto puntoMedio(int a, int b) -> double { return (a + b) * 0.5; }
+auto pico(int a, int b) { return a > b ? a : b; }
+int main() {
+    int izquierda{}, derecha{};
+    std::cin >> izquierda >> derecha;
+    const auto centro{puntoMedio(izquierda, derecha)};
+    const auto alto{pico(izquierda, derecha)};
+    std::cout << centro << "/" << alto;
+}
+)CPP";
+    for(bool correct:{true,false}) {
+        CppRunRequest req;
+        req.request_id=correct?410:411;req.revision=req.request_id;
+        req.project_key="qa-puntos";req.projects_directory=env.paths.projects;
+        req.input_check=check;req.source_utf8=program;req.stdin_utf8="-3 8";
+        if(!correct)replace_one(req.source_utf8,"<< alto;","<< (izquierda > derecha ? izquierda : derecha);");
+        const auto result=run_cpp(req);
+        const auto proof=capture_cpp_execution(req,result);
+        require(result.error_utf8.empty()&&result.compilation.succeeded()&&result.execution.succeeded()&&
+            result.execution.stdout_bytes=="2.5/8","Standalone flow execution failed "+result.error_utf8);
+        require(proof.input_check_correct==correct&&(correct||!proof.input_check_feedback.empty()),
+            "Standalone flow verdict incorrect "+proof.input_check_feedback);
+    }
+    std::cout<<"FLOW_REUSE_OK"<<std::endl;
+}
+constexpr std::array<Owner,7> editors{{
+    {8,"block_0007_0003","block_0007_0004"}, // prerequisite for the repair
+    {6,"block_0005_0007","block_0005_0008"},
+    {7,"block_0006_0007","block_0006_0008"},
+    {8,"block_0007_0016","block_0007_0017"},
+    {12,"block_0011_0012","block_0011_0013"},
+    {13,"block_0012_0014","block_0012_0015"},
+    {14,"block_0013_0012","block_0013_0013"}
+}};
+std::string label(const Owner& owner) {
+    return owner.editor=="block_0007_0016"?"8b":std::to_string(owner.page);
+}
+const Owner& owner_for(const Sample& sample) {
+    for(const auto& owner:editors)
+        if(owner.page==sample.page&&sample.name.starts_with("p"+label(owner)+"_"))return owner;
+    throw std::runtime_error("Unexpected editor for "+sample.name);
+}
+std::string source_for(const fs::path& directory,std::string_view page) {
+    return cpp_input_normalize_newlines(read_text(directory/("p"+std::string(page)+"_referencia.cpp")));
+}
+std::vector<Sample> portable(const fs::path& directory) {
+    std::vector<Sample> tests;
+    for(const auto& owner:editors) {
+        const auto id=label(owner);
+        tests.push_back({owner.page,"p"+id+"_referencia","referencia",source_for(directory,id)});
+    }
+    auto mean=source_for(directory,"6"),maximum=source_for(directory,"8b");
+    replace_one(mean,"segundo) -> double {","segundo) {");
+    replace_one(maximum,"segundo) -> int {","segundo) {");
+    tests.push_back({6,"p6_media_deducida","procedimiento",mean});
+    tests.push_back({8,"p8b_mayor_deducido","procedimiento",maximum});
+    tests.push_back({13,"p13_omite_vacia","procedimiento",omit_empty_sum(source_for(directory,"13"))});
+    // These programs keep the visible answer and all ordinary private
+    // outputs. Each isolates a different reason to require a full trace.
+    const auto mutate=[&](int page,std::string_view label,std::string_view from,std::string_view to){
+        auto program=source_for(directory,std::to_string(page));
+        replace_one(program,from,to);
+        tests.push_back({page,"p"+std::to_string(page)+"_"+std::string(label),"procedimiento",program});
+    };
+    mutate(6,"media_constante","return (primero + segundo) / 2.0;","return 6.5;");
+    mutate(7,"solo_primer_caso","mayor(primero, segundo)};",
+        "primero == -4 ? mayor(primero, segundo) : (primero > segundo ? primero : segundo)};");
+    mutate(13,"procesa_limite_invalido","if (!datosValidos(puntos, limite)) {",
+        "if (!datosValidos(puntos, limite)) {\n"
+        "        if (puntos.empty() && limite > 20) (void)total(seleccionar(puntos, limite));");
+    mutate(13,"ignora_total","<< total(elegidos)",
+        "<< (total(elegidos), [&] { int s{}; for (int x : elegidos) s += x; return s; }())");
+    mutate(13,"ignora_original","<< puntos.size();","<< (puntos.size(), cantidad);");
+    mutate(13,"recalcula_seleccion","const auto elegidos{seleccionar(puntos, limite)};",
+        "(void)seleccionar(puntos, limite);\n"
+        "    vector<int> elegidos; for (int x : puntos) if (x > limite) elegidos.push_back(x);");
+    auto cached=source_for(directory,"13");
+    replace_one(cached,"if (!datosValidos(puntos, limite)) {",
+        "const auto n = puntos.size();\n    if (!datosValidos(puntos, limite)) {");
+    replace_one(cached,"<< puntos.size();","<< n;");
+    replace_one(cached,"elegidos.size()","std::size(elegidos)");
+    tests.push_back({13,"p13_guarda_tamano","valida",cached});
+    return tests;
+}
+std::vector<Sample> read_manifest(const fs::path& manifest) {
+    const auto records=JsonObject::Parse(winrt::to_hstring(read_text(manifest)));
+    std::vector<Sample> tests;
+    int references=0,correct=0,procedure=0,output=0;
+    for(const auto& entry:records) {
+        const auto row=entry.Value().GetObject();
+        const auto name=winrt::to_string(entry.Key()),kind=winrt::to_string(row.GetNamedString(L"kind"));
+        const auto page=static_cast<int>(row.GetNamedNumber(L"page"));
+        const fs::path path(row.GetNamedString(L"path").c_str());
+        require(path.is_absolute()&&path.extension()==L".cpp","Expected a .cpp fixture");
+        const auto bytes=read_text(path);
+        require(state::sha256(bytes)==winrt::to_string(row.GetNamedString(L"sha256")),"Changed source "+name);
+        tests.push_back({page,name,kind,cpp_input_normalize_newlines(bytes)});
+        require(owner_for(tests.back()).editor==winrt::to_string(row.GetNamedString(L"owner")),
+            "Mismatched manifest editor "+name);
+        if(kind=="referencia") {
+            require(name.ends_with("_referencia"),"Invalid reference identity");
+            ++references;
+        }
+        if(kind=="valida")++correct;
+        if(kind=="procedimiento")++procedure;
+        if(kind=="salida")++output;
+    }
+    require(tests.size()==86&&references==7&&correct==11&&procedure==27&&output==41,"Incomplete flow matrix");
+    return tests;
+}
+
+void validate_contracts(const Lesson& before,const Lesson& after,const Lesson& metadata,const fs::path& dir) {
+    std::size_t cases=0,probes=0;
+    for(const auto& owner:editors) {
+        const auto& old=block_at(before,owner.editor);
+        const auto& editor=block_at(after,owner.editor);
+        const auto& projection=block_at(metadata,owner.editor);
+        require(old.output_check&&editor.output_check&&old.initial_code==editor.initial_code&&
+            old.standard_input==editor.standard_input&&old.output_check->cases.size()==editor.output_check->cases.size()&&
+            old.output_check->input_comparison==editor.output_check->input_comparison,"Changed original editor");
+        for(std::size_t i=0;i<editor.output_check->cases.size();++i){
+            require(same_output_case_requirements(old.output_check->cases[i],editor.output_check->cases[i]),
+                "Changed public output requirements");
+            CppRunRequest req;req.stdin_utf8=editor.output_check->cases[i].standard_input;
+            require(compiler_input_is_optional(editor,req)==(i!=0),"Only the first case should be mandatory");
+        }
+        cases+=editor.output_check->cases.size();
+        require(editor.input_check==projection.input_check&&editor.required_procedures==projection.required_procedures,
+            "Progress loader dropped part of a procedure");
+        if(owner.editor==editors.front().editor) {
+            require(editor.input_check==old.input_check&&editor.required_procedures.empty(),
+                "The deliberate truncation example acquired a procedure");
+            continue;
+        }
+        require(editor.input_check&&!editor.required_procedures.empty(),"Missing flow contract");
+        const auto& check=*editor.input_check;
+        require(check.reference_checks.size()==(owner.page==6?2u:1u)&&
+            std::ranges::all_of(check.reference_checks,[](const auto& ref){return ref.kind=="functionFlow";}),
+            "Incorrect function flow composition");
+        probes+=check.probes.size();
+        if(old.input_check)for(const auto& original:old.input_check->probes)
+            require(std::ranges::find(check.probes,original)!=check.probes.end(),"Lost a published input probe");
+    }
+    require(cases==41&&probes==80,"Expected 41 public and 80 private cases");
+    reject_in_both_loaders(read_text(dir/"missing.json"),"Missing function flow");
+    reject_in_both_loaders(read_text(dir/"incomplete.json"),"Incomplete function flow");
+    auto undeclared=JsonObject::Parse(winrt::to_hstring(after.raw_json));
+    undeclared.Remove(L"compilerProcedureRequirements");
+    reject_in_both_loaders(winrt::to_string(undeclared.Stringify()),"Undeclared flow");
+    std::cout<<"FLOW_CONTRACTS_OK cases="<<cases<<" probes="<<probes<<std::endl;
+}
+void check_table(const state::StateData& data,const Lesson& lesson,std::size_t completed,bool revised=false) {
+    const auto proofs=compiler_completion_snapshot(lesson,[&](const Block& block){
+        return compiler_puzzle_progress_completed(data,lesson,block);
+    });
+    for(std::size_t i=0;i<editors.size();++i) {
+        const auto& owner=editors[i];
+        const auto& editor=block_at(lesson,owner.editor);
+        const bool expected=i<completed&&!(revised&&owner.page==6);
+        require(proofs.at(editor.stable_id)==expected&&
+            compiler_puzzle_completed(data,lesson,editor)==expected&&
+            compiler_puzzle_case_count(data,lesson,editor)==(expected?1u:0u)&&unlocked(data,lesson,owner)==expected,
+            "Lost or extraneous progress at "+label(owner));
+    }
+}
+void revision(const WindowsEnvironment& env,const fs::path& dir,const Lesson& edited,const state::StateData& receipts) {
+    const auto revised=parse_lesson_json(read_text(dir/"revised.json"),"es");
+    state::StateData reopened;
+    {state::StateStore reader(env.paths.root);reopened=reader.load();}
+    require(reopened==receipts,"Lost a partial or final table on reopening");
+    state::prepare_lesson_state(reopened,edited);
+    check_table(reopened,edited,editors.size());
+    state::prepare_lesson_state(reopened,revised);
+    check_table(reopened,revised,editors.size(),true);
+    for(const auto& owner:editors) {
+        const auto& old=block_at(edited,owner.editor);
+        const auto& updated=block_at(revised,owner.editor);
+        require((old.input_check!=updated.input_check)==(owner.page==6),"Unexpected revised criterion");
+        const auto before=state::get_draft(receipts,draft_key("programming",edited,old),old.initial_code);
+        const auto after=state::get_draft(reopened,draft_key("programming",revised,updated),updated.initial_code);
+        require(before.has_saved&&after.has_saved&&before.source==after.source&&before.input==after.input&&
+            before.selection_start==after.selection_start&&before.selection_end==after.selection_end,
+            "Lost an existing draft during a contract revision");
+    }
+    const auto metadata=parse_lesson_progress_metadata(revised.raw_json,"es");
+    check_table(reopened,metadata,editors.size(),true);
+    // Re-evaluate exactly the changed activity using its preserved draft.
+    const auto& owner=editors[1];
+    const auto& editor=block_at(revised,owner.editor);
+    const auto draft=state::get_draft(reopened,draft_key("programming",revised,editor),editor.initial_code);
+    run_sample(env,revised,metadata,revised,reopened,owner,
+        {owner.page,"p6_revalidated","valida",draft.source},2900,&reopened);
+    check_table(reopened,revised,editors.size());
+    std::cout<<"FLOW_REVISION_OK revalidated=1 retained=6"<<std::endl;
+}
+} // namespace flow_matrix
+
+void run_flow_matrix(const WindowsEnvironment& env,const fs::path& dir,const fs::path& manifest,
+        const std::string& only) {
+    using namespace flow_matrix;
+    if(manifest.empty()&&(only.empty()||only=="reuse")){
+        independent(env);
+        if(only=="reuse")return;
+    }
+    const auto before=parse_lesson_json(read_text(dir/"before.json"),"es");
+    const auto after=parse_lesson_json(read_text(dir/"after.json"),"es");
+    const auto edited=parse_lesson_json(read_text(dir/"edited.json"),"es");
+    const auto metadata=parse_lesson_progress_metadata(after.raw_json,"es");
+    validate_contracts(before,after,metadata,dir);
+    const auto tests=manifest.empty()?portable(dir):read_manifest(manifest);
+    state::StateData initial;
+    state::prepare_lesson_state(initial,before);state::prepare_lesson_state(initial,after);
+    auto accumulated=initial;
+    const auto selected=[&](const Sample& test){
+        return only.empty()||only==test.name||only==label(owner_for(test));
+    };
+    const bool needs_first=only=="8b"||only.starts_with("p8b_");
+    unsigned count=0,failed=0;
+    const auto run=[&](const Sample& test,const state::StateData& seed,state::StateData* receipts=nullptr) {
+        const auto& owner=owner_for(test);
+        std::cout<<"RUN "<<test.name<<std::endl;
+        try {
+            if(test.name=="p6_media_deducida")legacy_case(env,before,after,owner,test);
+            run_sample(env,after,metadata,edited,seed,owner,test,++count+2000,receipts);
+        } catch(const std::exception& error) {
+            ++failed;std::cerr<<"FAIL "<<test.name<<" "<<error.what()<<std::endl;
+        }
+    };
+    // Accumulate only authenticated reference attempts. Independent variants
+    // start without credit, except for the real prerequisite on page eight.
+    for(std::size_t i=0;i<editors.size();++i) {
+        const auto& owner=editors[i];
+        const auto name="p"+label(owner)+"_referencia";
+        const auto it=std::ranges::find(tests,name,&Sample::name);
+        require(it!=tests.end()&&it->kind=="referencia","Missing "+name);
+        if(!selected(*it)&&!(i==0&&needs_first))continue;
+        run(*it,accumulated,&accumulated);
+        if(i==0)initial=accumulated;
+        if(only.empty()&&!failed)check_table(accumulated,after,i+1);
+    }
+    if(only.empty()&&!failed)revision(env,dir,edited,accumulated);
+    for(const auto& test:tests)if(test.kind!="referencia"&&selected(test))run(test,initial);
+    require(failed==0,std::to_string(failed)+" failed flow variants");
+    require(count>static_cast<unsigned>(needs_first),"No matching flow sample");
+    std::cout<<"FLOW_MATRIX_OK "<<count<<std::endl;
+}

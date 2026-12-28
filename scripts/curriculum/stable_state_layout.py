@@ -23,6 +23,7 @@ import reading_code_recovery
 import exact_math_json
 import publication_history
 import operation_sequence
+import function_flow
 import catalog_layout
 from importlib import util as import_util
 
@@ -7836,7 +7837,10 @@ def _input_case_key(value: str, comparison: str):
 def _preserve_input_checks(baseline: dict, current: dict) -> None:
     required = baseline.get("compilerProcedureRequirements", [])
     updated_requirements = current.get("compilerProcedureRequirements", [])
-    require(type(updated_requirements) is list and updated_requirements[:len(required)] == required,
+    require(type(updated_requirements) is list and len(updated_requirements) >= len(required) and
+            all(type(new) is dict and new.get("activity") == old["activity"] and
+                type(new.get("requires")) is list and new["requires"][:len(old["requires"])] == old["requires"]
+                for old, new in zip(required, updated_requirements)),
             "Published procedure requirements cannot be removed or changed")
     published = baseline.get("compilerInputChecks", [])
     checks = current.get("compilerInputChecks", [])
@@ -7845,14 +7849,16 @@ def _preserve_input_checks(baseline: dict, current: dict) -> None:
     for previous, updated in zip(published, checks):
         if previous == updated:
             continue
-        # The entire published declaration must survive, including policy and order.
+        # Keep the published policy and order. A change to an existing flow
+        # is explicit and produces a different evidence key for this editor.
         prefix = previous["probes"]
         require(type(updated) is dict and type(updated.get("probes")) is list and
                 len(prefix) <= len(updated["probes"]) <= 20 and
                 updated["probes"][:len(prefix)] == prefix and
-                all(updated.get(k) == value for k, value in previous.items() if k != "probes") and
+                all(updated.get(k) == value for k, value in previous.items() if k not in {"probes","referenceChecks"}) and
+                function_flow.preserves(previous.get("referenceChecks", []), updated.get("referenceChecks", [])) and
                 set(updated) <= set(previous) | {"functionCases", "earlyReturns", "inputLimits", "procedureChecks", "referenceChecks"},
-                "Published input checks only allow appending private probes")
+                "Published checks require compatible extensions or an explicit flow revision")
 
 
 def _validate_compiler_input_checks(document: dict) -> None:
@@ -7990,11 +7996,17 @@ def _validate_compiler_input_checks(document: dict) -> None:
                 require((fn, var) not in seen_procedures, "Repeated procedure target")
                 seen_procedures.add((fn, var))
         references = check.get("referenceChecks", [])
+        if "referenceChecks" in check:
+            require(1 <= len(references) <= 4, "Expected one to four reference objectives")
+        for position, ref in enumerate(references):
+            if ref["kind"] != "functionFlow":
+                require(position == 0, "Only function flows may extend a reference check")
+        references = [ref for ref in references if ref["kind"] != "functionFlow"]
         if len(references) == 1 and references[0]["kind"] == "operationSequence":
             operation_sequence.validate(references[0], output_check["cases"],
                                         lambda value: _input_case_key(value, comparison), valid_function, require)
-        elif "referenceChecks" in check:
-            refs = check["referenceChecks"]
+        elif references:
+            refs = references
             require(type(refs) is list and len(refs) == 1,
                     "Reference checks require exactly one explicit objective")
             ref = refs[0]
@@ -8184,6 +8196,15 @@ def _validate_compiler_input_checks(document: dict) -> None:
             distinguishes_first |= distinguishes
         require(distinguishes_first or not probes,
                 "An input check needs a probe whose alternatives all distinguish the first public result")
+        flow_names = set()
+        for ref in check.get("referenceChecks", []):
+            if ref["kind"] != "functionFlow":
+                continue
+            function_flow.validate(ref, output_check["cases"], lambda value: _input_case_key(value, comparison),
+                                   valid_function, require, probes=probes)
+            for fn in ref["signatures"]:
+                require(fn["name"] not in flow_names, "A flow function can only be bound once")
+                flow_names.add(fn["name"])
 
 
 def _preserves_compiler_local_int_checks(previous: dict, current: dict) -> bool:
