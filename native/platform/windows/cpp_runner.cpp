@@ -4,6 +4,7 @@
 #include "core/cpp_procedure_check.hpp"
 #include "core/cpp_read_reference_usage_check.hpp"
 #include "core/cpp_guarded_usage_check.hpp"
+#include "core/cpp_sqrt_usage_check.hpp"
 #include "core/cpp_reference_sequence_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
@@ -3783,6 +3784,8 @@ std::string reference_parameter_type(std::string_view parameter) {
     if(parameter=="intVectorRef")return "std::vector<int>&";
     if(parameter=="intRef")return "int&";
     if(parameter=="intValue")return "int";
+    if(parameter=="doubleValue")return "double";
+    if(parameter=="doubleRef")return "double&";
     return {};
 }
 std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppRunRequest& request,
@@ -3818,14 +3821,16 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
         }
         curriculum::CppReferenceSequenceCheck seq{ref.kind,matches.front().name};
         auto witnesses=ref.cases;
-        if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage")
+        if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage"||curriculum::cpp_sqrt_kind(ref.kind))
             std::stable_partition(witnesses.begin(),witnesses.end(),[&](const auto& c){
                 return c.mode=="ordinary"&&curriculum::cpp_input_case_key(c.standard_input,true)==
                     curriculum::cpp_input_case_key(request.stdin_utf8,true);
             });
         for(const auto& witness:witnesses) {
             std::optional<std::string> source;
-            if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage") {
+            if(curriculum::cpp_sqrt_kind(ref.kind)) {
+                source=curriculum::make_cpp_sqrt_usage_probe(request.source_utf8,ref,witness,matches.front(),nonce,false);
+            }else if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage") {
                 const auto usage=curriculum::make_cpp_guarded_usage_probe(request.source_utf8,ref,witness,matches,nonce);
                 if(usage)source=usage->source;
             }else if(ref.kind=="readUsage") {
@@ -3850,7 +3855,12 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             for(const auto& sig:ref.signatures)entry.names.push_back(sig.name);
             entry.witness_mode=witness.mode;entry.forced_index=witness.function_index;
         }
-        if(ref.kind!="readUsage"&&ref.kind!="guardedUsage"&&ref.kind!="compositionUsage") {
+        if(curriculum::cpp_sqrt_kind(ref.kind)) {
+            auto source=curriculum::make_cpp_sqrt_usage_probe(request.source_utf8,ref,ref.cases.front(),matches.front(),nonce,true);
+            if(!source)return {};
+            plan.push_back({*source+typed,"",nonce,ref.kind,{""},{},seq,true});
+            plan.back().names.push_back(matches.front().name);
+        }else if(ref.kind!="readUsage"&&ref.kind!="guardedUsage"&&ref.kind!="compositionUsage") {
             const auto source=curriculum::cpp_reference_sequence_independent_probe(request.source_utf8,seq);
             if(!source)return {};
             plan.push_back({*source+typed,"",nonce,ref.kind,{""},{},seq,true});
@@ -3859,6 +3869,13 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     return plan;
 }
 std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
+    if(curriculum::cpp_sqrt_kind(plan.kind)) {
+        if(plan.independent)return "Comprueba el dominio finito, los extremos y la conservaci\u00f3n de la referencia al rechazar.";
+        if(plan.witness_mode=="forceRejected")return "Usa la respuesta de "+plan.names.front()+" para decidir qu\u00e9 se cuenta o se escribe.";
+        if(plan.witness_mode=="forceLength")return "Usa la longitud guardada por "+plan.names.front()+", no el \u00e1rea ni un resultado fijo.";
+        if(plan.witness_mode=="forceComparisonFalse")return "Usa el resultado de comparar el vector con su copia anterior al recorrido.";
+        return "Llama a "+plan.names.front()+" y utiliza la respuesta y el destino.";
+    }
     if(plan.kind=="guardedUsage"||plan.kind=="compositionUsage") {
         if(plan.forced_index<plan.names.size()&&plan.witness_mode!="ordinary") {
             const auto& name=plan.names[plan.forced_index];
@@ -3972,7 +3989,9 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                 if(!curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,probe)) {
                     passed=false;
                     const auto direction=curriculum::cpp_input_limit_direction(*request.input_check,probe.standard_input);
-                    if(direction<0)fresh.input_check_feedback=
+                    if(std::ranges::any_of(request.input_check->reference_checks,[](const auto& ref){return ref.kind=="sqrtReport";}))
+                        fresh.input_check_feedback="Comprueba los recuentos con la respuesta y la longitud guardada por calcularLado; no compares directamente el \u00e1rea con 6.25.";
+                    else if(direction<0)fresh.input_check_feedback=
                         "Revisa el límite inferior y el resultado que debe devolver la función al alcanzarlo o quedar por debajo.";
                     else if(direction>0)fresh.input_check_feedback=
                         "Revisa el límite superior y el resultado que debe devolver la función al alcanzarlo o superarlo.";
@@ -4077,8 +4096,14 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             expected.nonce,*expected.guarded_spec,*expected.guarded_case,request.source_utf8,
                             expected.guarded_case->mode=="ordinary"&&curriculum::cpp_input_case_key(expected.input,true)==curriculum::cpp_input_case_key(request.stdin_utf8,true));
                     }
+                    if(curriculum::cpp_sqrt_kind(expected.kind)&&proof.source_sha256==source&&
+                        proof.driver_sha256==state::sha256(expected.driver)&&proof.standard_input==expected.input&&proof.compilation.succeeded()) {
+                        guarded_feedback=curriculum::cpp_sqrt_usage_feedback(proof.execution.stderr_bytes,expected.nonce);
+                    }
                     if(same) {
-                        if(expected.kind=="guardedUsage"||expected.kind=="compositionUsage")trace=expected.guarded_spec&&expected.guarded_case&&guarded_feedback.empty();
+                        if(curriculum::cpp_sqrt_kind(expected.kind))trace=guarded_feedback.empty()&&
+                            curriculum::cpp_sqrt_usage_verified(proof.execution.stderr_bytes,expected.nonce);
+                        else if(expected.kind=="guardedUsage"||expected.kind=="compositionUsage")trace=expected.guarded_spec&&expected.guarded_case&&guarded_feedback.empty();
                         else if(expected.independent)trace=curriculum::cpp_reference_sequence_independent_verified(proof.execution.stderr_bytes);
                         else if(expected.kind=="readUsage")trace=curriculum::validate_cpp_read_reference_usage_trace(
                             proof.execution.stderr_bytes,expected.nonce,expected.expected_calls);

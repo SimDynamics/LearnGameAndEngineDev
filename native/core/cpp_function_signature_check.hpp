@@ -67,6 +67,7 @@ inline std::string canonical_parameter(Views t) {
         if(!reference)return "intValue";
         return constant?std::string{}:"intRef";
     }
+    if(exact(t,{"id:double"}))return reference?(constant?std::string{}:"doubleRef"):"doubleValue";
     if(exact(t,{"id:string"})&&reference&&constant)return "constStringRef";
     if(vector_type(t)&&reference)return constant?"constIntVectorRef":"intVectorRef";
     return {};

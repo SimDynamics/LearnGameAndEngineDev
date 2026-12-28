@@ -3,6 +3,8 @@
 #include "cpp_procedure_contract.hpp"
 #include <set>
 #include <tuple>
+#include <charconv>
+#include <cmath>
 
 namespace lgaed::curriculum {
 struct CppReferenceCase {
@@ -11,6 +13,7 @@ struct CppReferenceCase {
     std::size_t function_index=0;
     int forced_value=0;
     std::vector<std::size_t> expected_calls;
+    std::vector<std::string> expected_areas;
     bool operator==(const CppReferenceCase&) const = default;
 };
 struct CppReferenceCheck {
@@ -24,7 +27,57 @@ struct CppReferenceCheck {
 inline bool cpp_reference_case_text(std::string_view s) {
     return s.size()<=4096&&s.find('\0')==s.npos;
 }
+inline bool cpp_sqrt_kind(std::string_view kind) {
+    return kind=="sqrtSequence"||kind=="sqrtApproximation"||kind=="sqrtReport";
+}
+inline std::optional<double> cpp_sqrt_area(std::string_view text) {
+    double v{};
+    if(text.empty()||text.size()>40)return {};
+    const auto r=std::from_chars(text.data(),text.data()+text.size(),v);
+    if(r.ec!=std::errc{}||r.ptr!=text.data()+text.size()||!std::isfinite(v))return {};
+    return v;
+}
+inline bool cpp_sqrt_contract_valid(const CppReferenceCheck& spec) {
+    if(spec.signatures.size()!=1||!cpp_procedure_identifier(spec.signatures[0].name)||
+        spec.signatures[0].name=="main"||spec.signatures[0].return_type!="bool"||
+        spec.signatures[0].parameters!=std::vector<std::string>{"doubleValue","doubleRef"}||
+        spec.cases.empty()||spec.cases.size()>12||!spec.argument_sources.empty()||!spec.guarded_operations.empty())return false;
+    std::set<std::tuple<std::string,std::string,int>> unique;
+    std::set<std::string> modes;
+    for(const auto& c:spec.cases) {
+        if(!cpp_reference_case_text(c.standard_input)||c.expected_outputs.empty()||c.expected_outputs.size()>4||
+            c.function_index!=0||c.expected_areas.size()>8||c.expected_calls!=std::vector<std::size_t>(c.expected_areas.size(),0)||
+            !unique.emplace(c.standard_input,c.mode,c.forced_value).second)return false;
+        if(spec.kind=="sqrtSequence"&&c.expected_areas.size()!=3)return false;
+        if(spec.kind=="sqrtApproximation"&&c.expected_areas.size()!=1)return false;
+        if(spec.kind!="sqrtReport"&&!c.standard_input.empty())return false;
+        bool accepted=false;
+        for(const auto& area:c.expected_areas) {
+            const auto x=cpp_sqrt_area(area);if(!x)return false;
+            accepted|=*x>=0&&*x<=100;
+        }
+        std::set<std::string> seen;
+        for(const auto& out:c.expected_outputs) {
+            if(!cpp_reference_case_text(out)||!seen.insert(out).second)return false;
+        }
+        if(c.mode=="ordinary"||c.mode=="forceRejected") {
+            if(c.forced_value!=0||(c.mode=="forceRejected"&&!accepted))return false;
+        } else if(c.mode=="forceLength") {
+            if(!accepted||c.forced_value<0||c.forced_value>10)return false;
+        } else if(c.mode=="forceComparisonFalse") {
+            if(spec.kind!="sqrtReport"||c.forced_value!=0)return false;
+        } else return false;
+        if(c.mode!="ordinary"&&std::ranges::none_of(spec.cases,[&](const auto& w){
+            return w.mode=="ordinary"&&w.standard_input==c.standard_input&&w.expected_areas==c.expected_areas;
+        }))return false;
+        modes.insert(c.mode);
+    }
+    return modes.contains("ordinary")&&modes.contains("forceRejected")&&modes.contains("forceLength")&&
+        (spec.kind!="sqrtReport"||modes.contains("forceComparisonFalse"));
+}
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
+    if(cpp_sqrt_kind(spec.kind))return cpp_sqrt_contract_valid(spec);
+    if(std::ranges::any_of(spec.cases,[](const auto& c){return !c.expected_areas.empty();}))return false;
     const bool guarded=spec.kind=="guardedUsage";
     const bool composition=spec.kind=="compositionUsage";
     const bool read=spec.kind=="readUsage"||guarded||composition;

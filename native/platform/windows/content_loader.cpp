@@ -6527,7 +6527,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             std::size_t index=0;
             for(const auto& value:cases) {
                 const auto q=value.GetObject();const auto raw_case=raw_cases.at(index++);
-                allowed_keys(q,{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"},true);
+                allowed_keys(q,{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls","expectedAreas"},true);
                 for(const auto* k:{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"})(void)original.member(raw_case,k);
                 curriculum::CppReferenceCase witness;
                 witness.standard_input=text(q,"standardInput");witness.mode=text(q,"mode");
@@ -6536,6 +6536,10 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 witness.forced_value=bounded_integer(q.GetNamedValue(L"forcedValue"),-1000,1000);
                 for(const auto& call:array(q,"expectedCalls"))
                     witness.expected_calls.push_back(static_cast<std::size_t>(bounded_integer(call,0,static_cast<int>(spec_ref.signatures.size())-1)));
+                if(curriculum::cpp_sqrt_kind(spec_ref.kind)) {
+                    (void)original.member(raw_case,"expectedAreas");
+                    witness.expected_areas=strings(array(q,"expectedAreas"));
+                } else require(!q.HasKey(L"expectedAreas"),"Expected areas require a square-root contract.");
                 const bool ordinary=witness.mode=="ordinary";
                 const auto matching=std::ranges::find_if(output.cases,[&](const auto& sample) {
                     return cpp_input_case_key(sample.standard_input,tokens)==cpp_input_case_key(witness.standard_input,tokens);

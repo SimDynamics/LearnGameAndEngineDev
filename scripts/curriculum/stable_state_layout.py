@@ -7990,8 +7990,9 @@ def _validate_compiler_input_checks(document: dict) -> None:
             require(type(ref) is dict and set(ref) == ({"kind","signatures","cases","argumentSources","guardedOperations"} if ref.get("kind") == "guardedUsage" else {"kind","signatures","cases"}),
                     "Reference checks require exact kind, signatures and cases")
             kind = ref["kind"]
-            require(kind in ("readUsage","guardedUsage","compositionUsage","vectorOriginal","swapOnce","swapAliases","swapTwice"),
+            require(kind in ("readUsage","guardedUsage","compositionUsage","sqrtSequence","sqrtApproximation","sqrtReport","vectorOriginal","swapOnce","swapAliases","swapTwice"),
                     "Invalid reference objective kind")
+            sqrt_kind = kind in ("sqrtSequence","sqrtApproximation","sqrtReport")
             sigs = ref["signatures"]
             require(type(sigs) is list and 1 <= len(sigs) <= (4 if kind == "compositionUsage" else 2),
                     "Reference checks require one or two signatures")
@@ -8003,8 +8004,9 @@ def _validate_compiler_input_checks(document: dict) -> None:
                 require(type(name) is str and (name == "" or bool(valid_function(name))) and
                         (not name or name not in seen_names) and ret in ("bool","int","void") and
                         type(pars) is list and 1 <= len(pars) <= (4 if kind == "guardedUsage" else 3) and
-                        all(p in ("constStringRef","constIntVectorRef","intValue","intRef","intVectorRef") for p in pars),
+                        all(p in ("constStringRef","constIntVectorRef","intValue","intRef","intVectorRef","doubleValue","doubleRef") for p in pars),
                         "Invalid reference signature")
+                require(sqrt_kind or not ({"doubleValue","doubleRef"} & set(pars)), "Double reference signatures require a square-root contract")
                 if name:
                     seen_names.add(name)
             if kind == "guardedUsage":
@@ -8025,6 +8027,8 @@ def _validate_compiler_input_checks(document: dict) -> None:
                         [s["parameters"] for s in sigs] == [["constIntVectorRef","intValue","intValue"],
                             ["constIntVectorRef","intValue"],["intValue","intValue"],["intValue","intValue"]],
                         "Composition objective requires gate, total, allocation and report signatures")
+            elif sqrt_kind:
+                require(len(sigs) == 1 and bool(sigs[0]["name"]) and sigs[0]["returnType"] == "bool" and sigs[0]["parameters"] == ["doubleValue","doubleRef"], "Square-root procedure requires double by value and double by reference")
             elif kind == "readUsage":
                 require(all(s["returnType"] != "void" and not ({"intRef","intVectorRef"} & set(s["parameters"])) for s in sigs)
                         and (len(sigs) == 1 or [s["returnType"] for s in sigs] == ["bool","int"]),
@@ -8037,7 +8041,7 @@ def _validate_compiler_input_checks(document: dict) -> None:
             require(type(cases) is list and 1 <= len(cases) <= 12, "Reference checks require bounded witnesses")
             distinct, ordinary = set(), False
             for case in cases:
-                require(type(case) is dict and set(case) == {"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"},
+                require(type(case) is dict and set(case) == ({"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls","expectedAreas"} if sqrt_kind else {"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"}),
                         "A reference witness requires its exact authored fields")
                 value, outputs, mode, fn, forced, calls = (case[k] for k in ("standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"))
                 require(type(value) is str and "\x00" not in value and len(value.encode("utf-8")) <= 4096 and
@@ -8052,6 +8056,11 @@ def _validate_compiler_input_checks(document: dict) -> None:
                 if mode == "ordinary":
                     ordinary = True
                     require(fn == forced == 0, "Ordinary witness does not force a function return")
+                elif sqrt_kind:
+                    require(fn == 0 and ((mode == "forceRejected" and forced == 0) or
+                            (mode == "forceLength" and 0 <= forced <= 10) or
+                            (mode == "forceComparisonFalse" and kind == "sqrtReport" and forced == 0)),
+                            "Invalid square-root result perturbation")
                 elif mode in ("forceComparisonFalse","forceComparisonTrue"):
                     require(kind in ("readUsage","guardedUsage","compositionUsage") and sigs[fn]["returnType"] == "bool" and forced == 0,
                             "Forced boolean return requires a bool function")
@@ -8063,7 +8072,22 @@ def _validate_compiler_input_checks(document: dict) -> None:
                             "Report suppression requires the reporting function")
                 else:
                     require(False, "Invalid reference usage mode")
-                require(bool(calls) if kind in ("readUsage","guardedUsage","compositionUsage") else not calls, "Invalid explicit call trace")
+                if sqrt_kind:
+                    import math
+                    areas = case["expectedAreas"]
+                    def area_ok(a):
+                        if type(a) is not str or len(a) > 40 or not re.fullmatch(r"-?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?", a): return False
+                        try: return math.isfinite(float(a))
+                        except ValueError: return False
+                    require(type(areas) is list and len(areas) <= 8 and all(area_ok(a) for a in areas)
+                            and calls == [0] * len(areas) and
+                            (kind != "sqrtSequence" or len(areas) == 3) and
+                            (kind != "sqrtApproximation" or len(areas) == 1) and
+                            (kind == "sqrtReport" or value == "") and
+                            (mode not in ("forceRejected","forceLength") or any(0 <= float(a) <= 100 for a in areas)),
+                            "Invalid square-root area and call trace")
+                else:
+                    require(bool(calls) if kind in ("readUsage","guardedUsage","compositionUsage") else not calls, "Invalid explicit call trace")
                 if kind == "guardedUsage":
                     require(calls in ([0],[0,1]) and
                             (fn != 0 or mode in ("ordinary","forceComparisonFalse")) and
@@ -8084,6 +8108,13 @@ def _validate_compiler_input_checks(document: dict) -> None:
                 require(expected == visible if mode == "ordinary" else expected.isdisjoint(visible),
                         "Ordinary reference witness must match visible output; forced output must differ")
             require(ordinary,"A reference check needs at least one ordinary witness")
+            if sqrt_kind:
+                modes = {c["mode"] for c in cases}
+                require({"ordinary","forceRejected","forceLength"} <= modes and
+                        (kind != "sqrtReport" or "forceComparisonFalse" in modes) and
+                        all(any(o["mode"] == "ordinary" and o["standardInput"] == c["standardInput"] and o["expectedAreas"] == c["expectedAreas"]
+                                for o in cases) for c in cases if c["mode"] != "ordinary"),
+                        "Square-root checks require observed return, length and comparison witnesses")
             if kind == "compositionUsage":
                 forced_cases = [c for c in cases if c["mode"] != "ordinary"]
                 accepted = {c["standardInput"] for c in cases if c["mode"] == "ordinary" and c["expectedCalls"] == [0,1,2,3]}
