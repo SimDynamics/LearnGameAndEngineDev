@@ -5208,12 +5208,41 @@ solo resultado. La nueva salida debe distinguirse de todas las originales.
 | `forceSelection` | Se sustituye la selección por `selection`, una lista de 1 a 32 enteros de 0 a 10 000 cuya longitud cambia. La cantidad, la lista y la suma deben corresponder a la sustitución. |
 | `forceOriginalSize` | Se sustituye la medida del original por `forcedValue`, de 0 a 1000 y diferente del tamaño real. |
 
-La prueba instrumenta definiciones y llamadas a `v.size()` o `std::size(v)`.
-Admite cálculos intermedios, auxiliares y llamadas en la expresión de salida.
-La selección se identifica por el almacenamiento que devuelve la función.
-Mover el vector conserva esa identidad. Una copia que asigne otro
-almacenamiento queda fuera del procedimiento comprobable. Los ensayos
-son acotados y no demuestran equivalencia para programas C++ arbitrarios.
+#### Procedencia de una selección
+
+El grupo `validateRange`, `filterGreater`, `sum` incluye esta comprobación
+en cada práctica. Los nombres se toman de `signatures`. El programa público
+y los ensayos aislados de las funciones usan los tipos C++ originales.
+En la ejecución privada, cada llamada válida de selección identifica su
+resultado y la posición de cada elemento. El rango vacío conserva también
+el identificador de la devolución.
+
+La cantidad medida con `v.size()` o `std::size(v)` y el argumento de la suma
+pueden proceder de copias distintas. Se comprueban el origen, el orden,
+la longitud y los valores. Cada devolución debe tener un uso comprobado.
+Se admiten auxiliares, cálculos intermedios, llamadas dentro de la expresión
+de salida y cambios de almacenamiento. Por ejemplo, con nombres elegidos
+por la autoría, este fragmento conserva la procedencia.
+
+```cpp
+const auto resultado = filtrar(datos, limite);
+auto informe = resultado;
+std::vector<int> paraSumar(resultado.begin(), resultado.end());
+const auto cantidad = informe.size();
+const int suma = acumular(paraSumar);
+```
+
+La construcción y asignación por copia, el movimiento, `swap`, `reserve`,
+`assign` por iteradores y `std::copy` entre los rangos instrumentados
+conservan el origen. Volver a filtrar los datos por separado o sobrescribir
+la copia con elementos de otro cálculo pierde esa evidencia, incluso si
+los números coinciden. La prueba `forceSelection` sigue comprobando que el
+informe cambia al sustituir el resultado intermedio.
+
+El seguimiento se limita a las operaciones instrumentadas sobre
+`std::vector<int>`. Extraer enteros sueltos y reconstruir otra colección
+manualmente puede perder la procedencia. Los ensayos son acotados y no
+demuestran equivalencia para programas C++ arbitrarios.
 
 #### Revisión e integración
 
