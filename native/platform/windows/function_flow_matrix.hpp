@@ -217,6 +217,116 @@ int main() {)CPP");
     variant("tamano_ajeno","procedimiento",split,"informe.size()");
     variant("suma_ajena","procedimiento",split,"elegidos.size()","total(informe)");
 }
+void selection_integers(std::vector<Sample>& tests,const std::string& source) {
+    const auto variant=[&](std::string name,std::string kind,std::string_view body) {
+        auto program=source;
+        replace_one(program,"const auto elegidos{seleccionar(puntos, limite)};",
+            "const auto recibidos = seleccionar(puntos, limite);\n    "+std::string(body));
+        tests.push_back({13,"p13_entero_"+name,kind,std::move(program)});
+    };
+    variant("rango","valida",R"CPP(std::vector<int> elegidos;
+    for (int x : recibidos) elegidos.push_back(x);)CPP");
+    variant("indice","valida",R"CPP(std::vector<int> elegidos(recibidos.size());
+    for (std::size_t i{}; i < recibidos.size(); ++i) {
+        const int actual{recibidos.at(i)};
+        int intermedio{};
+        intermedio = actual;
+        elegidos[i] = intermedio;
+    })CPP");
+    variant("auxiliar","valida",R"CPP(std::vector<int> elegidos;
+    for (int n : recibidos) {
+        const int desplazado = ajustar(n);
+        elegidos.push_back(desplazado - 3);
+    })CPP");
+    replace_one(tests.back().source,"int main() {",R"CPP(int ajustar(int valor) {
+    return valor + 3;
+}
+int main() {)CPP");
+    variant("iterador","valida",R"CPP(std::vector<int> elegidos;
+    auto it = recibidos.cbegin();
+    while (it != recibidos.cend()) {
+        const int valor = *it++;
+        elegidos.emplace_back(valor);
+    })CPP");
+    // Only the empty execution differs between these two programs. The
+    // second one traverses the original input instead of the returned range.
+    variant("vacia","valida",R"CPP(std::vector<int> elegidos;
+    if (puntos.empty()) {
+        for (int n : recibidos) elegidos.push_back(n);
+    } else elegidos = recibidos;)CPP");
+    variant("vacia_ajena","procedimiento",R"CPP(std::vector<int> elegidos;
+    if (puntos.empty()) {
+        for (int n : puntos) if (n > limite) elegidos.push_back(n);
+    } else elegidos = recibidos;)CPP");
+    // Reading the real return is insufficient. Only one of the two
+    // destinations carries its positions on the nonempty witnesses.
+    variant("vacia_distraccion","procedimiento",R"CPP(std::vector<int> copia, otros;
+    for (int n : recibidos) copia.push_back(n);
+    for (int n : puntos) if (n > limite) otros.push_back(n);
+    const auto& elegidos = puntos.empty() ? otros : copia;)CPP");
+    variant("escalado","valida",R"CPP(std::vector<int> elegidos;
+    for (const int& n : recibidos) {
+        int temporal = 2 * n;
+        temporal += 4;
+        temporal -= 4;
+        temporal /= 2;
+        elegidos.push_back(temporal);
+    })CPP");
+
+    // The ordinary return contains two sevens. Reusing position zero
+    // preserves every number, the order, the count and the sum.
+    variant("duplicado","procedimiento",R"CPP(auto elegidos = recibidos;
+    if (recibidos.size() >= 2 && recibidos[0] == recibidos[1]) {
+        const int primero = recibidos[0];
+        elegidos[1] = primero;
+    })CPP");
+    // Even a forced return produces the expected report. Substitute only
+    // when an independent calculation produces the exact same selection.
+    const std::string alternate=R"CPP(std::vector<int> otros;
+    for (int x : puntos) if (x > limite) otros.push_back(x);
+    auto elegidos = recibidos;
+    )CPP";
+    variant("sobrescrito","procedimiento",alternate+R"CPP(if (otros == recibidos) {
+        for (std::size_t i{}; i < otros.size(); ++i) {
+            int n = recibidos[i];
+            n = otros[i];
+            elegidos[i] = n;
+        }
+    })CPP");
+    variant("distraccion","procedimiento",alternate+R"CPP(if (otros == recibidos) {
+        for (std::size_t i{}; i < otros.size(); ++i) {
+            const int ajeno = otros[i];
+            const int autentico = recibidos[i];
+            if (autentico == ajeno) elegidos[i] = ajeno;
+        }
+    })CPP");
+    variant("recalculado","procedimiento",alternate+R"CPP(if (!otros.empty() && otros == recibidos) {
+        elegidos.clear();
+        for (int n : otros) {
+            const int desplazado = n + 3;
+            elegidos.push_back(desplazado - 3);
+        }
+    })CPP");
+    variant("cancelado","procedimiento",alternate+R"CPP(if (otros == recibidos) {
+        for (std::size_t i{}; i < otros.size(); ++i) {
+            int original = recibidos[i];
+            elegidos[i] = otros[i] + (original - original);
+        }
+    })CPP");
+    // Mixed template deduction needs native int. This path must still
+    // verify vector receipts even if the independently built list matches.
+    for (bool valid : {true,false}) {
+        const std::string reserve=R"CPP(const int capacidad = limite;
+    auto elegidos = recibidos;
+    elegidos.reserve(std::max(1, capacidad));)CPP";
+        if (valid) variant("plantilla","valida",reserve);
+        else variant("plantilla_ajena","procedimiento",reserve+R"CPP(
+    std::vector<int> otros;
+    for (int n : puntos) if (n > limite) otros.push_back(n);
+    if (otros == recibidos) elegidos = otros;)CPP");
+        tests.back().source.insert(0,"#include <algorithm>\n");
+    }
+}
 std::vector<Sample> portable(const fs::path& directory) {
     std::vector<Sample> tests;
     for(const auto& owner:editors) {
@@ -255,6 +365,7 @@ std::vector<Sample> portable(const fs::path& directory) {
     replace_one(cached,"elegidos.size()","std::size(elegidos)");
     tests.push_back({13,"p13_guarda_tamano","valida",cached});
     selection_copies(tests,source_for(directory,"13"));
+    selection_integers(tests,source_for(directory,"13"));
     return tests;
 }
 std::vector<Sample> read_manifest(const fs::path& manifest) {
@@ -285,6 +396,17 @@ std::vector<Sample> read_manifest(const fs::path& manifest) {
 }
 
 void validate_contracts(const Lesson& before,const Lesson& after,const Lesson& metadata,const fs::path& dir) {
+    const auto phase=[](std::string event) {
+        return cpp_function_flow_phase("LGAED_FLOW_sample_12345:"+event,"sample_12345");
+    };
+    const auto empty=phase("EMPTY:11:12"), filled=phase("SITES:11:13:12");
+    require(empty && filled && !phase("EMPTY:0") && !phase("SITES:11:") &&
+        !phase("SITES:11:0") && !phase("EMPTY:11:12\nLGAED_FLOW_sample_12345:OK"),
+        "Malformed or duplicate origin trace accepted");
+    require(!cpp_function_flow_confirmed({*empty}) &&
+        !cpp_function_flow_confirmed({*empty,phase("SITES:11:13").value(),phase("SITES:13:12").value()}) &&
+        cpp_function_flow_confirmed({*empty,*filled}) && cpp_function_flow_confirmed({*filled,*empty}),
+        "An empty loop needs a matching nonempty witness, in either order");
     std::size_t cases=0,probes=0;
     for(const auto& owner:editors) {
         const auto& old=block_at(before,owner.editor);

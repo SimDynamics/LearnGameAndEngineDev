@@ -3781,6 +3781,7 @@ struct ReferencePrivatePlan {
     std::vector<std::string> names;
     std::string witness_mode;
     std::size_t forced_index=0;
+    std::optional<std::string> native_int_driver;
 };
 std::string reference_parameter_type(std::string_view parameter) {
     if(parameter=="constStringRef")return "const std::string&";
@@ -3822,6 +3823,10 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
                 const auto driver=curriculum::make_cpp_function_flow_probe(request.source_utf8,ref,test,*functions,nonce);
                 if(!driver)return {};
                 add(*driver,&test);
+                if(ref.max_count) {
+                    auto native=curriculum::make_cpp_function_flow_probe(request.source_utf8,ref,test,*functions,nonce,false);
+                    if(native && *native!=*driver)plan.back().native_int_driver=std::move(native);
+                }
             }
             const auto independent=curriculum::make_cpp_flow_independent_probe(request.source_utf8,ref,*functions,nonce);
             if(!independent)return {};
@@ -4148,6 +4153,8 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
             if(passed&&!request.input_check->reference_checks.empty()) {
                 std::string feedback;
                 const auto plan=input_reference_plan(request,&feedback);
+                std::vector<curriculum::CppFlowSites> flow_phases;
+                bool native_int=false;
                 passed=plan&&!plan->empty()&&result.input_reference_evidence.size()<=plan->size();
                 if(!passed)fresh.input_check_feedback=feedback.empty()?
                     "Revisa los parámetros por referencia y la utilización de las funciones solicitadas.":feedback;
@@ -4158,14 +4165,17 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                         break;
                     }
                     const auto& expected=(*plan)[i];const auto& proof=result.input_reference_evidence[i];
-                    const bool same=proof.source_sha256==source&&proof.driver_sha256==state::sha256(expected.driver)&&
+                    if(flow_phases.empty()&&expected.native_int_driver)
+                        native_int=proof.driver_sha256==state::sha256(*expected.native_int_driver);
+                    const auto& driver=native_int&&expected.native_int_driver ? *expected.native_int_driver : expected.driver;
+                    const bool authenticated=proof.source_sha256==source&&proof.driver_sha256==state::sha256(driver);
+                    const bool same=authenticated&&
                         proof.standard_input==expected.input&&proof.compilation.succeeded()&&proof.execution.succeeded()&&
                         curriculum::cpp_input_expected_output(proof.execution.stdout_bytes,
                             curriculum::CppInputProbe{expected.input,expected.outputs});
                     bool trace=false;
                     std::string guarded_feedback;
-                    if(expected.kind=="functionFlow"&&proof.source_sha256==source&&
-                       proof.driver_sha256==state::sha256(expected.driver)&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
+                    if(expected.kind=="functionFlow"&&authenticated&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
                         guarded_feedback=curriculum::cpp_function_flow_feedback(
                             proof.execution.stderr_bytes,expected.nonce,expected.names);
                     }
@@ -4193,7 +4203,21 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             guarded_feedback=reference_usage_feedback(expected);
                     }
                     if(same) {
-                        if(expected.kind=="functionFlow")trace=curriculum::cpp_function_flow_verified(proof.execution.stderr_bytes,expected.nonce);
+                        if(expected.kind=="functionFlow") {
+                            if(expected.independent) {
+                                trace=curriculum::cpp_function_flow_event(proof.execution.stderr_bytes,expected.nonce)=="OK";
+                                if(trace&&!curriculum::cpp_function_flow_confirmed(flow_phases)) {
+                                    trace=false;
+                                    guarded_feedback="No se pudo comprobar el origen de la selección vacía. "
+                                        "Usa los valores devueltos por la función también al reconstruir el vector.";
+                                }
+                                flow_phases.clear();
+                                native_int=false;
+                            } else if(auto phase=curriculum::cpp_function_flow_phase(proof.execution.stderr_bytes,expected.nonce)) {
+                                flow_phases.push_back(std::move(*phase));
+                                trace=true;
+                            }
+                        }
                         else if(expected.kind=="operationSequence")trace=curriculum::cpp_operation_sequence_verified(proof.execution.stderr_bytes,expected.nonce);
                         else if(curriculum::cpp_conversion_kind(expected.kind))trace=guarded_feedback.empty()&&curriculum::cpp_conversion_usage_verified(proof.execution.stderr_bytes,expected.nonce);
                         else if(curriculum::cpp_sqrt_kind(expected.kind))trace=guarded_feedback.empty()&&
@@ -5979,22 +6003,36 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
     }
     const auto plan=input_reference_plan(request);
     if(!plan)return;
+    bool first=true,native_int=false;
     for(const auto& p:*plan) {
         if(stop.stop_requested())return;
         auto private_request=request;
         private_request.stdin_utf8=p.input;
         std::optional<CppInputProcedureEvidence> capture;
-        const auto driver=std::optional<std::string>{p.driver};
-        if(!execute_private_single_file_phases(private_request,result,compiler,environment,initial_toolchain,1,
-            [&](std::size_t){return driver;},
-            [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution) {
-                capture=CppInputProcedureEvidence{state::sha256(request.source_utf8),
-                    state::sha256(p.driver),p.input,compilation,execution};
-            },stop)||!capture)return;
+        const auto attempt=[&](const std::string& driver) {
+            capture.reset();
+            return execute_private_single_file_phases(private_request,result,compiler,environment,initial_toolchain,1,
+                [&](std::size_t){return std::optional<std::string>{driver};},
+                [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution) {
+                    capture=CppInputProcedureEvidence{state::sha256(request.source_utf8),
+                        state::sha256(driver),p.input,compilation,execution};
+                },stop)&&capture.has_value();
+        };
+        if(!attempt(native_int&&p.native_int_driver ? *p.native_int_driver : p.driver))return;
+        // A proxy can break template deduction in otherwise valid C++.
+        // Retry only a compiler rejection of the first witness, never a
+        // failed execution or missing provenance. Keep one ABI for the group.
+        if(first&&p.native_int_driver&&capture->compilation.status==CppPhaseStatus::completed&&
+           capture->compilation.exit_code && *capture->compilation.exit_code!=0) {
+            native_int=true;
+            if(!attempt(*p.native_int_driver))return;
+        }
+        first=!p.native_int_driver;
+        if(first)native_int=false;
         result.input_reference_evidence.push_back(std::move(*capture));
         const auto& evidence=result.input_reference_evidence.back();
         if(p.kind=="functionFlow"&&(!evidence.execution.succeeded()||
-           !curriculum::cpp_function_flow_verified(evidence.execution.stderr_bytes,p.nonce)||
+           !curriculum::cpp_function_flow_phase(evidence.execution.stderr_bytes,p.nonce)||
            !curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,{p.input,p.outputs})))return;
         if(p.kind=="operationSequence"&&(!evidence.execution.succeeded()||
            !curriculum::cpp_operation_sequence_verified(evidence.execution.stderr_bytes,p.nonce)||
