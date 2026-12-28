@@ -16,6 +16,7 @@ inline std::string marker(std::string_view nonce) {
 // take the same path. Each driver observes just one execution of main.
 inline constexpr std::string_view observer = R"CPP(
 inline bool running = false, active = false;
+inline ::std::string phase = "OK";
 inline void event(const char* code) {
     ::std::fprintf(stderr, "\n%s%s\n", prefix, code);
     ::std::fflush(stderr);
@@ -53,6 +54,12 @@ inline ::std::vector<const Values*> measured;
 inline Values filtered;
 // One entry per real call, even when two calls return equal sequences.
 inline ::std::vector<bool> consumed;
+inline Id empty_visit{}, sum_site{};
+inline bool rebuilt_sum=false;
+inline ::std::vector<Id> size_sites, empty_sizes;
+inline void visit_empty(Id receipt) {
+    if (running && accepted && !active && receipt && receipt<=consumed.size()) empty_visit=receipt;
+}
 inline bool valid(int value) { return value >= lower && value <= upper; }
 template<class F> bool validate(const Values& data, int threshold, F evaluate) {
     if (!running || active || original || data != expected || threshold != limit) fail("VALIDATE");
@@ -82,23 +89,35 @@ template<class F> Values select(const Values& data, int threshold, F evaluate) {
     result.stamp(consumed.size());
     return result;
 }
-inline bool use_result(const Values& data) {
+inline bool use_result(const Values& data, bool for_sum) {
     if (original == &data || data != (mode == forceSelection ? substituted : filtered)) return false;
-    const auto receipt = data.receipt();
+    auto receipt = data.receipt();
+    const bool rebuilt=!receipt && !data.raw_size() && empty_visit;
+    if (rebuilt) receipt=empty_visit;
     if (!receipt || receipt > consumed.size()) return false;
+    if (for_sum) {
+        sum_site=data.destination();
+        rebuilt_sum=rebuilt;
+    } else {
+        if (!data.raw_size() && !rebuilt) visit_empty(receipt);
+        auto& sites=rebuilt ? empty_sizes : size_sites;
+        if (::std::find(sites.begin(),sites.end(),data.destination())==sites.end())
+            sites.push_back(data.destination());
+        if (!rebuilt) returned_size=true;
+    }
     consumed[receipt-1] = true;
     return true;
 }
 template<class F> int sum(const Values& data, F evaluate) {
     if (!running || active || !accepted) fail("ORDER");
     if (consumed.empty()) fail("NO_FILTER");
-    if (summed || !use_result(data)) fail("SUM_INPUT");
+    if (summed || !use_result(data,true)) fail("SUM_INPUT");
     active = summed = true;
     const int result = evaluate();
     active = false;
     int answer = 0;
     for (int value : data) answer += value;
-    if (!use_result(data) || result != answer) fail("SUM");
+    if (!use_result(data,true) || result != answer) fail("SUM");
     return mode == forceResult ? replacement : result;
 }
 inline Id Values::size() const noexcept {
@@ -115,9 +134,7 @@ inline Id Values::size() const noexcept {
             if (data != expected) fail("ORIGINAL");
             original_size = true;
             if (mode == forceOriginalSize) return static_cast<::std::size_t>(replacement);
-        } else if (accepted && use_result(data)) {
-            returned_size = true;
-        }
+        } else if (accepted) use_result(data,false);
     }
     return raw_size();
 }
@@ -126,9 +143,18 @@ inline void check_selection() {
     if (!accepted) return;
     if (consumed.empty()) fail("NO_FILTER");
     if (!summed) fail(filtered.empty() ? "EMPTY_SUM" : "NO_SUM");
-    if (!returned_size) fail("FILTER_SIZE");
+    if (!returned_size && empty_sizes.empty()) fail("FILTER_SIZE");
     if (!original_size) fail("ORIGINAL_SIZE");
     for (bool used : consumed) if (!used) fail("DISCARDED");
+    // A direct empty copy has a receipt. A scalar loop with zero iterations
+    // instead requires corroboration from a nonempty run of this contract.
+    if (mode==forceSelection || filtered.raw_size()) {
+        phase="SITES:"+::std::to_string(sum_site);
+        for (auto site:size_sites) phase+=":"+::std::to_string(site);
+    } else if (rebuilt_sum || !returned_size) {
+        phase="EMPTY:"+::std::to_string(rebuilt_sum ? sum_site : 0);
+        if (!returned_size) for (auto site:empty_sizes) phase+=":"+::std::to_string(site);
+    }
 }
 )CPP";
 
@@ -141,7 +167,7 @@ struct Completion {
         if (mean_index >= 0 && !seen_mean) fail(mean_index ? "NO_MEAN:1" : "NO_MEAN:0");
         if (maximum_index >= 0 && !seen_maximum) fail(maximum_index ? "NO_MAXIMUM:1" : "NO_MAXIMUM:0");
         check_selection();
-        event("OK");
+        event(phase.c_str());
     }
 };
 }
@@ -153,7 +179,7 @@ struct Edit {
 };
 
 inline std::optional<std::string> instrument(std::string_view source, const CppReferenceCheck& spec,
-        const std::vector<CppFunctionSignatureMatch>& matches, const std::string& ns) {
+        const std::vector<CppFunctionSignatureMatch>& matches, const std::string& ns, bool track_integers) {
     const auto main = cpp_function_signature_check(source, {"main", "int", {}});
     if (!main) return {};
     const std::string scope = "::" + ns + "::";
@@ -194,21 +220,21 @@ inline std::optional<std::string> instrument(std::string_view source, const CppR
         pos = edit.end;
     }
     result += source.substr(pos);
-    if (spec.max_count) return cpp_vector_origin::instrument(result, scope);
+    if (spec.max_count) return cpp_vector_origin::instrument(result, scope, matches, track_integers);
     return result;
 }
 } // namespace cpp_function_flow_detail
 
 inline std::optional<std::string> make_cpp_function_flow_probe(std::string_view source,
         const CppReferenceCheck& spec, const CppReferenceCase& witness,
-        const std::vector<CppFunctionSignatureMatch>& matches, std::string_view nonce) {
+        const std::vector<CppFunctionSignatureMatch>& matches, std::string_view nonce, bool track_integers=true) {
     using namespace cpp_function_flow_detail;
     if (spec.kind != "functionFlow" || !cpp_reference_check_valid(spec) ||
         matches.size() != spec.signatures.size() || !cpp_read_reference_usage_detail::valid_nonce(nonce) ||
         source.find(nonce) != source.npos || std::ranges::find(spec.cases, witness) == spec.cases.end())
         return {};
     const std::string ns = "lgaed_flow_" + std::string(nonce);
-    const auto observed = instrument(source, spec, matches, ns);
+    const auto observed = instrument(source, spec, matches, ns, track_integers);
     if (!observed) return {};
     const auto index = [&](std::string_view role) {
         const auto it = std::ranges::find(spec.operations, role);
@@ -224,8 +250,12 @@ inline std::optional<std::string> make_cpp_function_flow_probe(std::string_view 
     std::string driver = R"CPP(#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <functional>
+#include <istream>
 #include <iterator>
 #include <memory>
+#include <source_location>
+#include <string>
 #include <type_traits>
 #include <utility>
 #include <vector>
@@ -269,8 +299,55 @@ inline std::string cpp_function_flow_event(std::string_view trace, std::string_v
     return event.value_or("");
 }
 
+// Scalar reconstruction of an empty selection is provisional. A positive
+// nonempty witness must independently authenticate the same destination(s).
+// Group by contract, not by request: a request can contain several flows.
+struct CppFlowSites {
+    bool provisional{};
+    std::size_t sum{};
+    std::vector<std::size_t> sizes;
+    bool confirms(const CppFlowSites& required) const {
+        if (provisional || (required.sum && sum!=required.sum)) return false;
+        return required.sizes.empty() || std::ranges::any_of(required.sizes,[&](auto site) {
+            return std::ranges::find(sizes,site)!=sizes.end();
+        });
+    }
+};
+
+inline std::optional<CppFlowSites> cpp_function_flow_phase(std::string_view trace,std::string_view nonce) {
+    const auto event=cpp_function_flow_event(trace,nonce);
+    if (event=="OK") return CppFlowSites{};
+    CppFlowSites sites;
+    sites.provisional=event.starts_with("EMPTY:");
+    if (!sites.provisional && !event.starts_with("SITES:")) return {};
+    auto fields=std::string_view(event).substr(6);
+    for (bool first=true;;first=false) {
+        const auto end=fields.find(':');
+        const auto field=fields.substr(0,end);
+        std::size_t value{};
+        const auto parsed=std::from_chars(field.data(),field.data()+field.size(),value);
+        if (parsed.ec!=std::errc{} || parsed.ptr!=field.data()+field.size() ||
+            (!value && (!first || !sites.provisional))) return {};
+        if (first) sites.sum=value;
+        else sites.sizes.push_back(value);
+        if (end==fields.npos) break;
+        fields.remove_prefix(end+1);
+    }
+    if (sites.sizes.empty() && (!sites.provisional || !sites.sum)) return {};
+    return sites;
+}
+
 inline bool cpp_function_flow_verified(std::string_view trace, std::string_view nonce) {
-    return cpp_function_flow_event(trace, nonce) == "OK";
+    const auto phase=cpp_function_flow_phase(trace,nonce);
+    return phase && !phase->provisional;
+}
+
+inline bool cpp_function_flow_confirmed(const std::vector<CppFlowSites>& phases) {
+    return std::ranges::all_of(phases,[&](const auto& required) {
+        return !required.provisional || std::ranges::any_of(phases,[&](const auto& observed) {
+            return observed.confirms(required);
+        });
+    });
 }
 
 inline std::string cpp_function_flow_feedback(std::string_view trace, std::string_view nonce,

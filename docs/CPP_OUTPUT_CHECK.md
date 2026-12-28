@@ -5239,10 +5239,51 @@ la copia con elementos de otro cálculo pierde esa evidencia, incluso si
 los números coinciden. La prueba `forceSelection` sigue comprobando que el
 informe cambia al sustituir el resultado intermedio.
 
-El seguimiento se limita a las operaciones instrumentadas sobre
-`std::vector<int>`. Extraer enteros sueltos y reconstruir otra colección
-manualmente puede perder la procedencia. Los ensayos son acotados y no
-demuestran equivalencia para programas C++ arbitrarios.
+También se puede reconstruir un vector a partir de enteros individuales.
+No hace falta cambiar el JSON ni exigir un bucle determinado. Por ejemplo,
+la misma práctica admite el siguiente recorrido y su equivalente por
+índices o iteradores.
+
+```cpp
+const auto seleccion = filtrar(datos, limite);
+std::vector<int> informe;
+for (int valor : seleccion) {
+    const int desplazado = valor + 3;
+    informe.push_back(desplazado - 3);
+}
+const auto cantidad = informe.size();
+const int suma = acumular(informe);
+```
+
+Cada entero observado conserva la llamada y su posición al pasar por
+variables, asignaciones y auxiliares instrumentados. Dos sietes devueltos
+en posiciones distintas conservan identidades distintas. Leer un siete y
+luego asignar otro obtenido del original pierde la marca. Para comprobar
+cálculos intermedios, el observador repite las operaciones admitidas con
+el valor de esa posición aumentado en una unidad. Al reconstruirla, también
+ese valor alternativo debe quedar restaurado. Así, sumar `valor - valor`
+a un dato ajeno no le transfiere el origen.
+
+Una copia directa conserva el identificador incluso si está vacía.
+Cuando un recorrido no realiza ninguna iteración, el observador requiere
+una consulta del rango devuelto y contrasta el lugar de construcción del
+destino con un ensayo del mismo contrato que sí transporte elementos
+marcados. Compara por separado los destinos de la cantidad y de la suma.
+La evidencia provisional por sí sola no acredita la práctica.
+
+**Alcance.** Se observan operaciones enteras de copia, aritmética básica
+y operadores bit a bit. Conversiones a otros tipos, operaciones que
+mezclan posiciones o que borran la diferencia del valor alternativo
+pueden perder la marca. Si la envoltura de enteros impide compilar el
+primer ensayo, el motor puede volver a probar el contrato con enteros
+nativos. Sigue exigiendo la procedencia en el vector. En ese modo no se
+puede seguir un entero suelto. No se reintenta un veredicto negativo.
+
+El contraste de destinos vacíos es indirecto. Dos recorridos que usan
+el mismo lugar de construcción y dejan las mismas observaciones pueden
+ser indistinguibles. Rutas legítimas que construyen el destino vacío en
+otro sitio pueden quedar sin corroboración. Estos ensayos no demuestran
+la equivalencia de programas C++ arbitrarios.
 
 #### Revisión e integración
 

@@ -2,6 +2,7 @@
 // private profile root are explicit arguments, never a published lesson/profile.
 #include "core/attempts.hpp"
 #include "core/compiler_flow.hpp"
+#include "core/cpp_function_flow.hpp"
 #include "core/cpp_input_probe.hpp"
 #include "platform/windows/compiler_completion.hpp"
 #include "platform/windows/content_loader.hpp"
@@ -243,6 +244,13 @@ void run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& 
     require(output.verdict!=OutputVerdict::unavailable,"Missing public verdict");
     require(public_match||sample.kind=="salida","Expected a matching public answer, got "+result.execution.stdout_bytes);
     require((public_match&&(!editor.input_check||proof.input_check_correct))==correct,"Unexpected verdict "+feedback);
+    if(sample.name.starts_with("p13_entero_")) {
+        require(!result.input_reference_evidence.empty() &&
+            std::ranges::all_of(result.input_reference_evidence,[](const auto& item) {
+                return item.compilation.succeeded();
+            }),"A private compiler error masked the origin check");
+        if(!correct)require(feedback.contains("selección"),"Missing selection feedback: "+feedback);
+    }
     if(!correct&&public_match) {
         require(!feedback.empty(),"Missing procedural feedback");
         if(sample.name=="p7_borra_destino")require(feedback.find("destino")!=feedback.npos,
