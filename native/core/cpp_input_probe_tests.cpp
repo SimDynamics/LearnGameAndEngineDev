@@ -38,10 +38,10 @@ int main() {
         changed.probes[0].outputs={"x\n","x\r\n"};
         require(!cpp_input_check_valid(changed),"Same-output mode accepts duplicate alternatives");
         changed=original;
-        for(int i=3;i<10;++i)changed.probes.push_back({"input "+std::to_string(i),{"ok"}});
-        require(cpp_input_check_valid(changed),"Tenth independent probe rejected");
+        for(int i=3;i<20;++i)changed.probes.push_back({"input "+std::to_string(i),{"ok"}});
+        require(cpp_input_check_valid(changed),"Twentieth independent probe rejected");
         changed.allow_same_output=true;
-        require(cpp_input_check_valid(changed),"Tenth same-output probe rejected");
+        require(cpp_input_check_valid(changed),"Twentieth same-output probe rejected");
         changed.probes.push_back({"extra",{"ok"}});
         require(!cpp_input_check_valid(changed),"Same-output mode removes the private execution limit");
         require(!cpp_input_check_valid({}),"Empty checks accepted");

@@ -93,6 +93,28 @@ Las revisiones son de una sola asignación por identidad y se conservan en
 transiciones posteriores. Las pruebas editoriales v2 siguen siendo obligatorias
 para toda modificación real del bloque.
 
+### Revisiones generales de una publicación
+
+El autor puede emplear `stable_state_layout.py revise` cuando en la misma
+publicación se modifica la presentación general de la lección y se corrige
+el espaciado de un editor. Para cada bloque cuya fuente cambia exclusivamente
+por formato, el flujo añade automáticamente su bloque anterior completo a
+`sourceFormatRevisions`, sin reemplazar los registros publicados.
+`publicationHistory` autentica la publicación previa y verifica el prefijo
+inmutable de archivos de formato; cada nuevo archivo debe coincidir con el
+bloque del predecesor inmediato y conservar su contrato completo. Las
+correcciones de contenido independientes mantienen su propia evaluación y
+no adquieren acreditación por el archivo de formato. Una alteración de
+código ejecutable, entrada, casos u otro campo del bloque no es espaciado.
+La revisión de formato no reescribe ni sustituye los borradores ni los
+recibos ya guardados. Los editores nuevos muestran la fuente revisada.
+
+La regresión `native.publication_history` utiliza la edición española activa
+de Programación 1, U6L3, y verifica los archivos de autoría en
+`native.publication_history_authoring`. La prueba de migración acredita
+recibos históricos de 0, 1 y 3 casos mediante ejecuciones MSVC reales, conservando la identidad,
+el borrador, su entrada, selección, la tabla parcial de la página 6 y un editor independiente en dos reaperturas de perfil, y
+rechaza que el cambio de un operador se declare como formato.
 No modificar el `origin`, `family`, `additions`, direcciones históricas,
 `correctOrder`, respuestas, casos de `outputCheck`, fuentes iniciales de
 otros ejercicios ni mapas de progreso. Las traducciones se preparan por

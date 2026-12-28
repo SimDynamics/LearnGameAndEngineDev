@@ -7842,9 +7842,10 @@ def _preserve_input_checks(baseline: dict, current: dict) -> None:
         # The entire published declaration must survive, including policy and order.
         prefix = previous["probes"]
         require(type(updated) is dict and type(updated.get("probes")) is list and
-                len(prefix) < len(updated["probes"]) <= 10 and
+                len(prefix) <= len(updated["probes"]) <= 20 and
                 updated["probes"][:len(prefix)] == prefix and
-                updated == {**previous, "probes": updated["probes"]},
+                all(updated.get(k) == value for k, value in previous.items() if k != "probes") and
+                set(updated) <= set(previous) | {"functionCases", "earlyReturns", "inputLimits"},
                 "Published input checks only allow appending private probes")
 
 
@@ -7872,9 +7873,36 @@ def _validate_compiler_input_checks(document: dict) -> None:
         "compilerInterfaceCollectionChecks", "compilerPolymorphicCloneChecks", "compilerDualInterfaceChecks",
     }
     for check in checks:
-        require(type(check) is dict and set(check) in (
-                    {"activity", "probes"}, {"activity", "probes", "allowSameOutput"}),
-                "An input check requires activity and probes, with optional allowSameOutput")
+        require(type(check) is dict and {"activity", "probes"} <= set(check) <=
+                {"activity", "probes", "allowSameOutput", "functionCases", "earlyReturns", "inputLimits"},
+                "An input check requires activity and probes, with optional functionCases and earlyReturns")
+        def valid_function(name):
+            return (type(name) is str and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name)
+                    and name != "main" and not name.startswith("__"))
+        if "inputLimits" in check:
+            bounds = check["inputLimits"]
+            require(type(bounds) is list and len(bounds) == 2 and
+                    all(type(x) is int and -(2**31) <= x < 2**31 for x in bounds) and bounds[0] < bounds[1],
+                    "Input limits require two increasing bounded integers")
+        if "functionCases" in check:
+            cases = check["functionCases"]
+            require(type(cases) is list and 1 <= len(cases) <= 16,
+                    "Function cases require 1..16 independent calls")
+            seen_calls = set()
+            for case in cases:
+                require(type(case) is dict and set(case) == {"function", "arguments", "expected"} and
+                        valid_function(case["function"]) and type(case["expected"]) is bool and
+                        type(case["arguments"]) is list and 1 <= len(case["arguments"]) <= 4 and
+                        all(type(x) is int and -(2**31) <= x < 2**31 for x in case["arguments"]),
+                        "Function cases require named boolean functions and bounded integer arguments")
+                signature = (case["function"], tuple(case["arguments"]))
+                require(signature not in seen_calls, "Repeated independent function call")
+                seen_calls.add(signature)
+        if "earlyReturns" in check:
+            names = check["earlyReturns"]
+            require(type(names) is list and 1 <= len(names) <= 4 and
+                    all(valid_function(n) for n in names) and len(set(names)) == len(names),
+                    "Early returns require distinct named functions")
         require("allowSameOutput" not in check or check["allowSameOutput"] is True,
                 "allowSameOutput must be true when present")
         allow_same_output = check.get("allowSameOutput", False)
@@ -7913,8 +7941,8 @@ def _validate_compiler_input_checks(document: dict) -> None:
                                 for item in related),
                         "An input-check owner cannot share another runtime objective")
         probes = check["probes"]
-        require(type(probes) is list and 1 <= len(probes) <= 10,
-                "An input check requires 1..10 private executions")
+        require(type(probes) is list and 1 <= len(probes) <= 20,
+                "An input check requires 1..20 private executions")
         known = {_input_case_key(first["standardInput"], comparison)}
         visible = {value.replace("\r\n", "\n") for value in first["outputs"]}
         distinguishes_first = False

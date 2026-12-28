@@ -6,7 +6,7 @@ import unittest
 from copy import deepcopy
 
 import stable_state_layout as state
-from publication_history_fixture import revisions, write_resources, choice_revisions, u4l10_choice_revisions
+from publication_history_fixture import revisions, write_resources, choice_revisions, u4l10_choice_revisions, u6l3_format_revisions
 import validar_json_programacion as validator
 from unittest.mock import patch
 
@@ -14,6 +14,25 @@ from unittest.mock import patch
 class PublicationHistoryTest(unittest.TestCase):
     def setUp(self):
         self.first,self.second,self.third=revisions()
+
+    def test_u6l3_format_with_general_publication(self):
+        before, after = u6l3_format_revisions()
+        self.assertEqual(state.validate(before), state.validate(after))
+        owner = "block_0002_0029"
+        archive = after["stateLayout"]["sourceFormatRevisions"][-1]
+        self.assertEqual(archive, {"id": owner, "block": state._blocks(before)[owner]})
+        self.assertNotEqual(state._blocks(after)[owner]["initialCode"], archive["block"]["initialCode"])
+        for change in ("executable", "archive", "duplicate"):
+            wrong = deepcopy(after)
+            if change == "executable":
+                block = state._blocks(wrong)[owner]
+                block["initialCode"] = block["initialCode"].replace("pendientes != 0", "pendientes == 0")
+            elif change == "archive":
+                wrong["stateLayout"]["sourceFormatRevisions"][-1]["block"]["initialCode"] += "\n"
+            else:
+                wrong["stateLayout"]["sourceFormatRevisions"].append(deepcopy(archive))
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                state.validate(wrong)
 
     def test_direct_and_staged_slots(self):
         state.validate_publication_transition(self.first,self.third)

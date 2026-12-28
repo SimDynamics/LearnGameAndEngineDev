@@ -76,7 +76,7 @@ def main():
     # Publish both additions as one revision of the same original document.
     after = state.publication_history.revise(before, after, before["stateLayout"]["current"], {}, {}, state.state_fingerprint)
     state.validate_transition(before, after)
-    for change in ("remove", "swap", "input", "output", "policy", "owner", "eleventh", "duplicate"):
+    for change in ("remove", "swap", "input", "output", "policy", "owner", "twentyfirst", "duplicate"):
         bad = deepcopy(after)
         checks = bad["compilerInputChecks"]
         check = next(c for c in checks if c["activity"] == owners[0])
@@ -93,8 +93,8 @@ def main():
             check["allowSameOutput"] = True
         elif change == "owner":
             checks.reverse()
-        elif change == "eleventh":
-            probes.extend({"standardInput": f"1 {i}", "outputs": ["other"]} for i in (47, 48))
+        elif change == "twentyfirst":
+            probes.extend({"standardInput": f"1 {i}", "outputs": ["other"]} for i in range(47, 59))
         else:
             probes[-1] = deepcopy(probes[0])
         try:

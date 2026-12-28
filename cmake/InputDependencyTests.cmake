@@ -58,6 +58,13 @@ function(lgaed_add_input_dependency_state_tests source_root)
     target_link_libraries(lgaed_input_probe_tests PRIVATE lgaed_host_options)
     add_test(NAME native.input_probe COMMAND lgaed_input_probe_tests)
     set_tests_properties(native.input_probe PROPERTIES TIMEOUT 20)
+    add_executable(lgaed_early_return_check_tests
+        "${source_root}/native/core/cpp_early_return_check_tests.cpp")
+    target_include_directories(lgaed_early_return_check_tests PRIVATE "${source_root}/native")
+    target_link_libraries(lgaed_early_return_check_tests PRIVATE lgaed_host_options)
+    add_test(NAME native.early_return_check COMMAND lgaed_early_return_check_tests)
+    add_test(NAME native.u6l3_input_functions COMMAND lgaed_input_dependency_state_tests --u6l3-functions)
+    set_tests_properties(native.u6l3_input_functions PROPERTIES TIMEOUT 420 RUN_SERIAL TRUE)
     add_test(NAME native.input_dependency_authoring
         COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
             -s "${source_root}/scripts/curriculum" -p test_input_dependency_authoring.py -v)

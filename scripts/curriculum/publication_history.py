@@ -5,6 +5,7 @@ Page and block successor maps describe resumptions. They never share response sl
 """
 from copy import deepcopy
 import exact_math_json
+import code_format_compat as code_format
 import re
 
 FIELD = "publicationHistory"
@@ -108,7 +109,7 @@ def successors(mapping, old, new, level):
 
 def stable_meta(document):
     return {key: value for key, value in document["stateLayout"].items()
-            if key not in {"current", "additions", FIELD}}
+            if key not in {"current", "additions", "sourceFormatRevisions", FIELD}}
 
 
 def check_edge(old, new, edge, pages_seen, blocks_seen, slots, fingerprint):
@@ -118,6 +119,25 @@ def check_edge(old, new, edge, pages_seen, blocks_seen, slots, fingerprint):
             and old.get("courseEdition")==new.get("courseEdition") and stable_meta(old) == stable_meta(new), "La revisión cambió el propietario o el origen de su historial")
     old_pages, old_blocks = inventory(old)
     pages, blocks = inventory(new)
+    old_formats = old["stateLayout"].get("sourceFormatRevisions", [])
+    formats = new["stateLayout"].get("sourceFormatRevisions", [])
+    require(isinstance(formats, list) and len(formats) <= 100000
+            and formats[:len(old_formats)] == old_formats,
+            "Published source-format archives must remain an exact prefix")
+    formatted = {item["id"] for item in old_formats}
+    for item in formats[len(old_formats):]:
+        require(isinstance(item, dict) and set(item) == {"id", "block"}
+                and item["id"] in old_blocks and item["id"] in blocks
+                and item["id"] not in formatted,
+                "Invalid or duplicate source-format archive owner")
+        owner = item["id"]
+        previous = old_blocks[owner][1]
+        current = blocks[owner][1]
+        require(exact_math_json.same_publication(item["block"], previous)
+                and code_format.require_source_lexical(previous, current)
+                and exact_math_json.same_publication(code_format.source_projection(current, previous), previous),
+                "A publication format archive must preserve the complete previous response contract")
+        formatted.add(owner)
     successors(edge["pageSuccessors"], old_pages, pages, "página")
     successors(edge["blockSuccessors"], old_blocks, blocks, "bloque")
     require(not ((set(pages) - set(old_pages)) & pages_seen), "No se puede reciclar una identidad de página retirada")
@@ -191,6 +211,20 @@ def revise(previous, authored, plan, page_successors, block_successors, state_fi
     meta["current"] = deepcopy(plan)
     pages, blocks = inventory(result)
     _, old_blocks = inventory(previous)
+    # The exact predecessor of an unchanged evaluation may be recorded even
+    # when other blocks on this publication edge change their content.
+    recorded = {item["id"] for item in meta.get("sourceFormatRevisions", [])}
+    for name, (_, block) in blocks.items():
+        if name in recorded or name not in old_blocks:
+            continue
+        before = old_blocks[name][1]
+        try:
+            compatible = (code_format.require_source_lexical(before, block)
+                          and exact_math_json.same_publication(code_format.source_projection(block, before), before))
+        except code_format.SourceFormatError:
+            compatible = False
+        if compatible:
+            meta.setdefault("sourceFormatRevisions", []).append({"id": name, "block": deepcopy(before)})
     reserved = max(len(family["origin"]) for family in meta["family"].values())
     occupied = {(a["storage"]["page"],a["storage"]["block"]) for a in meta["additions"]}
     index = 0

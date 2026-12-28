@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <charconv>
+#include <utility>
+#include <optional>
 #include <set>
 #include <string>
 #include <string_view>
@@ -16,12 +19,22 @@ struct CppInputProbe {
     std::vector<std::string> outputs;
     bool operator==(const CppInputProbe&) const = default;
 };
+struct CppInputFunctionCase {
+    std::string function;
+    std::vector<int> arguments;
+    bool expected = false;
+    bool operator==(const CppInputFunctionCase&) const = default;
+};
 struct CppInputCheck {
-    static constexpr std::size_t max_probes = 10;
+    static constexpr std::size_t max_probes = 20;
     std::vector<CppInputProbe> probes;
     // The loader still requires a whole probe to distinguish the first case.
     // An absent option retains the historical per-probe requirement.
     bool allow_same_output = false;
+    std::vector<CppInputFunctionCase> function_cases;
+    std::vector<std::string> early_returns;
+    // UI-only hint metadata: no change to the grading objective or old seals.
+    std::optional<std::pair<int,int>> input_limits;
     bool operator==(const CppInputCheck&) const = default;
 };
 
@@ -53,7 +66,48 @@ inline std::string cpp_input_case_key(std::string_view text,bool token_compariso
     return result;
 }
 
+inline bool cpp_input_function_name(std::string_view name) {
+    const auto alpha=[](char c) {return (c>='a'&&c<='z')||(c>='A'&&c<='Z')||c=='_';};
+    return !name.empty()&&name.size()<=64&&alpha(name.front())&&
+        std::ranges::all_of(name,[&](char c){return alpha(c)||(c>='0'&&c<='9');})&&
+        name!="main"&&!name.starts_with("__");
+}
+
+inline bool cpp_input_has_extended_objective(const CppInputCheck& check) {
+    return !check.function_cases.empty()||!check.early_returns.empty();
+}
+
+// A length-prefixed suffix; legacy plans add no bytes at all.
+inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
+    if(!cpp_input_has_extended_objective(check))return {};
+    const auto field=[](std::string_view v){return std::to_string(v.size())+":"+std::string(v);};
+    std::string frame="input-extended-v1/"+field(std::to_string(check.function_cases.size()));
+    for(const auto& c:check.function_cases) {
+        frame+=field(c.function)+field(std::to_string(c.arguments.size()))+field(c.expected?"1":"0");
+        for(const auto a:c.arguments)frame+=field(std::to_string(a));
+    }
+    frame+=field(std::to_string(check.early_returns.size()));
+    for(const auto& name:check.early_returns)frame+=field(name);
+    return frame;
+}
+
+// -1: lower boundary, +1: upper boundary, 0: generic/inside.
+inline int cpp_input_limit_direction(const CppInputCheck& check,std::string_view input) {
+    if(!check.input_limits)return 0;
+    const auto blank=[](char c){return c==' '||c=='\t'||c=='\r'||c=='\n'||c=='\v'||c=='\f';};
+    while(!input.empty()&&blank(input.front()))input.remove_prefix(1);
+    while(!input.empty()&&blank(input.back()))input.remove_suffix(1);
+    if(input.starts_with("+"))input.remove_prefix(1);
+    int value=0;
+    const auto [end,error]=std::from_chars(input.data(),input.data()+input.size(),value);
+    if(error!=std::errc{}||end!=input.data()+input.size())return 0;
+    if(value<=check.input_limits->first)return -1;
+    if(value>=check.input_limits->second)return 1;
+    return 0;
+}
+
 inline bool cpp_input_check_valid(const CppInputCheck& check) {
+    if(check.input_limits&&check.input_limits->first>=check.input_limits->second)return false;
     if(check.probes.empty()||check.probes.size()>CppInputCheck::max_probes)return false;
     std::set<std::string> inputs;
     for(const auto& probe:check.probes) {
@@ -67,6 +121,14 @@ inline bool cpp_input_check_valid(const CppInputCheck& check) {
                !outputs.insert(cpp_input_normalize_newlines(output)).second)return false;
         }
     }
+    if(check.function_cases.size()>16||check.early_returns.size()>4)return false;
+    std::set<std::pair<std::string,std::vector<int>>> cases;
+    for(const auto& c:check.function_cases)
+        if(!cpp_input_function_name(c.function)||c.arguments.empty()||c.arguments.size()>4||
+           !cases.emplace(c.function,c.arguments).second)return false;
+    std::set<std::string> guards;
+    for(const auto& name:check.early_returns)
+        if(!cpp_input_function_name(name)||!guards.insert(name).second)return false;
     return true;
 }
 

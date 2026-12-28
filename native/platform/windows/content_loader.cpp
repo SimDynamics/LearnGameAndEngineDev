@@ -3371,7 +3371,7 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
     auto result=parse_lesson_json(original.text(source_slice),locale).state_layout;
     const auto invariant=[](const JsonObject& layout){
         JsonObject retained;
-        for(const auto& entry:layout)if(entry.Key()!=L"publicationHistory"&&entry.Key()!=L"current"&&entry.Key()!=L"additions")
+        for(const auto& entry:layout)if(entry.Key()!=L"publicationHistory"&&entry.Key()!=L"current"&&entry.Key()!=L"additions"&&entry.Key()!=L"sourceFormatRevisions")
             retained.Insert(entry.Key(),entry.Value());
         return fingerprint(retained);
     };
@@ -3414,6 +3414,26 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
         }
         return hashes;
     };
+    // Preserve immutable source-format archives across ordinary publication
+    // edges. New archives must authenticate the exact preceding block, not
+    // merely name a stable storage identity or claim equivalent output.
+    const auto format_records=[](const JsonObject& layout) {
+        return layout.HasKey(L"sourceFormatRevisions")?array(layout,"sourceFormatRevisions"):JsonArray{};
+    };
+    const auto block_values=[](const JsonObject& source,const std::vector<StatePage>& plans) {
+        std::map<std::string,JsonObject> values;
+        const auto pages=array(source,"pages");
+        require(pages.Size()==plans.size(),"Publication page count differs from the identity map");
+        for(std::size_t p=0;p<plans.size();++p) {
+            const auto blocks=array(pages.GetObjectAt(static_cast<unsigned>(p)),"blocks");
+            require(blocks.Size()==plans[p].blocks.size(),"Publication block count differs from the identity map");
+            for(std::size_t b=0;b<plans[p].blocks.size();++b)
+                values.emplace(plans[p].blocks[b],blocks.GetObjectAt(static_cast<unsigned>(b)));
+        }
+        return values;
+    };
+    std::set<std::string> format_owners;
+    for(const auto& format:result.source_format_revisions)format_owners.insert(format.id);
     const auto initial_payloads=payloads(source_slice,result.current);
     std::map<std::string,ChoiceOptionHistory> choice_history;
     const auto original_pages=array(first,"pages");
@@ -3469,6 +3489,27 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
                 }
             }
         }
+        const auto old_formats=format_records(previous_layout),formats=format_records(next_layout);
+        require(formats.Size()>=old_formats.Size()&&formats.Size()<=100000,
+            "Published source-format archives must remain an exact prefix");
+        for(unsigned i=0;i<old_formats.Size();++i)
+            require(fingerprint(formats.GetAt(i))==fingerprint(old_formats.GetAt(i)),
+                "Published source-format archive changed");
+        const auto before_values=block_values(before,result.current),next_values=block_values(next,next_pages);
+        std::set<std::string> formatted_only;
+        for(unsigned i=old_formats.Size();i<formats.Size();++i) {
+            const auto record=formats.GetObjectAt(i);allowed_keys(record,{"id","block"},true);
+            const auto id=text(record,"id");
+            require(before_values.contains(id)&&next_values.contains(id)&&format_owners.insert(id).second,
+                "Invalid or duplicate publication source-format owner");
+            const auto previous=record.GetNamedObject(L"block");
+            const auto current=next_values.at(id);
+            require(fingerprint(previous)==fingerprint(before_values.at(id))&&fingerprint(previous)!=fingerprint(current)&&
+                fingerprint(source_format_projection(current,previous))==fingerprint(previous),
+                "A publication format archive must preserve the complete previous response contract");
+            result.source_format_revisions.push_back({id,utf8(previous.Stringify()),fingerprint(previous)});
+            formatted_only.insert(id);
+        }
         check_successors(edge.GetNamedObject(L"pageSuccessors"),old_pages,new_pages,result.page_successors);
         check_successors(edge.GetNamedObject(L"blockSuccessors"),old_blocks,new_blocks,result.block_successors);
         const auto old_additions=array(previous_layout,"additions"),additions=array(next_layout,"additions");
@@ -3500,8 +3541,16 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
             journal=original.member(original.member(next_slice,"stateLayout"),"publicationHistory");
         reading.digest=sha256(original.exact_fingerprint(epochs.at(epoch))+original.exact_fingerprint(next_slice,journal));
         reading.previous_pages=result.current;reading.pages=next_pages;
+        const auto speech_annotations=[](const JsonObject& source,const std::string& id) {
+            std::vector<std::string> marks;
+            if(source.HasKey(L"textSemantics"))for(const auto& entry:array(source.GetNamedObject(L"textSemantics"),"fields")) {
+                const auto field=entry.GetObject();
+                if(field.HasKey(L"block")&&text(field,"block")==id)marks.push_back(fingerprint(field));
+            }
+            return marks;
+        };
         const auto old_ink=speech_inputs(before,before_slice,result.current),new_ink=speech_inputs(next,next_slice,next_pages);
-        for(const auto& [id,ink]:new_ink)if(const auto old=old_ink.find(id);old!=old_ink.end()&&ink!=old->second)
+        for(const auto& [id,ink]:new_ink)if(const auto old=old_ink.find(id);old!=old_ink.end()&&ink!=old->second&&(!formatted_only.contains(id)||speech_annotations(before,id)!=speech_annotations(next,id)))
             reading.changed_blocks.push_back(id);
         result.publication_epochs.push_back(std::move(reading));
         result.current=std::move(next_pages);
@@ -6016,6 +6065,18 @@ void resolve_addresses(Lesson& lesson) {
             if(block.compile_check&&block.compile_check->project)
                 require(layout.version==2&&lesson.locale=="es","Authored diagnostics require Spanish stateLayout v2");
             if(layout.revised_payloads.contains(block.stable_id)) {
+                // A general publication can contain an independently verified
+                // source-only change. Its completion and draft contract remains
+                // the archived spelling; a later semantic change cannot borrow it.
+                if(const auto format=source_formats.find(block.stable_id);format!=source_formats.end()) {
+                    const auto original=JsonObject::Parse(key(format->second->raw_json));
+                    const auto current=JsonObject::Parse(key(block.raw_json));
+                    bool compatible=false;
+                    try {
+                        compatible=fingerprint(source_format_projection(current,original))==fingerprint(original);
+                    } catch(const std::runtime_error&) { /* A substantive revision has its own contract. */ }
+                    if(compatible)apply_source_format(block,original);
+                }
                 if(block.compile_check&&!block.compile_check->project) {
                     const auto spec=reviewed_compile_check(block.compile_check->diagnostic);
                     require(spec&&lesson.locale=="es"&&layout.version==2&&lesson.id==spec->lesson&&block.stable_id==spec->identity,
@@ -6262,13 +6323,13 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
         (void)original.member(raw_item,"activity");
         (void)original.member(raw_item,"probes");
         const bool allow_same_output=item.HasKey(L"allowSameOutput");
+        allowed_keys(item,{"activity","probes","allowSameOutput","functionCases","earlyReturns","inputLimits"});
         if(allow_same_output) {
-            allowed_keys(item,{"activity","probes","allowSameOutput"},true);
             (void)original.member(raw_item,"allowSameOutput");
             const auto flag=item.GetNamedValue(L"allowSameOutput");
             require(flag.ValueType()==JsonValueType::Boolean&&flag.GetBoolean(),
                 "allowSameOutput is either absent or true.");
-        } else allowed_keys(item,{"activity","probes"},true);
+        }
         const auto identity=text(item,"activity");
         require(valid_id(identity)&&seen.insert(identity).second,
             "Duplicate or invalid input-check owner.");
@@ -6329,13 +6390,59 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
         }
         const auto probes=array(item,"probes");
         require(probes.Size()>0&&probes.Size()<=curriculum::CppInputCheck::max_probes,
-            "An input check requires 1..10 private executions.");
+            "An input check requires 1..20 private executions.");
         const auto raw_probes=original.elements(original.member(raw_item,"probes"));
         require(raw_probes.size()==probes.Size(),
             "Original private-input count differs from the parsed declaration.");
         std::set<std::string> inputs{cpp_input_case_key(first.standard_input,tokens)};
         CppInputCheck spec;
         spec.allow_same_output=allow_same_output;
+        if(item.HasKey(L"inputLimits")) {
+            (void)original.member(raw_item,"inputLimits");
+            const auto bounds=array(item,"inputLimits");
+            require(bounds.Size()==2,"Input limits require two integers.");
+            int values[2]{};
+            for(unsigned i=0;i<2;++i) {
+                const auto item=bounds.GetAt(i);
+                require(item.ValueType()==JsonValueType::Number,"Input limit must be numeric.");
+                const auto n=item.GetNumber();
+                require(std::isfinite(n)&&n>=-2147483648.0&&n<=2147483647.0&&std::floor(n)==n,
+                    "Input limit must be a bounded integer.");
+                values[i]=static_cast<int>(n);
+            }
+            spec.input_limits=std::pair{values[0],values[1]};
+        }
+        if(item.HasKey(L"functionCases")) {
+            const auto cases=array(item,"functionCases");
+            const auto raw_cases=original.elements(original.member(raw_item,"functionCases"));
+            require(cases.Size()>0&&cases.Size()<=16&&raw_cases.size()==cases.Size(),
+                "Function cases require 1..16 independent calls.");
+            std::size_t index=0;
+            for(const auto& value:cases) {
+                const auto c=value.GetObject();const auto raw=raw_cases.at(index++);
+                allowed_keys(c,{"function","arguments","expected"},true);
+                for(const auto* field:{"function","arguments","expected"})(void)original.member(raw,field);
+                CppInputFunctionCase call;call.function=text(c,"function");
+                const auto expected=c.GetNamedValue(L"expected");
+                require(expected.ValueType()==JsonValueType::Boolean,"Function expected must be boolean.");
+                call.expected=expected.GetBoolean();
+                const auto args=array(c,"arguments");
+                require(args.Size()>0&&args.Size()<=4,"Function arguments require 1..4 integers.");
+                for(const auto& arg:args) {
+                    require(arg.ValueType()==JsonValueType::Number,"Function arguments must be numbers.");
+                    const auto n=arg.GetNumber();
+                    require(std::isfinite(n)&&n>=-2147483648.0&&n<=2147483647.0&&std::floor(n)==n,
+                        "Function arguments must be bounded integers.");
+                    call.arguments.push_back(static_cast<int>(n));
+                }
+                spec.function_cases.push_back(std::move(call));
+            }
+        }
+        if(item.HasKey(L"earlyReturns")) {
+            (void)original.member(raw_item,"earlyReturns");
+            spec.early_returns=strings(array(item,"earlyReturns"),true);
+            require(!spec.early_returns.empty(),"Early-return list cannot be empty.");
+        }
         bool distinguishes_first=false;
         std::size_t probe_index=0;
         for(const auto& variant:probes) {

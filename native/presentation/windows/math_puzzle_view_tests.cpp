@@ -720,6 +720,108 @@ JsonObject authored_puzzle(std::string_view relative,unsigned page,std::string_v
     }
     throw std::runtime_error("The authored mathematical regression location is absent");
 }
+void matching_review_reader_test(){
+    struct OleScope {
+        OleScope(){require(SUCCEEDED(OleInitialize(nullptr)),"Cannot initialize matching reader");}
+        ~OleScope(){OleUninitialize();}
+    } ole;
+    reader_theme::prepare_fonts();
+    const auto puzzle=authored_puzzle("app/src/main/assets/content/es/programming/cpp_fundamentals/"
+        "edition_es_1__funciones_y_contratos/lesson_retorno_y_caminos.json",4,"identificar_retorno_segun_nivel");
+    const auto raw=winrt::to_string(puzzle.Stringify());
+    const auto explanation=puzzle.GetNamedObject(L"feedback");
+    const auto authored=winrt::to_string(explanation.GetNamedString(L"incorrect"));
+    const auto label=winrt::to_string(puzzle.GetNamedArray(L"responses").GetObjectAt(0).GetNamedString(L"label"));
+    const auto wrong_answers=R"({"caminos":{"type":"matching","pairs":{"inferior":"conservar","interior":"limite_bajo","superior":"limite_alto"}}})";
+    const auto partial_answers=R"({"caminos":{"type":"matching","pairs":{"inferior":"conservar"}}})";
+    const auto right_answers=R"({"caminos":{"type":"matching","pairs":{"inferior":"limite_bajo","interior":"conservar","superior":"limite_alto"}}})";
+    lgaed::windows::NarrationWorker worker(std::filesystem::path(lgaed::build::source_root)/"out/narration/runtime.json");
+    const auto evaluate=[&](std::string_view source,std::string_view answer){
+        return JsonObject::Parse(winrt::to_hstring(worker.validate_math(source,answer,"es")));
+    };
+    const auto wrong=evaluate(raw,wrong_answers),partial=evaluate(raw,partial_answers),right=evaluate(raw,right_answers);
+    const auto text=[](const JsonObject& result){return winrt::to_string(result.GetNamedString(L"feedback"));};
+    require(wrong.GetNamedBoolean(L"evaluable")&&!wrong.GetNamedBoolean(L"correct")&&
+        text(wrong).ends_with(authored+"\n"+label)&&
+        wrong.GetNamedArray(L"feedbackSources").Size()==2,
+        "Complete wrong matching must use only its authored guidance and response identity");
+    require(!partial.GetNamedBoolean(L"evaluable")&&!partial.GetNamedBoolean(L"correct")&&
+        text(partial).find("Relaciona todas las fichas")!=std::string::npos,
+        "Incomplete matching lost its specific diagnostic");
+    require(right.GetNamedBoolean(L"correct")&&text(right).ends_with(winrt::to_string(explanation.GetNamedString(L"correct"))),
+        "Accepted matching lost the three-call explanation");
+    auto no_hint=JsonObject::Parse(puzzle.Stringify());
+    no_hint.GetNamedObject(L"feedback").SetNamedValue(L"incorrect",JsonValue::CreateStringValue(L""));
+    const auto fallback=evaluate(winrt::to_string(no_hint.Stringify()),wrong_answers);
+    require(!fallback.GetNamedBoolean(L"correct")&&text(fallback).find("Revisa")!=std::string::npos,
+        "Matching without authored guidance lost its generic fallback");
+    const auto fixture=lgaed::windows::parse_lesson_json(std::string(
+        R"({"id":"qa__matching_review","title":"QA","pages":[{"blocks":[)")+raw+
+        R"(]},{"blocks":[{"type":"paragraph","text":"Fin"}]}]})","es");
+    OrderingReaderSession mounted(fixture,worker);
+    const auto& block=mounted.lesson.pages.front().blocks.front();
+    const auto card=[&](std::string_view suffix){
+        const auto regions=lesson_reading_regions(mounted.view);
+        const auto found=std::ranges::find_if(regions,[&](const auto& region){return region.key.ends_with(suffix);});
+        require(found!=regions.end()&&found->target,"Expected actual source or destination matching card");
+        return found->target;
+    };
+    const auto assign=[&](std::string source,std::string destination){
+        click_card(card("caminos/source/"+source));click_card(card("caminos/target/"+destination));ordering_pump();
+    };
+    const auto submit=[&](const JsonObject& review,bool correct){
+        const auto button=ordering_control(mounted.view,1003);
+        require(button&&IsWindowEnabled(button),"The matching Check button was not enabled");
+        SendMessageW(button,BM_CLICK,0,0);
+        ordering_wait_for([&]{
+            const auto saved=lgaed::state::get_response(mounted.saved(),mounted.lesson,block);
+            if(!saved||saved->correct!=correct)return false;
+            if(review.GetNamedBoolean(L"evaluable")&&!correct&&!lgaed::state::response_reviewed(*saved,block))return false;
+            const auto displayed=edit_text(ordering_control(mounted.view,1004));
+            return displayed==text(review)&&std::ranges::any_of(lesson_reading_regions(mounted.view),[&](const auto& region){
+                return region.feedback&&region.correct==correct&&region.source_text==displayed;
+            });
+        },"Matching feedback in the real reader and narration differs from the canonical review");
+    };
+    assign("inferior","conservar");
+    const auto before_partial=mounted.saved();const auto partial_events=mounted.feedback_events;
+    submit(partial,false);
+    const auto after_partial=mounted.saved();
+    require(partial_events==mounted.feedback_events&&
+        before_partial.preferences.at("attempt_reserve_seconds_test")==after_partial.preferences.at("attempt_reserve_seconds_test"),
+        "An incomplete matching was counted as a wrong evaluable attempt");
+    assign("interior","limite_bajo");assign("superior","limite_alto");submit(wrong,false);
+    require(!navigate_lesson_view(mounted.view,1),"Wrong matching unlocked the next page");
+    const auto before=mounted.saved();const auto events=mounted.feedback_events;
+    mounted.close();mounted.open();
+    ordering_wait_for([&]{
+        const auto saved=lgaed::state::get_response(mounted.saved(),mounted.lesson,block);
+        return saved&&saved->raw_json==lgaed::state::get_response(before,mounted.lesson,block)->raw_json&&
+            edit_text(ordering_control(mounted.view,1004))==text(wrong)&&!lesson_page_state(mounted.view).narration_verification_pending;
+    },"Reopen did not restore the wrong matching and feedback");
+    require(mounted.feedback_events==events&&before.preferences.at("attempt_reserve_seconds_test")==mounted.saved().preferences.at("attempt_reserve_seconds_test"),
+        "Reopening matching changed attempts or emitted a new submission");
+    const auto source=card("caminos/source/inferior"),destination=card("caminos/target/limite_bajo");
+    RECT target{};require(GetWindowRect(destination,&target)!=FALSE,"Cannot locate actual matching destination");
+    const auto began=GetTickCount64();SendMessageW(source,WM_LBUTTONDOWN,MK_LBUTTON,MAKELPARAM(4,4));
+    const auto capture=GetCapture();require(capture==GetParent(source),"Matching source did not capture for dragging");
+    while(GetTickCount64()-began<20)Sleep(1);
+    POINT drop{(target.left+target.right)/2,(target.top+target.bottom)/2};ScreenToClient(capture,&drop);
+    SendMessageW(capture,WM_MOUSEMOVE,MK_LBUTTON,MAKELPARAM(drop.x,drop.y));
+    SendMessageW(capture,WM_LBUTTONUP,0,MAKELPARAM(drop.x,drop.y));ordering_pump();
+    assign("interior","conservar");submit(right,true);
+    const auto accepted=mounted.saved();const auto accepted_events=mounted.feedback_events;
+    mounted.close();mounted.open();
+    ordering_wait_for([&]{
+        const auto saved=lgaed::state::get_response(mounted.saved(),mounted.lesson,block);
+        return saved&&saved->correct&&saved->raw_json==lgaed::state::get_response(accepted,mounted.lesson,block)->raw_json&&
+            edit_text(ordering_control(mounted.view,1004))==text(right)&&!lesson_page_state(mounted.view).narration_verification_pending;
+    },"Accepted matching and explanation did not survive reopening");
+    require(accepted_events==mounted.feedback_events&&accepted.preferences.at("attempt_reserve_seconds_test")==mounted.saved().preferences.at("attempt_reserve_seconds_test"),
+        "Correct matching reopen changed attempts");
+    require(navigate_lesson_view(mounted.view,1)&&lesson_page_state(mounted.view).index==1,"Correct matching did not unlock advance");
+    std::cout<<"PASS U6L3 matching: incomplete, swapped, fallback, drag correction, narration, and isolated reopen\n";
+}
 void numeric_table_reader_test(){
     struct OleScope {
         OleScope(){require(SUCCEEDED(OleInitialize(nullptr)),"Cannot initialize table reader");}
@@ -1512,6 +1614,7 @@ int main(int argc,char** argv) {
         require(host.window != nullptr,"Cannot create isolated QA host");
         if(argc>1&&std::string_view(argv[1])=="--ordering"){ordering_events_contract_tests(host.window);return 0;}
         if(argc>1&&std::string_view(argv[1])=="--numeric-table"){numeric_table_reader_test();return 0;}
+        if(argc>1&&std::string_view(argv[1])=="--matching-review"){matching_review_reader_test();return 0;}
         tom_probe(host.window);
         if(argc>1&&std::string_view(argv[1])=="--locale-technical"){mathematical_labels_keep_their_content_locale(host.window);return 0;}
         canvas_viewport_tests(host.window);

@@ -183,9 +183,30 @@ def math_revisions():
     return first, second, third
 
 
+def u6l3_format_revisions():
+    path = Path(__file__).resolve().parents[2] / "app/src/main/assets/content/es/programming/cpp_fundamentals/edition_es_1__funciones_y_contratos/lesson_retorno_y_caminos.json"
+    original = state.load(path)
+    draft = deepcopy(original)
+    block = state._blocks(draft)["block_0002_0029"]
+    source = block["initialCode"]
+    first = "// Termina la llamada.\n"
+    second = "// Muestra el aviso y pasa al siguiente rengl\u00f3n.\n"
+    assert source.count(first) == source.count(second) == 1
+    block["initialCode"] = source.replace(first, first + "        \n").replace(second, second + "    \n")
+    # Change a separate public reading field on the same publication edge.
+    draft["title"] += " (QA)"
+    for index, field in enumerate(draft["textSemantics"].get("rootFields", [])):
+        if field.get("path") == "/title" and "block" not in field:
+            draft["textSemantics"]["rootFields"][index] = state.text_semantics.make_root_field(draft, "/title", field["spans"])
+    revised = publication_history.revise(original, draft, draft["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+    state.validate_publication_transition(original, revised)
+    return original, revised
+
 if __name__ == "__main__":
     target=Path(sys.argv[1]);target.mkdir(parents=True,exist_ok=True)
     write_resources(target)
+    for index, doc in enumerate(u6l3_format_revisions(), 1):
+        (target/f"u6l3-format-v{index}.json").write_text(exact_math_json.dumps(doc,indent=2)+"\n",encoding="utf-8")
     for index,doc in enumerate(revisions(),1):
         (target/f"v{index}.json").write_text(json.dumps(doc,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     choices = choice_revisions()

@@ -1,5 +1,6 @@
 #include "platform/windows/cpp_runner.hpp"
 #include "core/lesson.hpp"
+#include "core/cpp_early_return_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
 #include "core/named_rule_constant_variation_check.hpp"
@@ -458,7 +459,40 @@ std::string input_check_fingerprint(const CppRunRequest& request) {
         frame+=field(probe.standard_input)+field(std::to_string(probe.outputs.size()));
         for(const auto& output:probe.outputs)frame+=field(output);
     }
+    frame+=curriculum::cpp_input_extended_frame(*request.input_check);
     return state::sha256(frame);
+}
+
+constexpr std::string_view input_function_marker="LGAED input functions complete v1";
+std::optional<std::string> input_function_driver(const CppRunRequest& request) {
+    if(!request.input_check||request.input_check->function_cases.empty())return {};
+    const auto tokens=curriculum::code_format::cpp_tokens(request.source_utf8);
+    if(!tokens||!curriculum::named_rule_detail::probe_environment_neutral(*tokens)||
+       !curriculum::named_rule_detail::probe_source_no_early_exit(request.source_utf8))return {};
+    // Renaming main removes its implicit return-zero rule. Make that rule
+    // explicit in the private copy only, using the existing balanced lexer.
+    const auto lexical=curriculum::cpp_local_int_probe_detail::lexical(request.source_utf8);
+    if(!lexical)return {};
+    const auto body=curriculum::cpp_local_int_probe_detail::main_body(*lexical);
+    if(!body)return {};
+    std::string candidate=request.source_utf8;
+    candidate.insert((*lexical)[body->second].begin,"\nreturn 0;\n");
+    std::string driver="#include <cstdio>\n#include <type_traits>\n#define main lgaed_student_original_main\n"+
+        candidate+"\n#undef main\nint main(){\n";
+    for(const auto& test:request.input_check->function_cases) {
+        std::string call=test.function+"(";
+        for(std::size_t i=0;i<test.arguments.size();++i) {
+            if(i)call+=",";
+            // Parentheses retain signed literals, including INT_MIN.
+            const auto a=test.arguments[i];
+            call+=(a==std::numeric_limits<int>::min()?"(-2147483647-1)":"("+std::to_string(a)+")");
+        }
+        call+=")";
+        driver+="static_assert(std::is_same_v<decltype("+call+"),bool>);\nif("+call+
+            (test.expected?" != true":" != false")+") return 1;\n";
+    }
+    driver+="std::fputs(\""+std::string(input_function_marker)+"\",stderr);\nreturn 0;\n}\n";
+    return driver;
 }
 
 // Name-free scalar roles are a new domain. Legacy local-int/string/input
@@ -3818,11 +3852,33 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                 // stderr has the same permitted meaning as in the public run.
                 if(!curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,probe)) {
                     passed=false;
-                    fresh.input_check_feedback=
+                    const auto direction=curriculum::cpp_input_limit_direction(*request.input_check,probe.standard_input);
+                    if(direction<0)fresh.input_check_feedback=
+                        "Revisa el límite inferior y el resultado que debe devolver la función al alcanzarlo o quedar por debajo.";
+                    else if(direction>0)fresh.input_check_feedback=
+                        "Revisa el límite superior y el resultado que debe devolver la función al alcanzarlo o superarlo.";
+                    else fresh.input_check_feedback=
                         "Comprueba que el resultado se calcula a partir de la entrada leída. "
                         "El mismo programa no produjo el resultado esperado con otros datos.";
                     break;
                 }
+            }
+            if(passed)for(const auto& function:request.input_check->early_returns) {
+                if(!curriculum::cpp_early_return_check(request.source_utf8,function)) {
+                    passed=false;
+                    fresh.input_check_feedback="En "+function+
+                        ", termina la llamada dentro de la condición antes de escribir el aviso.";
+                    break;
+                }
+            }
+            if(passed&&!request.input_check->function_cases.empty()) {
+                const auto driver=input_function_driver(request);
+                const auto& proof=result.input_function_evidence;
+                passed=driver&&proof&&proof->source_sha256==source&&
+                    proof->driver_sha256==state::sha256(*driver)&&proof->compilation.succeeded()&&
+                    proof->execution.succeeded()&&proof->execution.stderr_bytes==input_function_marker;
+                if(!passed)fresh.input_check_feedback=
+                    "Comprueba que la función devuelve el resultado al comparar los argumentos recibidos, también al llamarla por separado.";
             }
             fresh.input_check_correct=passed;
             if(passed)fresh.input_check_feedback.clear();
@@ -5442,6 +5498,24 @@ bool execute_private_single_file_phases(const CppRunRequest& request,const CppRu
 }
 
 
+// Function arguments are tested in a separate trusted main; the public
+// binary, visible output, and chosen stdin remain unchanged.
+void complete_input_function_cases(const CppRunRequest& request,CppRunResult& result,
+        const std::filesystem::path& compiler,const std::vector<wchar_t>& environment,
+        std::string_view initial_toolchain,std::stop_token stop) {
+    if(!request.input_check||!result.compilation.succeeded()||!result.execution.succeeded()||
+       !result.error_utf8.empty()||stop.stop_requested())return;
+    const auto driver=input_function_driver(request);
+    if(!driver)return;
+    std::optional<CppInputFunctionEvidence> captured;
+    if(execute_private_single_file_phases(request,result,compiler,environment,initial_toolchain,1,
+            [&](std::size_t){return driver;},
+            [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution) {
+                captured=CppInputFunctionEvidence{state::sha256(request.source_utf8),
+                    state::sha256(*driver),compilation,execution};
+            },stop))result.input_function_evidence=std::move(captured);
+}
+
 // CMake private phases keep the same physical workspace, target and process
 // inputs. Snapshots live only in memory; no phase-labelled source, object or
 // cache remains observable while either the public or private program runs.
@@ -6594,6 +6668,7 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
         complete_local_string_check(request,result,compiler,private_environment,initial_toolchain,stop);
         complete_local_role_check(request,result,compiler,private_environment,initial_toolchain,stop);
         complete_input_check(request,result,private_environment,initial_toolchain,input_executable,stop);
+        complete_input_function_cases(request,result,compiler,private_environment,initial_toolchain,stop);
     } catch (const std::exception& exception) {
         result.error_utf8 = exception.what();
         auto& phase = request.diagnostic?result.compilation:request.cmake&&request.action==CppRunRequest::Action::configure?result.configuration:

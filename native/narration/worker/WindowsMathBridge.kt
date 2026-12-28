@@ -512,6 +512,13 @@ internal object WindowsMathBridge {
                 field.optString("id") == result.fieldId && field.optString("type") == "numeric"
             }
         }
+        // A complete incorrect matching with an authored review needs its response
+        // identity, not a second, generic process instruction. Incomplete assignments
+        // and all specific/technical diagnostics still use the evaluator's message.
+        fun matchingLabelOnly(response: MathResponseSpec, result: MathValidationResult): Boolean =
+            !selected && spec.incorrectFeedback.isNotBlank() &&
+                response.type == "math_matching_drag" && result.evaluable && !result.correct &&
+                result.fieldId == null && result.uiMessage?.resourceId == "math_ui_incorrect"
         val feedback = when {
             !evaluable -> results.mapIndexedNotNull { index,(response,result) ->
                 if (result.evaluable) null else "${label(response,index)}: ${field(response,result,resolve(result))}"
@@ -535,6 +542,7 @@ internal object WindowsMathBridge {
                         (reviews+listOfNotNull(diagnostic)).joinToString("\n")
                     } else {
                         if (result.correct) return@mapIndexedNotNull null
+                        if (matchingLabelOnly(response,result)) return@mapIndexedNotNull label(response,index)
                         if (labelOnly(response,result)) field(response,result,"").removeSuffix(": ")
                         else field(response,result,process())
                     }
@@ -624,6 +632,7 @@ internal object WindowsMathBridge {
                         feedbackJoin(reviews + listOfNotNull(diagnostic))
                     } else {
                         if (result.correct) return@mapIndexedNotNull null
+                        if (matchingLabelOnly(response,result)) return@mapIndexedNotNull labelPiece(response,index)
                         fieldPiece(response,index,result,process())
                     }
                     message.takeIf { it.text.isNotBlank() }?.let { labelPiece(response,index) + FeedbackPiece(": ") + it }

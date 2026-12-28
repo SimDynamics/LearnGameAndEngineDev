@@ -25,7 +25,8 @@ std::string base(const curriculum::Lesson& lesson, const curriculum::Block& bloc
     auto key=legacy_base(lesson,block);
     // The new objective may be solved with a different source than the old
     // stdout-only achievement. Keep both programs and all historical bytes.
-    if(block.input_check)key+="input/v1/";
+    if(block.input_check)key+=curriculum::cpp_input_has_extended_objective(*block.input_check)
+        ?"input/v2/":"input/v1/";
     if(block.local_role_check)key+="local-roles/v1/";
     // V1 local-int/string proofs shared their stdout program and case keys.
     // New attempts need a separate epoch when the student corrects a fixed
@@ -1380,6 +1381,7 @@ std::string input_completion_seal(std::string_view key,std::string_view program,
         frame+=token(probe.standard_input)+token(std::to_string(probe.outputs.size()));
         for(const auto& output:probe.outputs)frame+=token(output);
     }
+    frame+=curriculum::cpp_input_extended_frame(spec);
     return state::sha256(frame);
 }
 // Read-only compatibility for an earned nonempty prefix witness. Never use this

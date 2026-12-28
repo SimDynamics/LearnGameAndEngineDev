@@ -97,7 +97,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
         document = input_fixture()
         document["compilerInputChecks"].append(deepcopy(document["compilerInputChecks"][0]))
         self.rejects(document)
-        for count in (0, 11):
+        for count in (0, 21):
             document = input_fixture()
             document["compilerInputChecks"][0]["probes"] = [
                 {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]}
@@ -105,7 +105,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
             self.rejects(document)
         document = input_fixture()
         document["compilerInputChecks"][0]["probes"] = [
-            {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]} for i in range(10)]
+            {"standardInput": f"Probe {i}", "outputs": [f"Result {i}"]} for i in range(20)]
         self.valid(document)
         template = deepcopy(document["pages"][0]["blocks"][0])
         document["pages"][0]["blocks"] = [deepcopy(template) for _ in range(32)]
@@ -199,7 +199,7 @@ class InputDependencyAuthoringTests(unittest.TestCase):
         for change in (
             lambda c: c.update(probes=[]),
             lambda c: c.update(probes=[{"standardInput": f"Probe {i}", "outputs": ["x"]}
-                                       for i in range(11)]),
+                                       for i in range(21)]),
             lambda c: c["probes"][0].update(outputs=["Rita: 7\n", "Rita: 7\r\n"]),
             lambda c: c["probes"][0].update(outputs=["a", "b", "c", "d", "e"]),
             lambda c: c["probes"][0].update(outputs=["é" * 2049]),
@@ -465,6 +465,73 @@ class ExtendedInputDependencyAuthoringTests(unittest.TestCase):
             self.assertFalse((conflict / "u3l1").exists())
             self.assertEqual(b"existing QA", existing.read_bytes())
 
+
+
+    def test_u6l3_exact_private_extensions_and_independent_objectives(self):
+        path = Path(__file__).resolve().parents[2] / (
+            "app/src/main/assets/content/es/programming/cpp_fundamentals/"
+            "edition_es_1__funciones_y_contratos/lesson_retorno_y_caminos.json")
+        before = state.parse_json(path.read_text(encoding="utf-8-sig"))
+        current = deepcopy(before)
+        plans = {c["activity"]: c for c in current["compilerInputChecks"]}
+        blocks = state._blocks(before)
+        for owner, page in (("block_0005_0019", 6), ("block_0006_0022", 7)):
+            check = plans[owner]
+            existing = {int(p["standardInput"]) for p in check["probes"]}
+            first = int(blocks[owner]["outputCheck"]["cases"][0]["standardInput"])
+            for n in range(-10, 11):
+                if n == first or n in existing:
+                    continue
+                if page == 6:
+                    output = str(max(2, min(6, n)))
+                else:
+                    v = max(0, min(5, n))
+                    output = ("Ajustado\n" if v != n else "") + f"Volumen: {v}"
+                check["probes"].append({"standardInput": str(n), "outputs": [output, output+"\n"]})
+            self.assertEqual(20, len(check["probes"]))
+        plans["block_0005_0019"]["inputLimits"] = [2, 6]
+        plans["block_0006_0022"]["inputLimits"] = [0, 5]
+        grown = state.publication_history.revise(
+            before, current, before["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+        state.validate_transition(before, grown)
+        original_probes = deepcopy(grown["compilerInputChecks"])
+        current = deepcopy(grown)
+        plans = {c["activity"]: c for c in current["compilerInputChecks"]}
+        plans["block_0002_0029"]["earlyReturns"] = ["avisarSiTermino"]
+        plans["block_0006_0022"]["earlyReturns"] = ["avisarCambio"]
+        plans["block_0006_0022"]["functionCases"] = [
+            {"function": "cambioVolumen", "arguments": [2, 2], "expected": False},
+            {"function": "cambioVolumen", "arguments": [2, 3], "expected": True}]
+        final = state.publication_history.revise(
+            grown, current, grown["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+        state.validate_transition(grown, final)
+        self.assertEqual(original_probes,
+            [{k:v for k,v in c.items() if k not in ("functionCases", "earlyReturns")}
+             for c in final["compilerInputChecks"]])
+        for modify in (
+            lambda c: c["functionCases"][0].update(expected=True),
+            lambda c: c.pop("earlyReturns"),
+            lambda c: c["probes"].reverse(),
+        ):
+            altered = deepcopy(final)
+            target = next(c for c in altered["compilerInputChecks"] if c["activity"]=="block_0006_0022")
+            modify(target)
+            with self.assertRaises((state.LayoutError, ValueError)):
+                revised = state.publication_history.revise(
+                    final, altered, final["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+                state.validate_transition(final, revised)
+        for modify in (
+            lambda c: c["inputLimits"].reverse(),
+            lambda c: c["functionCases"][0].update(arguments=[True, 2]),
+            lambda c: c["functionCases"][0].update(function="main"),
+            lambda c: c["functionCases"].append(deepcopy(c["functionCases"][0])),
+            lambda c: c["earlyReturns"].append("avisarCambio"),
+        ):
+            altered = deepcopy(final)
+            target = next(c for c in altered["compilerInputChecks"] if c["activity"]=="block_0006_0022")
+            modify(target)
+            with self.assertRaises(state.LayoutError):
+                state._validate_compiler_input_checks(altered)
 
 if __name__ == "__main__":
     unittest.main()

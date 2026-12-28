@@ -4222,7 +4222,7 @@ editor de cajas y los cuatro del editor de paquetes, y añade únicamente:
 ]
 ```
 
-El contrato admite de 1 a 32 propietarios distintos y de 1 a 9 ejecuciones
+El contrato admite de 1 a 32 propietarios distintos y de 1 a 20 ejecuciones
 privadas por propietario. Cada entrada contiene exactamente `standardInput`
 y `outputs`; este último admite de 1 a 4 alternativas. Las cadenas pueden
 estar vacías, deben carecer de NUL y no pueden superar 4096 bytes UTF-8 cada
@@ -4251,6 +4251,43 @@ La ejecución inicial debe superar las nueve comprobaciones. Al reabrir se
 reconoce también un acierto ya sellado para las ocho primeras con idéntico
 programa, propietario y política. Ese sello no sirve para validar un intento
 nuevo. Un fallo privado conserva el diagnóstico general sin revelar la prueba.
+
+### Funciones aisladas y retorno anticipado (U6L3)
+
+Las ampliaciones de `probes` pueden llegar a 20 entradas privadas, sin cambiar
+ninguna entrada ni salida previamente publicada. La entrada pública inicial y
+esas veinte sondas cubren el intervalo entero de -10 a 10 cuando corresponde.
+
+En una declaración `compilerInputChecks` existente, Work puede añadir estos
+campos opcionales (junto a sus entradas privadas, no en lugar de ellas):
+
+```json
+"functionCases": [
+  {"function": "cambioVolumen", "arguments": [2, 2], "expected": false},
+  {"function": "cambioVolumen", "arguments": [2, 3], "expected": true}
+],
+"earlyReturns": ["avisarCambio"]
+```
+
+Se admiten 1-16 llamadas, de 1-4 argumentos enteros con signo de 32 bits y
+resultado booleano estricto; no se repite una misma llamada. La llamada se
+compila y ejecuta aparte, sin exigir nombres de parámetros ni una forma
+textual concreta de la comparación. El código y salida públicos se restauran
+exactamente. Para la página 3 se puede declarar
+`"earlyReturns": ["avisarSiTermino"]`. La comprobación exige un retorno void
+directo dentro de una condición previa a la instrucción de salida; comentarios
+y guardas constantes no acreditan ese requisito. Es un control estructural
+acotado complementado por los casos ejecutables, no un análisis general de C++.
+
+La ampliación de entradas conserva el mecanismo anterior de sellos por prefijo.
+Añadir una obligación de función o retorno crea el ámbito `input/v2/`: los
+recibos de `input/v1/` se conservan, pero no demuestran por sí solos el nuevo
+requisito. Los borradores y el trabajo anterior no se borran. Los nuevos
+intentos deben pasar todos los controles privados sin convertirlos en tareas
+visibles. Los campos publicados no se retiran ni se reescriben.
+Para indicar qué límite incumple una entrada fallida, se puede declarar
+`"inputLimits": [2, 6]` en la página 6 y `"inputLimits": [0, 5]` en la página 7.
+Esta pista opcional no revela la entrada privada ni cambia el sello de acierto.
 
 ### Entradas distintas que deben conservar el resultado
 

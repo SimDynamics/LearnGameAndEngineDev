@@ -142,7 +142,7 @@ void validate_schema(const Lesson& original,const Lesson& reviewed) {
         case 9:entry.Insert(L"probes",JsonArray{});break;
         case 10:{
             JsonArray too_many;
-            for(unsigned index=0;index<11;++index) {
+            for(unsigned index=0;index<21;++index) {
                 const auto extra=JsonObject::Parse(L"{\"standardInput\":\"x\",\"outputs\":[\"different\"]}");
                 extra.Insert(L"standardInput",JsonValue::CreateStringValue(
                     winrt::to_hstring("input "+std::to_string(index))));
@@ -186,6 +186,23 @@ void validate_same_output_schema(const Lesson& original,const Lesson& reviewed) 
         require(block_at(parsed,identities[0]).input_check->allow_same_output&&
                 !block_at(parsed,identities[1]).input_check->allow_same_output,
             "An explicit input mode was lost or applied to another owner");
+
+
+    const auto extra_declarations=JsonArray::Parse(winrt::to_hstring(opt_in));
+    const auto extra_owner=extra_declarations.GetObjectAt(0);
+    extra_owner.Insert(L"functionCases",JsonArray::Parse(LR"([{"function":"cambioVolumen","arguments":[2,2],"expected":false},{"function":"cambioVolumen","arguments":[2,3],"expected":true}])"));
+    extra_owner.Insert(L"earlyReturns",JsonArray::Parse(LR"(["avisarCambio"])"));
+    extra_owner.Insert(L"inputLimits",JsonArray::Parse(L"[0,5]"));
+    const auto extra_raw=contract_document(original,winrt::to_string(extra_declarations.Stringify()));
+    accepts_raw(extra_raw,"extended input objective");
+    for(const auto& loaded:{parse_lesson_json(extra_raw,"es"),parse_lesson_progress_metadata(extra_raw,"es")}) {
+        const auto& ext=*block_at(loaded,identities[0]).input_check;
+        require(ext.function_cases==std::vector<CppInputFunctionCase>{{"cambioVolumen",{2,2},false},{"cambioVolumen",{2,3},true}}&&
+            ext.early_returns==std::vector<std::string>{"avisarCambio"}&&ext.input_limits==std::pair{0,5},
+            "Extended check did not survive both native loaders");
+    }
+    extra_owner.Insert(L"inputLimits",JsonArray::Parse(L"[5,0]"));
+    rejects_raw(contract_document(original,winrt::to_string(extra_declarations.Stringify())),"reversed input limits");
 
     for(const std::string_view value:{"false","null","0","1","\"true\"","[]","{}"})
         rejects_raw(contract_document(original,replace_once(opt_in,"\"allowSameOutput\":true",
@@ -242,7 +259,7 @@ void validate_same_output_schema(const Lesson& original,const Lesson& reviewed) 
         case 3:entry.Remove(L"activity");break;
         case 4:entry.Remove(L"probes");break;
         case 5:
-            while(probes.Size()<11) {
+            while(probes.Size()<21) {
                 const auto extra=JsonObject::Parse(probes.GetObjectAt(1).Stringify());
                 extra.Insert(L"standardInput",JsonValue::CreateStringValue(
                     winrt::to_hstring("private "+std::to_string(probes.Size()))));
@@ -1486,11 +1503,89 @@ void run_input_extension(const std::filesystem::path& folder) {
     }
 }
 
+
+void run_u6l3_functions() {
+    const auto env=input_qa_environment(LaunchOptions{ProfileId::Codex,
+        L"u6l3-functions-"+std::to_wstring(GetCurrentProcessId())+L"-"+
+        std::to_wstring(GetTickCount64()),false});
+    initialize_profile_directories(env.paths);
+    std::uint64_t sequence=0;
+    auto check=[&](std::string source,std::string primary,CppInputCheck plan,bool expected,
+                   bool full_inputs_pass,std::string_view hint={}) {
+        CppRunRequest r;
+        r.request_id=++sequence;r.revision=sequence+100;
+        r.project_key="isolated-u6l3";
+        r.source_utf8=std::move(source);r.stdin_utf8=std::move(primary);
+        r.projects_directory=env.paths.projects;r.input_check=std::move(plan);
+        r.compile_timeout=std::chrono::seconds(60);r.execution_timeout=std::chrono::seconds(8);
+        const auto result=run_cpp(r);
+        const auto proof=capture_cpp_execution(r,result);
+        require(result.error_utf8.empty()&&result.compilation.succeeded()&&result.execution.succeeded(),
+            "U6L3 main execution failed: "+result.error_utf8+result.compilation.stderr_bytes+result.execution.stderr_bytes);
+        require(result.input_evidence.size()==r.input_check->probes.size(),"Missing private U6L3 inputs");
+        bool all=true;
+        for(std::size_t i=0;i<r.input_check->probes.size();++i)
+            all=all&&result.input_evidence[i].execution.succeeded()&&
+                cpp_input_expected_output(result.input_evidence[i].execution.stdout_bytes,r.input_check->probes[i]);
+        require(all==full_inputs_pass,"U6L3 private input observations disagree");
+        require(hint.empty()||proof.input_check_feedback.find(hint)!=std::string::npos,
+            "U6L3 missing boundary-specific feedback");
+        require(proof.input_check_correct==expected,"U6L3 semantic gate disagrees at case "+
+            std::to_string(sequence)+": "+proof.input_check_feedback+
+            (result.input_function_evidence?(" / private compilation: "+result.input_function_evidence->compilation.stdout_bytes+
+              result.input_function_evidence->compilation.stderr_bytes+
+              " / execution: "+result.input_function_evidence->execution.stderr_bytes):" / no function evidence"));
+        require(file_bytes_as_string(result.run_directory/L"main.cpp")==r.source_utf8&&
+            file_bytes_as_string(result.run_directory/L"stdin.bin")==r.stdin_utf8,
+            "Private driver changed public program files");
+    };
+    CppInputCheck p6;p6.allow_same_output=true;p6.input_limits=std::pair{2,6};
+    CppInputCheck p7;p7.allow_same_output=true;p7.input_limits=std::pair{0,5};
+    for(int n=-10;n<=10;++n) {
+        if(n!=1)p6.probes.push_back({std::to_string(n),{std::to_string(std::clamp(n,2,6))}});
+        if(n!=8) {
+            const int v=std::clamp(n,0,5);
+            p7.probes.push_back({std::to_string(n),{(n!=v?std::string("Ajustado\n"):std::string())+"Volumen: "+std::to_string(v)}});
+        }
+    }
+    p7.function_cases={{"cambioVolumen",{2,2},false},{"cambioVolumen",{2,3},true}};
+    p7.early_returns={"avisarCambio"};
+    const std::string s6=R"(#include <iostream>
+int limitar(int nivel){if(nivel<2)return 2;if(nivel>6)return 6;return nivel;}
+int main(){int n;std::cin>>n;std::cout<<limitar(n);}
+)";
+    const std::string s7=R"(#include <iostream>
+int ajustarVolumen(int pedido){if(pedido<0)return 0;if(pedido>5)return 5;return pedido;}
+bool cambioVolumen(int pedido,int resultado){return pedido!=resultado;}
+void avisarCambio(bool seAjusto){if(!seAjusto)return;std::cout<<"Ajustado\n";}
+int main(){int n;std::cin>>n;int v=ajustarVolumen(n);avisarCambio(cambioVolumen(n,v));std::cout<<"Volumen: "<<v;}
+)";
+    check(s6,"1",p6,true,true);
+    check(replace_once(s6,"nivel<2","nivel<2 && nivel>-10"),"1",p6,false,false,"inferior");
+    check(replace_once(s6,"nivel>6","nivel>6 && nivel<10"),"1",p6,false,false,"superior");
+    check(s7,"8",p7,true,true);
+    check(replace_once(s7,"pedido!=resultado","!(pedido==resultado)"),"8",p7,true,true);
+    check(replace_once(s7,"pedido!=resultado","pedido!=resultado && (pedido<0 || pedido>5)"),"8",p7,false,true);
+    check(replace_once(s7,"pedido<0","pedido<-1"),"8",p7,false,false,"inferior");
+    check(replace_once(s7,"pedido<0","pedido<0 && pedido>-10"),"8",p7,false,false,"inferior");
+    check(replace_once(s7,"pedido>5","pedido>5 && pedido<10"),"8",p7,false,false,"superior");
+    check(replace_once(s7,R"(if(!seAjusto)return;std::cout<<"Ajustado\n";)",R"(if(seAjusto)std::cout<<"Ajustado\n";)"),"8",p7,false,true);
+    CppInputCheck p3;p3.allow_same_output=true;p3.early_returns={"avisarSiTermino"};
+    for(int n=1;n<=10;++n)p3.probes.push_back({std::to_string(n),{"Fin"}});
+    const std::string s3=R"(#include <iostream>
+void avisarSiTermino(int pendientes){if(pendientes!=0)return;std::cout<<"Todo listo\n";}
+int main(){int n;std::cin>>n;avisarSiTermino(n);std::cout<<"Fin";}
+)";
+    check(s3,"0",p3,true,true);
+    check(replace_once(s3,R"(if(pendientes!=0)return;std::cout<<"Todo listo\n";)",R"(if(pendientes==0)std::cout<<"Todo listo\n";)"),"0",p3,false,true);
+}
+
 } // namespace
 
 int main(int argc,char** argv) {
     const bool extended=argc==3&&std::string_view(argv[1])=="--extended-input";
     try {
+        if(argc==2&&std::string_view(argv[1])=="--u6l3-functions"){run_u6l3_functions();return 0;}
         if(argc==3&&std::string_view(argv[1])=="--input-extension"){
             run_input_extension(std::filesystem::path(argv[2]));return 0;
         }
