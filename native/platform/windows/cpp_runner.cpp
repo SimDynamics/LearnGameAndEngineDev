@@ -6,6 +6,7 @@
 #include "core/cpp_guarded_usage_check.hpp"
 #include "core/cpp_sqrt_usage_check.hpp"
 #include "core/cpp_conversion_usage_check.hpp"
+#include "core/cpp_operation_sequence.hpp"
 #include "core/cpp_reference_sequence_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
@@ -3820,16 +3821,20 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             typed+="static_assert(std::is_same_v<decltype(static_cast<"+type+">(&::"+m->name+")), "+type+">);\n";
             matches.push_back(*m);
         }
-        curriculum::CppReferenceSequenceCheck seq{ref.kind,matches.front().name};
+        const bool operations=ref.kind=="operationSequence";
+        if(matches.empty()&&!operations)return {};
+        curriculum::CppReferenceSequenceCheck seq{ref.kind,matches.empty()?std::string{}:matches.front().name};
         auto witnesses=ref.cases;
-        if(ref.kind=="guardedUsage"||ref.kind=="compositionUsage"||curriculum::cpp_numeric_reference_kind(ref.kind))
+        if(operations||ref.kind=="guardedUsage"||ref.kind=="compositionUsage"||curriculum::cpp_numeric_reference_kind(ref.kind))
             std::stable_partition(witnesses.begin(),witnesses.end(),[&](const auto& c){
                 return c.mode=="ordinary"&&curriculum::cpp_input_case_key(c.standard_input,true)==
                     curriculum::cpp_input_case_key(request.stdin_utf8,true);
             });
         for(const auto& witness:witnesses) {
             std::optional<std::string> source;
-            if(curriculum::cpp_conversion_kind(ref.kind)) {
+            if(operations) {
+                source=curriculum::make_cpp_operation_sequence_probe(request.source_utf8,ref,witness,matches,nonce,false);
+            }else if(curriculum::cpp_conversion_kind(ref.kind)) {
                 source=curriculum::make_cpp_conversion_usage_probe(request.source_utf8,ref,witness,matches.front(),nonce,false);
             }else if(curriculum::cpp_sqrt_kind(ref.kind)) {
                 source=curriculum::make_cpp_sqrt_usage_probe(request.source_utf8,ref,witness,matches.front(),nonce,false);
@@ -3847,7 +3852,7 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
                 if(usage)source=usage->source;
             }else source=curriculum::cpp_reference_sequence_instrument(request.source_utf8,seq);
             if(!source) {
-                if(feedback)*feedback="Revisa la función "+matches.front().name+
+                if(feedback)*feedback=matches.empty()?"Revisa el orden de las operaciones y la conversión a entero.":"Revisa la función "+matches.front().name+
                     " y las llamadas o referencias requeridas en main.";
                 return {};
             }
@@ -3858,7 +3863,13 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             for(const auto& sig:ref.signatures)entry.names.push_back(sig.name);
             entry.witness_mode=witness.mode;entry.forced_index=witness.function_index;
         }
-        if(curriculum::cpp_numeric_reference_kind(ref.kind)) {
+        if(operations) {
+            if(matches.empty())continue;
+            const auto source=curriculum::make_cpp_operation_sequence_probe(request.source_utf8,ref,ref.cases.front(),matches,nonce,true);
+            if(!source)return {};
+            plan.push_back({*source+typed,"",nonce,ref.kind,{""},{},seq,true});
+            plan.back().names.push_back(matches.front().name);
+        }else if(curriculum::cpp_numeric_reference_kind(ref.kind)) {
             auto source=curriculum::cpp_conversion_kind(ref.kind)?
                 curriculum::make_cpp_conversion_usage_probe(request.source_utf8,ref,ref.cases.front(),matches.front(),nonce,true):
                 curriculum::make_cpp_sqrt_usage_probe(request.source_utf8,ref,ref.cases.front(),matches.front(),nonce,true);
@@ -3874,6 +3885,14 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     return plan;
 }
 std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
+    if(plan.kind=="operationSequence"){
+        if(plan.independent)return "Revisa los límites y el valor que conserva la referencia cuando la función rechaza el dato.";
+        if(plan.witness_mode=="forceRejected")return "Usa la respuesta de la función para decidir cómo procesar cada dato.";
+        if(plan.witness_mode=="forceInteger")return "Usa el entero obtenido en la conversión para continuar el cálculo.";
+        if(plan.witness_mode=="forceLookup")return "Usa el resultado de la búsqueda para distinguir las repeticiones de los valores nuevos.";
+        if(plan.witness_mode=="forceComparisonFalse")return "Muestra el resultado de comparar los datos originales con su copia.";
+        return "Revisa la secuencia de llamadas, los valores intermedios y el resultado que muestras.";
+    }
     if(curriculum::cpp_conversion_kind(plan.kind)) {
         if(plan.independent)return "Comprueba el dominio, la igualdad exacta de vuelta y el destino de "+plan.names.front()+" al rechazar.";
         if(plan.witness_mode=="forceRejected")return "Usa la respuesta de "+plan.names.front()+"; que el entero sea igual al inicial no implica rechazo.";
@@ -4090,10 +4109,15 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
             if(passed&&!request.input_check->reference_checks.empty()) {
                 std::string feedback;
                 const auto plan=input_reference_plan(request,&feedback);
-                passed=plan&&result.input_reference_evidence.size()==plan->size();
+                passed=plan&&!plan->empty()&&result.input_reference_evidence.size()<=plan->size();
                 if(!passed)fresh.input_check_feedback=feedback.empty()?
                     "Revisa los parámetros por referencia y la utilización de las funciones solicitadas.":feedback;
                 for(std::size_t i=0;passed&&i<plan->size();++i) {
+                    if(i>=result.input_reference_evidence.size()){
+                        passed=false;
+                        fresh.input_check_feedback="No se completaron todas las comprobaciones del procedimiento.";
+                        break;
+                    }
                     const auto& expected=(*plan)[i];const auto& proof=result.input_reference_evidence[i];
                     const bool same=proof.source_sha256==source&&proof.driver_sha256==state::sha256(expected.driver)&&
                         proof.standard_input==expected.input&&proof.compilation.succeeded()&&proof.execution.succeeded()&&
@@ -4101,6 +4125,11 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             curriculum::CppInputProbe{expected.input,expected.outputs});
                     bool trace=false;
                     std::string guarded_feedback;
+                    if(expected.kind=="operationSequence"&&proof.source_sha256==source&&
+                       proof.driver_sha256==state::sha256(expected.driver)&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
+                        guarded_feedback=curriculum::cpp_operation_sequence_feedback(
+                            proof.execution.stderr_bytes,expected.nonce,expected.names);
+                    }
                     if(expected.guarded_spec&&expected.guarded_case&&
                         proof.source_sha256==source&&proof.driver_sha256==state::sha256(expected.driver)&&
                         proof.standard_input==expected.input&&proof.compilation.succeeded()) {
@@ -4120,7 +4149,8 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             guarded_feedback=reference_usage_feedback(expected);
                     }
                     if(same) {
-                        if(curriculum::cpp_conversion_kind(expected.kind))trace=guarded_feedback.empty()&&curriculum::cpp_conversion_usage_verified(proof.execution.stderr_bytes,expected.nonce);
+                        if(expected.kind=="operationSequence")trace=curriculum::cpp_operation_sequence_verified(proof.execution.stderr_bytes,expected.nonce);
+                        else if(curriculum::cpp_conversion_kind(expected.kind))trace=guarded_feedback.empty()&&curriculum::cpp_conversion_usage_verified(proof.execution.stderr_bytes,expected.nonce);
                         else if(curriculum::cpp_sqrt_kind(expected.kind))trace=guarded_feedback.empty()&&
                             curriculum::cpp_sqrt_usage_verified(proof.execution.stderr_bytes,expected.nonce);
                         else if(expected.kind=="guardedUsage"||expected.kind=="compositionUsage")trace=expected.guarded_spec&&expected.guarded_case&&guarded_feedback.empty();
@@ -5553,11 +5583,86 @@ std::vector<std::wstring> single_file_arguments(const std::filesystem::path& dir
     };
 }
 
+struct BusyProbeFile : std::runtime_error {
+    BusyProbeFile() : std::runtime_error("Windows is holding a private evaluation file open.") {}
+};
+
+bool transient_probe_error(DWORD error) {
+    return error==ERROR_SHARING_VIOLATION || error==ERROR_LOCK_VIOLATION ||
+           error==ERROR_ACCESS_DENIED || error==ERROR_USER_MAPPED_FILE;
+}
+
+// Charge the actual waiting time once across all probes and restoration.
+// No compile or process is relaunched, and its own deadline never changes.
+template<class Operation>
+bool try_probe_file(CppRunResult& result,std::stop_token stop,Operation operation) {
+    using namespace std::chrono;
+    auto delay=milliseconds(5);
+    for(;;) {
+        const DWORD error=operation();
+        if(error==ERROR_SUCCESS)return true;
+        if(!transient_probe_error(error))
+            throw std::system_error(static_cast<int>(error),std::system_category(),
+                                    "Private evaluation file operation failed");
+        const auto remaining=milliseconds(900)-result.private_file_wait;
+        if(stop.stop_requested()||remaining<=milliseconds::zero())return false;
+        const auto start=steady_clock::now();
+        std::this_thread::sleep_for(std::min(delay,remaining));
+        result.private_file_wait+=ceil<milliseconds>(steady_clock::now()-start);
+        delay=std::min(delay*2,milliseconds(40));
+    }
+}
+
+// A permanently busy file must never be looked up by name alone later.
+// A shared metadata handle pins its identity until the next run by this
+// profile. Never scan old run trees, delete directories or follow links.
+struct PendingProbeFile {
+    std::filesystem::path runs,path;
+    Handle identity;
+};
+std::mutex pending_probe_mutex;
+std::vector<PendingProbeFile> pending_probe_files;
+constexpr DWORD share_probe_file=FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE;
+
+void remember_busy_probe(const std::filesystem::path& root,const std::filesystem::path& path) {
+    state::require_safe_path(path);
+    Handle identity(CreateFileW(path.c_str(),0,share_probe_file,nullptr,OPEN_EXISTING,
+                                FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+    if(!identity)return;
+    std::lock_guard lock(pending_probe_mutex);
+    if(pending_probe_files.size()>=64)return;
+    pending_probe_files.push_back({root.parent_path(),path,std::move(identity)});
+}
+
+void release_busy_probes(const std::filesystem::path& runs) {
+    std::lock_guard lock(pending_probe_mutex);
+    std::erase_if(pending_probe_files,[&](const PendingProbeFile& pending) {
+        if(pending.runs!=runs)return false;
+        try { state::require_safe_path(pending.path); }
+        catch(const std::exception&) { return true; }
+        Handle target(CreateFileW(pending.path.c_str(),DELETE|FILE_READ_ATTRIBUTES,
+            share_probe_file,nullptr,OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+        if(!target)return !transient_probe_error(GetLastError());
+        BY_HANDLE_FILE_INFORMATION previous{},current{};
+        if(!GetFileInformationByHandle(pending.identity.get(),&previous)||
+           !GetFileInformationByHandle(target.get(),&current)||
+           (current.dwFileAttributes&(FILE_ATTRIBUTE_DIRECTORY|FILE_ATTRIBUTE_REPARSE_POINT))||
+           current.nNumberOfLinks!=1||previous.dwVolumeSerialNumber!=current.dwVolumeSerialNumber||
+           previous.nFileIndexHigh!=current.nFileIndexHigh||previous.nFileIndexLow!=current.nFileIndexLow)
+            return true;
+        FILE_DISPOSITION_INFO remove{TRUE};
+        return SetFileInformationByHandle(target.get(),FileDispositionInfo,&remove,sizeof(remove))||
+               !transient_probe_error(GetLastError());
+    });
+}
+
 // Only the GUID-owned, already drained run directory may be cleared. Check
 // every entry before removal; a reparse point is an error, never a reason to
 // traverse another directory or touch a persisted learner draft.
-void clear_private_probe_directory(const std::filesystem::path& directory,
-        bool keep_execution_inputs=false) {
+using BusyPaths = std::vector<std::filesystem::path>;
+void clear_private_probe_directory(CppRunResult& result,std::stop_token stop,
+        bool keep_execution_inputs=false,BusyPaths* retained=nullptr) {
+    const auto& directory=result.run_directory;
     state::require_safe_path(directory);
     std::vector<std::filesystem::path> entries;
     const auto collect=[&](auto&& self,const std::filesystem::path& parent)->void {
@@ -5578,11 +5683,104 @@ void clear_private_probe_directory(const std::filesystem::path& directory,
     };
     collect(collect,directory);
     for(const auto& entry:entries) {
-        state::require_safe_path(entry);
-        if(!std::filesystem::remove(entry))
-            throw std::runtime_error("Cannot reset the private execution workspace");
+        if(retained&&std::ranges::any_of(*retained,[&](const auto& file){
+            const auto part=file.lexically_relative(entry);
+            return !part.empty()&&*part.begin()!=L"..";
+        }))continue;
+        const bool removed=try_probe_file(result,stop,[&]() -> DWORD {
+            state::require_safe_path(entry);
+            std::error_code error;
+            if(std::filesystem::remove(entry,error))return ERROR_SUCCESS;
+            return error?static_cast<DWORD>(error.value()):ERROR_FILE_NOT_FOUND;
+        });
+        if(!removed){
+            if(!retained)throw BusyProbeFile{};
+            // Still remove all other private inputs and outputs, and never
+            // overwrite a file which Windows refused to release.
+            retained->push_back(entry);
+            remember_busy_probe(directory,entry);
+        }
     }
 }
+
+// Retain public files in memory only. A private execution never sees
+// evidence from the preceding phase, even if cleanup has to be retried.
+std::string read_probe_file(CppRunResult& result,const std::filesystem::path& path,
+        std::size_t size,std::stop_token stop) {
+    std::string bytes(size,'\0');
+    if(!try_probe_file(result,stop,[&]() -> DWORD {
+        state::require_safe_path(path);
+        Handle input(CreateFileW(path.c_str(),GENERIC_READ,share_probe_file,nullptr,
+                                 OPEN_EXISTING,FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+        if(!input)return GetLastError();
+        DWORD read=0;
+        if(size&&!ReadFile(input.get(),bytes.data(),static_cast<DWORD>(size),&read,nullptr))
+            return GetLastError();
+        return read==size?ERROR_SUCCESS:ERROR_HANDLE_EOF;
+    }))throw BusyProbeFile{};
+    return bytes;
+}
+
+void write_probe_file(CppRunResult& result,const std::filesystem::path& path,
+        std::string_view bytes,std::stop_token stop) {
+    Handle output;
+    if(!try_probe_file(result,stop,[&]() -> DWORD {
+        state::require_safe_path(path);
+        // A delete may still be pending. Never truncate an unexpected
+        // replacement or follow a link that appeared after the cleanup.
+        output.reset(CreateFileW(path.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,
+                                 FILE_FLAG_OPEN_REPARSE_POINT,nullptr));
+        return output?ERROR_SUCCESS:GetLastError();
+    }))throw BusyProbeFile{};
+    DWORD written=0;
+    if(!bytes.empty()&&(!WriteFile(output.get(),bytes.data(),static_cast<DWORD>(bytes.size()),&written,nullptr)||
+                        written!=bytes.size()))
+        throw std::runtime_error("Cannot write a private evaluation file");
+}
+
+struct PublicProbeSnapshot {
+    std::vector<std::filesystem::path> directories;
+    std::vector<std::pair<std::filesystem::path,std::string>> files;
+
+    bool capture(CppRunResult& result,std::stop_token stop) {
+        constexpr std::uintmax_t limit=128ULL*1024*1024;
+        std::uintmax_t total=0;
+        const auto visit=[&](auto&& self,const std::filesystem::path& parent)->bool {
+            for(const auto& entry:std::filesystem::directory_iterator(parent)) {
+                state::require_safe_path(entry.path());
+                if(entry.is_directory()) {
+                    directories.push_back(entry.path());
+                    if(!self(self,entry.path()))return false;
+                }else if(entry.is_regular_file()) {
+                    const auto size=entry.file_size();
+                    if(size>limit-total)return false;
+                    files.emplace_back(entry.path(),read_probe_file(result,entry.path(),
+                        static_cast<std::size_t>(size),stop));
+                    total+=size;
+                }else return false;
+            }
+            return true;
+        };
+        return visit(visit,result.run_directory);
+    }
+
+    void restore(CppRunResult& result,std::stop_token stop) const {
+        BusyPaths retained;
+        clear_private_probe_directory(result,stop,false,&retained);
+        for(const auto& path:directories) {
+            state::require_safe_path(path);
+            std::filesystem::create_directories(path);
+            state::require_safe_path(path);
+        }
+        bool busy=!retained.empty();
+        for(const auto& [path,bytes]:files) {
+            if(std::ranges::find(retained,path)!=retained.end())continue;
+            try { write_probe_file(result,path,bytes,stop); }
+            catch(const BusyProbeFile&) { busy=true; }
+        }
+        if(busy)throw BusyProbeFile{};
+    }
+};
 
 // Reuse the one freshly compiled public executable. Private stdin runs never
 // compile another source, expose a phase-labelled path or retain earlier outputs.
@@ -5598,51 +5796,18 @@ void complete_input_check(const CppRunRequest& request,CppRunResult& result,
     const auto& directory=result.run_directory;
     const auto executable=directory/L"program.exe";
     const auto input=directory/L"stdin.bin";
-    constexpr std::uintmax_t artifact_limit=128ULL*1024*1024;
-    std::uintmax_t retained_bytes=0;
-    std::vector<std::filesystem::path> directories;
-    std::vector<std::pair<std::filesystem::path,std::string>> files;
-    const auto retain=[&](auto&& self,const std::filesystem::path& parent)->bool {
-        for(const auto& entry:std::filesystem::directory_iterator(parent)) {
-            state::require_safe_path(entry.path());
-            const auto relative=entry.path().lexically_relative(directory);
-            if(entry.is_directory()) {
-                directories.push_back(relative);
-                if(!self(self,entry.path()))return false;
-            }else if(entry.is_regular_file()) {
-                const auto size=entry.file_size();
-                if(size>artifact_limit-retained_bytes)return false;
-                auto bytes=read_exact(entry.path(),static_cast<std::size_t>(size));
-                if(bytes.size()!=size)
-                    throw std::runtime_error("A public input-check artifact could not be retained");
-                retained_bytes+=size;
-                files.emplace_back(relative,std::move(bytes));
-            }else return false;
-        }
-        return true;
-    };
-    if(!retain(retain,directory))return;
-    const auto restore=[&] {
-        clear_private_probe_directory(directory);
-        for(const auto& relative:directories) {
-            const auto path=directory/relative;
-            std::filesystem::create_directories(path);state::require_safe_path(path);
-        }
-        for(const auto& [relative,bytes]:files) {
-            const auto path=directory/relative;
-            state::require_safe_path(path);write_exact(path,bytes);
-        }
-    };
+    PublicProbeSnapshot snapshot;
+    if(!snapshot.capture(result,stop))return;
     std::vector<CppInputEvidence> evidence;
     const auto source=state::sha256(request.source_utf8);
     try {
         for(const auto& probe:request.input_check->probes) {
             if(stop.stop_requested())break;
-            clear_private_probe_directory(directory);
-            write_exact(executable,compiled_executable);
-            write_exact(input,probe.standard_input);
-            write_exact(directory/L"compiler-stdin.bin","");
-            write_exact(directory/L"toolchain.txt",initial_toolchain);
+            clear_private_probe_directory(result,stop);
+            write_probe_file(result,executable,compiled_executable,stop);
+            write_probe_file(result,input,probe.standard_input,stop);
+            write_probe_file(result,directory/L"compiler-stdin.bin","",stop);
+            write_probe_file(result,directory/L"toolchain.txt",initial_toolchain,stop);
             auto observed=run_phase(executable,{},directory,input,L"execution",
                 request.execution_timeout,request.output_limit_bytes,false,stop,false,&environment);
             evidence.push_back(CppInputEvidence{
@@ -5650,10 +5815,10 @@ void complete_input_check(const CppRunRequest& request,CppRunResult& result,
             if(!evidence.back().execution.succeeded())break;
         }
     }catch(...) {
-        restore();
+        snapshot.restore(result,stop);
         throw;
     }
-    restore();
+    snapshot.restore(result,stop);
     // A cancellation after the last child exits is still an incomplete request.
     if(!stop.stop_requested())result.input_evidence=std::move(evidence);
 }
@@ -5662,7 +5827,7 @@ void complete_input_check(const CppRunRequest& request,CppRunResult& result,
 // This helper owns only the physical execution: every phase sees the public
 // path/argv/input/environment, and the public filesystem is restored byte for byte.
 template<class MakeSource,class Observe>
-bool execute_private_single_file_phases(const CppRunRequest& request,const CppRunResult& result,
+bool execute_private_single_file_phases(const CppRunRequest& request,CppRunResult& result,
         const std::filesystem::path& compiler,const std::vector<wchar_t>& environment,
         std::string_view initial_toolchain,std::size_t count,
         MakeSource&& make_source,Observe&& observe,std::stop_token stop) {
@@ -5672,61 +5837,19 @@ bool execute_private_single_file_phases(const CppRunRequest& request,const CppRu
     const auto input=directory/L"stdin.bin";
     const auto compiler_input=directory/L"compiler-stdin.bin";
     state::require_safe_path(executable);
-    // Retain every public output in memory, never in phase-labelled files
-    // that the next execution could inspect. A program-created file belongs
-    // to the public attempt too and must be restored after private work.
-    // This bound is private-probe capacity, not a grading decision or a limit
-    // imposed on ordinary C++ exercises.
-    constexpr std::uintmax_t artifact_limit=128ULL*1024*1024;
-    std::uintmax_t retained_bytes=0;
-    std::vector<std::filesystem::path> original_directories;
-    std::vector<std::pair<std::filesystem::path,std::string>> original_files;
-    const auto retain=[&](auto&& self,const std::filesystem::path& parent)->bool {
-        for(const auto& entry:std::filesystem::directory_iterator(parent)) {
-            state::require_safe_path(entry.path());
-            const auto relative=entry.path().lexically_relative(directory);
-            if(entry.is_directory()) {
-                original_directories.push_back(relative);
-                if(!self(self,entry.path()))return false;
-            }else if(entry.is_regular_file()) {
-                const auto size=entry.file_size();
-                if(size>artifact_limit-retained_bytes)return false;
-                auto bytes=read_exact(entry.path(),static_cast<std::size_t>(size));
-                if(bytes.size()!=size)
-                    throw std::runtime_error("A public execution output could not be retained");
-                retained_bytes+=size;
-                original_files.emplace_back(relative,std::move(bytes));
-            }else{
-                return false;
-            }
-        }
-        return true;
-    };
-    if(!retain(retain,directory))return false;
+    PublicProbeSnapshot snapshot;
+    if(!snapshot.capture(result,stop))return false;
     const auto arguments=single_file_arguments(directory);
-    const auto restore=[&] {
-        clear_private_probe_directory(directory);
-        for(const auto& relative:original_directories) {
-            const auto restored=directory/relative;
-            std::filesystem::create_directories(restored);
-            state::require_safe_path(restored);
-        }
-        for(const auto& [relative,bytes]:original_files) {
-            const auto restored=directory/relative;
-            state::require_safe_path(restored);
-            write_exact(restored,bytes);
-        }
-    };
     try {
         for(std::size_t index=0;index<count;++index) {
             if(stop.stop_requested())break;
             const auto instrumented=make_source(index);
             if(!instrumented)break;
-            clear_private_probe_directory(directory);
-            write_exact(source,*instrumented);
-            write_exact(input,request.stdin_utf8);
-            write_exact(compiler_input,"");
-            write_exact(directory/L"toolchain.txt",initial_toolchain);
+            clear_private_probe_directory(result,stop);
+            write_probe_file(result,source,*instrumented,stop);
+            write_probe_file(result,input,request.stdin_utf8,stop);
+            write_probe_file(result,compiler_input,"",stop);
+            write_probe_file(result,directory/L"toolchain.txt",initial_toolchain,stop);
             const auto compilation=run_phase(compiler,arguments,directory,compiler_input,
                 L"compilation",request.compile_timeout,request.output_limit_bytes,true,
                 stop,true,&environment);
@@ -5735,7 +5858,7 @@ bool execute_private_single_file_phases(const CppRunRequest& request,const CppRu
                 // No source, object or previous phase output is visible.
                 // The executable path, argv, cwd, stdin and environment
                 // remain identical to the original public execution.
-                clear_private_probe_directory(directory,true);
+                clear_private_probe_directory(result,stop,true);
                 execution=run_phase(executable,{},directory,input,L"execution",
                     request.execution_timeout,request.output_limit_bytes,false,
                     stop,false,&environment);
@@ -5743,10 +5866,10 @@ bool execute_private_single_file_phases(const CppRunRequest& request,const CppRu
             observe(index,compilation,execution);
         }
     }catch(...) {
-        restore();
+        snapshot.restore(result,stop);
         throw;
     }
-    restore();
+    snapshot.restore(result,stop);
     return !stop.stop_requested();
 }
 
@@ -5814,6 +5937,10 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
                     state::sha256(p.driver),p.input,compilation,execution};
             },stop)||!capture)return;
         result.input_reference_evidence.push_back(std::move(*capture));
+        const auto& evidence=result.input_reference_evidence.back();
+        if(p.kind=="operationSequence"&&(!evidence.execution.succeeded()||
+           !curriculum::cpp_operation_sequence_verified(evidence.execution.stderr_bytes,p.nonce)||
+           !curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,{p.input,p.outputs})))return;
     }
 }
 // CMake private phases keep the same physical workspace, target and process
@@ -6823,6 +6950,7 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
                 throw std::invalid_argument("A single-file diagnostic cannot use project files");
         }
         result.run_directory = create_run_directory(request);
+        release_busy_probes(result.run_directory.parent_path());
         result.diagnostic_source_directory = result.run_directory;
         const auto source = result.run_directory / L"main.cpp";
         const auto input = result.run_directory / L"stdin.bin";
@@ -6923,7 +7051,7 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
                 const auto size=std::filesystem::file_size(executable);
                 if(size==0||size>128ULL*1024*1024)
                     throw std::runtime_error("Input-check executable exceeds private capacity");
-                input_executable=read_exact(executable,static_cast<std::size_t>(size));
+                input_executable=read_probe_file(result,executable,static_cast<std::size_t>(size),stop);
                 if(input_executable.size()!=size)
                     throw std::runtime_error("Input-check executable was not captured completely");
                 result.input_executable_sha256=state::sha256(input_executable);
@@ -6931,7 +7059,7 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
             if(has_private_probe) {
                 // Match the private executions: no phase source/object file
                 // remains visible to the public program while it runs.
-                clear_private_probe_directory(result.run_directory,true);
+                clear_private_probe_directory(result,stop,true);
             }
             result.execution = run_phase(executable, {}, result.run_directory, input,
                 L"execution", request.execution_timeout, request.output_limit_bytes, false, stop,
@@ -6971,6 +7099,12 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
         complete_input_function_cases(request,result,compiler,private_environment,initial_toolchain,stop);
         complete_input_procedures(request,result,compiler,private_environment,initial_toolchain,stop);
         complete_input_references(request,result,compiler,private_environment,initial_toolchain,stop);
+    } catch (const BusyProbeFile& error) {
+        result.private_file_busy=true;
+        result.error_utf8=error.what();
+        result.execution.status=stop.stop_requested()?CppPhaseStatus::cancelled:CppPhaseStatus::launch_failed;
+        result.artifact.clear();
+        result.executable.reset();
     } catch (const std::exception& exception) {
         result.error_utf8 = exception.what();
         auto& phase = request.diagnostic?result.compilation:request.cmake&&request.action==CppRunRequest::Action::configure?result.configuration:

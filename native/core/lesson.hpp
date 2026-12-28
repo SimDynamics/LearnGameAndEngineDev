@@ -414,6 +414,7 @@ struct Block {
     std::optional<ConceptDiagramSpec> concept_diagram;
     // Private stdin executions retain the original public cases and receipts.
     std::optional<CppInputCheck> input_check;
+    std::vector<std::string> required_procedures;
     // Authored semantic roles select student locals without prescribing names.
     std::optional<CppLocalRoleCheck> local_role_check;
     // Canonical fingerprint of a validated step card used to restore narrated progress.

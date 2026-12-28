@@ -2461,6 +2461,30 @@ if(BUILD_TESTING)
     target_link_libraries(lgaed_compile_diagnostic_view_tests PRIVATE lgaed_presentation_windows)
     add_test(NAME native.compile_diagnostic_view COMMAND lgaed_compile_diagnostic_view_tests)
     set_tests_properties(native.compile_diagnostic_view PROPERTIES TIMEOUT 240)
+
+    add_executable(lgaed_private_file_recovery_tests native/presentation/windows/private_file_recovery_tests.cpp)
+    target_link_libraries(lgaed_private_file_recovery_tests PRIVATE lgaed_presentation_windows)
+    add_dependencies(lgaed_private_file_recovery_tests lgaed_cpp_tool_host)
+    add_test(NAME native.private_file_recovery COMMAND lgaed_private_file_recovery_tests
+        "C:/LGAED-QA/private-file-recovery-${LGAED_DEFAULT_PROFILE}")
+    set_tests_properties(native.private_file_recovery PROPERTIES RUN_SERIAL TRUE TIMEOUT 180)
+
+    add_executable(lgaed_operation_sequence_tests native/platform/windows/operation_sequence_tests.cpp)
+    target_link_libraries(lgaed_operation_sequence_tests PRIVATE lgaed_presentation_windows lgaed_host_options)
+    add_dependencies(lgaed_operation_sequence_tests lgaed_cpp_tool_host)
+    set(operation_qa "C:/LGAED-QA/operation-sequence-${LGAED_DEFAULT_PROFILE}")
+    set(operation_fixture "${operation_qa}/fixtures")
+    add_test(NAME native.operation_sequence_authoring COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_operation_sequence.py")
+    add_test(NAME native.operation_sequence_fixture COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_SOURCE_DIR}/scripts/curriculum/operation_sequence_fixture_source.py" "${operation_fixture}")
+    set_tests_properties(native.operation_sequence_fixture PROPERTIES FIXTURES_SETUP operation_sequence_data)
+    add_test(NAME native.operation_sequence COMMAND lgaed_operation_sequence_tests
+        "${operation_fixture}" "${operation_qa}/matrix")
+    add_test(NAME native.operation_sequence_reader COMMAND lgaed_operation_sequence_tests
+        "${operation_fixture}" "${operation_qa}/reader" --reader)
+    set_tests_properties(native.operation_sequence native.operation_sequence_reader PROPERTIES
+        FIXTURES_REQUIRED operation_sequence_data RUN_SERIAL TRUE TIMEOUT 2400)
     set(_diagnostic_qa_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/edition-diagnostics")
     set(_diagnostic_authoring "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_project_diagnostic_publication.py")
     add_test(NAME native.project_diagnostic_authoring COMMAND "${Python3_EXECUTABLE}" -B "${_diagnostic_authoring}")

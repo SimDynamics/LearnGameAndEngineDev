@@ -5054,3 +5054,89 @@ exclusivamente con un contrato de referencias solo de `swapOnce` o
 `swapAliases`; se comprueba cada objetivo y persiste su propio recibo.
 La firma y los testigos forman parte del sello versionado; un recibo
 anterior de solo salida no acredita un objetivo nuevo.
+
+### Procedimientos configurables en prácticas de C++
+
+Para un editor individual en español con identidades estables v2, conserva su
+`outputCheck`, los ejemplos, las entradas privadas y el identificador de actividad.
+Declara por separado lo que debe comprobarse en `compilerProcedureRequirements`
+y cómo comprobarlo en `compilerInputChecks`. La carga completa y la proyección de
+progreso rechazan un requisito sin implementación. Una revisión posterior debe
+conservar ambas declaraciones. Una lección antigua sin requisitos sigue usando
+sus objetivos publicados.
+
+La función [operation_sequence.attach](../scripts/curriculum/operation_sequence.py)
+añade las dos declaraciones a una copia de trabajo y conserva las pruebas
+existentes. Este ejemplo supone una entrada pública `3.75` con salida exacta
+`1/3`. La función `bool medirNivel(double, int&)` trunca el dato si es finito y
+está dentro de [−4, 9]. El programa escribe el indicador y el destino separados
+por una barra.
+
+```python
+from copy import deepcopy
+import operation_sequence
+import stable_state_layout as state
+
+draft = deepcopy(previous)
+base = dict(standardInput="3.75", values=["3.75"], initialDestination=8)
+operation_sequence.attach(
+    draft, activity,
+    ["finite", "closedInterval", "toInt", "writeOnSuccess"],
+    [dict(base, mode="ordinary", expectedOutputs=["1/3"]),
+     dict(base, mode="forceInteger", forcedValue=6, expectedOutputs=["1/6"]),
+     dict(base, mode="forceRejected", expectedOutputs=["0/8"])],
+    minimum=-4, maximum=9, writer="medirNivel",
+)
+updated = state.publication_history.revise(
+    previous, draft, previous["stateLayout"]["current"], {}, {}, state.state_fingerprint)
+state.validate_transition(previous, updated)
+```
+
+Cada elemento de `compilerProcedureRequirements` lleva `activity` y `requires`.
+Este último es un listado sin repeticiones de los grupos obligatorios
+(`functionCases`, `earlyReturns`, `procedureChecks`, `referenceChecks`), del
+tipo de referencia o de sus operaciones. Para `operationSequence`, incluye
+siempre `referenceChecks` y cada operación. En `compilerInputChecks`, el
+editor contiene `probes` y un único elemento de `referenceChecks` con
+`kind`, `operations`, `signatures`, `minimum`, `maximum` y `cases`.
+
+| Operaciones en orden de ejecución | Qué comprueba el motor |
+| --- | --- |
+| `toInt` o `round`, `toInt` | Conversión explícita con `static_cast<int>` en `main`, con redondeo previo opcional. Sin firmas. |
+| `finite`, `closedInterval`, [`round`], `toInt`, `writeOnSuccess` | Llama a `writer` por cada dato. Observa la finitud, los límites del original, el valor convertido, la asignación directa por referencia y el retorno. Al rechazar se conserva el destino. |
+| Añadir `sameDestination` | Reutiliza el mismo objeto y mantiene su valor entre llamadas. Requiere un valor inicial y al menos dos datos. |
+| Añadir `lookupOnSuccess`, `appendUnique` | Llama a `bool lookup(const std::vector<int>&, int)` después de cada aceptación. Comprueba el vector antes de cada búsqueda y al final, en orden de primera aparición. |
+| Añadir `compareOriginal` | Observa una copia del vector de datos completos antes del recorrido y la comparación con `==` al terminar. |
+
+Los corchetes indican una operación opcional. Los tres últimos grupos
+requieren `writer` y se pueden combinar en el orden de la tabla.
+Los límites son enteros crecientes entre −1 000 000 y 1 000 000. En cada uno de
+los 1 a 12 testigos, `values` enumera, como cadenas decimales, hasta 32 valores
+en el orden de las llamadas. Para conversión directa se declara uno.
+`initialDestination` comprueba el entero previo, al principio de la secuencia
+si se conserva el objeto o antes de cada llamada independiente.
+
+El testigo `ordinary` debe coincidir con una entrada pública y todas sus salidas.
+Las pruebas de dependencia usan los mismos datos y cambian un solo resultado
+intermedio. `forceInteger` cambia el primer valor aceptado, `forceRejected`
+simula el primer rechazo de un dato válido, `forceLookup` invierte la primera
+búsqueda y `forceComparisonFalse` hace falsa la comparación final. Cada modo
+aplicable es obligatorio. Solo `forceInteger` lleva `forcedValue`. La salida
+debe cambiar, salvo en `forceLookup` si una inserción posterior restablece la
+misma lista. En ese caso, la traza debe demostrar el cambio intermedio.
+La función se comprueba también de forma aislada con extremos, valores vecinos,
+mitades de ambos signos, infinitos y NaN.
+
+El alcance es el subconjunto instrumentado de C++ descrito en la tabla.
+Se admiten retornos tempranos y ramas invertidas. Una traza incompleta, ajena
+al programa o sin el resultado final impide acreditar. El primer caso público
+mantiene su función de desbloqueo. Las comprobaciones internas no agregan
+intentos. Si Windows mantiene un archivo ocupado, el evaluador limita la espera
+total de reintentos a 900 ms y ofrece repetir la ejecución sin emitir veredicto
+académico ni reutilizar el ejecutable anterior.
+
+La [configuración de U6L11](../scripts/curriculum/operation_sequence_fixture_source.py)
+combina seis contratos y conserva el ejemplo de la página 6. Genera una revisión
+para validación aislada. El contenido publicado permanece intacto. Antes de
+integrar otra práctica, comprueba también una solución alternativa y un programa
+que dé la salida esperada omitiendo el paso que se quiere enseñar.

@@ -3450,6 +3450,23 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
         allowed_keys(edge,{"source","pageSuccessors","blockSuccessors"},true);
         const auto before=edge.GetNamedObject(L"source");
         const auto next=epoch+1<history.Size()?history.GetObjectAt(epoch+1).GetNamedObject(L"source"):root;
+        if(before.HasKey(L"compilerProcedureRequirements")){
+            const auto old=array(before,"compilerProcedureRequirements"),updated=array(next,"compilerProcedureRequirements");
+            require(old.Size()<=updated.Size(),"A required procedure was removed.");
+            for(unsigned i=0;i<old.Size();++i){
+                require(fingerprint(old.GetAt(i))==fingerprint(updated.GetAt(i)),"A published requirement changed.");
+                const auto identity=text(old.GetObjectAt(i),"activity");
+                const auto contract=[&](const JsonObject& version){
+                    for(const auto& item:array(version,"compilerInputChecks"))
+                        if(text(item.GetObject(),"activity")==identity)return item.GetObject();
+                    throw std::runtime_error("Published procedure is missing.");
+                };
+                const auto previous=contract(before),current=contract(next);
+                for(const auto& pair:previous)if(pair.Key()!=L"probes")
+                    require(current.HasKey(pair.Key())&&fingerprint(pair.Value())==fingerprint(current.GetNamedValue(pair.Key())),
+                        "A published procedure cannot be weakened.");
+            }
+        }
         const auto before_slice=original.member(epochs.at(epoch),"source");
         const auto next_slice=epoch+1<history.Size()?original.member(epochs.at(epoch+1),"source"):original.root();
         const auto next_blocks=original.page_blocks(next_slice);
@@ -6305,7 +6322,10 @@ std::optional<std::string> narration_language_tag(std::string_view authored) {
 // public case. One visible attempt runs the same executable against private
 // input variations; those observations are never public case receipts.
 void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
-    if(!root.HasKey(L"compilerInputChecks"))return;
+    if(!root.HasKey(L"compilerInputChecks")){
+        require(!root.HasKey(L"compilerProcedureRequirements"),"Required compiler checks missing.");
+        return;
+    }
     const auto entries=array(root,"compilerInputChecks");
     require(lesson.locale=="es"&&lesson.state_layout.version==2&&
             entries.Size()>0&&entries.Size()<=32,
@@ -6487,15 +6507,17 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             const auto raw_refs=original.elements(original.member(raw_item,"referenceChecks"));
             require(refs.Size()==1&&raw_refs.size()==1,"Reference checks require exactly one explicit objective.");
             const auto e=refs.GetAt(0).GetObject();const auto raw=raw_refs.at(0);
-            allowed_keys(e,{"kind","signatures","cases","argumentSources","guardedOperations"});
             for(const auto* name:{"kind","signatures","cases"})(void)original.member(raw,name);
             curriculum::CppReferenceCheck spec_ref;spec_ref.kind=text(e,"kind");
+            const bool operations=spec_ref.kind=="operationSequence";
+            if(operations)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum"},true);
+            else allowed_keys(e,{"kind","signatures","cases","argumentSources","guardedOperations"});
             const auto signatures=array(e,"signatures");
             const auto raw_signatures=original.elements(original.member(raw,"signatures"));
-            require(signatures.Size()>0&&signatures.Size()<=(spec_ref.kind=="compositionUsage"?4u:2u)&&raw_signatures.size()==signatures.Size(),"Reference checks require a bounded signature list.");
+            require((operations||signatures.Size()>0)&&signatures.Size()<=(spec_ref.kind=="compositionUsage"?4u:2u)&&raw_signatures.size()==signatures.Size(),"Reference checks require a bounded signature list.");
             std::size_t signature_index=0;
-            for(const auto& entry:signatures) {
-                const auto s=entry.GetObject();const auto rs=raw_signatures.at(signature_index++);
+            for(const auto& signature:signatures) {
+                const auto s=signature.GetObject();const auto rs=raw_signatures.at(signature_index++);
                 allowed_keys(s,{"name","returnType","parameters"},true);
                 for(const auto* k:{"name","returnType","parameters"})(void)original.member(rs,k);
                 spec_ref.signatures.push_back({text(s,"name"),text(s,"returnType"),strings(array(s,"parameters"),true)});
@@ -6508,6 +6530,12 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 require(std::isfinite(n)&&n>=lo&&n<=hi&&std::floor(n)==n,"Reference witness integer out of bounds.");
                 return static_cast<int>(n);
             };
+            if(operations){
+                for(const auto* k:{"operations","minimum","maximum"})(void)original.member(raw,k);
+                spec_ref.operations=strings(array(e,"operations"),true);
+                spec_ref.minimum=bounded_integer(e.GetNamedValue(L"minimum"),-1000000,1000000);
+                spec_ref.maximum=bounded_integer(e.GetNamedValue(L"maximum"),-1000000,1000000);
+            }
             if(spec_ref.kind=="guardedUsage") {
                 (void)original.member(raw,"argumentSources");
                 (void)original.member(raw,"guardedOperations");
@@ -6527,34 +6555,54 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             std::size_t index=0;
             for(const auto& value:cases) {
                 const auto q=value.GetObject();const auto raw_case=raw_cases.at(index++);
-                if(curriculum::cpp_conversion_kind(spec_ref.kind))
+                if(operations)
+                    allowed_keys(q,{"standardInput","expectedOutputs","mode","values","forcedValue","initialDestination"});
+                else if(curriculum::cpp_conversion_kind(spec_ref.kind))
                     allowed_keys(q,{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls","expectedAreas","initialDestination"},true);
                 else if(curriculum::cpp_sqrt_kind(spec_ref.kind))
                     allowed_keys(q,{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls","expectedAreas"},true);
                 else allowed_keys(q,{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"},true);
-                for(const auto* k:{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"})(void)original.member(raw_case,k);
+                for(const auto* k:{"standardInput","expectedOutputs","mode"})(void)original.member(raw_case,k);
                 curriculum::CppReferenceCase witness;
                 witness.standard_input=text(q,"standardInput");witness.mode=text(q,"mode");
                 witness.expected_outputs=strings(array(q,"expectedOutputs"),true);
-                witness.function_index=static_cast<std::size_t>(bounded_integer(q.GetNamedValue(L"functionIndex"),0,static_cast<int>(spec_ref.signatures.size())-1));
-                witness.forced_value=bounded_integer(q.GetNamedValue(L"forcedValue"),-1000,1000);
-                for(const auto& call:array(q,"expectedCalls"))
-                    witness.expected_calls.push_back(static_cast<std::size_t>(bounded_integer(call,0,static_cast<int>(spec_ref.signatures.size())-1)));
-                if(curriculum::cpp_numeric_reference_kind(spec_ref.kind)) {
-                    (void)original.member(raw_case,"expectedAreas");
-                    witness.expected_areas=strings(array(q,"expectedAreas"));
-                } else require(!q.HasKey(L"expectedAreas"),"Expected areas require a numeric-reference contract.");
-                if(curriculum::cpp_conversion_kind(spec_ref.kind)) {
-                    (void)original.member(raw_case,"initialDestination");
-                    witness.initial_destination=bounded_integer(q.GetNamedValue(L"initialDestination"),-1000000,1000000);
-                } else require(!q.HasKey(L"initialDestination"),"Initial destination requires a conversion contract.");
+                if(operations){
+                    (void)original.member(raw_case,"values");
+                    witness.expected_areas=strings(array(q,"values"));
+                    require(q.HasKey(L"forcedValue")==(witness.mode=="forceInteger"),"Invalid forced integer field.");
+                    if(q.HasKey(L"forcedValue")){
+                        (void)original.member(raw_case,"forcedValue");
+                        witness.forced_value=bounded_integer(q.GetNamedValue(L"forcedValue"),-1000000,1000000);
+                    }
+                    if(q.HasKey(L"initialDestination")){
+                        (void)original.member(raw_case,"initialDestination");
+                        witness.initial_destination=bounded_integer(q.GetNamedValue(L"initialDestination"),-1000000,1000000);
+                    }
+                }else{
+                    for(const auto* k:{"functionIndex","forcedValue","expectedCalls"})(void)original.member(raw_case,k);
+                    witness.function_index=static_cast<std::size_t>(bounded_integer(q.GetNamedValue(L"functionIndex"),0,static_cast<int>(spec_ref.signatures.size())-1));
+                    witness.forced_value=bounded_integer(q.GetNamedValue(L"forcedValue"),-1000,1000);
+                    for(const auto& call:array(q,"expectedCalls"))
+                        witness.expected_calls.push_back(static_cast<std::size_t>(bounded_integer(call,0,static_cast<int>(spec_ref.signatures.size())-1)));
+                    if(curriculum::cpp_numeric_reference_kind(spec_ref.kind)) {
+                        (void)original.member(raw_case,"expectedAreas");
+                        witness.expected_areas=strings(array(q,"expectedAreas"));
+                    } else require(!q.HasKey(L"expectedAreas"),"Expected areas require a numeric-reference contract.");
+                    if(curriculum::cpp_conversion_kind(spec_ref.kind)) {
+                        (void)original.member(raw_case,"initialDestination");
+                        witness.initial_destination=bounded_integer(q.GetNamedValue(L"initialDestination"),-1000000,1000000);
+                    } else require(!q.HasKey(L"initialDestination"),"Initial destination requires a conversion contract.");
+                }
                 const bool ordinary=witness.mode=="ordinary";
                 const auto matching=std::ranges::find_if(output.cases,[&](const auto& sample) {
                     return cpp_input_case_key(sample.standard_input,tokens)==cpp_input_case_key(witness.standard_input,tokens);
                 });
                 require(matching!=output.cases.end(),"Reference witness input must match an authored public case.");
                 const auto expected=canonical(witness.expected_outputs),visible=canonical(matching->outputs);
-                require(ordinary?expected==visible:std::ranges::none_of(expected,[&](const auto& a){return visible.contains(a);}),
+                // A later insertion may restore the same final set. The lookup trace still
+                // has to show the different vector at the very next call.
+                require(ordinary?expected==visible:(operations&&witness.mode=="forceLookup"&&expected==visible)||
+                    std::ranges::none_of(expected,[&](const auto& a){return visible.contains(a);}),
                     "Ordinary reference output must match public case; forced output must differ.");
                 spec_ref.cases.push_back(std::move(witness));
             }
@@ -6597,6 +6645,28 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             "Invalid, repeated or unbounded private input execution.");
         owner->input_check=std::move(spec);
     }
+    if(root.HasKey(L"compilerProcedureRequirements")){
+        const auto obligations=array(root,"compilerProcedureRequirements");
+        const auto raw=original.elements(original.member(original.root(),"compilerProcedureRequirements"));
+        require(obligations.Size()>0&&obligations.Size()<=seen.size()&&raw.size()==obligations.Size(),
+            "Invalid required procedure list.");
+        for(unsigned i=0;i<obligations.Size();++i){
+            const auto entry=obligations.GetObjectAt(i);
+            allowed_keys(entry,{"activity","requires"},true);
+            for(const auto* k:{"activity","requires"})(void)original.member(raw.at(i),k);
+            const auto identity=text(entry,"activity");
+            require(seen.erase(identity)==1,"Missing or duplicate required procedure owner.");
+            const auto names=strings(array(entry,"requires"),true);
+            require(!names.empty()&&names.size()<=32&&std::set<std::string>(names.begin(),names.end()).size()==names.size(),
+                "Empty or repeated procedure requirement.");
+            for(auto& page:lesson.pages)for(auto& block:page.blocks)if(block.stable_id==identity){
+                block.required_procedures=names;
+            }
+        }
+    }
+    for(const auto& page:lesson.pages)for(const auto& block:page.blocks)if(block.input_check)
+        require(cpp_procedures_present(block.required_procedures,block.input_check),
+            "A required procedure or its declaration is missing.");
 }
 
 // Role labels belong to the authoring contract, never to the student's source.

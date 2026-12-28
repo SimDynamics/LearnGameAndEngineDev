@@ -185,6 +185,8 @@ struct BlockControls {
     std::uint64_t revision = 0;
     std::string input_original, input_visual;
     std::string feedback_source;
+    // Transient runner status, never an academic response or a saved receipt.
+    std::string environment_notice;
     std::string feedback_field_path;
     std::optional<curriculum::TextSemantics> feedback_semantics;
     std::string math_semantic_identity;
@@ -1021,6 +1023,14 @@ struct LessonView {
                 if(vm.image&&!vm.image->loaded())add(index,vm.status,vm.image->error());
                 add(index,find_item(control_id(index,0)),current.image->alt);
                 add(index,find_item(control_id(index,19)),current.image->caption);continue;
+            }
+            if(script_version==0&&!vm.environment_notice.empty()){
+                const auto before=result.size();
+                add(index,vm.status,vm.environment_notice);
+                if(result.size()!=before){
+                    result.back().is_exercise=false;
+                    result.back().required_compiler=false;
+                }
             }
             if (current.type == BlockType::note) add(index,find_item(control_id(index,19)),ui("Nota","Note","Note"));
             if (current.type == BlockType::heading || current.type == BlockType::paragraph || current.type == BlockType::note)
@@ -4921,6 +4931,8 @@ struct LessonView {
         windows::invalidate_compiler_puzzle_attempt(data,lesson,block(index),request);mark_dirty();flush();
         auto& vm = controls.at(index);
         vm.console_channels = {};
+        const bool retrying=!vm.environment_notice.empty();
+        vm.environment_notice.clear();
         request.request_id = ++request_id; request.revision = vm.revision;
         if(!archived&&block(index).cmake&&action==windows::CppRunRequest::Action::compile_run&&
             (!block(index).output_check||block(index).integer_battery_probe||block(index).compiler_workflow_check==
@@ -4951,6 +4963,7 @@ struct LessonView {
         else if(!laboratory()&&vm.status)set_rich_text(vm.status,block(index).compile_check
             ?ui("Comprobando el diagnóstico de compilación…","Checking the compilation diagnostic…","Vérification du diagnostic de compilation…")
             :ui("Compilando y ejecutando...","Compiling and running...","Compilation et exécution en cours..."));
+        if(retrying)notify_content();
         worker = std::jthread([this, request = std::move(request)](std::stop_token stop) {
             windows::CppRunResult result;
             try{
@@ -4973,6 +4986,19 @@ struct LessonView {
         if (worker.joinable()) worker.join();
         auto& vm = controls.at(index); EnableWindow(vm.compile, TRUE);refresh_project_actions(index);
         if (result->revision != vm.revision) return;
+        if(result->private_file_busy){
+            vm.environment_notice=ui(
+                "Windows mantiene ocupado un archivo de la ejecución. Vuelve a ejecutar el programa para completar la comprobación.",
+                "Windows is keeping a run file busy. Run the program again to complete the check.",
+                "Windows utilise encore un fichier d’exécution. Relancez le programme pour terminer la vérification.");
+            if(vm.status)set_rich_text(vm.status,vm.environment_notice);
+            vm.console_channels={};
+            vm.console_channels[1]=vm.environment_notice;
+            console_present(index,1);
+            reflow();
+            notify_content();
+            return;
+        }
         if(vm.selective_recovery)vm.selective_recovery->run(running_program,*result);
         const std::array diagnostic_roots{result->diagnostic_source_directory,
             result->diagnostic_control_source_directory,result->diagnostic_build_directory,result->run_directory};

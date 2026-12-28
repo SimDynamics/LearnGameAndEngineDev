@@ -23,6 +23,8 @@ struct CppReferenceCheck {
     std::vector<CppReferenceCase> cases;
     std::vector<std::vector<std::size_t>> argument_sources;
     std::vector<std::string> guarded_operations;
+    std::vector<std::string> operations;
+    int minimum=0,maximum=0;
     bool operator==(const CppReferenceCheck&) const = default;
 };
 inline bool cpp_reference_case_text(std::string_view s) {
@@ -89,7 +91,72 @@ inline bool cpp_numeric_contract_valid(const CppReferenceCheck& spec) {
         (!report||modes.contains("forceComparisonFalse"));
 }
 inline bool cpp_sqrt_contract_valid(const CppReferenceCheck& spec) {return cpp_sqrt_kind(spec.kind)&&cpp_numeric_contract_valid(spec);}
+// Each declared step must be observable. A witness changes just one result
+// on the same input, so printing a precomputed report cannot prove its use.
+inline bool cpp_operation_contract_valid(const CppReferenceCheck& spec) {
+    if(spec.kind!="operationSequence"||spec.minimum>=spec.maximum||
+       spec.minimum < -1000000||spec.maximum>1000000||spec.cases.empty()||spec.cases.size()>12||
+       !spec.argument_sources.empty()||!spec.guarded_operations.empty())return false;
+    const auto has=[&](std::string_view op){
+        return std::ranges::find(spec.operations,op)!=spec.operations.end();
+    };
+    const bool writes=has("writeOnSuccess"),lookup=has("lookupOnSuccess");
+    const bool same=has("sameDestination"),compare=has("compareOriginal");
+    std::vector<std::string> steps;
+    if(writes)steps={"finite","closedInterval"};
+    if(has("round"))steps.emplace_back("round");
+    steps.emplace_back("toInt");
+    if(writes)steps.emplace_back("writeOnSuccess");
+    if(writes&&same)steps.emplace_back("sameDestination");
+    if(writes&&lookup)steps.insert(steps.end(),{"lookupOnSuccess","appendUnique"});
+    if(writes&&compare)steps.emplace_back("compareOriginal");
+    if(steps!=spec.operations||spec.signatures.size()!=std::size_t(writes)+std::size_t(lookup))return false;
+    std::set<std::string> names;
+    for(std::size_t i=0;i<spec.signatures.size();++i){
+        const auto& sig=spec.signatures[i];
+        const std::vector<std::string> parameters=i==0?std::vector<std::string>{"doubleValue","intRef"}:
+            std::vector<std::string>{"constIntVectorRef","intValue"};
+        if(!cpp_procedure_identifier(sig.name)||sig.name=="main"||!names.insert(sig.name).second||
+           sig.return_type!="bool"||sig.parameters!=parameters)return false;
+    }
+    std::set<std::string> required{"ordinary","forceInteger"};
+    if(writes)required.insert("forceRejected");
+    if(lookup)required.insert("forceLookup");
+    if(compare)required.insert("forceComparisonFalse");
+    std::set<std::string> observed;
+    std::set<std::pair<std::string,std::string>> unique;
+    for(const auto& c:spec.cases){
+        if(!cpp_reference_case_text(c.standard_input)||c.expected_outputs.empty()||c.expected_outputs.size()>4||
+           !required.contains(c.mode)||!unique.emplace(c.standard_input,c.mode).second||
+           !c.expected_calls.empty()||c.function_index||c.expected_areas.size()>32||
+           (!writes&&(c.expected_areas.size()!=1||c.initial_destination))||
+           (same&&(!c.initial_destination||c.expected_areas.size()<2))||
+           (c.initial_destination&&(*c.initial_destination < -1000000||*c.initial_destination>1000000)))return false;
+        std::set<std::string> outputs;
+        for(const auto& output:c.expected_outputs)
+            if(!cpp_reference_case_text(output)||!outputs.insert(output).second)return false;
+        std::optional<int> first;
+        for(const auto& value:c.expected_areas){
+            const auto x=cpp_sqrt_area(value);
+            if(!x)return false;
+            if(*x>=spec.minimum&&*x<=spec.maximum){
+                if(!first)first=static_cast<int>(has("round")?std::round(*x):*x);
+            }else if(!writes)return false;
+        }
+        if(c.mode=="forceInteger"){
+            if(!first||c.forced_value==*first||c.forced_value<spec.minimum||c.forced_value>spec.maximum)return false;
+        }else if(c.forced_value||((c.mode=="forceRejected"||c.mode=="forceLookup")&&!first))return false;
+        if(c.mode!="ordinary"&&std::ranges::none_of(spec.cases,[&](const auto& base){
+            return base.mode=="ordinary"&&base.standard_input==c.standard_input&&
+                base.expected_areas==c.expected_areas&&base.initial_destination==c.initial_destination;
+        }))return false;
+        observed.insert(c.mode);
+    }
+    return observed==required;
+}
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
+    if(spec.kind=="operationSequence")return cpp_operation_contract_valid(spec);
+    if(!spec.operations.empty()||spec.minimum||spec.maximum)return false;
     if(cpp_numeric_reference_kind(spec.kind))return cpp_numeric_contract_valid(spec);
     if(std::ranges::any_of(spec.cases,[](const auto& c){return !c.expected_areas.empty()||c.initial_destination.has_value();}))return false;
     const bool guarded=spec.kind=="guardedUsage";

@@ -29,7 +29,9 @@ std::string base(const curriculum::Lesson& lesson, const curriculum::Block& bloc
         const auto& check=*block.input_check;
         // A guarded contract can extend an existing v2 function-test owner.
         // Its new procedure is not certified by the earlier execution seal.
-        if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="guardedUsage";}))
+        if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="operationSequence";}))
+            key+="input/operations-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
+        else if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="guardedUsage";}))
             key+="input/guarded-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
         else if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="compositionUsage";}))
             key+="input/composition-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
@@ -557,6 +559,10 @@ bool compiler_selective_history_required(const curriculum::Lesson& lesson,const 
 bool compiler_runtime_request_allowed(const curriculum::Block& block,const CppRunRequest& request,
         std::string* rejection_reason) {
     if(rejection_reason)rejection_reason->clear();
+    if(!curriculum::cpp_procedures_present(block.required_procedures,block.input_check)){
+        if(rejection_reason)*rejection_reason="Falta una comprobación obligatoria de la actividad.";
+        return false;
+    }
     if(request.local_role_check!=block.local_role_check)return false;
     if(block.local_role_check) {
         if(block.type!=curriculum::BlockType::cpp_compiler||!block.output_check||
@@ -1705,7 +1711,8 @@ static bool stdout_or_diagnostic_completed(const state::StateData& data,const cu
         state::string_value(data,"native_windows",key+"completed"));
 }
 bool compiler_puzzle_completed(const state::StateData& data,const curriculum::Lesson& lesson,const curriculum::Block& block) {
-    return stdout_or_diagnostic_completed(data,lesson,block)
+    return curriculum::cpp_procedures_present(block.required_procedures,block.input_check)
+        &&stdout_or_diagnostic_completed(data,lesson,block)
         &&selective_history_receipt_valid(data,lesson,block);
 }
 
@@ -1922,7 +1929,8 @@ std::optional<CompilerFeedback> compiler_puzzle_current_feedback(const state::St
 }
 bool compiler_independent_checks_satisfied(const curriculum::Block& block,
         const curriculum::FreshExecution& execution) {
-    return (!block.abstract_interface_probe||
+    return curriculum::cpp_procedures_present(block.required_procedures,block.input_check)&&
+        (!block.abstract_interface_probe||
         execution.abstract_interface_probe_correct)&&
         (!block.interface_collection_probe||
         execution.interface_collection_probe_correct)&&

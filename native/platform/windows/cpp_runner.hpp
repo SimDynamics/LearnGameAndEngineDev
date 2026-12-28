@@ -439,6 +439,10 @@ struct CppRunResult {
     std::vector<CppInputProcedureEvidence> input_reference_evidence;
     std::optional<CppLocalRoleEvidence> local_role_evidence;
     std::string local_role_request_fingerprint;
+    // Cleanup has one cumulative wait allowance per run, independent of the
+    // number of private phases. A busy workspace is an infrastructure failure.
+    std::chrono::milliseconds private_file_wait{};
+    bool private_file_busy = false;
 };
 struct CppCmakeInitialObservationCapture {
     std::string request_fingerprint, component_fingerprint, artifact_fingerprint;

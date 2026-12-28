@@ -14,7 +14,8 @@ inline void replace_all(std::string& s,std::string_view a,std::string_view b) {
 }
 inline std::string marker(std::string_view nonce){return "LGAED_SQRT_"+std::string(nonce)+":";}
 // Shared observation of a real copy and its later comparison in numeric report probes.
-inline constexpr std::string_view vector_observation=R"CPP(struct Copy {unsigned original,copy;};
+inline std::string vector_observation(std::string_view additional_guard={}) {
+    std::string source=R"CPP(struct Copy {unsigned original,copy;};
 inline ::std::vector<Copy> copies;
 struct Vector:Base {
     using Base::Base;
@@ -31,7 +32,7 @@ struct Vector:Base {
     }
     friend bool operator==(const Vector& a,const Vector& b){
         const bool actual=static_cast<const Base&>(a)==static_cast<const Base&>(b);
-        if(report&&calls==expected.size()&&!running){
+        if(report&&calls==expected.size()&&!running@GUARD@){
             for(const auto& c:copies)if((c.original==a.id&&c.copy==b.id)||(c.original==b.id&&c.copy==a.id)){
                 if(!actual||static_cast<const Base&>(a)!=expected)fail("COPY");
                 compared=true;return mode==3?false:actual;
@@ -41,6 +42,9 @@ struct Vector:Base {
     }
 };
 )CPP";
+    replace_all(source,"@GUARD@",additional_guard);
+    return source;
+}
 }
 inline std::optional<std::string> make_cpp_sqrt_usage_probe(std::string_view source,const CppReferenceCheck& spec,
     const CppReferenceCase& witness,const CppFunctionSignatureMatch& match,std::string_view nonce,bool independent) {
@@ -143,7 +147,7 @@ inline bool finish(bool accepted,double& dest){
 };
 }
 )CPP";
-    replace_all(pre,"@VECTOR_OBSERVATION@",vector_observation);
+    replace_all(pre,"@VECTOR_OBSERVATION@",vector_observation());
     replace_all(pre,"@N@",ns);
     replace_all(pre,"@MARK@",marker(nonce));
     replace_all(pre,"@AREAS@",areas);

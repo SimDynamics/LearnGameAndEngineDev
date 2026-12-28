@@ -81,6 +81,27 @@ inline bool cpp_input_has_extended_objective(const CppInputCheck& check) {
     return !check.function_cases.empty()||!check.early_returns.empty()||!check.procedure_checks.empty()||!check.reference_checks.empty();
 }
 
+inline bool cpp_procedures_present(const std::vector<std::string>& required,
+                                   const std::optional<CppInputCheck>& check) {
+    if(!check)return required.empty();
+    const auto& refs=check->reference_checks;
+    const auto declared=[&](std::string_view name){
+        return std::ranges::find(required,name)!=required.end();
+    };
+    for(const auto& ref:refs)if(ref.kind=="operationSequence"&&
+        (!declared("referenceChecks")||!std::ranges::all_of(ref.operations,declared)||
+         !cpp_operation_contract_valid(ref)))return false;
+    return std::ranges::all_of(required,[&](const std::string& name){
+        if(name=="procedureChecks")return !check->procedure_checks.empty();
+        if(name=="referenceChecks")return !refs.empty();
+        if(name=="functionCases")return !check->function_cases.empty();
+        if(name=="earlyReturns")return !check->early_returns.empty();
+        return std::ranges::any_of(refs,[&](const auto& ref){
+            return ref.kind==name||std::ranges::find(ref.operations,name)!=ref.operations.end();
+        });
+    });
+}
+
 // A length-prefixed suffix; legacy plans add no bytes at all.
 inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
     if(!cpp_input_has_extended_objective(check))return {};
@@ -108,6 +129,11 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
         frame+="references-v1/"+field(std::to_string(check.reference_checks.size()));
         for(const auto& ref:check.reference_checks) {
             frame+=field(ref.kind)+field(std::to_string(ref.signatures.size()));
+            if(ref.kind=="operationSequence") {
+                frame+="operations-v1/"+field(std::to_string(ref.minimum))+field(std::to_string(ref.maximum));
+                frame+=field(std::to_string(ref.operations.size()));
+                for(const auto& op:ref.operations)frame+=field(op);
+            }
             for(const auto& sig:ref.signatures) {
                 frame+=field(sig.name)+field(sig.return_type)+field(std::to_string(sig.parameters.size()));
                 for(const auto& parameter:sig.parameters)frame+=field(parameter);
@@ -128,7 +154,11 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
                 for(auto call:c.expected_calls)frame+=field(std::to_string(call));
                 frame+=field(std::to_string(c.expected_outputs.size()));
                 for(const auto& out:c.expected_outputs)frame+=field(out);
-                if(cpp_numeric_reference_kind(ref.kind)) {
+                if(ref.kind=="operationSequence") {
+                    frame+=field(std::to_string(c.expected_areas.size()));
+                    for(const auto& value:c.expected_areas)frame+=field(value);
+                    frame+=field(c.initial_destination?std::to_string(*c.initial_destination):std::string{});
+                }else if(cpp_numeric_reference_kind(ref.kind)) {
                     frame+=(cpp_conversion_kind(ref.kind)?"conversion-areas-v1/":"sqrt-areas-v1/")+field(std::to_string(c.expected_areas.size()));
                     for(const auto& area:c.expected_areas)frame+=field(area);
                     if(cpp_conversion_kind(ref.kind))frame+=field(c.initial_destination?std::to_string(*c.initial_destination):std::string{});

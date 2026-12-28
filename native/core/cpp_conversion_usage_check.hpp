@@ -154,7 +154,7 @@ struct Completion {
 };
 }
 )CPP";
-    replace_all(pre,"@VECTOR_OBSERVATION@",vector_observation);
+    replace_all(pre,"@VECTOR_OBSERVATION@",vector_observation());
     replace_all(pre,"@N@",ns);replace_all(pre,"@MARK@",cpp_conversion_usage_detail::marker(nonce));
     replace_all(pre,"@AREAS@",areas);replace_all(pre,"@REPORT@",report?"true":"false");
     replace_all(pre,"@SEQUENCE@",!independent&&spec.kind=="conversionSequence"?"true":"false");

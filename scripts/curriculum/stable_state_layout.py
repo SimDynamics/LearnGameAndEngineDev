@@ -22,6 +22,7 @@ import output_label_revision as output_label
 import reading_code_recovery
 import exact_math_json
 import publication_history
+import operation_sequence
 import catalog_layout
 from importlib import util as import_util
 
@@ -62,6 +63,7 @@ RETIRABLE_TYPES = frozenset({"heading", "paragraph", "note", "code", "cpp_compil
 PRESENTATION_FIELDS = frozenset({"referenceAfter", "activityAfter"})
 VISUAL_PRESENTATION_FIELDS = frozenset({"orderVisualSeparators", code_scope_presentations.ROOT_FIELD})
 FLOW_FIELDS = frozenset({"compilerLocalRoleChecks", "compilerInputChecks", "compilerLocalIntChecks", "compilerLocalStringChecks", "compilerDualInterfaceChecks", "compilerPolymorphicCloneChecks", "compilerInterfaceCollectionChecks", "compilerPolymorphicDestructionChecks", "compilerVirtualLifetimeDispatchChecks", "compilerDerivedPreparationChecks", "compilerAbstractInterfaceChecks", "compilerPuzzlesRequired", "compilerWorkflowChecks", "compilerRuntimeChecks", "compilerNamedRuleChecks", "compilerIndexedUniqueTransferChecks", "compilerDefaultedMovePolicyChecks", "compilerIndependentCopyAssignmentChecks", "compilerMoveAssignmentInvariantChecks", "compilerArrayOwnerReadChecks", "compilerArrayCopyMoveChecks", "compilerArrayReturnTakeChecks", "compilerOpenBatteryChecks", "compilerReductionChecks", "compilerCmakeGraphChecks", "orderEquivalenceGroups"})
+FLOW_FIELDS |= {"compilerProcedureRequirements"}
 TEXT_PRESENTATION_FIELDS = frozenset({text_semantics.ROOT_FIELD})
 ORDINARY_EDITORIAL_TYPES = frozenset({"multiple_choice", "fill_code", "output_prediction",
                                       "order_code", "drag_fill_code", "inline_fill_code"})
@@ -7832,6 +7834,10 @@ def _input_case_key(value: str, comparison: str):
 
 
 def _preserve_input_checks(baseline: dict, current: dict) -> None:
+    required = baseline.get("compilerProcedureRequirements", [])
+    updated_requirements = current.get("compilerProcedureRequirements", [])
+    require(type(updated_requirements) is list and updated_requirements[:len(required)] == required,
+            "Published procedure requirements cannot be removed or changed")
     published = baseline.get("compilerInputChecks", [])
     checks = current.get("compilerInputChecks", [])
     require(type(checks) is list and len(checks) >= len(published),
@@ -7851,6 +7857,7 @@ def _preserve_input_checks(baseline: dict, current: dict) -> None:
 
 def _validate_compiler_input_checks(document: dict) -> None:
     """Require private input sensitivity while retaining all public cases."""
+    operation_sequence.validate_requirements(document, require)
     if "compilerInputChecks" not in document:
         return
     layout = document.get("stateLayout")
@@ -7982,7 +7989,11 @@ def _validate_compiler_input_checks(document: dict) -> None:
                     "Procedure witness must match a previously authored public input and output")
                 require((fn, var) not in seen_procedures, "Repeated procedure target")
                 seen_procedures.add((fn, var))
-        if "referenceChecks" in check:
+        references = check.get("referenceChecks", [])
+        if len(references) == 1 and references[0]["kind"] == "operationSequence":
+            operation_sequence.validate(references[0], output_check["cases"],
+                                        lambda value: _input_case_key(value, comparison), valid_function, require)
+        elif "referenceChecks" in check:
             refs = check["referenceChecks"]
             require(type(refs) is list and len(refs) == 1,
                     "Reference checks require exactly one explicit objective")
