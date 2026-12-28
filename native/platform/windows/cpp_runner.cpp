@@ -2,6 +2,8 @@
 #include "core/lesson.hpp"
 #include "core/cpp_early_return_check.hpp"
 #include "core/cpp_procedure_check.hpp"
+#include "core/cpp_read_reference_usage_check.hpp"
+#include "core/cpp_reference_sequence_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
 #include "core/named_rule_constant_variation_check.hpp"
@@ -429,7 +431,7 @@ std::string input_check_fingerprint(const CppRunRequest& request) {
        request.execution_timeout.count()<=0||request.output_limit_bytes==0||
        request.output_limit_bytes>16*1024*1024||
        request.diagnostic||request.cmake||!request.project_files.empty()||
-       !request.source_files.empty()||request.local_int_check||request.local_string_check||request.local_role_check||
+       !request.source_files.empty()||(request.local_int_check&&!curriculum::cpp_input_reference_only_with_local_int(*request.input_check))||request.local_string_check||request.local_role_check||
        request.named_rule_probe||request.open_battery_probe||request.boolean_battery_probe||
        request.reduction_probe||request.integer_battery_probe||request.adjustment_project_probe||
        request.indexed_unique_transfer_probe||request.defaulted_move_policy_probe||
@@ -576,7 +578,7 @@ std::string local_role_binding_fingerprint(std::string_view request_frame,
 // draft identity to all independently authored expected results. Never reuse
 // an ordinary output receipt as proof of these hidden observations.
 std::string local_int_fingerprint(const CppRunRequest& request) {
-    if(!request.local_int_check||request.local_string_check||request.input_check||request.local_role_check||
+    if(!request.local_int_check||request.local_string_check||(request.input_check&&!curriculum::cpp_input_reference_only_with_local_int(*request.input_check))||request.local_role_check||
        !curriculum::cpp_local_int_check_valid(*request.local_int_check)||
        request.backend!=CppRunRequest::Backend::native_msvc||
        request.action!=CppRunRequest::Action::compile_run||
@@ -3761,6 +3763,90 @@ std::string cpp_integer_battery_component_fingerprint(const CppRunRequest& reque
         field(curriculum::integer_battery_spec_frame(spec)));
 }
 
+namespace {
+struct ReferencePrivatePlan {
+    std::string driver,input,nonce,kind;
+    std::vector<std::string> outputs;
+    std::vector<std::size_t> expected_calls;
+    curriculum::CppReferenceSequenceCheck sequence;
+    bool independent=false;
+};
+std::string reference_parameter_type(std::string_view parameter) {
+    if(parameter=="constStringRef")return "const std::string&";
+    if(parameter=="constIntVectorRef")return "const std::vector<int>&";
+    if(parameter=="intVectorRef")return "std::vector<int>&";
+    if(parameter=="intRef")return "int&";
+    if(parameter=="intValue")return "int";
+    return {};
+}
+std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppRunRequest& request,
+        std::string* feedback=nullptr) {
+    std::vector<ReferencePrivatePlan> plan;
+    if(!request.input_check)return plan;
+    for(const auto& ref:request.input_check->reference_checks) {
+        const auto nonce="lgref_"+state::sha256(request.source_utf8+
+            curriculum::cpp_input_extended_frame(*request.input_check)).substr(0,24);
+        std::vector<curriculum::CppFunctionSignatureMatch> matches;
+        std::set<std::string> names;
+        std::string typed="\n#include <string>\n#include <vector>\n#include <type_traits>\n";
+        for(const auto& sig:ref.signatures) {
+            const auto m=curriculum::cpp_function_signature_check(request.source_utf8,sig);
+            if(!m||!names.insert(m->name).second) {
+                if(feedback){
+                    std::string params;
+                    for(const auto& p:sig.parameters){if(!params.empty())params+=", ";params+=reference_parameter_type(p);}
+                    *feedback="Revisa "+(sig.name.empty()?std::string("la función solicitada"):sig.name)+
+                        ": debe devolver "+sig.return_type+" y recibir ("+params+
+                        "). Un valor copiado y una referencia al objeto original no son equivalentes.";
+                }
+                return {};
+            }
+            std::string params;
+            for(const auto& p:sig.parameters){if(!params.empty())params+=",";params+=reference_parameter_type(p);}
+            const auto type=sig.return_type+"(*)("+params+")";
+            // The compiler confirms actual standard-library types, not only their spelling.
+            typed+="static_assert(std::is_same_v<decltype(static_cast<"+type+">(&::"+m->name+")), "+type+">);\n";
+            matches.push_back(*m);
+        }
+        curriculum::CppReferenceSequenceCheck seq{ref.kind,matches.front().name};
+        for(const auto& witness:ref.cases) {
+            std::optional<std::string> source;
+            if(ref.kind=="readUsage") {
+                using Mode=curriculum::CppReadReferenceUsageMode;
+                auto mode=Mode::ordinary;
+                if(witness.mode=="forceComparisonFalse")mode=Mode::force_comparison_false;
+                else if(witness.mode=="forceComparisonTrue")mode=Mode::force_comparison_true;
+                else if(witness.mode=="forceCount")mode=Mode::force_count;
+                const auto usage=curriculum::make_cpp_read_reference_usage_probe(request.source_utf8,matches,nonce,
+                    mode,witness.function_index,witness.forced_value);
+                if(usage)source=usage->source;
+            }else source=curriculum::cpp_reference_sequence_instrument(request.source_utf8,seq);
+            if(!source) {
+                if(feedback)*feedback="Revisa la función "+matches.front().name+
+                    " y las llamadas o referencias requeridas en main.";
+                return {};
+            }
+            plan.push_back({*source+typed,witness.standard_input,nonce,ref.kind,
+                witness.expected_outputs,witness.expected_calls,seq,false});
+        }
+        if(ref.kind!="readUsage") {
+            const auto source=curriculum::cpp_reference_sequence_independent_probe(request.source_utf8,seq);
+            if(!source)return {};
+            plan.push_back({*source+typed,"",nonce,ref.kind,{""},{},seq,true});
+        }
+    }
+    return plan;
+}
+std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
+    if(plan.independent)return "Comprueba la función "+plan.sequence.function+
+        " por separado, con valores distintos y cuando ambas referencias apuntan al mismo objeto.";
+    if(plan.kind=="vectorOriginal")return "La función debe modificar el vector original a través de su parámetro por referencia; no basta corregir lo que se imprime.";
+    if(plan.kind=="swapAliases")return "Vincula vistaIzquierda y segundaVista a izquierda, vistaDerecha a derecha; realiza las tres llamadas con esas vistas en el orden indicado.";
+    if(plan.kind=="swapTwice")return "Realiza las tres llamadas al intercambio: dos enteros, el primero consigo mismo y nuevamente ambos, sin reinicializarlos.";
+    if(plan.kind=="swapOnce")return "Llama a la función de intercambio con los dos enteros originales por referencia.";
+    return "Usa las funciones con las referencias y el valor de retorno solicitados. El recuento debe ejecutarse solo cuando la comparación del pedido lo permita.";
+}
+}
 curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,const CppRunResult& result) {
     curriculum::FreshExecution fresh;
     if(request.request_id!=result.request_id||request.revision!=result.revision||request.diagnostic
@@ -3919,6 +4005,29 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             " con la puntuación que quedó guardada.";
                         break;
                     }
+                }
+            }
+            if(passed&&!request.input_check->reference_checks.empty()) {
+                std::string feedback;
+                const auto plan=input_reference_plan(request,&feedback);
+                passed=plan&&result.input_reference_evidence.size()==plan->size();
+                if(!passed)fresh.input_check_feedback=feedback.empty()?
+                    "Revisa los parámetros por referencia y la utilización de las funciones solicitadas.":feedback;
+                for(std::size_t i=0;passed&&i<plan->size();++i) {
+                    const auto& expected=(*plan)[i];const auto& proof=result.input_reference_evidence[i];
+                    const bool same=proof.source_sha256==source&&proof.driver_sha256==state::sha256(expected.driver)&&
+                        proof.standard_input==expected.input&&proof.compilation.succeeded()&&proof.execution.succeeded()&&
+                        curriculum::cpp_input_expected_output(proof.execution.stdout_bytes,
+                            curriculum::CppInputProbe{expected.input,expected.outputs});
+                    bool trace=false;
+                    if(same) {
+                        if(expected.independent)trace=curriculum::cpp_reference_sequence_independent_verified(proof.execution.stderr_bytes);
+                        else if(expected.kind=="readUsage")trace=curriculum::validate_cpp_read_reference_usage_trace(
+                            proof.execution.stderr_bytes,expected.nonce,expected.expected_calls);
+                        else trace=curriculum::cpp_reference_sequence_verify(expected.sequence,proof.execution.stderr_bytes,expected.input);
+                    }
+                    passed=same&&trace;
+                    if(!passed)fresh.input_check_feedback=reference_usage_feedback(expected);
                 }
             }
             fresh.input_check_correct=passed;
@@ -5581,6 +5690,29 @@ void complete_input_procedures(const CppRunRequest& request,CppRunResult& result
     }
 }
 
+void complete_input_references(const CppRunRequest& request,CppRunResult& result,
+        const std::filesystem::path& compiler,const std::vector<wchar_t>& environment,
+        std::string_view initial_toolchain,std::stop_token stop) {
+    if(!request.input_check||request.input_check->reference_checks.empty()||
+       !result.compilation.succeeded()||!result.execution.succeeded()||
+       !result.error_utf8.empty()||stop.stop_requested())return;
+    const auto plan=input_reference_plan(request);
+    if(!plan)return;
+    for(const auto& p:*plan) {
+        if(stop.stop_requested())return;
+        auto private_request=request;
+        private_request.stdin_utf8=p.input;
+        std::optional<CppInputProcedureEvidence> capture;
+        const auto driver=std::optional<std::string>{p.driver};
+        if(!execute_private_single_file_phases(private_request,result,compiler,environment,initial_toolchain,1,
+            [&](std::size_t){return driver;},
+            [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution) {
+                capture=CppInputProcedureEvidence{state::sha256(request.source_utf8),
+                    state::sha256(p.driver),p.input,compilation,execution};
+            },stop)||!capture)return;
+        result.input_reference_evidence.push_back(std::move(*capture));
+    }
+}
 // CMake private phases keep the same physical workspace, target and process
 // inputs. Snapshots live only in memory; no phase-labelled source, object or
 // cache remains observable while either the public or private program runs.
@@ -6735,6 +6867,7 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
         complete_input_check(request,result,private_environment,initial_toolchain,input_executable,stop);
         complete_input_function_cases(request,result,compiler,private_environment,initial_toolchain,stop);
         complete_input_procedures(request,result,compiler,private_environment,initial_toolchain,stop);
+        complete_input_references(request,result,compiler,private_environment,initial_toolchain,stop);
     } catch (const std::exception& exception) {
         result.error_utf8 = exception.what();
         auto& phase = request.diagnostic?result.compilation:request.cmake&&request.action==CppRunRequest::Action::configure?result.configuration:

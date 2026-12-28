@@ -4988,3 +4988,69 @@ una instalación o ejecución en el Windows personal del estudiante.
 Una actividad con `compilerNamedRuleChecks` y `executionProbe.batteryCheck` puede presentar un primer caso público con entrada preparada cuando su editor es de un solo archivo. La entrada inicial puede permanecer vacía o coincidir con ese primer caso. Cada entrada pública no vacía usada para acreditar el objetivo debe estar declarada en los casos de ese propietario. El cliente suministrado debe ejecutar el ensayo elegido cuando recibe esa entrada y conservar la batería completa cuando recibe entrada vacía. No se cambia ni se elimina la declaración histórica de comparaciones, reglas, variaciones o esperados.
 
 El ejecutor conserva el stdout, stderr y código de salida del ensayo público. Si recibe una entrada no vacía, ejecuta adicionalmente el mismo programa sin modificar con entrada vacía, y compara esa ejecución con la fase base instrumentada. Las mutaciones independientes ejecutan la batería completa con entrada vacía. Toda esa evidencia se vincula a la misma revisión y a su entrada pública; un caso visible correcto sin la batería completa no acredita el objetivo. Los ensayos públicos posteriores son opcionales. Las baterías CMake y las publicaciones cuyo primer caso tiene entrada vacía conservan su política anterior.
+
+### Referencias, firmas y uso real de funciones (objetivos optativos)
+
+Los editores que enseñan un procedimiento de paso por referencia o una llamada
+real pueden añadir un único objeto `referenceChecks` a su propietario en
+`compilerInputChecks`. No se deduce de la consigna ni modifica otros ejercicios.
+Mantener las entradas y resultados públicos y los `probes` ya publicados. Si solo
+se necesita el contrato de referencia se admite `"probes":[]`.
+
+```json
+{
+  "activity": "block_0002_0021",
+  "probes": [],
+  "referenceChecks": [{
+    "kind": "readUsage",
+    "signatures": [
+      {"name": "sonDistintos", "returnType": "bool",
+       "parameters": ["constStringRef", "constStringRef"]}
+    ],
+    "cases": [
+      {"standardInput": "lago gato", "expectedOutputs": ["Distintos", "Distintos\n"],
+       "mode": "ordinary", "functionIndex": 0, "forcedValue": 0, "expectedCalls": [0]},
+      {"standardInput": "lago gato", "expectedOutputs": ["Coinciden", "Coinciden\n"],
+       "mode": "forceComparisonFalse", "functionIndex": 0, "forcedValue": 0, "expectedCalls": [0]}
+    ]
+  }]
+}
+```
+
+Los tipos de retorno admitidos son `bool`, `int` y `void`. Los parámetros
+se declaran con `constStringRef`, `constIntVectorRef`, `intValue`, `intRef`
+o `intVectorRef`. `name` vacío permite que el alumno elija un nombre
+de función en una construcción, siempre que la firma resuelva una definición
+inequívoca. Se toleran las grafías equivalentes de referencia a constante y
+las diferencias de espacio y nombres internos. El compilador comprueba
+también los tipos reales; la coincidencia textual no basta.
+
+En `readUsage`, `expectedCalls` contiene los índices (empezando en cero)
+de las funciones llamadas en el orden realmente ejecutado. Los modos son
+`ordinary`, `forceComparisonFalse`, `forceComparisonTrue` y `forceCount`.
+El último fija un retorno entero de prueba dentro del dominio didáctico
+(`forcedValue`); los otros modos usan valor 0. `functionIndex` identifica
+la función alterada, y es 0 en modo ordinario. En una construcción de dos
+funciones, la primera es booleana y la segunda devuelve entero. Incluir
+un caso coincidente, uno diferente y el caso vacío cuando corresponda;
+las ejecuciones forzadas prueban que el retorno controla la rama y se usa
+en el resultado, sin añadir trabajo manual al estudiante.
+
+Los otros tipos son `vectorOriginal` (una firma void con intVectorRef),
+`swapOnce`, `swapAliases` y `swapTwice` (una firma void con dos intRef).
+Sus testigos son ordinarios, con expectedCalls vacío: el motor comprueba
+la secuencia concreta de llamadas, identidad de argumentos y efecto real
+sobre el objeto original y, además, un ensayo privado directo de la
+función. `swapAliases` comprueba los vínculos de las vistas expresamente
+solicitadas. El intercambio independiente incluye dos referencias al
+mismo entero, ambos órdenes, cero y valores de los casos de control.
+
+Todos los testigos utilizan una entrada pública ya declarada. Los casos
+ordinarios tienen sus alternativas de consola pública exactas; los forzados
+declaran el resultado privado distinto que debe obtenerse. No se muestra
+ese resultado privado ni una solución. Solo el primer caso público sigue
+siendo obligatorio. Los controles de enteros existentes son compatibles
+exclusivamente con un contrato de referencias solo de `swapOnce` o
+`swapAliases`; se comprueba cada objetivo y persiste su propio recibo.
+La firma y los testigos forman parte del sello versionado; un recibo
+anterior de solo salida no acredita un objetivo nuevo.

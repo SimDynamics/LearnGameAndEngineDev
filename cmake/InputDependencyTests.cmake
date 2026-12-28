@@ -86,6 +86,35 @@ function(lgaed_add_input_dependency_state_tests source_root)
     add_test(NAME native.u6l4_procedure_state
         COMMAND lgaed_input_dependency_state_tests --u6l4-procedures "${_procedure_fixture_dir}")
     set_tests_properties(native.u6l4_procedure_state PROPERTIES TIMEOUT 600 RUN_SERIAL TRUE)
+    foreach(_reference_test IN ITEMS function_signature_check read_reference_usage_check reference_sequence_check)
+        add_executable(lgaed_${_reference_test}_tests
+            "${source_root}/native/core/cpp_${_reference_test}_tests.cpp")
+        target_include_directories(lgaed_${_reference_test}_tests PRIVATE "${source_root}/native")
+        target_link_libraries(lgaed_${_reference_test}_tests PRIVATE lgaed_host_options)
+        add_test(NAME native.${_reference_test} COMMAND lgaed_${_reference_test}_tests)
+    endforeach()
+    set(_reference_fixture_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/u6-references")
+    set(_reference_fixture_files
+        "${_reference_fixture_dir}/u6l5/before.json" "${_reference_fixture_dir}/u6l5/after.json"
+        "${_reference_fixture_dir}/u6l6/before.json" "${_reference_fixture_dir}/u6l6/after.json")
+    add_custom_command(OUTPUT ${_reference_fixture_files}
+        COMMAND "${Python3_EXECUTABLE}" -B "${source_root}/scripts/curriculum/reference_fixture_source.py"
+            --output-dir "${_reference_fixture_dir}"
+        DEPENDS "${source_root}/scripts/curriculum/reference_fixture_source.py"
+            "${source_root}/scripts/curriculum/format_batch_history.py"
+            "${source_root}/scripts/curriculum/stable_state_layout.py"
+            "${source_root}/scripts/curriculum/publication_history.py"
+        VERBATIM)
+    add_custom_target(lgaed_reference_fixtures DEPENDS ${_reference_fixture_files})
+    add_dependencies(lgaed_input_dependency_state_tests lgaed_reference_fixtures)
+    add_test(NAME native.u6l5_reference_state
+        COMMAND lgaed_input_dependency_state_tests --u6-reference-state "${_reference_fixture_dir}/u6l5" 5)
+    add_test(NAME native.u6l6_reference_state
+        COMMAND lgaed_input_dependency_state_tests --u6-reference-state "${_reference_fixture_dir}/u6l6" 6)
+    set_tests_properties(native.u6l5_reference_state native.u6l6_reference_state PROPERTIES TIMEOUT 1200 RUN_SERIAL TRUE)
+    add_test(NAME native.reference_authoring
+        COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
+            -s "${source_root}/scripts/curriculum" -p test_reference_authoring.py -v)
     add_test(NAME native.procedure_authoring
         COMMAND "${Python3_EXECUTABLE}" -B -m unittest discover
             -s "${source_root}/scripts/curriculum" -p test_procedure_authoring.py -v)

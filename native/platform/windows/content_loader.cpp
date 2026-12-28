@@ -6323,7 +6323,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
         (void)original.member(raw_item,"activity");
         (void)original.member(raw_item,"probes");
         const bool allow_same_output=item.HasKey(L"allowSameOutput");
-        allowed_keys(item,{"activity","probes","allowSameOutput","functionCases","earlyReturns","inputLimits","procedureChecks"});
+        allowed_keys(item,{"activity","probes","allowSameOutput","functionCases","earlyReturns","inputLimits","procedureChecks","referenceChecks"});
         if(allow_same_output) {
             (void)original.member(raw_item,"allowSameOutput");
             const auto flag=item.GetNamedValue(L"allowSameOutput");
@@ -6343,7 +6343,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 owner->output_check&&!owner->output_check->cases.empty()&&
                 !owner->compile_check&&!owner->cmake&&
                 owner->project_files.empty()&&owner->source_files.empty()&&
-                !owner->initial_code.empty()&&!owner->local_int_check&&
+                !owner->initial_code.empty()&&(!owner->local_int_check||item.HasKey(L"referenceChecks"))&&
                 !owner->local_string_check&&!owner->named_rule_source_check&&
                 !owner->indexed_unique_transfer_probe&&!owner->defaulted_move_policy_probe&&
                 !owner->independent_copy_assignment_probe&&!owner->move_assignment_invariant_probe&&
@@ -6385,11 +6385,14 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 "compilerInterfaceCollectionChecks","compilerPolymorphicCloneChecks","compilerDualInterfaceChecks"}) {
             if(!root.HasKey(key(conflicting)))continue;
             for(const auto& other:array(root,conflicting))
-                require(text(other.GetObject(),"activity")!=identity,
+                require(text(other.GetObject(),"activity")!=identity||
+                    (std::string_view(conflicting)=="compilerLocalIntChecks"&&item.HasKey(L"referenceChecks")&&
+                        array(item,"probes").Size()==0&&!item.HasKey(L"allowSameOutput")&&!item.HasKey(L"functionCases")&&
+                        !item.HasKey(L"earlyReturns")&&!item.HasKey(L"inputLimits")&&!item.HasKey(L"procedureChecks")),
                     "An input-check owner cannot share another compiler runtime objective.");
         }
         const auto probes=array(item,"probes");
-        require(probes.Size()<=curriculum::CppInputCheck::max_probes&&(probes.Size()>0||item.HasKey(L"procedureChecks")),
+        require(probes.Size()<=curriculum::CppInputCheck::max_probes&&(probes.Size()>0||item.HasKey(L"procedureChecks")||item.HasKey(L"referenceChecks")),
             "An input check requires 1..20 private executions, or a standalone procedure.");
         const auto raw_probes=original.elements(original.member(raw_item,"probes"));
         require(raw_probes.size()==probes.Size(),
@@ -6478,6 +6481,68 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 }),"Procedure witness must match an existing public input and output.");
                 spec.procedure_checks.push_back(std::move(p));
             }
+        }
+        if(item.HasKey(L"referenceChecks")) {
+            const auto refs=array(item,"referenceChecks");
+            const auto raw_refs=original.elements(original.member(raw_item,"referenceChecks"));
+            require(refs.Size()==1&&raw_refs.size()==1,"Reference checks require exactly one explicit objective.");
+            const auto e=refs.GetAt(0).GetObject();const auto raw=raw_refs.at(0);
+            allowed_keys(e,{"kind","signatures","cases"},true);
+            for(const auto* name:{"kind","signatures","cases"})(void)original.member(raw,name);
+            curriculum::CppReferenceCheck spec_ref;spec_ref.kind=text(e,"kind");
+            const auto signatures=array(e,"signatures");
+            const auto raw_signatures=original.elements(original.member(raw,"signatures"));
+            require(signatures.Size()>0&&signatures.Size()<=2&&raw_signatures.size()==signatures.Size(),"Reference checks require one or two signatures.");
+            std::size_t signature_index=0;
+            for(const auto& entry:signatures) {
+                const auto s=entry.GetObject();const auto rs=raw_signatures.at(signature_index++);
+                allowed_keys(s,{"name","returnType","parameters"},true);
+                for(const auto* k:{"name","returnType","parameters"})(void)original.member(rs,k);
+                spec_ref.signatures.push_back({text(s,"name"),text(s,"returnType"),strings(array(s,"parameters"),true)});
+            }
+            const auto cases=array(e,"cases");const auto raw_cases=original.elements(original.member(raw,"cases"));
+            require(cases.Size()>0&&cases.Size()<=12&&raw_cases.size()==cases.Size(),"Reference checks require bounded witnesses.");
+            const auto bounded_integer=[&](const auto& value,int lo,int hi) {
+                require(value.ValueType()==JsonValueType::Number,"Reference witness integer required.");
+                const double n=value.GetNumber();
+                require(std::isfinite(n)&&n>=lo&&n<=hi&&std::floor(n)==n,"Reference witness integer out of bounds.");
+                return static_cast<int>(n);
+            };
+            const auto canonical=[](const std::vector<std::string>& values) {
+                std::set<std::string> result;
+                for(const auto& v:values)result.insert(cpp_input_normalize_newlines(v));
+                return result;
+            };
+            std::size_t index=0;
+            for(const auto& value:cases) {
+                const auto q=value.GetObject();const auto raw_case=raw_cases.at(index++);
+                allowed_keys(q,{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"},true);
+                for(const auto* k:{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"})(void)original.member(raw_case,k);
+                curriculum::CppReferenceCase witness;
+                witness.standard_input=text(q,"standardInput");witness.mode=text(q,"mode");
+                witness.expected_outputs=strings(array(q,"expectedOutputs"),true);
+                witness.function_index=static_cast<std::size_t>(bounded_integer(q.GetNamedValue(L"functionIndex"),0,1));
+                witness.forced_value=bounded_integer(q.GetNamedValue(L"forcedValue"),-1000,1000);
+                for(const auto& call:array(q,"expectedCalls"))
+                    witness.expected_calls.push_back(static_cast<std::size_t>(bounded_integer(call,0,1)));
+                const bool ordinary=witness.mode=="ordinary";
+                const auto matching=std::ranges::find_if(output.cases,[&](const auto& sample) {
+                    return cpp_input_case_key(sample.standard_input,tokens)==cpp_input_case_key(witness.standard_input,tokens);
+                });
+                require(matching!=output.cases.end(),"Reference witness input must match an authored public case.");
+                const auto expected=canonical(witness.expected_outputs),visible=canonical(matching->outputs);
+                require(ordinary?expected==visible:std::ranges::none_of(expected,[&](const auto& a){return visible.contains(a);}),
+                    "Ordinary reference output must match public case; forced output must differ.");
+                spec_ref.cases.push_back(std::move(witness));
+            }
+            require(curriculum::cpp_reference_check_valid(spec_ref),"Invalid reference signature or usage contract.");
+            spec.reference_checks.push_back(std::move(spec_ref));
+            bool shares_local_int=bool(owner->local_int_check);
+            if(root.HasKey(L"compilerLocalIntChecks"))
+                for(const auto& other:array(root,"compilerLocalIntChecks"))
+                    shares_local_int|=text(other.GetObject(),"activity")==identity;
+            if(shares_local_int)require(curriculum::cpp_input_reference_only_with_local_int(spec),
+                "Only the reference-only exchange contract can coexist with local-int probes.");
         }
         bool distinguishes_first=false;
         std::size_t probe_index=0;

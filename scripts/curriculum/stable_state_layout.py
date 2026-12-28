@@ -7845,7 +7845,7 @@ def _preserve_input_checks(baseline: dict, current: dict) -> None:
                 len(prefix) <= len(updated["probes"]) <= 20 and
                 updated["probes"][:len(prefix)] == prefix and
                 all(updated.get(k) == value for k, value in previous.items() if k != "probes") and
-                set(updated) <= set(previous) | {"functionCases", "earlyReturns", "inputLimits", "procedureChecks"},
+                set(updated) <= set(previous) | {"functionCases", "earlyReturns", "inputLimits", "procedureChecks", "referenceChecks"},
                 "Published input checks only allow appending private probes")
 
 
@@ -7874,7 +7874,7 @@ def _validate_compiler_input_checks(document: dict) -> None:
     }
     for check in checks:
         require(type(check) is dict and {"activity", "probes"} <= set(check) <=
-                {"activity", "probes", "allowSameOutput", "functionCases", "earlyReturns", "inputLimits", "procedureChecks"},
+                {"activity", "probes", "allowSameOutput", "functionCases", "earlyReturns", "inputLimits", "procedureChecks", "referenceChecks"},
                 "An input check requires activity and probes, with optional functionCases and earlyReturns")
         def valid_function(name):
             return (type(name) is str and re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name)
@@ -7937,9 +7937,13 @@ def _validate_compiler_input_checks(document: dict) -> None:
         for key in forbidden:
             related = document.get(key, [])
             if type(related) is list:
-                require(not any(type(item) is dict and item.get("activity") == identity
-                                for item in related),
-                        "An input-check owner cannot share another runtime objective")
+                shares = any(type(item) is dict and item.get("activity") == identity for item in related)
+                refs = check.get("referenceChecks")
+                compatible_exchange = (key == "compilerLocalIntChecks" and
+                    type(refs) is list and len(refs) == 1 and type(refs[0]) is dict and
+                    refs[0].get("kind") in ("swapOnce","swapAliases") and check.get("probes") == [] and
+                    not ({"allowSameOutput","functionCases","earlyReturns","inputLimits","procedureChecks"} & set(check)))
+                require(not shares or compatible_exchange, "An input-check owner cannot share another runtime objective")
         if "procedureChecks" in check:
             procedures = check["procedureChecks"]
             require(type(procedures) is list and 1 <= len(procedures) <= 4,
@@ -7978,9 +7982,80 @@ def _validate_compiler_input_checks(document: dict) -> None:
                     "Procedure witness must match a previously authored public input and output")
                 require((fn, var) not in seen_procedures, "Repeated procedure target")
                 seen_procedures.add((fn, var))
+        if "referenceChecks" in check:
+            refs = check["referenceChecks"]
+            require(type(refs) is list and len(refs) == 1,
+                    "Reference checks require exactly one explicit objective")
+            ref = refs[0]
+            require(type(ref) is dict and set(ref) == {"kind","signatures","cases"},
+                    "Reference checks require exact kind, signatures and cases")
+            kind = ref["kind"]
+            require(kind in ("readUsage","vectorOriginal","swapOnce","swapAliases","swapTwice"),
+                    "Invalid reference objective kind")
+            sigs = ref["signatures"]
+            require(type(sigs) is list and 1 <= len(sigs) <= 2,
+                    "Reference checks require one or two signatures")
+            seen_names = set()
+            for sig in sigs:
+                require(type(sig) is dict and set(sig) == {"name","returnType","parameters"},
+                        "A reference signature requires exact authored fields")
+                name, ret, pars = (sig[k] for k in ("name","returnType","parameters"))
+                require(type(name) is str and (name == "" or bool(valid_function(name))) and
+                        (not name or name not in seen_names) and ret in ("bool","int","void") and
+                        type(pars) is list and 1 <= len(pars) <= 3 and
+                        all(p in ("constStringRef","constIntVectorRef","intValue","intRef","intVectorRef") for p in pars),
+                        "Invalid reference signature")
+                if name:
+                    seen_names.add(name)
+            if kind == "readUsage":
+                require(all(s["returnType"] != "void" and not ({"intRef","intVectorRef"} & set(s["parameters"])) for s in sigs)
+                        and (len(sigs) == 1 or [s["returnType"] for s in sigs] == ["bool","int"]),
+                        "Read usage needs read-only signatures")
+            else:
+                require(len(sigs) == 1 and bool(sigs[0]["name"]) and sigs[0]["returnType"] == "void"
+                        and sigs[0]["parameters"] == (["intVectorRef"] if kind == "vectorOriginal" else ["intRef","intRef"]),
+                        "Mutation objective needs the matching modifiable-reference signature")
+            cases = ref["cases"]
+            require(type(cases) is list and 1 <= len(cases) <= 12, "Reference checks require bounded witnesses")
+            distinct, ordinary = set(), False
+            for case in cases:
+                require(type(case) is dict and set(case) == {"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"},
+                        "A reference witness requires its exact authored fields")
+                value, outputs, mode, fn, forced, calls = (case[k] for k in ("standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls"))
+                require(type(value) is str and "\x00" not in value and len(value.encode("utf-8")) <= 4096 and
+                        type(outputs) is list and 1 <= len(outputs) <= 4 and
+                        all(type(x) is str and "\x00" not in x and len(x.encode("utf-8")) <= 4096 for x in outputs) and
+                        type(fn) is int and 0 <= fn < len(sigs) and type(forced) is int and -1000 <= forced <= 1000 and
+                        type(calls) is list and len(calls) <= 8 and
+                        all(type(i) is int and 0 <= i < len(sigs) for i in calls),
+                        "Invalid bounded reference witness")
+                require((value,mode,fn,forced) not in distinct, "Duplicate reference witness")
+                distinct.add((value,mode,fn,forced))
+                if mode == "ordinary":
+                    ordinary = True
+                    require(fn == forced == 0, "Ordinary witness does not force a function return")
+                elif mode in ("forceComparisonFalse","forceComparisonTrue"):
+                    require(kind == "readUsage" and sigs[fn]["returnType"] == "bool" and forced == 0,
+                            "Forced boolean return requires a bool function")
+                elif mode == "forceCount":
+                    require(kind == "readUsage" and sigs[fn]["returnType"] == "int",
+                            "Forced integer return requires an int function")
+                else:
+                    require(False, "Invalid reference usage mode")
+                require(bool(calls) if kind == "readUsage" else not calls, "Invalid explicit call trace")
+                canonical = [x.replace("\r\n","\n") for x in outputs]
+                matches = [c for c in output_check["cases"] if _input_case_key(value, comparison) ==
+                           _input_case_key(c["standardInput"], comparison)]
+                require(len(set(canonical)) == len(canonical) and bool(matches),
+                        "Reference witness must use an authored public input")
+                expected = set(canonical)
+                visible = {x.replace("\r\n","\n") for x in matches[0]["outputs"]}
+                require(expected == visible if mode == "ordinary" else expected.isdisjoint(visible),
+                        "Ordinary reference witness must match visible output; forced output must differ")
+            require(ordinary,"A reference check needs at least one ordinary witness")
         probes = check["probes"]
         require(type(probes) is list and len(probes) <= 20 and
-                (len(probes)>0 or (bool(check.get("procedureChecks")) and not allow_same_output and "inputLimits" not in check)),
+                (len(probes)>0 or (bool(check.get("procedureChecks") or check.get("referenceChecks")) and not allow_same_output and "inputLimits" not in check)),
                 "An input check requires 1..20 private executions, or a standalone procedure")
         known = {_input_case_key(first["standardInput"], comparison)}
         visible = {value.replace("\r\n", "\n") for value in first["outputs"]}

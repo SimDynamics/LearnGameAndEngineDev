@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 #include "core/cpp_procedure_contract.hpp"
+#include "core/cpp_reference_contract.hpp"
 
 namespace lgaed::curriculum {
 
@@ -37,6 +38,7 @@ struct CppInputCheck {
     // UI-only hint metadata: no change to the grading objective or old seals.
     std::optional<std::pair<int,int>> input_limits;
     std::vector<CppProcedureCheck> procedure_checks;
+    std::vector<CppReferenceCheck> reference_checks;
     bool operator==(const CppInputCheck&) const = default;
 };
 
@@ -76,7 +78,7 @@ inline bool cpp_input_function_name(std::string_view name) {
 }
 
 inline bool cpp_input_has_extended_objective(const CppInputCheck& check) {
-    return !check.function_cases.empty()||!check.early_returns.empty()||!check.procedure_checks.empty();
+    return !check.function_cases.empty()||!check.early_returns.empty()||!check.procedure_checks.empty()||!check.reference_checks.empty();
 }
 
 // A length-prefixed suffix; legacy plans add no bytes at all.
@@ -102,6 +104,24 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
             for(const auto& output:p.expected_outputs)frame+=field(output);
         }
     }
+    if(!check.reference_checks.empty()) {
+        frame+="references-v1/"+field(std::to_string(check.reference_checks.size()));
+        for(const auto& ref:check.reference_checks) {
+            frame+=field(ref.kind)+field(std::to_string(ref.signatures.size()));
+            for(const auto& sig:ref.signatures) {
+                frame+=field(sig.name)+field(sig.return_type)+field(std::to_string(sig.parameters.size()));
+                for(const auto& parameter:sig.parameters)frame+=field(parameter);
+            }
+            frame+=field(std::to_string(ref.cases.size()));
+            for(const auto& c:ref.cases) {
+                frame+=field(c.standard_input)+field(c.mode)+field(std::to_string(c.function_index))+
+                    field(std::to_string(c.forced_value))+field(std::to_string(c.expected_calls.size()));
+                for(auto call:c.expected_calls)frame+=field(std::to_string(call));
+                frame+=field(std::to_string(c.expected_outputs.size()));
+                for(const auto& out:c.expected_outputs)frame+=field(out);
+            }
+        }
+    }
     return frame;
 }
 
@@ -123,8 +143,9 @@ inline int cpp_input_limit_direction(const CppInputCheck& check,std::string_view
 inline bool cpp_input_check_valid(const CppInputCheck& check) {
     if(check.input_limits&&check.input_limits->first>=check.input_limits->second)return false;
     if(check.probes.size()>CppInputCheck::max_probes||
-       (check.probes.empty()&&(check.procedure_checks.empty()||check.allow_same_output||check.input_limits)))return false;
-    if(check.procedure_checks.size()>4)return false;
+       (check.probes.empty()&&((check.procedure_checks.empty()&&check.reference_checks.empty())||check.allow_same_output||check.input_limits)))return false;
+    if(check.procedure_checks.size()>4||check.reference_checks.size()>1)return false;
+    for(const auto& ref:check.reference_checks)if(!cpp_reference_check_valid(ref))return false;
     std::set<std::pair<std::string,std::string>> procedure_owners;
     for(const auto& procedure:check.procedure_checks)
         if(!cpp_procedure_check_valid(procedure)||
@@ -152,6 +173,12 @@ inline bool cpp_input_check_valid(const CppInputCheck& check) {
     return true;
 }
 
+inline bool cpp_input_reference_only_with_local_int(const CppInputCheck& check) {
+    return check.probes.empty()&&!check.allow_same_output&&!check.input_limits&&
+        check.function_cases.empty()&&check.early_returns.empty()&&check.procedure_checks.empty()&&
+        check.reference_checks.size()==1&&
+        (check.reference_checks.front().kind=="swapOnce"||check.reference_checks.front().kind=="swapAliases");
+}
 inline bool cpp_input_expected_output(std::string_view observed,const CppInputProbe& probe) {
     const auto canonical=cpp_input_normalize_newlines(observed);
     return std::ranges::any_of(probe.outputs,[&](const auto& expected) {
