@@ -29,7 +29,9 @@ std::string base(const curriculum::Lesson& lesson, const curriculum::Block& bloc
         const auto& check=*block.input_check;
         // A guarded contract can extend an existing v2 function-test owner.
         // Its new procedure is not certified by the earlier execution seal.
-        if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="operationSequence";}))
+        if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="functionFlow";}))
+            key+="input/flow-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
+        else if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="operationSequence";}))
             key+="input/operations-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
         else if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="guardedUsage";}))
             key+="input/guarded-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';

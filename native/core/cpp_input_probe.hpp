@@ -88,9 +88,9 @@ inline bool cpp_procedures_present(const std::vector<std::string>& required,
     const auto declared=[&](std::string_view name){
         return std::ranges::find(required,name)!=required.end();
     };
-    for(const auto& ref:refs)if(ref.kind=="operationSequence"&&
+    for(const auto& ref:refs)if((ref.kind=="operationSequence"||ref.kind=="functionFlow")&&
         (!declared("referenceChecks")||!std::ranges::all_of(ref.operations,declared)||
-         !cpp_operation_contract_valid(ref)))return false;
+         !cpp_reference_check_valid(ref)))return false;
     return std::ranges::all_of(required,[&](const std::string& name){
         if(name=="procedureChecks")return !check->procedure_checks.empty();
         if(name=="referenceChecks")return !refs.empty();
@@ -129,7 +129,11 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
         frame+="references-v1/"+field(std::to_string(check.reference_checks.size()));
         for(const auto& ref:check.reference_checks) {
             frame+=field(ref.kind)+field(std::to_string(ref.signatures.size()));
-            if(ref.kind=="operationSequence") {
+            if(ref.kind=="functionFlow"){
+                frame+="flow-v1/"+field(std::to_string(ref.revision))+field(ref.placement)+field(std::to_string(ref.max_count));
+                for(const auto& form:ref.forms)frame+=field(form);
+            }
+            if(ref.kind=="operationSequence"||ref.kind=="functionFlow") {
                 frame+="operations-v1/"+field(std::to_string(ref.minimum))+field(std::to_string(ref.maximum));
                 frame+=field(std::to_string(ref.operations.size()));
                 for(const auto& op:ref.operations)frame+=field(op);
@@ -154,7 +158,7 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
                 for(auto call:c.expected_calls)frame+=field(std::to_string(call));
                 frame+=field(std::to_string(c.expected_outputs.size()));
                 for(const auto& out:c.expected_outputs)frame+=field(out);
-                if(ref.kind=="operationSequence") {
+                if(ref.kind=="operationSequence"||ref.kind=="functionFlow") {
                     frame+=field(std::to_string(c.expected_areas.size()));
                     for(const auto& value:c.expected_areas)frame+=field(value);
                     frame+=field(c.initial_destination?std::to_string(*c.initial_destination):std::string{});
@@ -188,8 +192,14 @@ inline bool cpp_input_check_valid(const CppInputCheck& check) {
     if(check.input_limits&&check.input_limits->first>=check.input_limits->second)return false;
     if(check.probes.size()>CppInputCheck::max_probes||
        (check.probes.empty()&&((check.procedure_checks.empty()&&check.reference_checks.empty())||check.allow_same_output||check.input_limits)))return false;
-    if(check.procedure_checks.size()>4||check.reference_checks.size()>1)return false;
-    for(const auto& ref:check.reference_checks)if(!cpp_reference_check_valid(ref))return false;
+    if(check.procedure_checks.size()>4||check.reference_checks.size()>4)return false;
+    std::set<std::string> flow_functions;
+    for(const auto& ref:check.reference_checks){
+        if(!cpp_reference_check_valid(ref))return false;
+        if(ref.kind=="functionFlow"){
+            for(const auto& signature:ref.signatures)if(!flow_functions.insert(signature.name).second)return false;
+        }else if(&ref!=&check.reference_checks.front())return false;
+    }
     std::set<std::pair<std::string,std::string>> procedure_owners;
     for(const auto& procedure:check.procedure_checks)
         if(!cpp_procedure_check_valid(procedure)||

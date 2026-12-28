@@ -3454,17 +3454,32 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
             const auto old=array(before,"compilerProcedureRequirements"),updated=array(next,"compilerProcedureRequirements");
             require(old.Size()<=updated.Size(),"A required procedure was removed.");
             for(unsigned i=0;i<old.Size();++i){
-                require(fingerprint(old.GetAt(i))==fingerprint(updated.GetAt(i)),"A published requirement changed.");
                 const auto identity=text(old.GetObjectAt(i),"activity");
+                const auto required=strings(array(old.GetObjectAt(i),"requires"),true);
+                const auto retained=strings(array(updated.GetObjectAt(i),"requires"),true);
+                require(identity==text(updated.GetObjectAt(i),"activity")&&retained.size()>=required.size()&&
+                    std::equal(required.begin(),required.end(),retained.begin()),"A published requirement changed.");
                 const auto contract=[&](const JsonObject& version){
                     for(const auto& item:array(version,"compilerInputChecks"))
                         if(text(item.GetObject(),"activity")==identity)return item.GetObject();
                     throw std::runtime_error("Published procedure is missing.");
                 };
                 const auto previous=contract(before),current=contract(next);
-                for(const auto& pair:previous)if(pair.Key()!=L"probes")
+                for(const auto& pair:previous)if(pair.Key()!=L"probes"&&pair.Key()!=L"referenceChecks")
                     require(current.HasKey(pair.Key())&&fingerprint(pair.Value())==fingerprint(current.GetNamedValue(pair.Key())),
                         "A published procedure cannot be weakened.");
+                for(const auto* field:{"probes","referenceChecks"})if(previous.HasKey(key(field))){
+                    const auto former=array(previous,field),later=array(current,field);
+                    require(former.Size()<=later.Size(),"A published check was removed.");
+                    for(unsigned j=0;j<former.Size();++j){
+                        if(fingerprint(former.GetAt(j))==fingerprint(later.GetAt(j)))continue;
+                        const auto a=former.GetObjectAt(j),b=later.GetObjectAt(j);
+                        require(std::string_view(field)=="referenceChecks"&&text(a,"kind")=="functionFlow"&&
+                            text(b,"kind")=="functionFlow"&&b.GetNamedNumber(L"revision")==a.GetNamedNumber(L"revision")+1&&
+                            fingerprint(array(a,"operations"))==fingerprint(array(b,"operations")),
+                            "A changed flow needs the next revision and the same roles.");
+                    }
+                }
             }
         }
         const auto before_slice=original.member(epochs.at(epoch),"source");
@@ -6505,16 +6520,19 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
         if(item.HasKey(L"referenceChecks")) {
             const auto refs=array(item,"referenceChecks");
             const auto raw_refs=original.elements(original.member(raw_item,"referenceChecks"));
-            require(refs.Size()==1&&raw_refs.size()==1,"Reference checks require exactly one explicit objective.");
-            const auto e=refs.GetAt(0).GetObject();const auto raw=raw_refs.at(0);
+            require(refs.Size()>0&&refs.Size()<=4&&raw_refs.size()==refs.Size(),"Expected one to four reference objectives.");
+            for(unsigned ref_index=0;ref_index<refs.Size();++ref_index){
+            const auto e=refs.GetAt(ref_index).GetObject();const auto raw=raw_refs.at(ref_index);
             for(const auto* name:{"kind","signatures","cases"})(void)original.member(raw,name);
             curriculum::CppReferenceCheck spec_ref;spec_ref.kind=text(e,"kind");
             const bool operations=spec_ref.kind=="operationSequence";
-            if(operations)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum"},true);
+            const bool flow=spec_ref.kind=="functionFlow";
+            if(flow)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum","maxCount","forms","placement","revision"},true);
+            else if(operations)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum"},true);
             else allowed_keys(e,{"kind","signatures","cases","argumentSources","guardedOperations"});
             const auto signatures=array(e,"signatures");
             const auto raw_signatures=original.elements(original.member(raw,"signatures"));
-            require((operations||signatures.Size()>0)&&signatures.Size()<=(spec_ref.kind=="compositionUsage"?4u:2u)&&raw_signatures.size()==signatures.Size(),"Reference checks require a bounded signature list.");
+            require((operations||signatures.Size()>0)&&signatures.Size()<=(flow?3u:spec_ref.kind=="compositionUsage"?4u:2u)&&raw_signatures.size()==signatures.Size(),"Reference checks require a bounded signature list.");
             std::size_t signature_index=0;
             for(const auto& signature:signatures) {
                 const auto s=signature.GetObject();const auto rs=raw_signatures.at(signature_index++);
@@ -6530,7 +6548,14 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 require(std::isfinite(n)&&n>=lo&&n<=hi&&std::floor(n)==n,"Reference witness integer out of bounds.");
                 return static_cast<int>(n);
             };
-            if(operations){
+            if(flow){
+                for(const auto* k:{"forms","placement","revision","maxCount"})(void)original.member(raw,k);
+                spec_ref.forms=strings(array(e,"forms"),true);
+                spec_ref.placement=text(e,"placement");
+                spec_ref.revision=bounded_integer(e.GetNamedValue(L"revision"),1,1000000);
+                spec_ref.max_count=bounded_integer(e.GetNamedValue(L"maxCount"),0,32);
+            }
+            if(operations||flow){
                 for(const auto* k:{"operations","minimum","maximum"})(void)original.member(raw,k);
                 spec_ref.operations=strings(array(e,"operations"),true);
                 spec_ref.minimum=bounded_integer(e.GetNamedValue(L"minimum"),-1000000,1000000);
@@ -6555,7 +6580,9 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             std::size_t index=0;
             for(const auto& value:cases) {
                 const auto q=value.GetObject();const auto raw_case=raw_cases.at(index++);
-                if(operations)
+                if(flow)
+                    allowed_keys(q,{"standardInput","expectedOutputs","mode","values","limit","functionIndex","forcedValue","selection"});
+                else if(operations)
                     allowed_keys(q,{"standardInput","expectedOutputs","mode","values","forcedValue","initialDestination"});
                 else if(curriculum::cpp_conversion_kind(spec_ref.kind))
                     allowed_keys(q,{"standardInput","expectedOutputs","mode","functionIndex","forcedValue","expectedCalls","expectedAreas","initialDestination"},true);
@@ -6566,7 +6593,31 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 curriculum::CppReferenceCase witness;
                 witness.standard_input=text(q,"standardInput");witness.mode=text(q,"mode");
                 witness.expected_outputs=strings(array(q,"expectedOutputs"),true);
-                if(operations){
+                if(flow){
+                    (void)original.member(raw_case,"values");
+                    for(const auto& number:array(q,"values"))
+                        witness.expected_areas.push_back(std::to_string(bounded_integer(number,-1000000,1000000)));
+                    const bool forced=witness.mode=="forceResult";
+                    require(q.HasKey(L"functionIndex")==forced&&q.HasKey(L"forcedValue")==(forced||witness.mode=="forceOriginalSize")&&
+                            q.HasKey(L"selection")==(witness.mode=="forceSelection"),"Wrong function perturbation fields.");
+                    if(q.HasKey(L"limit")){
+                        (void)original.member(raw_case,"limit");
+                        witness.initial_destination=bounded_integer(q.GetNamedValue(L"limit"),-1000000,1000000);
+                    }
+                    if(forced){
+                        (void)original.member(raw_case,"functionIndex");
+                        witness.function_index=static_cast<std::size_t>(bounded_integer(q.GetNamedValue(L"functionIndex"),0,2));
+                    }
+                    if(q.HasKey(L"forcedValue")){
+                        (void)original.member(raw_case,"forcedValue");
+                        witness.forced_value=bounded_integer(q.GetNamedValue(L"forcedValue"),-1000000,1000000);
+                    }
+                    if(q.HasKey(L"selection")){
+                        (void)original.member(raw_case,"selection");
+                        for(const auto& number:array(q,"selection"))
+                            witness.expected_calls.push_back(static_cast<std::size_t>(bounded_integer(number,0,10000)));
+                    }
+                }else if(operations){
                     (void)original.member(raw_case,"values");
                     witness.expected_areas=strings(array(q,"values"));
                     require(q.HasKey(L"forcedValue")==(witness.mode=="forceInteger"),"Invalid forced integer field.");
@@ -6597,17 +6648,32 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 const auto matching=std::ranges::find_if(output.cases,[&](const auto& sample) {
                     return cpp_input_case_key(sample.standard_input,tokens)==cpp_input_case_key(witness.standard_input,tokens);
                 });
-                require(matching!=output.cases.end(),"Reference witness input must match an authored public case.");
-                const auto expected=canonical(witness.expected_outputs),visible=canonical(matching->outputs);
+                const auto expected=canonical(witness.expected_outputs);
+                std::set<std::string> visible;
+                if(matching!=output.cases.end())visible=canonical(matching->outputs);
+                else if(flow&&ordinary){
+                    // Also observe calls on a private boundary input. Never add
+                    // the probe to the learner's table or change its output.
+                    for(const auto& candidate:probes){
+                        const auto probe=candidate.GetObject();
+                        if(cpp_input_case_key(text(probe,"standardInput"),tokens)==
+                           cpp_input_case_key(witness.standard_input,tokens)){
+                            visible=canonical(strings(array(probe,"outputs"),true));
+                            break;
+                        }
+                    }
+                }
+                require(!visible.empty(),"Reference witness must match an authored case.");
                 // A later insertion may restore the same final set. The lookup trace still
                 // has to show the different vector at the very next call.
                 require(ordinary?expected==visible:(operations&&witness.mode=="forceLookup"&&expected==visible)||
                     std::ranges::none_of(expected,[&](const auto& a){return visible.contains(a);}),
-                    "Ordinary reference output must match public case; forced output must differ.");
+                    "Ordinary reference output must match its case; forced output must differ.");
                 spec_ref.cases.push_back(std::move(witness));
             }
             require(curriculum::cpp_reference_check_valid(spec_ref),"Invalid reference signature or usage contract.");
             spec.reference_checks.push_back(std::move(spec_ref));
+            }
             bool shares_local_int=bool(owner->local_int_check);
             if(root.HasKey(L"compilerLocalIntChecks"))
                 for(const auto& other:array(root,"compilerLocalIntChecks"))

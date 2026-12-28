@@ -4992,8 +4992,10 @@ El ejecutor conserva el stdout, stderr y código de salida del ensayo público. 
 ### Referencias, firmas y uso real de funciones (objetivos optativos)
 
 Los editores que enseñan un procedimiento de paso por referencia o una llamada
-real pueden añadir un único objeto `referenceChecks` a su propietario en
-`compilerInputChecks`. No se deduce de la consigna ni modifica otros ejercicios.
+real pueden añadir la lista `referenceChecks` al editor de
+`compilerInputChecks`. El primer contrato admite cualquiera de los tipos
+documentados. Se pueden añadir contratos `functionFlow` hasta alcanzar cuatro
+contratos por editor. Cada contrato se comprueba por separado.
 Mantener las entradas y resultados públicos y los `probes` ya publicados. Si solo
 se necesita el contrato de referencia se admite `"probes":[]`.
 
@@ -5097,7 +5099,7 @@ Este último es un listado sin repeticiones de los grupos obligatorios
 (`functionCases`, `earlyReturns`, `procedureChecks`, `referenceChecks`), del
 tipo de referencia o de sus operaciones. Para `operationSequence`, incluye
 siempre `referenceChecks` y cada operación. En `compilerInputChecks`, el
-editor contiene `probes` y un único elemento de `referenceChecks` con
+editor contiene `probes` y el primer elemento de `referenceChecks` lleva
 `kind`, `operations`, `signatures`, `minimum`, `maximum` y `cases`.
 
 | Operaciones en orden de ejecución | Qué comprueba el motor |
@@ -5140,3 +5142,107 @@ combina seis contratos y conserva el ejemplo de la página 6. Genera una revisi�
 para validación aislada. El contenido publicado permanece intacto. Antes de
 integrar otra práctica, comprueba también una solución alternativa y un programa
 que dé la salida esperada omitiendo el paso que se quiere enseñar.
+
+### Retorno, argumentos y uso de resultados con `functionFlow`
+
+En un borrador, [function_flow.attach](../scripts/curriculum/function_flow.py)
+registra las firmas, los ensayos y las obligaciones del editor. Cada tupla de
+`functions` indica nombre, operación y forma escrita del retorno. Se puede
+comprobar una sola función escalar, las dos juntas en cualquier orden o
+cada una por separado. Una misma función solo puede figurar en un flujo del
+editor. Los nombres locales y los de los parámetros los elige el estudiante.
+
+| Operación | Parámetros | Retorno y condición |
+| --- | --- | --- |
+| `mean` | Dos `int` por valor | `double` con la media, incluidas las mitades negativas |
+| `maximum` | Dos `int` por valor | `int` con el mayor |
+| `validateRange` | `const std::vector<int>&`, `int` | `bool` que valida la cantidad, los elementos y el límite, incluso con el vector vacío |
+| `filterGreater` | Los mismos parámetros | `std::vector<int>` por valor con los elementos estrictamente mayores, en orden y con sus repeticiones |
+| `sum` | `const std::vector<int>&` | `int` con la suma del vector devuelto, también si está vacío |
+
+Las últimas tres operaciones forman un grupo en ese orden. Un rechazo
+impide llamar a las dos siguientes. El informe debe usar el tamaño del
+original, el de la selección y el resultado de sumar esta última.
+Los límites son inclusivos y crecientes entre −10 000 y 10 000. Para vectores
+el mínimo es no negativo y `max_count` vale de 1 a 32. Para escalares vale 0.
+
+Con `placement="beforeMain"` se exige la definición antes de `main`.
+`trailing` exige `auto` y el tipo después de la flecha. `deduced` exige
+`auto` sin flecha. Con `placement="prototypeBeforeMain"` se exige una
+declaración anterior, la definición posterior y `trailing` en ambas.
+El compilador comprueba el tipo efectivo. Un ensayo aislado llama a las
+funciones con otros argumentos aunque el ejemplo de la práctica sea fijo.
+Para dominios escalares de hasta 65 enteros se prueban todos los pares.
+En intervalos mayores se toman muestras. En vectores se comprueban los
+extremos, los valores fuera de rango, el orden, las repeticiones y el vacío.
+
+#### Ejemplo de otra práctica
+
+Este ejemplo presupone que el editor `owner` ya tiene un caso público
+con entrada `-3 8` y salida exacta `2.5/8`. `draft` es una copia de la lección.
+
+```python
+import function_flow
+
+base = dict(mode="ordinary", standardInput="-3 8", values=[-3, 8], expectedOutputs=["2.5/8"])
+function_flow.attach(
+    draft, owner,
+    [("puntoMedio", "mean", "trailing"), ("pico", "maximum", "deduced")],
+    [base,
+     dict(base, mode="forceResult", functionIndex=0, forcedValue=5, expectedOutputs=["5/8"]),
+     dict(base, mode="forceResult", functionIndex=1, forcedValue=4, expectedOutputs=["2.5/4"])],
+    minimum=-7, maximum=12,
+)
+```
+
+Cada contrato admite entre 1 y 12 ensayos. `ordinary` usa los argumentos
+reales de `values` y, en vectores, el entero `limit`. Debe coincidir con una
+entrada pública o privada y todas sus salidas admitidas. Para observar una
+dependencia se repite exactamente un caso ordinario público, cambiando un
+solo resultado. La nueva salida debe distinguirse de todas las originales.
+
+| Modo obligatorio cuando corresponda | Qué se cambia en la ejecución privada |
+| --- | --- |
+| `forceResult` | El retorno de cada escalar o de la suma. `functionIndex` empieza en 0 dentro del contrato y `forcedValue` es un entero diferente del resultado real. |
+| `forceRejected` | Se simula el rechazo de datos válidos y se exige la salida de rechazo sin filtrar ni sumar. |
+| `forceSelection` | Se sustituye la selección por `selection`, una lista de 1 a 32 enteros de 0 a 10 000 cuya longitud cambia. La cantidad, la lista y la suma deben corresponder a la sustitución. |
+| `forceOriginalSize` | Se sustituye la medida del original por `forcedValue`, de 0 a 1000 y diferente del tamaño real. |
+
+La prueba instrumenta definiciones y llamadas a `v.size()` o `std::size(v)`.
+Admite cálculos intermedios, auxiliares y llamadas en la expresión de salida.
+La selección se identifica por el almacenamiento que devuelve la función.
+Mover el vector conserva esa identidad. Una copia que asigne otro
+almacenamiento queda fuera del procedimiento comprobable. Los ensayos
+son acotados y no demuestran equivalencia para programas C++ arbitrarios.
+
+#### Revisión e integración
+
+`compilerProcedureRequirements` debe exigir `referenceChecks` y cada
+operación registrada. Si falta el contrato, una firma o una observación
+obligatoria, el lector y la carga de progreso rechazan la configuración.
+Una traza incompleta o un resultado descartado impiden el acierto.
+Solo se exige el primer caso público y los ensayos internos no añaden intentos.
+
+Se conservan las entradas privadas, los contratos publicados y las
+obligaciones en su orden. Se pueden añadir otros al final. Para cambiar un
+flujo existente se conservan sus operaciones y se incrementa `revision`
+exactamente en uno desde su valor inicial de 1. El editor afectado requiere
+evidencia nueva. Los demás conservan sus aciertos compatibles, y una
+corrección de texto ajena al contrato no exige repetir la práctica.
+
+[La configuración de U6L12](../scripts/curriculum/function_flow_fixture_source.py)
+incluye dos contratos separados en la página 6, las formas de retorno
+invertidas en el segundo editor de la 8 y el grupo de vectores en las
+páginas 12 a 14. `configure(before)` devuelve una revisión validada y se
+puede repetir sin añadir otra revisión idéntica. Para inspeccionar el
+resultado desde la raíz del repositorio, el generador escribe únicamente
+en la carpeta de pruebas indicada.
+
+```powershell
+python -B scripts/curriculum/function_flow_fixture_source.py C:\LGAED-QA\ejemplo-retornos
+```
+
+`before.json` y `after.json` permiten comparar los criterios. `edited.json`
+cambia una frase y `revised.json` cambia únicamente el dominio de un
+editor. Los archivos de prueba con requisitos incompletos deben rechazarse.
+El generador deja intacto el JSON curricular de origen.

@@ -7,6 +7,8 @@
 #include "core/cpp_sqrt_usage_check.hpp"
 #include "core/cpp_conversion_usage_check.hpp"
 #include "core/cpp_operation_sequence.hpp"
+#include "core/cpp_flow_signature.hpp"
+#include "core/cpp_function_flow.hpp"
 #include "core/cpp_reference_sequence_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
@@ -3797,6 +3799,35 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     for(const auto& ref:request.input_check->reference_checks) {
         const auto nonce="lgref_"+state::sha256(request.source_utf8+
             curriculum::cpp_input_extended_frame(*request.input_check)).substr(0,24);
+        if(ref.kind=="functionFlow"){
+            const auto functions=curriculum::cpp_flow_signatures(request.source_utf8,ref,feedback);
+            if(!functions||functions->empty())return {};
+            const auto add=[&](const std::string& driver,const curriculum::CppReferenceCase* test){
+                ReferencePrivatePlan step;
+                step.kind=ref.kind;step.nonce=nonce;step.driver=driver;
+                step.independent=!test;
+                for(const auto& fn:*functions)step.names.push_back(fn.name);
+                if(test){
+                    step.input=test->standard_input;step.outputs=test->expected_outputs;
+                    step.witness_mode=test->mode;step.forced_index=test->function_index;
+                }else step.outputs={""};
+                plan.push_back(std::move(step));
+            };
+            auto cases=ref.cases;
+            std::stable_partition(cases.begin(),cases.end(),[&](const auto& test){
+                return test.mode=="ordinary"&&curriculum::cpp_input_case_key(test.standard_input,true)==
+                    curriculum::cpp_input_case_key(request.stdin_utf8,true);
+            });
+            for(const auto& test:cases){
+                const auto driver=curriculum::make_cpp_function_flow_probe(request.source_utf8,ref,test,*functions,nonce);
+                if(!driver)return {};
+                add(*driver,&test);
+            }
+            const auto independent=curriculum::make_cpp_flow_independent_probe(request.source_utf8,ref,*functions,nonce);
+            if(!independent)return {};
+            add(*independent,nullptr);
+            continue;
+        }
         std::vector<curriculum::CppFunctionSignatureMatch> matches;
         std::set<std::string> names;
         std::string typed="\n#include <string>\n#include <vector>\n#include <type_traits>\n";
@@ -3885,6 +3916,14 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     return plan;
 }
 std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
+    if(plan.kind=="functionFlow"){
+        if(plan.independent)return "Revisa lo que devuelve cada función también con argumentos diferentes del ejemplo.";
+        if(plan.witness_mode=="forceRejected")return "Comprueba el resultado de "+plan.names.front()+" antes de continuar.";
+        if(plan.witness_mode=="forceResult")return "Utiliza el valor que devuelve "+plan.names.at(plan.forced_index)+" en la salida.";
+        if(plan.witness_mode=="forceSelection")return "Usa el vector que devuelve "+plan.names.at(1)+" para la cantidad, la suma y la lista.";
+        if(plan.witness_mode=="forceOriginalSize")return "Muestra la cantidad de elementos del vector original mediante su tamaño.";
+        return "Revisa los argumentos de las funciones, sus tipos de retorno y los valores que llegan al informe.";
+    }
     if(plan.kind=="operationSequence"){
         if(plan.independent)return "Revisa los límites y el valor que conserva la referencia cuando la función rechaza el dato.";
         if(plan.witness_mode=="forceRejected")return "Usa la respuesta de la función para decidir cómo procesar cada dato.";
@@ -4125,6 +4164,11 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             curriculum::CppInputProbe{expected.input,expected.outputs});
                     bool trace=false;
                     std::string guarded_feedback;
+                    if(expected.kind=="functionFlow"&&proof.source_sha256==source&&
+                       proof.driver_sha256==state::sha256(expected.driver)&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
+                        guarded_feedback=curriculum::cpp_function_flow_feedback(
+                            proof.execution.stderr_bytes,expected.nonce,expected.names);
+                    }
                     if(expected.kind=="operationSequence"&&proof.source_sha256==source&&
                        proof.driver_sha256==state::sha256(expected.driver)&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
                         guarded_feedback=curriculum::cpp_operation_sequence_feedback(
@@ -4149,7 +4193,8 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             guarded_feedback=reference_usage_feedback(expected);
                     }
                     if(same) {
-                        if(expected.kind=="operationSequence")trace=curriculum::cpp_operation_sequence_verified(proof.execution.stderr_bytes,expected.nonce);
+                        if(expected.kind=="functionFlow")trace=curriculum::cpp_function_flow_verified(proof.execution.stderr_bytes,expected.nonce);
+                        else if(expected.kind=="operationSequence")trace=curriculum::cpp_operation_sequence_verified(proof.execution.stderr_bytes,expected.nonce);
                         else if(curriculum::cpp_conversion_kind(expected.kind))trace=guarded_feedback.empty()&&curriculum::cpp_conversion_usage_verified(proof.execution.stderr_bytes,expected.nonce);
                         else if(curriculum::cpp_sqrt_kind(expected.kind))trace=guarded_feedback.empty()&&
                             curriculum::cpp_sqrt_usage_verified(proof.execution.stderr_bytes,expected.nonce);
@@ -5922,6 +5967,16 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
     if(!request.input_check||request.input_check->reference_checks.empty()||
        !result.compilation.succeeded()||!result.execution.succeeded()||
        !result.error_utf8.empty()||stop.stop_requested())return;
+    // A failed private input is already conclusive. Avoid compiling the
+    // remaining flow drivers, while retaining the original input diagnosis.
+    if(std::ranges::any_of(request.input_check->reference_checks,[](const auto& ref){return ref.kind=="functionFlow";})){
+        const auto& inputs=request.input_check->probes;
+        if(inputs.size()!=result.input_evidence.size())return;
+        for(std::size_t i=0;i<inputs.size();++i){
+            const auto& run=result.input_evidence[i].execution;
+            if(!run.succeeded()||!curriculum::cpp_input_expected_output(run.stdout_bytes,inputs[i]))return;
+        }
+    }
     const auto plan=input_reference_plan(request);
     if(!plan)return;
     for(const auto& p:*plan) {
@@ -5938,6 +5993,9 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
             },stop)||!capture)return;
         result.input_reference_evidence.push_back(std::move(*capture));
         const auto& evidence=result.input_reference_evidence.back();
+        if(p.kind=="functionFlow"&&(!evidence.execution.succeeded()||
+           !curriculum::cpp_function_flow_verified(evidence.execution.stderr_bytes,p.nonce)||
+           !curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,{p.input,p.outputs})))return;
         if(p.kind=="operationSequence"&&(!evidence.execution.succeeded()||
            !curriculum::cpp_operation_sequence_verified(evidence.execution.stderr_bytes,p.nonce)||
            !curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,{p.input,p.outputs})))return;
