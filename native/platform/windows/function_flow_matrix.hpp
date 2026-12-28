@@ -47,6 +47,93 @@ int main() {
     }
     std::cout<<"FLOW_REUSE_OK"<<std::endl;
 }
+// A second vector task with its own bounds, report and declarations. The
+// incorrect variant keeps the original copy's allocation and all its values.
+void independent_vector(const WindowsEnvironment& env) {
+    CppReferenceCheck spec;
+    spec.kind="functionFlow";spec.placement="beforeMain";spec.revision=1;
+    spec.minimum=2;spec.maximum=15;spec.max_count=5;
+    spec.operations={"validateRange","filterGreater","sum"};
+    spec.forms={"trailing","trailing","trailing"};
+    spec.signatures={{"admisible","bool",{"constIntVectorRef","intValue"}},
+                     {"superar","intVector",{"constIntVectorRef","intValue"}},
+                     {"acumular","int",{"constIntVectorRef"}}};
+    const auto witness=[&](std::string mode,std::string output,int forced=0) {
+        CppReferenceCase item;
+        item.standard_input="2 12 6 12 9 6";item.expected_areas={"2","12","6","12","9"};
+        item.initial_destination=6;item.mode=mode;item.expected_outputs={output};
+        if(mode=="forceSelection")item.expected_calls={7,8};
+        if(mode=="forceResult")item.function_index=2;
+        item.forced_value=forced;
+        spec.cases.push_back(item);
+    };
+    witness("ordinary","5/3/33[12][12][9]");
+    witness("forceRejected","fuera");
+    witness("forceSelection","5/2/15[7][8]");
+    witness("forceOriginalSize","4/3/33[12][12][9]",4);
+    witness("forceResult","5/3/7[12][12][9]",7);
+    CppInputCheck check;check.reference_checks.push_back(spec);
+    require(cpp_input_check_valid(check),"Standalone vector configuration rejected");
+    const std::string program=R"CPP(#include <iostream>
+#include <vector>
+struct Informe { std::vector<int> copia; };
+auto admisible(const std::vector<int>& datos, int corte) -> bool {
+    if (datos.size() > 5 || corte < 2 || corte > 15) return false;
+    for (int n : datos) if (n < 2 || n > 15) return false;
+    return true;
+}
+auto superar(const std::vector<int>& datos, int corte) -> std::vector<int> {
+    std::vector<int> salida;
+    for (int n : datos) if (n > corte) salida.push_back(n);
+    return salida;
+}
+auto acumular(const std::vector<int>& datos) -> int {
+    int suma{};
+    for (int n : datos) suma += n;
+    return suma;
+}
+int main() {
+    std::vector<int> lote;
+    for (int i{}; i < 5; ++i) {
+        int n{};
+        std::cin >> n;
+        lote.push_back(n);
+    }
+    int corte{};
+    std::cin >> corte;
+    if (!admisible(lote,corte)) { std::cout << "fuera"; return 0; }
+    const auto superiores = superar(lote,corte);
+    std::vector<int> temporal;
+    temporal.assign(superiores.begin(),superiores.end());
+    Informe informe;
+    informe.copia.swap(temporal);
+    informe.copia.reserve(16);
+    const int acumulado = acumular(informe.copia);
+    std::cout << lote.size() << "/" << informe.copia.size() << "/" << acumulado;
+    for (int n : informe.copia) std::cout << "[" << n << "]";
+}
+)CPP";
+    for(bool correct:{true,false}) {
+        CppRunRequest req;
+        req.request_id=correct?412:413;req.revision=req.request_id;
+        req.project_key="qa-lote";req.projects_directory=env.paths.projects;
+        req.input_check=check;req.source_utf8=program;req.stdin_utf8=spec.cases.front().standard_input;
+        if(!correct)replace_one(req.source_utf8,"informe.copia.reserve(16);",R"CPP(informe.copia.reserve(16);
+    std::vector<int> otros;
+    for (int n : lote) if (n > corte) otros.push_back(n);
+    if (otros == informe.copia) {
+        for (std::size_t i{}; i < otros.size(); ++i) informe.copia[i] = otros[i];
+    })CPP");
+        const auto result=run_cpp(req);
+        const auto proof=capture_cpp_execution(req,result);
+        require(result.error_utf8.empty()&&result.compilation.succeeded()&&result.execution.succeeded()&&
+            result.execution.stdout_bytes==spec.cases.front().expected_outputs.front(),
+            "Standalone vector execution failed "+result.error_utf8+result.compilation.stderr_bytes);
+        require(proof.input_check_correct==correct&&(correct||proof.input_check_feedback.contains("acumular")),
+            "Wrong vector provenance verdict "+proof.input_check_feedback);
+    }
+    std::cout<<"FLOW_VECTOR_REUSE_OK"<<std::endl;
+}
 constexpr std::array<Owner,7> editors{{
     {8,"block_0007_0003","block_0007_0004"}, // prerequisite for the repair
     {6,"block_0005_0007","block_0005_0008"},
@@ -66,6 +153,69 @@ const Owner& owner_for(const Sample& sample) {
 }
 std::string source_for(const fs::path& directory,std::string_view page) {
     return cpp_input_normalize_newlines(read_text(directory/("p"+std::string(page)+"_referencia.cpp")));
+}
+void selection_copies(std::vector<Sample>& tests,const std::string& source) {
+    // Exercise the same report with a real copy and with an unrelated vector
+    // of equal contents. The ordinary cases include an empty result.
+    const auto variant=[&](std::string name,std::string kind,std::string_view body,
+                           std::string_view size="elegidos.size()",std::string_view sum="total(elegidos)") {
+        auto program=source;
+        replace_one(program,"elegidos.size()",size);
+        replace_one(program,"total(elegidos)",sum);
+        replace_one(program,"const auto elegidos{seleccionar(puntos, limite)};",body);
+        tests.push_back({13,"p13_copia_"+name,kind,std::move(program)});
+    };
+    variant("cadena","valida",R"CPP(const auto recibidos = seleccionar(puntos, limite);
+    const std::vector<int> copia(recibidos);
+    const auto elegidos = copia;)CPP");
+    variant("asignacion","valida",R"CPP(const auto recibidos = seleccionar(puntos, limite);
+    std::vector<int> elegidos;
+    elegidos.reserve(12);
+    elegidos = recibidos;
+    elegidos.reserve(24);)CPP");
+    variant("movimiento","valida",R"CPP(const auto recibidos = seleccionar(puntos, limite);
+    auto copia = transferir(recibidos);
+    std::vector<int> elegidos;
+    elegidos = std::move(copia);)CPP");
+    replace_one(tests.back().source,"int main() {",R"CPP(#include <utility>
+auto transferir(std::vector<int> entrada) -> std::vector<int> {
+    auto destino = std::move(entrada);
+    return destino;
+}
+int main() {)CPP");
+    variant("iteradores","valida",R"CPP(const auto recibidos = seleccionar(puntos, limite);
+    std::vector<int> elegidos(recibidos.begin(), recibidos.end());)CPP");
+    variant("algoritmo","valida",R"CPP(const auto recibidos = seleccionar(puntos, limite);
+    std::vector<int> copia;
+    std::copy(recibidos.begin(), recibidos.end(), std::back_inserter(copia));
+    std::vector<int> elegidos(copia.size());
+    std::copy(copia.cbegin(), copia.cend(), elegidos.begin());)CPP");
+    tests.back().source.insert(0,"#include <algorithm>\n#include <iterator>\n");
+    variant("intermedios","valida",R"CPP(const auto recibidos = seleccionar(puntos, limite);
+    auto elegidos = recibidos;
+    const auto paraSumar = recibidos;
+    const auto cuantos = elegidos.size();
+    const int suma = total(paraSumar);)CPP","cuantos","suma");
+
+    // Fall back to the real return during a forced-selection probe if the
+    // values differ. Output perturbations alone cannot detect this substitution.
+    const std::string rebuilt=R"CPP(const auto recibidos = seleccionar(puntos, limite);
+    std::vector<int> otros;
+    for (int x : puntos) if (x > limite) otros.push_back(x);
+    )CPP";
+    variant("vacia_ajena","procedimiento",rebuilt+
+        "const auto& elegidos = puntos.empty() ? otros : recibidos;");
+    variant("sobrescrita","procedimiento",rebuilt+R"CPP(auto elegidos = recibidos;
+    if (otros == recibidos) elegidos = otros;)CPP");
+    variant("reconstruida","procedimiento",rebuilt+R"CPP(auto elegidos = recibidos;
+    if (!otros.empty() && otros == recibidos) {
+        elegidos.clear();
+        for (int x : puntos) if (x > limite) elegidos.push_back(x);
+    })CPP");
+    const auto split=rebuilt+R"CPP(const auto& elegidos = recibidos;
+    const auto& informe = (!otros.empty() && otros == recibidos) ? otros : recibidos;)CPP";
+    variant("tamano_ajeno","procedimiento",split,"informe.size()");
+    variant("suma_ajena","procedimiento",split,"elegidos.size()","total(informe)");
 }
 std::vector<Sample> portable(const fs::path& directory) {
     std::vector<Sample> tests;
@@ -104,6 +254,7 @@ std::vector<Sample> portable(const fs::path& directory) {
     replace_one(cached,"<< puntos.size();","<< n;");
     replace_one(cached,"elegidos.size()","std::size(elegidos)");
     tests.push_back({13,"p13_guarda_tamano","valida",cached});
+    selection_copies(tests,source_for(directory,"13"));
     return tests;
 }
 std::vector<Sample> read_manifest(const fs::path& manifest) {
@@ -224,6 +375,7 @@ void run_flow_matrix(const WindowsEnvironment& env,const fs::path& dir,const fs:
     using namespace flow_matrix;
     if(manifest.empty()&&(only.empty()||only=="reuse")){
         independent(env);
+        independent_vector(env);
         if(only=="reuse")return;
     }
     const auto before=parse_lesson_json(read_text(dir/"before.json"),"es");

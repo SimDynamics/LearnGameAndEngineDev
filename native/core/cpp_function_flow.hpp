@@ -2,6 +2,7 @@
 
 #include "core/cpp_reference_contract.hpp"
 #include "core/cpp_read_reference_usage_check.hpp"
+#include "core/cpp_vector_origin.hpp"
 
 namespace lgaed::curriculum {
 namespace cpp_function_flow_detail {
@@ -43,13 +44,15 @@ auto scalar(int first, int second, F evaluate) {
     }
     return result;
 }
+)CPP";
 
+inline constexpr std::string_view vector_observer = R"CPP(
 inline const Values* original = nullptr;
 inline bool accepted = false, summed = false, original_size = false, returned_size = false;
 inline ::std::vector<const Values*> measured;
 inline Values filtered;
-struct Selection { const int* storage; bool used; };
-inline ::std::vector<Selection> selections;
+// One entry per real call, even when two calls return equal sequences.
+inline ::std::vector<bool> consumed;
 inline bool valid(int value) { return value >= lower && value <= upper; }
 template<class F> bool validate(const Values& data, int threshold, F evaluate) {
     if (!running || active || original || data != expected || threshold != limit) fail("VALIDATE");
@@ -58,7 +61,7 @@ template<class F> bool validate(const Values& data, int threshold, F evaluate) {
     active = true;
     const bool answer = evaluate();
     active = false;
-    const bool wanted = expected.size() <= capacity && valid(limit) &&
+    const bool wanted = expected.raw_size() <= capacity && valid(limit) &&
         ::std::all_of(expected.begin(), expected.end(), valid);
     if (data != expected || answer != wanted) fail("VALIDATE");
     accepted = answer && mode != forceRejected;
@@ -75,26 +78,20 @@ template<class F> Values select(const Values& data, int threshold, F evaluate) {
     active = false;
     if (data != expected || result != filtered) fail("FILTER");
     if (mode == forceSelection) result = substituted;
-    // A standard vector move transfers its storage, including move assignment
-    // through a helper's output parameter. Give empty results distinct storage
-    // too, so an unrelated empty vector cannot stand in for a returned one.
-    if (result.empty()) result.reserve(1);
-    selections.push_back({result.data(), false});
+    consumed.push_back(false);
+    result.stamp(consumed.size());
     return result;
 }
 inline bool use_result(const Values& data) {
     if (original == &data || data != (mode == forceSelection ? substituted : filtered)) return false;
-    for (auto it = selections.rbegin(); it != selections.rend(); ++it) {
-        if (it->storage == data.data()) {
-            it->used = true;
-            return true;
-        }
-    }
-    return false;
+    const auto receipt = data.receipt();
+    if (!receipt || receipt > consumed.size()) return false;
+    consumed[receipt-1] = true;
+    return true;
 }
 template<class F> int sum(const Values& data, F evaluate) {
     if (!running || active || !accepted) fail("ORDER");
-    if (selections.empty()) fail("NO_FILTER");
+    if (consumed.empty()) fail("NO_FILTER");
     if (summed || !use_result(data)) fail("SUM_INPUT");
     active = summed = true;
     const int result = evaluate();
@@ -104,7 +101,8 @@ template<class F> int sum(const Values& data, F evaluate) {
     if (!use_result(data) || result != answer) fail("SUM");
     return mode == forceResult ? replacement : result;
 }
-inline ::std::size_t measure(const Values& data) {
+inline Id Values::size() const noexcept {
+    const auto& data=*this;
     // Internal calls such as validation of the original length are not the
     // student's report. Leave their real values untouched.
     if (running && !active) {
@@ -121,10 +119,20 @@ inline ::std::size_t measure(const Values& data) {
             returned_size = true;
         }
     }
-    return data.size();
+    return raw_size();
 }
-template<class T> auto measure(const T& data) { return ::std::size(data); }
+inline void check_selection() {
+    if (!original) fail("NO_VALIDATE");
+    if (!accepted) return;
+    if (consumed.empty()) fail("NO_FILTER");
+    if (!summed) fail(filtered.empty() ? "EMPTY_SUM" : "NO_SUM");
+    if (!returned_size) fail("FILTER_SIZE");
+    if (!original_size) fail("ORIGINAL_SIZE");
+    for (bool used : consumed) if (!used) fail("DISCARDED");
+}
+)CPP";
 
+inline constexpr std::string_view completion = R"CPP(
 struct Completion {
     Completion() { running = true; }
     ~Completion() {
@@ -132,14 +140,7 @@ struct Completion {
         if (active) fail("ORDER");
         if (mean_index >= 0 && !seen_mean) fail(mean_index ? "NO_MEAN:1" : "NO_MEAN:0");
         if (maximum_index >= 0 && !seen_maximum) fail(maximum_index ? "NO_MAXIMUM:1" : "NO_MAXIMUM:0");
-        if (pipeline && !original) fail("NO_VALIDATE");
-        if (accepted) {
-            if (selections.empty()) fail("NO_FILTER");
-            if (!summed) fail(filtered.empty() ? "EMPTY_SUM" : "NO_SUM");
-            if (!returned_size) fail("FILTER_SIZE");
-            if (!original_size) fail("ORIGINAL_SIZE");
-            for (const auto& result : selections) if (!result.used) fail("DISCARDED");
-        }
+        check_selection();
         event("OK");
     }
 };
@@ -151,45 +152,6 @@ struct Edit {
     std::string replacement;
 };
 
-// Observe the receiver of a size query. Only the dynamic report phase can
-// consume the observation. Other uses of size, e.g. in the tested functions,
-// remain unmodified. A nested call such as select(v, k).size() runs once.
-inline bool instrument_sizes(std::string_view source, const std::string& scope,
-        const std::vector<CppFunctionSignatureMatch>& matches, std::vector<Edit>& edits) {
-    auto scanned = cpp_expression_repair_detail::tokens(source);
-    if (!scanned || !cpp_expression_repair_detail::source_tokens_valid(*scanned)) return false;
-    auto& t = *scanned;
-    std::erase_if(t, [](const auto& token) { return token.value.starts_with("comment:"); });
-    for (std::size_t i = 2; i + 2 < t.size(); ++i) {
-        if (t[i].value != "id:size" || t[i+1].value != "op:(" ||
-            std::ranges::any_of(matches, [&](const auto& fn) {
-                return t[i].begin > fn.body_open && t[i].end <= fn.body_close;
-            })) continue;
-        if (t[i-1].value == "op:::" && t[i-2].value == "id:std") {
-            const auto start = i >= 3 && t[i-3].value == "op:::" ? i-3 : i-2;
-            edits.push_back({t[start].begin, t[i].end, scope + "measure"});
-            continue;
-        }
-        if (t[i-1].value != "op:." || t[i+2].value != "op:)") continue;
-        auto start = i-2;
-        if (t[start].value == "op:)") {
-            unsigned depth = 1;
-            while (start && depth) {
-                const auto& symbol = t[--start].value;
-                if (symbol == "op:)") ++depth;
-                else if (symbol == "op:(") --depth;
-            }
-            if (depth) return false;
-            if (start && t[start-1].value.starts_with("id:") && t[start-1].value != "id:return") --start;
-        } else if (!t[start].value.starts_with("id:")) continue;
-        if (start && t[start-1].value == "op:::") --start;
-        if (start && (t[start-1].value == "op:." || t[start-1].value == "op:->")) continue;
-        edits.push_back({t[start].begin, t[start].begin, scope + "measure("});
-        edits.push_back({t[i-1].begin, t[i+1].end, ""});
-    }
-    return true;
-}
-
 inline std::optional<std::string> instrument(std::string_view source, const CppReferenceCheck& spec,
         const std::vector<CppFunctionSignatureMatch>& matches, const std::string& ns) {
     const auto main = cpp_function_signature_check(source, {"main", "int", {}});
@@ -197,7 +159,6 @@ inline std::optional<std::string> instrument(std::string_view source, const CppR
     const std::string scope = "::" + ns + "::";
     std::vector<Edit> edits{{main->body_open + 1, main->body_open + 1,
         "\n" + scope + "Completion " + ns + "_completion;\n"}};
-    if (spec.max_count && !instrument_sizes(source, scope, matches, edits)) return {};
     for (std::size_t i = 0; i < matches.size(); ++i) {
         const auto& fn = matches[i];
         const auto& role = spec.operations[i];
@@ -233,6 +194,7 @@ inline std::optional<std::string> instrument(std::string_view source, const CppR
         pos = edit.end;
     }
     result += source.substr(pos);
+    if (spec.max_count) return cpp_vector_origin::instrument(result, scope);
     return result;
 }
 } // namespace cpp_function_flow_detail
@@ -263,12 +225,15 @@ inline std::optional<std::string> make_cpp_function_flow_probe(std::string_view 
 #include <cstdio>
 #include <cstdlib>
 #include <iterator>
+#include <memory>
 #include <type_traits>
+#include <utility>
 #include <vector>
 namespace )CPP" + ns + R"CPP( {
-using Values = ::std::vector<int>;
 enum Mode { ordinary, forceResult, forceSelection, forceRejected, forceOriginalSize };
 )CPP";
+    if (spec.max_count) driver += cpp_vector_origin::observer;
+    else driver += "using Values = ::std::vector<int>;\n";
     driver += "inline constexpr auto prefix = \"" + marker(nonce) + "\";\n"
         "inline constexpr Mode mode = " + witness.mode + ";\n"
         "inline constexpr unsigned replace_index = " + std::to_string(witness.function_index) + ";\n"
@@ -277,9 +242,11 @@ enum Mode { ordinary, forceResult, forceSelection, forceRejected, forceOriginalS
         "inline constexpr int lower = " + std::to_string(spec.minimum) + ", upper = " + std::to_string(spec.maximum) + ";\n"
         "inline constexpr int limit = " + std::to_string(witness.initial_destination.value_or(0)) + ";\n"
         "inline constexpr unsigned capacity = " + std::to_string(spec.max_count) + ";\n"
-        "inline constexpr bool pipeline = capacity > 0;\n"
         "inline const Values expected = {" + values + "}, substituted = {" + substituted + "};\n";
     driver += observer;
+    if (spec.max_count) driver += vector_observer;
+    else driver += "inline void check_selection() {}\n";
+    driver += completion;
     driver += *observed;
     return driver;
 }
@@ -332,10 +299,11 @@ inline std::string cpp_function_flow_feedback(std::string_view trace, std::strin
     if (event == "EMPTY_SUM")
         return "Llama a " + name(2) + " también cuando " + name(1) + " devuelva una selección vacía.";
     if (event == "NO_SUM" || event == "SUM_INPUT")
-        return "Llama a " + name(2) + " con la selección devuelta por " + name(1) + " y usa su resultado en el informe.";
+        return "Llama a " + name(2) + " con la selección que devuelve " + name(1) +
+            " o con una copia de esa selección. Usa la suma en el informe.";
     if (event == "SUM")
         return "Revisa " + name(2) + ". Debe sumar todos los valores de la selección y devolver un int.";
-    if (event == "FILTER_SIZE") return "Obtén la cantidad del vector que devuelve " + name(1) + " mediante size().";
+    if (event == "FILTER_SIZE") return "Aplica size() al vector que devuelve " + name(1) + " o a una copia de ese vector.";
     if (event == "ORIGINAL_SIZE") return "Obtén el tamaño original con size() sobre el vector que recibió " + name(0) + ".";
     return {};
 }
