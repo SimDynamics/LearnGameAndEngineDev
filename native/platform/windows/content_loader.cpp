@@ -3453,18 +3453,31 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
         if(before.HasKey(L"compilerProcedureRequirements")){
             const auto old=array(before,"compilerProcedureRequirements"),updated=array(next,"compilerProcedureRequirements");
             require(old.Size()<=updated.Size(),"A required procedure was removed.");
+            // The plan ID survives a revision. Its evidence labels reflect the
+            // current revision, validated against the plan at load time.
+            const auto permanent=[](const JsonObject& entry) {
+                auto names=strings(array(entry,"requires"),true);
+                std::erase_if(names,[](const std::string& name) {
+                    return name.starts_with("procedure:")&&name.find(':',10)!=name.npos;
+                });
+                return names;
+            };
             for(unsigned i=0;i<old.Size();++i){
                 const auto identity=text(old.GetObjectAt(i),"activity");
-                const auto required=strings(array(old.GetObjectAt(i),"requires"),true);
-                const auto retained=strings(array(updated.GetObjectAt(i),"requires"),true);
-                require(identity==text(updated.GetObjectAt(i),"activity")&&retained.size()>=required.size()&&
-                    std::equal(required.begin(),required.end(),retained.begin()),"A published requirement changed.");
+                const auto required=permanent(old.GetObjectAt(i)),retained=permanent(updated.GetObjectAt(i));
+                const bool result_only=required.size()==1&&required.front()=="outputOnly";
+                require(identity==text(updated.GetObjectAt(i),"activity")&&
+                    ((result_only&&std::ranges::any_of(retained,[](const auto& name){return name.starts_with("procedure:");}))||
+                    (retained.size()>=required.size()&&
+                    std::equal(required.begin(),required.end(),retained.begin()))),"A published requirement changed.");
                 const auto contract=[&](const JsonObject& version){
-                    for(const auto& item:array(version,"compilerInputChecks"))
+                    if(version.HasKey(L"compilerInputChecks"))for(const auto& item:array(version,"compilerInputChecks"))
                         if(text(item.GetObject(),"activity")==identity)return item.GetObject();
-                    throw std::runtime_error("Published procedure is missing.");
+                    return JsonObject{nullptr};
                 };
                 const auto previous=contract(before),current=contract(next);
+                if(result_only&&!previous)continue;
+                require(previous&&current,"Published procedure is missing.");
                 for(const auto& pair:previous)if(pair.Key()!=L"probes"&&pair.Key()!=L"referenceChecks")
                     require(current.HasKey(pair.Key())&&fingerprint(pair.Value())==fingerprint(current.GetNamedValue(pair.Key())),
                         "A published procedure cannot be weakened.");
@@ -3474,10 +3487,11 @@ StateLayout read_publication_layout(const JsonObject& metadata, const JsonObject
                     for(unsigned j=0;j<former.Size();++j){
                         if(fingerprint(former.GetAt(j))==fingerprint(later.GetAt(j)))continue;
                         const auto a=former.GetObjectAt(j),b=later.GetObjectAt(j);
-                        require(std::string_view(field)=="referenceChecks"&&text(a,"kind")=="functionFlow"&&
-                            text(b,"kind")=="functionFlow"&&b.GetNamedNumber(L"revision")==a.GetNamedNumber(L"revision")+1&&
-                            fingerprint(array(a,"operations"))==fingerprint(array(b,"operations")),
-                            "A changed flow needs the next revision and the same roles.");
+                        require(std::string_view(field)=="referenceChecks"&&text(a,"kind")==text(b,"kind")&&
+                            ((text(a,"kind")=="functionFlow"&&fingerprint(array(a,"operations"))==fingerprint(array(b,"operations")))||
+                             (text(a,"kind")=="procedure"&&text(a,"id")==text(b,"id")))&&
+                            b.GetNamedNumber(L"revision")==a.GetNamedNumber(L"revision")+1,
+                            "A changed procedure needs the next revision and the same identity.");
                     }
                 }
             }
@@ -6333,21 +6347,170 @@ std::optional<std::string> narration_language_tag(std::string_view authored) {
     return narration_tag(winrt::to_hstring(authored));
 }
 
+// Parse finite witnesses into the same typed plan used by the instrumenter
+// and the completion seal. No curricular text is interpreted as C++ code.
+CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& owner,
+                                     const OriginalJson& original, OriginalJson::Slice raw) {
+    (void)original.ordered_frame(raw); // duplicate keys, including inside a row
+    require_integer_json_numbers(original.text(raw));
+    allowed_keys(object, {"kind","id","revision","preserve","functions","relations","cases","prohibitUsingNamespace"});
+    const auto list = [](const JsonObject& o, std::string_view field, unsigned high, unsigned low = 1) {
+        const auto values = array(o,field);
+        require(values.Size() >= low && values.Size() <= high, "Invalid procedure array length.");
+        return values;
+    };
+    const auto number = [](const IJsonValue& value) {
+        require(value.ValueType() == JsonValueType::Number, "Procedure integer required.");
+        const auto n = value.GetNumber();
+        require(n >= -1000000 && n <= 1000000 && n == std::floor(n), "Procedure integer out of bounds.");
+        return static_cast<int>(n);
+    };
+    const auto arguments = [&](const JsonArray& values) {
+        require(values.Size() <= 4, "Too many procedure arguments.");
+        std::vector<int> result;
+        for (const auto& item : values) result.push_back(number(item));
+        return result;
+    };
+    const auto flag = [](const JsonObject& o, std::string_view field) {
+        if (!o.HasKey(key(field))) return false;
+        require(o.GetNamedBoolean(key(field)), "An optional source requirement must be true.");
+        return true;
+    };
+    CppReferenceCheck result;
+    result.kind = "procedure";
+    result.revision = number(object.GetNamedValue(L"revision"));
+    result.preserve = text(object,"preserve");
+    auto& plan = result.procedure;
+    plan.id = text(object,"id");
+    plan.source_files = owner.source_files;
+    plan.prohibit_using_namespace = flag(object,"prohibitUsingNamespace");
+    bool needs_source = result.preserve != "none";
+    for (const auto& value : list(object,"functions",12,0)) {
+        const auto f = value.GetObject();
+        allowed_keys(f, {"name","returnType","parameters","preserve","constexpr","loop","assertions","constantCalls",
+                         "file","localUsing","matchBySignature"});
+        auto& fn = plan.functions.emplace_back();
+        fn.name = text(f,"name");
+        fn.return_type = text(f,"returnType");
+        fn.parameters = strings(list(f,"parameters",4,0));
+        fn.preserve = flag(f,"preserve");
+        fn.is_constexpr = flag(f,"constexpr");
+        fn.loop = flag(f,"loop");
+        fn.local_using = flag(f,"localUsing");
+        fn.match_by_signature = flag(f,"matchBySignature");
+        if (f.HasKey(L"file")) {
+            fn.file = text(f,"file");
+            require(!fn.file.empty() && std::ranges::find(plan.source_files,fn.file) != plan.source_files.end(),
+                "A procedure definition requires a compiled source file.");
+        }
+        needs_source |= fn.preserve;
+        const auto read_constants = [&](std::string_view field, std::vector<CppPlanValue>& values) {
+            if (!f.HasKey(key(field))) return;
+            for (const auto& item : list(f,field,64)) {
+                const auto c = item.GetObject();
+                allowed_keys(c, {"arguments","returns"}, true);
+                values.push_back({arguments(array(c,"arguments")), number(c.GetNamedValue(L"returns"))});
+            }
+        };
+        read_constants("assertions", fn.assertions);
+        read_constants("constantCalls", fn.constant_calls);
+    }
+    if (needs_source) {
+        if (owner.project_files.empty()) result.template_source = owner.initial_code;
+        else plan.project_files = owner.project_files;
+    }
+    if (object.HasKey(L"relations")) for (const auto& value : list(object,"relations",12)) {
+        const auto r = value.GetObject();
+        allowed_keys(r, {"function","rows"}, true);
+        auto& relation = plan.relations.emplace_back();
+        relation.function = text(r,"function");
+        for (const auto& item : list(r,"rows",64)) {
+            const auto record = item.GetObject();
+            allowed_keys(record, {"arguments","returns","children","delta","responseDelta"});
+            auto& row = relation.rows.emplace_back();
+            row.arguments = arguments(array(record,"arguments"));
+            row.returns = number(record.GetNamedValue(L"returns"));
+            if (record.HasKey(L"children"))
+                for (const auto& child : list(record,"children",64))
+                    row.children.push_back(arguments(child.GetArray()));
+            if (record.HasKey(L"delta") || record.HasKey(L"responseDelta")) {
+                row.delta = number(record.GetNamedValue(L"delta"));
+                row.response_delta = number(record.GetNamedValue(L"responseDelta"));
+                require(row.delta && row.response_delta, "A return perturbation requires two nonzero changes.");
+            }
+        }
+    }
+    if (object.HasKey(L"cases")) for (const auto& value : list(object,"cases",256)) {
+        const auto record = value.GetObject();
+        allowed_keys(record, {"standardInput","outputs","calls","literal","ordered","mainWrites"});
+        auto& c = plan.cases.emplace_back();
+        c.standard_input = text(record,"standardInput");
+        c.outputs = strings(list(record,"outputs",4));
+        if (record.HasKey(L"ordered")) c.ordered = record.GetNamedBoolean(L"ordered");
+        if (record.HasKey(L"mainWrites")) c.main_writes = text(record,"mainWrites");
+        if (record.HasKey(L"literal")) {
+            const auto literal = record.GetNamedObject(L"literal");
+            allowed_keys(literal, {"from","to"}, true);
+            c.literal.emplace(number(literal.GetNamedValue(L"from")), number(literal.GetNamedValue(L"to")));
+        }
+        for (const auto& item : list(record,"calls",128,0)) {
+            const auto event = item.GetObject();
+            allowed_keys(event, {"function","caller","arguments","returns","after","writes","replace","bindings"});
+            auto& call = c.calls.emplace_back();
+            call.function = text(event,"function");
+            call.caller = text(event,"caller");
+            // The typed plan keeps values positionally aligned. A vector
+            // occupies an explicit map entry, including an empty vector.
+            const auto read_args = [&](const JsonArray& fields, bool after) {
+                auto& scalars = after ? call.after : call.arguments;
+                for (const auto& arg : fields) {
+                    const auto index = scalars.size();
+                    if (arg.ValueType() == JsonValueType::Array) {
+                        const auto elements = arg.GetArray();
+                        require(elements.Size() <= 256, "Procedure vector exceeds its size limit.");
+                        std::vector<int> values;
+                        for (const auto& element : elements) values.push_back(number(element));
+                        if (after) require(call.vectors.contains(index) && call.vectors.at(index) == values,
+                            "A const vector argument must remain unchanged.");
+                        else call.vectors.emplace(index,std::move(values));
+                        scalars.push_back(0);
+                    } else {
+                        require(!after || !call.vectors.contains(index), "Missing vector in after.");
+                        scalars.push_back(number(arg));
+                    }
+                }
+            };
+            read_args(list(event,"arguments",4,0),false);
+            if (event.HasKey(L"after")) read_args(list(event,"after",4),true);
+            if (event.HasKey(L"bindings")) call.bindings = strings(list(event,"bindings",4));
+            if (event.HasKey(L"writes")) call.writes = text(event,"writes");
+            const auto outcome = [&](std::string_view field, auto& numeric, auto& string_value) {
+                if (!event.HasKey(key(field))) return;
+                const auto v = event.GetNamedValue(key(field));
+                if (v.ValueType() == JsonValueType::String) string_value = utf8(v.GetString());
+                else numeric = number(v);
+            };
+            outcome("returns",call.returns,call.text_returns);
+            outcome("replace",call.replace,call.text_replace);
+        }
+    }
+    require(cpp_reference_check_valid(result), "Invalid procedure plan or insufficient evidence.");
+    return result;
+}
+
 // A root-authored input requirement preserves the student's source and every
 // public case. One visible attempt runs the same executable against private
 // input variations; those observations are never public case receipts.
 void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
-    if(!root.HasKey(L"compilerInputChecks")){
-        require(!root.HasKey(L"compilerProcedureRequirements"),"Required compiler checks missing.");
-        return;
-    }
-    const auto entries=array(root,"compilerInputChecks");
+    const bool has_inputs=root.HasKey(L"compilerInputChecks");
+    if(!has_inputs&&!root.HasKey(L"compilerProcedureRequirements"))return;
+    const auto entries=has_inputs?array(root,"compilerInputChecks"):JsonArray{};
     require(lesson.locale=="es"&&lesson.state_layout.version==2&&
-            entries.Size()>0&&entries.Size()<=32,
+            (!has_inputs||entries.Size()>0)&&entries.Size()<=32,
         "Input checks require existing Spanish v2 compiler owners.");
     const OriginalJson original(lesson.raw_json);
-    const auto raw_entries=original.elements(
-        original.member(original.root(),"compilerInputChecks"));
+    const auto raw_entries=has_inputs?original.elements(
+        original.member(original.root(),"compilerInputChecks")):std::vector<OriginalJson::Slice>{};
     require(raw_entries.size()==entries.Size(),
         "Original input-check owner count differs from the parsed document.");
     std::set<std::string> seen;
@@ -6377,8 +6540,9 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
         require(owner&&owner->type==BlockType::cpp_compiler&&
                 owner->output_check&&!owner->output_check->cases.empty()&&
                 !owner->compile_check&&!owner->cmake&&
-                owner->project_files.empty()&&owner->source_files.empty()&&
-                !owner->initial_code.empty()&&(!owner->local_int_check||item.HasKey(L"referenceChecks"))&&
+                (owner->project_files.empty()?owner->source_files.empty()&&!owner->initial_code.empty():
+                    !owner->source_files.empty()&&!owner->local_int_check)&&
+                (!owner->local_int_check||item.HasKey(L"referenceChecks"))&&
                 !owner->local_string_check&&!owner->named_rule_source_check&&
                 !owner->indexed_unique_transfer_probe&&!owner->defaulted_move_policy_probe&&
                 !owner->independent_copy_assignment_probe&&!owner->move_assignment_invariant_probe&&
@@ -6390,7 +6554,10 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 !owner->open_battery_probe&&!owner->reduction_probe&&
                 !owner->boolean_battery_probe&&!owner->integer_battery_probe&&
                 !owner->adjustment_project_probe&&!owner->cmake_graph_check,
-            "An input check requires an unchanged standalone C++ output editor.");
+            "An input check requires a C++ output editor without CMake or compile diagnostics.");
+        if (!owner->project_files.empty())
+            require(!item.HasKey(L"functionCases") && !item.HasKey(L"earlyReturns") && !item.HasKey(L"procedureChecks"),
+                "A project must describe its observations with procedure plans.");
         const auto owner_json=JsonObject::Parse(key(owner->raw_json));
         require(!owner_json.HasKey(L"language")||text(owner_json,"language")=="cpp",
             "Input checks require a C++ editor.");
@@ -6523,6 +6690,11 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             require(refs.Size()>0&&refs.Size()<=4&&raw_refs.size()==refs.Size(),"Expected one to four reference objectives.");
             for(unsigned ref_index=0;ref_index<refs.Size();++ref_index){
             const auto e=refs.GetAt(ref_index).GetObject();const auto raw=raw_refs.at(ref_index);
+            if(text(e,"kind")=="procedure"){
+                spec.reference_checks.push_back(read_procedure_plan(e,*owner,original,raw));
+                continue;
+            }
+            require(owner->project_files.empty(), "Only procedure plans can observe a project.");
             for(const auto* name:{"kind","signatures","cases"})(void)original.member(raw,name);
             curriculum::CppReferenceCheck spec_ref;spec_ref.kind=text(e,"kind");
             const bool operations=spec_ref.kind=="operationSequence";
@@ -6741,23 +6913,35 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
     if(root.HasKey(L"compilerProcedureRequirements")){
         const auto obligations=array(root,"compilerProcedureRequirements");
         const auto raw=original.elements(original.member(original.root(),"compilerProcedureRequirements"));
-        require(obligations.Size()>0&&obligations.Size()<=seen.size()&&raw.size()==obligations.Size(),
+        require(obligations.Size()>0&&obligations.Size()<=32&&raw.size()==obligations.Size(),
             "Invalid required procedure list.");
+        std::set<std::string> classified;
         for(unsigned i=0;i<obligations.Size();++i){
             const auto entry=obligations.GetObjectAt(i);
             allowed_keys(entry,{"activity","requires"},true);
             for(const auto* k:{"activity","requires"})(void)original.member(raw.at(i),k);
             const auto identity=text(entry,"activity");
-            require(seen.erase(identity)==1,"Missing or duplicate required procedure owner.");
             const auto names=strings(array(entry,"requires"),true);
-            require(!names.empty()&&names.size()<=32&&std::set<std::string>(names.begin(),names.end()).size()==names.size(),
+            require(!names.empty()&&names.size()<=96&&std::set<std::string>(names.begin(),names.end()).size()==names.size(),
                 "Empty or repeated procedure requirement.");
-            for(auto& page:lesson.pages)for(auto& block:page.blocks)if(block.stable_id==identity){
-                block.required_procedures=names;
+            const bool output_only=names.size()==1&&names.front()=="outputOnly";
+            require(classified.insert(identity).second&&(output_only||seen.contains(identity)),
+                "Missing or duplicate required procedure owner.");
+            Block* owner=nullptr;
+            for(auto& page:lesson.pages)for(auto& block:page.blocks)if(block.stable_id==identity)owner=&block;
+            require(owner&&owner->type==BlockType::cpp_compiler&&(owner->output_check||owner->compile_check),
+                "Classification requires a graded compiler editor.");
+            if(output_only)for(const auto& field:root){
+                const auto name=utf8(field.Key());
+                if(!name.starts_with("compiler")||!name.ends_with("Checks")||name=="compilerInputChecks")continue;
+                for(const auto& other:field.Value().GetArray())
+                    require(text(other.GetObject(),"activity")!=identity,
+                        "An output-only editor cannot require a separate procedure.");
             }
+            owner->required_procedures=names;
         }
     }
-    for(const auto& page:lesson.pages)for(const auto& block:page.blocks)if(block.input_check)
+    for(const auto& page:lesson.pages)for(const auto& block:page.blocks)if(block.input_check||!block.required_procedures.empty())
         require(cpp_procedures_present(block.required_procedures,block.input_check),
             "A required procedure or its declaration is missing.");
 }

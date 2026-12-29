@@ -1,0 +1,364 @@
+"""Contract, publication and author preview tests. No compiler or curriculum mutation."""
+import json
+from copy import deepcopy
+import os
+from pathlib import Path
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+
+import procedure
+import stable_state_layout as state
+
+
+FIRST, SECOND = "block_0000_0000", "block_0001_0000"
+
+
+def source():
+    editor = {"type": "cpp_compiler", "initialCode": "int main() {}\n",
+              "outputCheck": {"cases": [{"standardInput": "", "outputs": ["8"]}]}}
+    return {"id": "prueba__edition_es_1__taller__facturas", "title": "Prueba",
+            "courseEdition": {"version": 1, "courseId": "prueba", "locale": "es", "id": "curso", "generation": 1},
+            "compilerPuzzlesRequired": True,
+            "pages": [{"blocks": [editor]}, {"blocks": [deepcopy(editor)]}]}
+
+
+def plan():
+    ordinary = {"standardInput": "", "outputs": ["8"], "mainWrites": "8", "calls": [
+        {"function": "ventas::importe", "caller": "main", "arguments": [2, 3], "returns": 8},
+        {"function": "tasas::importe", "caller": "ventas::importe", "arguments": [2], "returns": 6}]}
+    change = deepcopy(ordinary)
+    change["calls"][1]["replace"] = 9
+    change["calls"][0]["returns"] = 11
+    change.update(outputs=["11"], mainWrites="11")
+    return {"kind": "procedure", "revision": 1, "id": "precio", "preserve": "none",
+            "functions": [
+                {"name": "ventas::importe", "returnType": "int", "parameters": ["intValue", "intValue"]},
+                {"name": "tasas::importe", "returnType": "int", "parameters": ["intValue"]}],
+            "cases": [ordinary, change,
+                      {"standardInput": "-1", "calls": [], "outputs": [""], "mainWrites": ""}]}
+
+
+def recursive():
+    return {"kind": "procedure", "revision": 1, "id": "reduccion", "preserve": "slots",
+            "functions": [{"name": "tasas::importe", "returnType": "int", "parameters": ["intValue"]}],
+            "relations": [{"function": "tasas::importe", "rows": [
+                {"arguments": [2], "returns": 6, "children": [[1], [0]], "delta": 3, "responseDelta": 6},
+                {"arguments": [1], "returns": 3, "children": [[0]]}, {"arguments": [0], "returns": 0}]}]}
+
+
+class ProcedureTest(unittest.TestCase):
+    def test_classification_is_for_graded_additions_and_objectives_only(self):
+        old = source()
+        state.course_edition.prepare_edition_lesson(old, old["courseEdition"])  # Historical data.
+        with self.assertRaisesRegex(ValueError, SECOND):
+            procedure.configure(old, {FIRST: plan()}, new=True)
+        bare = source()
+        bare["pages"][1]["blocks"][0].pop("outputCheck")
+        with self.assertRaisesRegex(ValueError, SECOND):
+            procedure.configure(bare, {FIRST: plan()}, new=True)
+        for page in old["pages"]:
+            page["blocks"].pop()
+            page["blocks"].append({"type": "paragraph", "text": "Ejemplo"})
+        current = source()
+        with self.assertRaisesRegex(ValueError, FIRST):
+            procedure.require_classification(old, current)
+        previous = deepcopy(current)
+        sample = current["pages"][0]["blocks"][0]["outputCheck"]["cases"][0]
+        sample["explanation"] = "Una aclaración"
+        procedure.require_classification(previous, current)
+        sample["outputs"] = ["9"]
+        with self.assertRaisesRegex(ValueError, FIRST):
+            procedure.require_classification(previous, current)
+        previous = deepcopy(current)
+        current["compilerInputChecks"] = [{"activity": FIRST, "probes": [{"standardInput": "3", "outputs": ["5"]}]}]
+        with self.assertRaisesRegex(ValueError, FIRST):
+            procedure.require_classification(previous, current)
+
+    def test_revision_is_local_and_cannot_drop_a_plan_or_skip_a_revision(self):
+        draft = source()
+        first = procedure.configure(draft, {FIRST: "outputOnly", SECOND: plan()}, new=True)
+        second = procedure.configure(first, {FIRST: plan()})
+        self.assertEqual(second, procedure.configure(second, {FIRST: plan()}))
+        changed = plan()
+        changed["cases"].pop()
+        with self.assertRaisesRegex(ValueError, "revisión"):
+            procedure.configure(second, {FIRST: changed})
+        changed["revision"] += 1
+        newer = procedure.configure(second, {FIRST: changed})
+        self.assertEqual(newer["pages"], draft["pages"])
+        self.assertNotIn("procedure:precio:omit", newer["compilerProcedureRequirements"][0]["requires"])
+        self.assertEqual(newer["compilerInputChecks"][0], second["compilerInputChecks"][0])
+        self.assertEqual(newer["compilerProcedureRequirements"][1], second["compilerProcedureRequirements"][1])
+        with self.assertRaises(ValueError):
+            procedure.configure(newer, {FIRST: "outputOnly"})
+
+    def test_combination_with_same_names_and_unordered_events(self):
+        item = plan()
+        for c in item["cases"]:
+            c["calls"].reverse()
+            c["ordered"] = False
+        doc = procedure.configure(source(), {FIRST: [item, recursive()], SECOND: "outputOnly"}, new=True)
+        facts = doc["compilerProcedureRequirements"][0]["requires"]
+        self.assertNotIn("procedure:precio:ordered", facts)
+        self.assertIn("procedure:precio:replace", facts)
+        self.assertIn("procedure:reduccion:delta", facts)
+        self.assertEqual(len(doc["compilerInputChecks"]), 1)
+        self.assertIn("contrastes del retorno", procedure.preview(doc))
+        with self.assertRaisesRegex(ValueError, f"nuevo · {FIRST}, {SECOND}"):
+            procedure.preview(doc, {FIRST: ["nuevo"], SECOND: ["nuevo"]})
+
+    def test_coverage_is_checked_in_both_directions(self):
+        doc = procedure.configure(source(), {FIRST: plan(), SECOND: "outputOnly"}, new=True)
+        for mutation in (
+            lambda d: d.pop("compilerProcedureRequirements"),
+            lambda d: d["compilerInputChecks"][0]["referenceChecks"][0]["cases"].pop(1),
+            lambda d: d["compilerProcedureRequirements"][0]["requires"].remove("procedure:precio:omit"),
+            lambda d: d["compilerProcedureRequirements"][0]["requires"].append("procedure:precio:desconocida"),
+            lambda d: d["compilerProcedureRequirements"][0].update({"requires": ["outputOnly"]}),
+            lambda d: d["compilerProcedureRequirements"][1].update(activity="no_existe"),
+            lambda d: d["compilerInputChecks"][0]["referenceChecks"].append(plan())):
+            broken = deepcopy(doc)
+            mutation(broken)
+            with self.subTest(mutation=mutation), self.assertRaises(state.LayoutError):
+                state._validate_compiler_input_checks(broken)
+
+    def test_finite_domain_is_total_and_acyclic(self):
+        self.assertEqual(procedure.features(recursive()), {"slots", "relations", "children", "delta"})
+        for mutation in (
+            lambda rows: rows[0].pop("responseDelta"),
+            lambda rows: rows[0].update(children=[[1], [1]]),
+            lambda rows: rows[0].update(children=[[3]]),
+            lambda rows: rows[2].update(children=[[2]]),
+            lambda rows: rows[1].update(arguments=[2]),
+            lambda rows: rows[0].update(delta=False),
+            lambda rows: rows[0].update(children=[])):
+            spec = recursive()
+            mutation(spec["relations"][0]["rows"])
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                procedure.features(spec)
+        spec = recursive()
+        call = {"function": "tasas::importe", "caller": "main", "arguments": [2], "returns": 6}
+        spec["cases"] = [{"standardInput": "", "calls": [call], "outputs": ["6"]}]
+        self.assertIn("returns", procedure.features(spec))
+        for args, result in (([3], 6), ([2], 3)):
+            call.update(arguments=args, returns=result)
+            with self.assertRaises(ValueError):
+                procedure.features(spec)
+
+    def test_reject_incompatible_and_unobserved_requirements(self):
+        for mutation in (
+            lambda p: p.update(unavailable=True),
+            lambda p: p["functions"][0].update(name="::op"),
+            lambda p: p["functions"][0].update(name="a::main"),
+            lambda p: p["functions"][0].update(returnType="void"),
+            lambda p: p["cases"][0].update(ordered=0),
+            lambda p: p["cases"][0]["calls"].reverse(),
+            lambda p: p["cases"][0]["calls"][0].update(caller="desconocido"),
+            lambda p: p["cases"][1]["calls"][1].update(replace=6),
+            lambda p: p["cases"][1]["calls"][0].update(replace=10),
+            lambda p: p["cases"][1].update(outputs=["8"]),
+            lambda p: p["cases"][1].update(standardInput="ajeno"),
+            lambda p: p["cases"][1]["calls"][1].update(arguments=[5]),
+            lambda p: p["cases"][0].update(outputs=["6\n", "6\r\n"]),
+            lambda p: p["cases"][0].update(literal={"from": 2, "to": 2}),
+            lambda p: p["cases"][0]["calls"][0].update(arguments=[2, False]),
+            lambda p: p["cases"][0]["calls"][0].update(after=[1, 3])):
+            spec = plan()
+            mutation(spec)
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                procedure.features(spec)
+
+    def test_reference_mutation_and_call_limit(self):
+        fn = {"name": "anotar", "returnType": "void", "parameters": ["intRef", "constIntRef", "boolValue"]}
+        event = {"function": "anotar", "caller": "main", "arguments": [2, 4, 1], "after": [6, 4, 1]}
+        spec = dict(plan(), functions=[fn], cases=[{"standardInput": "", "calls": [event] * 128, "outputs": [""]}])
+        self.assertIn("after", procedure.features(spec))
+        event["after"] = [6, 5, 1]
+        with self.assertRaises(ValueError):
+            procedure.features(spec)
+        event["after"] = [6, 4, 1]
+        spec["cases"][0]["calls"].append(event)
+        with self.assertRaises(ValueError):
+            procedure.features(spec)
+
+    def test_constant_calls_need_a_control(self):
+        fn = {"name": "medida", "returnType": "int", "parameters": [], "constexpr": True,
+              "assertions": [{"arguments": [], "returns": 3}], "constantCalls": [{"arguments": [], "returns": 3}]}
+        spec = dict(plan(), functions=[fn], cases=[{"standardInput": "", "calls": [], "outputs": ["3"]}])
+        self.assertIn("constantCalls", procedure.features(spec))
+        spec.pop("cases")
+        with self.assertRaises(ValueError):
+            procedure.features(spec)
+
+    def test_group_unavailable_facts_before_activation(self):
+        for field in ("usingLocal", "memoryLayout"):
+            with self.subTest(field=field), self.assertRaisesRegex(ValueError, f"{field} · {FIRST}, {SECOND}"):
+                procedure.configure(source(), {owner: dict(plan(), **{field: True})
+                                                for owner in (FIRST, SECOND)}, new=True)
+        project = source()
+        for page in project["pages"]:
+            page["blocks"][0]["cmake"] = {"target": "proyecto"}
+        with self.assertRaisesRegex(ValueError, f"CMake · {FIRST}, {SECOND}"):
+            procedure.configure(project, {FIRST: plan(), SECOND: plan()}, new=True)
+        with self.assertRaisesRegex(ValueError, "duplicado"):
+            procedure.configure(source(), {FIRST: [plan(), plan()], SECOND: "outputOnly"}, new=True)
+
+    def test_project_uses_exact_compiled_sources_and_revises_one_goal(self):
+        first = source()
+        editor = first["pages"][0]["blocks"][0]
+        editor.pop("initialCode")
+        editor["projectFiles"] = [
+            {"path": "api.hpp", "initialCode": "namespace ventas{int importe(int,int);}"},
+            {"path": "coste.cpp", "initialCode": "namespace tasas{int importe(int x){return 3*x;}}"},
+            {"path": "omitido.cpp", "initialCode": "#error No se compila"},
+            {"path": "precio.cpp", "initialCode": "namespace tasas{int importe(int);}"
+             "namespace ventas{int importe(int x,int y){return tasas::importe(x)+y-1;}}"},
+            {"path": "cliente.cc", "initialCode": '#include "api.hpp"\n#include <iostream>\n'
+             'int main(){std::cout<<ventas::importe(2,3);}'}]
+        editor["sourceFiles"] = ["precio.cpp", "cliente.cc", "coste.cpp"]
+        spec = plan()
+        spec["cases"].pop()
+        for f, path in zip(spec["functions"], ("precio.cpp", "coste.cpp")):
+            f["file"] = path
+        mapping = {FIRST: spec, SECOND: "outputOnly"}
+        doc = procedure.configure(first, mapping, new=True)
+        self.assertIn("precio.cpp, cliente.cc, coste.cpp", procedure.preview(doc))
+        self.assertIn("procedure:precio:file", doc["compilerProcedureRequirements"][0]["requires"])
+        self.assertEqual(editor, doc["pages"][0]["blocks"][0])
+        newer = deepcopy(spec)
+        newer["revision"] = 2
+        newer["cases"].pop()
+        updated = procedure.configure(doc, {FIRST: newer})
+        self.assertEqual(updated["compilerProcedureRequirements"][1], doc["compilerProcedureRequirements"][1])
+        self.assertNotIn("procedure:precio:replace", updated["compilerProcedureRequirements"][0]["requires"])
+        for path in ("api.hpp", "omitido.cpp", "COSTE.CPP", "../coste.cpp"):
+            broken = deepcopy(doc)
+            broken["compilerInputChecks"][0]["referenceChecks"][0]["functions"][1]["file"] = path
+            with self.subTest(path=path), self.assertRaisesRegex(state.LayoutError, "sourceFiles"):
+                state._validate_compiler_input_checks(broken)
+        with self.assertRaisesRegex(ValueError, "sourceFiles"):
+            procedure.configure(source(), mapping, new=True)
+        editor.pop("sourceFiles")
+        self.assertIn("omitido.cpp", procedure.preview(procedure.configure(first, mapping, new=True)))
+        previous = deepcopy(first)
+        editor["sourceFiles"] = [entry["path"] for entry in editor["projectFiles"] if not entry["path"].endswith(".hpp")]
+        procedure.require_classification(previous, first)
+        editor["sourceFiles"].remove("omitido.cpp")
+        with self.assertRaisesRegex(ValueError, FIRST):
+            procedure.require_classification(previous, first)
+
+    def test_string_results_and_identity_have_observable_controls(self):
+        functions = [
+            {"name": "rotulo", "parameters": ["constIntRef"], "returnType": "string"},
+            {"name": "abonar", "parameters": ["intRef", "intValue"], "returnType": "void"}]
+        control = {"standardInput": "", "outputs": ["8"], "calls": [
+            {"function": "abonar", "caller": "main", "arguments": [2, 6], "after": [8, 6],
+             "bindings": ["saldo", ""]},
+            {"function": "rotulo", "caller": "main", "arguments": [8], "bindings": ["saldo"], "returns": "8"}]}
+        change = deepcopy(control)
+        change["calls"][1]["replace"] = "cambio"
+        change["outputs"] = ["cambio"]
+        spec = dict(plan(), functions=functions, cases=[control, change])
+        self.assertTrue({"textReturns", "bindings", "after", "replace"} <= procedure.features(spec))
+        for mutation in (
+            lambda c: c[0].update(bindings=["saldo", "saldo"]),
+            lambda c: c[0].update(bindings=["saldo"]),
+            lambda c: c[1].update(bindings=["otro"]),
+            lambda c: c[1].update(bindings=[""]),
+            lambda c: c[1].update(returns=8),
+            lambda c: c[1].update(replace=7),
+            lambda c: c[1].update(replace="8"),
+            lambda c: c[1].update(replace="a\0b"),
+            lambda c: c[1].update(returns="ajeno")):
+            broken = deepcopy(spec)
+            mutation(broken["cases"][1]["calls"])
+            with self.subTest(mutation=mutation), self.assertRaises(ValueError):
+                procedure.features(broken)
+
+    def test_local_using_vector_and_distinct_equal_sums(self):
+        fn = {"name": "lotes::contar", "returnType": "int", "localUsing": True,
+              "parameters": ["constIntVectorRef"]}
+        event = {"function": fn["name"], "caller": "main", "arguments": [[2, 2, 4]], "returns": 8}
+        control = {"standardInput": "", "calls": [event], "outputs": ["8"]}
+        change = dict(control, calls=[dict(event, replace=3)], outputs=["3"])
+        spec = dict(plan(), functions=[fn], cases=[control, change], prohibitUsingNamespace=True)
+        self.assertTrue({"localUsing", "vectors", "prohibitUsingNamespace"} <= procedure.features(spec))
+        for bad in ([[2, 3, 3]], [[2, False, 4]], [[3] * 257], [8]):
+            variant = deepcopy(spec)
+            variant["cases"][1]["calls"][0]["arguments"] = bad
+            with self.subTest(args=bad), self.assertRaises(ValueError):
+                procedure.features(variant)
+        event["arguments"] = [[]]
+        change["calls"][0]["arguments"] = [[]]
+        self.assertIn("vectors", procedure.features(spec))
+        del fn["localUsing"]
+        with self.assertRaisesRegex(ValueError, "localUsing"):
+            procedure.features(spec)
+
+    def test_signature_matching_keeps_role_for_observations(self):
+        qualified = plan()
+        qualified["functions"][0].update(matchBySignature=True, localUsing=True)
+        global_role = recursive()
+        global_role["functions"][0].update(name="acumular", matchBySignature=True)
+        global_role["relations"][0]["function"] = "acumular"
+        doc = procedure.configure(source(), {FIRST: qualified, SECOND: global_role}, new=True)
+        preview = procedure.preview(doc)
+        self.assertIn("Rol ventas::importe · nombre local libre en el espacio ventas", preview)
+        self.assertIn("Rol acumular · nombre local libre en el espacio global", preview)
+        for owner, spec in ((FIRST, qualified), (SECOND, global_role)):
+            self.assertIn(f"procedure:{spec['id']}:matchBySignature", procedure.obligations(spec))
+            self.assertEqual(spec, next(item["referenceChecks"][0] for item in doc["compilerInputChecks"]
+                                        if item["activity"] == owner))
+        for flag in (False, 1, "true", None):
+            wrong = deepcopy(global_role)
+            wrong["functions"][0]["matchBySignature"] = flag
+            with self.subTest(flag=flag), self.assertRaisesRegex(ValueError, "matchBySignature"):
+                procedure.features(wrong)
+        broken = deepcopy(doc)
+        del broken["compilerInputChecks"][0]["referenceChecks"][0]["functions"][0]["matchBySignature"]
+        with self.assertRaises(state.LayoutError):
+            state._validate_compiler_input_checks(broken)
+
+    def test_shared_native_examples(self):
+        examples = Path(__file__).resolve().with_name("procedure_examples")
+        for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects"):
+            lesson = state.load(folder / "after.json")
+            samples = state.load(folder / "samples.json")
+            with self.subTest(directory=folder.name):
+                self.assertEqual(lesson, procedure.configure(lesson, {}))
+                procedure.require_classification(None, lesson)
+                self.assertEqual(set(procedure.editors(lesson)),
+                                 {row["activity"] for row in samples.values() if row["kind"] == "referencia"})
+        plans = state.load(examples / "counts.json")
+        self.assertEqual(len(plans), 10)
+        for spec in plans.values():
+            self.assertIn("delta", procedure.features(spec))
+
+    def test_cli_new_preview_and_exclusive_write(self):
+        qa = None
+        if os.name == "nt":
+            base = Path("C:/LGAED-QA")
+            temp = Path(os.environ.get("TEMP", "")).resolve()
+            qa = temp if temp.is_relative_to(base) else base
+            qa.mkdir(exist_ok=True, parents=True)
+        with TemporaryDirectory(dir=qa, prefix="procedure-") as directory:
+            root = Path(directory)
+            lesson, plans, result = (root / s for s in ("in.json", "plans.json", "out.json"))
+            lesson.write_text(json.dumps(source()), encoding="utf8")
+            plans.write_text(json.dumps({FIRST: plan(), SECOND: "outputOnly"}), encoding="utf8")
+            cmd = [sys.executable, "-B", procedure.__file__, str(lesson), str(plans), "--new"]
+            run = lambda args: subprocess.run(cmd + args, capture_output=True)
+            self.assertEqual(run([]).returncode, 0)
+            self.assertFalse(result.exists())
+            self.assertEqual(run(["--output", str(result)]).returncode, 0)
+            original = result.read_bytes()
+            state.validate(state.load(result))
+            self.assertNotEqual(run(["--output", str(result)]).returncode, 0)
+            self.assertEqual(result.read_bytes(), original)
+            self.assertEqual(json.loads(lesson.read_bytes()), source())
+
+
+if __name__ == "__main__":
+    unittest.main()

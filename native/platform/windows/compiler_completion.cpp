@@ -29,7 +29,9 @@ std::string base(const curriculum::Lesson& lesson, const curriculum::Block& bloc
         const auto& check=*block.input_check;
         // A guarded contract can extend an existing v2 function-test owner.
         // Its new procedure is not certified by the earlier execution seal.
-        if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="functionFlow";}))
+        if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="procedure";}))
+            key+="input/procedure-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
+        else if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="functionFlow";}))
             key+="input/flow-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
         else if(std::ranges::any_of(check.reference_checks,[](const auto& ref){return ref.kind=="operationSequence";}))
             key+="input/operations-v1/"+state::sha256(curriculum::cpp_input_extended_frame(check))+'/';
@@ -588,9 +590,13 @@ bool compiler_runtime_request_allowed(const curriculum::Block& block,const CppRu
     }
     if(request.input_check!=block.input_check)return false;
     if(block.input_check) {
+        if(request.source_files!=block.source_files||request.project_files.size()!=block.project_files.size())
+            return false;
+        for(const auto& [path,text]:block.project_files)
+            if(std::ranges::find(request.project_files,path,&curriculum::CppProjectFiles::value_type::first)==
+               request.project_files.end())return false;
         if(block.type!=curriculum::BlockType::cpp_compiler||
            !block.output_check||block.compile_check||block.cmake||
-           !block.project_files.empty()||!block.source_files.empty()||
            block.compiler_workflow_check||block.named_rule_source_check||
            !curriculum::cpp_input_check_valid(*block.input_check)||
            cpp_input_request_fingerprint(request).empty())return false;

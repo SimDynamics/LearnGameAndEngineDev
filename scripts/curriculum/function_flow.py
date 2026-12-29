@@ -82,6 +82,9 @@ def preserves(previous, updated):
     for old, new in zip(previous, updated):
         if old == new:
             continue
+        if (type(new) is dict and old.get("kind") == new.get("kind") == "procedure" and
+                old["id"] == new.get("id") and new.get("revision") == old["revision"] + 1):
+            continue
         if not (type(new) is dict and old.get("kind") == new.get("kind") == "functionFlow" and
                 old["operations"] == new.get("operations") and new.get("revision") == old["revision"] + 1):
             return False

@@ -9,6 +9,7 @@
 #include "core/cpp_operation_sequence.hpp"
 #include "core/cpp_flow_signature.hpp"
 #include "core/cpp_function_flow.hpp"
+#include "core/cpp_plan_probe.hpp"
 #include "core/cpp_reference_sequence_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
@@ -425,19 +426,36 @@ using winrt::Windows::Data::Json::JsonValue;
 std::filesystem::path project_path(std::string_view path){return std::filesystem::path(winrt::to_hstring(path).c_str());}
 std::string fingerprint(const CppRunRequest& request,bool configuration=false){return state::sha256(curriculum::cpp_project_frame(request.project_files,request.source_files,request.cmake,configuration)+educational_identity()+utf8(build::educational_sdk_version)+utf8(build::educational_cmake)+utf8(build::educational_ninja)
     +"/windows-cpp-profile-v1/"+std::to_string(build::cpp_standard)+'/'+utf8(build::cpp_standard_option)+"/Zc:__cplusplus/cmake-rules-v1");}
+// An editor tab is not a project. Include headers, all file contents
+// and the ordered translation units in the identity of every observation.
+std::string input_source_digest(const CppRunRequest& request) {
+    return request.project_files.empty()?state::sha256(request.source_utf8):fingerprint(request);
+}
+bool input_source_supported(const CppRunRequest& request) {
+    const auto& check=*request.input_check;
+    if(request.project_files.empty())return request.source_files.empty()&&!request.source_utf8.empty()&&
+        std::ranges::none_of(check.reference_checks,[](const auto& ref){return !ref.procedure.source_files.empty();});
+    if(request.source_files.empty()||!check.function_cases.empty()||!check.procedure_checks.empty()||
+       request.local_int_check||std::ranges::any_of(check.reference_checks,[&](const auto& ref){
+            return ref.kind!="procedure"||ref.procedure.source_files!=request.source_files;
+       }))return false;
+    try {curriculum::validate_cpp_project(request.project_files,request.source_files);}
+    catch(const std::invalid_argument&){return false;}
+    return true;
+}
 // A new capture domain binds the same compiled source and private stdin goals
 // to this request, revision and execution settings. Public inputs stay editable.
 std::string input_check_fingerprint(const CppRunRequest& request) {
     if(!request.input_check||!curriculum::cpp_input_check_valid(*request.input_check)||
        request.backend!=CppRunRequest::Backend::native_msvc||
        request.action!=CppRunRequest::Action::compile_run||
-       !request.projects_directory.is_absolute()||request.source_utf8.empty()||
+       !request.projects_directory.is_absolute()||!input_source_supported(request)||
        request.source_utf8.size()>4*1024*1024||request.source_utf8.find('\0')!=std::string::npos||
        request.stdin_utf8.size()>4*1024*1024||request.compile_timeout.count()<=0||
        request.execution_timeout.count()<=0||request.output_limit_bytes==0||
        request.output_limit_bytes>16*1024*1024||
-       request.diagnostic||request.cmake||!request.project_files.empty()||
-       !request.source_files.empty()||(request.local_int_check&&!curriculum::cpp_input_reference_only_with_local_int(*request.input_check))||request.local_string_check||request.local_role_check||
+       request.diagnostic||request.cmake||
+       (request.local_int_check&&!curriculum::cpp_input_reference_only_with_local_int(*request.input_check))||request.local_string_check||request.local_role_check||
        request.named_rule_probe||request.open_battery_probe||request.boolean_battery_probe||
        request.reduction_probe||request.integer_battery_probe||request.adjustment_project_probe||
        request.indexed_unique_transfer_probe||request.defaulted_move_policy_probe||
@@ -456,7 +474,7 @@ std::string input_check_fingerprint(const CppRunRequest& request) {
     auto frame=std::string(request.input_check->allow_same_output?
         "compiler-input-same-output-capture-v1/":"compiler-input-capture-v1/")+
         field(std::to_string(request.request_id))+field(std::to_string(request.revision))+
-        field(request.source_utf8)+field(request.stdin_utf8)+field(request.project_key)+
+        field(request.project_files.empty()?request.source_utf8:fingerprint(request))+field(request.stdin_utf8)+field(request.project_key)+
         field(utf8(request.projects_directory.wstring()))+
         field(std::to_string(static_cast<int>(request.backend)))+
         field(std::to_string(static_cast<int>(request.action)))+
@@ -2865,16 +2883,41 @@ CppProjectAvailability inspect_unlocked(const CppRunRequest& request){CppProject
 }
 void merge_phase(CppPhaseResult& total,CppPhaseResult part,std::size_t limit){const bool exceeded=part.stdout_bytes.size()>limit-total.stdout_bytes.size()||part.stderr_bytes.size()>limit-total.stderr_bytes.size();
     total.stdout_bytes.append(part.stdout_bytes,0,std::min(part.stdout_bytes.size(),limit-total.stdout_bytes.size()));total.stderr_bytes.append(part.stderr_bytes,0,std::min(part.stderr_bytes.size(),limit-total.stderr_bytes.size()));total.status=exceeded?CppPhaseStatus::output_limit:part.status;total.exit_code=part.exit_code;}
-void run_multifile(const CppRunRequest& request,CppRunResult& result,const std::filesystem::path& input,const std::filesystem::path& compiler_input,std::stop_token stop){
-    validate_request_project(request);result.project_fingerprint=fingerprint(request);const auto source=result.run_directory/L"project",objects=result.run_directory/L"objects",executable=result.run_directory/L"program.exe";
+// Public and instrumented builds use identical /c invocations and link
+// exactly the selected objects. Never infer sources from the directory.
+void compile_multifile(const CppRunRequest& request,CppRunResult& result,
+        const curriculum::CppProjectFiles& files,const std::filesystem::path& compiler_input,
+        std::stop_token stop,const std::vector<wchar_t>* environment) {
+    const auto source=result.run_directory/L"project",objects=result.run_directory/L"objects";
+    const auto executable=result.run_directory/L"program.exe";
     result.diagnostic_source_directory=source;
-    materialize(request.project_files,source);std::filesystem::create_directory(objects);const std::filesystem::path compiler=educational_msvc().root/L"bin/Hostx64/x64/cl.exe";std::vector<std::wstring> link{L"/nologo",L"/Fe:"+executable.wstring()};
-    const auto start=std::chrono::steady_clock::now();const auto remaining=[&]{return request.compile_timeout-std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-start);};
-    std::size_t sequence=0;for(const auto& file:request.source_files){if(remaining().count()<=0){result.compilation.status=CppPhaseStatus::timed_out;return;}const auto object=objects/(std::to_wstring(sequence)+L".obj");const std::vector<std::wstring> args{L"/nologo",L"/c",L"/EHsc",build::cpp_standard_option,L"/Zc:__cplusplus",L"/permissive-",L"/utf-8",L"/W4",L"/diagnostics:column",L"/I"+source.wstring(),L"/Fo:"+object.wstring(),(source/project_path(file)).wstring()};
-        merge_phase(result.compilation,run_phase(compiler,args,result.run_directory,compiler_input,L"compile-"+std::to_wstring(sequence++),remaining(),request.output_limit_bytes,true,stop,true),request.output_limit_bytes);if(!result.compilation.succeeded())return;link.push_back(object.wstring());}
-    link.insert(link.end(),{L"/link",L"/INCREMENTAL:NO",L"/MACHINE:X64",L"/SUBSYSTEM:CONSOLE",L"/MANIFEST:EMBED",L"/MANIFESTUAC:level='asInvoker' uiAccess='false'"});
-    if(remaining().count()<=0){result.compilation.status=CppPhaseStatus::timed_out;return;}merge_phase(result.compilation,run_phase(compiler,link,result.run_directory,compiler_input,L"link",remaining(),request.output_limit_bytes,true,stop,true),request.output_limit_bytes);
-    if(result.compilation.succeeded()){result.artifact=executable;result.target_type="EXECUTABLE";result.execution=run_phase(executable,{},result.run_directory,input,L"execution",request.execution_timeout,request.output_limit_bytes,false,stop);}
+    materialize(files,source);
+    state::require_safe_path(objects);
+    std::filesystem::create_directory(objects);
+    const auto compiler=educational_msvc().root/L"bin/Hostx64/x64/cl.exe";
+    std::vector<std::wstring> link{L"/nologo",L"/Fe:"+executable.wstring()};
+    const auto start=std::chrono::steady_clock::now();
+    const auto build_phase=[&](const auto& args,const std::wstring& label){
+        const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(
+            std::chrono::steady_clock::now()-start);
+        if(elapsed>=request.compile_timeout){result.compilation.status=CppPhaseStatus::timed_out;return false;}
+        merge_phase(result.compilation,run_phase(compiler,args,result.run_directory,compiler_input,
+            label,request.compile_timeout-elapsed,request.output_limit_bytes,true,stop,true,environment),
+            request.output_limit_bytes);
+        return result.compilation.succeeded();
+    };
+    std::size_t sequence=0;
+    for(const auto& file:request.source_files){
+        const auto object=objects/(std::to_wstring(sequence)+L".obj");
+        const std::vector<std::wstring> args{L"/nologo",L"/c",L"/EHsc",build::cpp_standard_option,
+            L"/Zc:__cplusplus",L"/permissive-",L"/utf-8",L"/W4",L"/diagnostics:column",
+            L"/I"+source.wstring(),L"/Fo:"+object.wstring(),(source/project_path(file)).wstring()};
+        if(!build_phase(args,L"compile-"+std::to_wstring(sequence++)))return;
+        link.push_back(object.wstring());
+    }
+    link.insert(link.end(),{L"/link",L"/INCREMENTAL:NO",L"/MACHINE:X64",L"/SUBSYSTEM:CONSOLE",
+        L"/MANIFEST:EMBED",L"/MANIFESTUAC:level='asInvoker' uiAccess='false'"});
+    build_phase(link,L"link");
 }
 // The ordinary wrapper keeps its existing lock and behavior. Only the opt-in
 // integer battery holds that same lock across several builds and executions.
@@ -3782,6 +3825,7 @@ struct ReferencePrivatePlan {
     std::string witness_mode;
     std::size_t forced_index=0;
     std::optional<std::string> native_int_driver;
+    curriculum::CppProjectFiles files;
 };
 std::string reference_parameter_type(std::string_view parameter) {
     if(parameter=="constStringRef")return "const std::string&";
@@ -3798,8 +3842,24 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     std::vector<ReferencePrivatePlan> plan;
     if(!request.input_check)return plan;
     for(const auto& ref:request.input_check->reference_checks) {
-        const auto nonce="lgref_"+state::sha256(request.source_utf8+
+        const auto nonce="lgref_"+state::sha256((request.project_files.empty()?request.source_utf8:fingerprint(request))+
             curriculum::cpp_input_extended_frame(*request.input_check)).substr(0,24);
+        if(ref.kind=="procedure"){
+            const bool project=!request.project_files.empty();
+            auto instrumented=curriculum::cpp_plan::probe(project?request.project_files:
+                curriculum::CppProjectFiles{{"",request.source_utf8}},ref,nonce,feedback);
+            if(!instrumented)return {};
+            ReferencePrivatePlan step;
+            step.kind=ref.kind;step.nonce=nonce;
+            if(project){
+                step.files=std::move(*instrumented);
+                step.driver=curriculum::cpp_project_frame(step.files,request.source_files,{});
+            }else step.driver=std::move(instrumented->front().second);
+            step.outputs={""};
+            for(const auto& fn:ref.procedure.functions)step.names.push_back(fn.name);
+            plan.push_back(std::move(step));
+            continue;
+        }
         if(ref.kind=="functionFlow"){
             const auto functions=curriculum::cpp_flow_signatures(request.source_utf8,ref,feedback);
             if(!functions||functions->empty())return {};
@@ -3921,6 +3981,7 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
     return plan;
 }
 std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
+    if(plan.kind=="procedure")return curriculum::cpp_plan::hint({},plan.names);
     if(plan.kind=="functionFlow"){
         if(plan.independent)return "Revisa lo que devuelve cada función también con argumentos diferentes del ejemplo.";
         if(plan.witness_mode=="forceRejected")return "Comprueba el resultado de "+plan.names.front()+" antes de continuar.";
@@ -3978,6 +4039,9 @@ std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
 }
 curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,const CppRunResult& result) {
     curriculum::FreshExecution fresh;
+    if(request.input_check&&!request.project_files.empty()&&
+       (result.project_fingerprint!=fingerprint(request)||result.input_request_fingerprint!=input_check_fingerprint(request)))
+        return fresh;
     if(request.request_id!=result.request_id||request.revision!=result.revision||request.diagnostic
         ||(request.action!=CppRunRequest::Action::compile_run&&request.action!=CppRunRequest::Action::execute)
         ||!result.error_utf8.empty()
@@ -4055,7 +4119,7 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
            fresh.compilation_succeeded&&fresh.execution_succeeded&&
            result.input_evidence.size()==request.input_check->probes.size()) {
             bool passed=true;
-            const auto source=state::sha256(request.source_utf8);
+            const auto source=input_source_digest(request);
             for(std::size_t i=0;i<request.input_check->probes.size();++i) {
                 const auto& probe=request.input_check->probes[i];
                 const auto& evidence=result.input_evidence[i];
@@ -4180,6 +4244,11 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             curriculum::CppInputProbe{expected.input,expected.outputs});
                     bool trace=false;
                     std::string guarded_feedback;
+                    if(expected.kind=="procedure"&&authenticated&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
+                        const auto event=curriculum::cpp_function_flow_event(proof.execution.stderr_bytes,expected.nonce);
+                        trace=event=="OK";
+                        if(!trace)guarded_feedback=curriculum::cpp_plan::hint(event,expected.names);
+                    }
                     if(expected.kind=="functionFlow"&&authenticated&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
                         guarded_feedback=curriculum::cpp_function_flow_feedback(
                             proof.execution.stderr_bytes,expected.nonce,expected.names);
@@ -4231,7 +4300,7 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                         else if(expected.independent)trace=curriculum::cpp_reference_sequence_independent_verified(proof.execution.stderr_bytes);
                         else if(expected.kind=="readUsage")trace=curriculum::validate_cpp_read_reference_usage_trace(
                             proof.execution.stderr_bytes,expected.nonce,expected.expected_calls);
-                        else trace=curriculum::cpp_reference_sequence_verify(expected.sequence,proof.execution.stderr_bytes,expected.input);
+                        else if(expected.kind!="procedure")trace=curriculum::cpp_reference_sequence_verify(expected.sequence,proof.execution.stderr_bytes,expected.input);
                     }
                     passed=same&&trace;
                     if(!passed)fresh.input_check_feedback=guarded_feedback.empty()?reference_usage_feedback(expected):guarded_feedback;
@@ -5871,9 +5940,9 @@ void complete_input_check(const CppRunRequest& request,CppRunResult& result,
     const auto executable=directory/L"program.exe";
     const auto input=directory/L"stdin.bin";
     PublicProbeSnapshot snapshot;
-    if(!snapshot.capture(result,stop))return;
+    if(!snapshot.capture(result,stop))throw std::runtime_error("Private input capture unavailable");
     std::vector<CppInputEvidence> evidence;
-    const auto source=state::sha256(request.source_utf8);
+    const auto source=input_source_digest(request);
     try {
         for(const auto& probe:request.input_check->probes) {
             if(stop.stop_requested())break;
@@ -5884,6 +5953,8 @@ void complete_input_check(const CppRunRequest& request,CppRunResult& result,
             write_probe_file(result,directory/L"toolchain.txt",initial_toolchain,stop);
             auto observed=run_phase(executable,{},directory,input,L"execution",
                 request.execution_timeout,request.output_limit_bytes,false,stop,false,&environment);
+            if(observed.status==CppPhaseStatus::launch_failed)
+                throw std::runtime_error("Private input execution unavailable");
             evidence.push_back(CppInputEvidence{
                 source,probe.standard_input,result.input_executable_sha256,std::move(observed)});
             if(!evidence.back().execution.succeeded())break;
@@ -5901,10 +5972,11 @@ void complete_input_check(const CppRunRequest& request,CppRunResult& result,
 // This helper owns only the physical execution: every phase sees the public
 // path/argv/input/environment, and the public filesystem is restored byte for byte.
 template<class MakeSource,class Observe>
-bool execute_private_single_file_phases(const CppRunRequest& request,CppRunResult& result,
+bool execute_private_input_phases(const CppRunRequest& request,CppRunResult& result,
         const std::filesystem::path& compiler,const std::vector<wchar_t>& environment,
         std::string_view initial_toolchain,std::size_t count,
-        MakeSource&& make_source,Observe&& observe,std::stop_token stop) {
+        MakeSource&& make_source,Observe&& observe,std::stop_token stop,
+        const curriculum::CppProjectFiles* units=nullptr) {
     const auto& directory=result.run_directory;
     const auto executable=directory/L"program.exe";
     const auto source=directory/L"main.cpp";
@@ -5920,11 +5992,17 @@ bool execute_private_single_file_phases(const CppRunRequest& request,CppRunResul
             const auto instrumented=make_source(index);
             if(!instrumented)break;
             clear_private_probe_directory(result,stop);
-            write_probe_file(result,source,*instrumented,stop);
+            if(!units)write_probe_file(result,source,*instrumented,stop);
             write_probe_file(result,input,request.stdin_utf8,stop);
             write_probe_file(result,compiler_input,"",stop);
             write_probe_file(result,directory/L"toolchain.txt",initial_toolchain,stop);
-            const auto compilation=run_phase(compiler,arguments,directory,compiler_input,
+            CppPhaseResult compilation;
+            if(units){
+                CppRunResult trial;
+                trial.run_directory=directory;
+                compile_multifile(request,trial,*units,compiler_input,stop,&environment);
+                compilation=std::move(trial.compilation);
+            }else compilation=run_phase(compiler,arguments,directory,compiler_input,
                 L"compilation",request.compile_timeout,request.output_limit_bytes,true,
                 stop,true,&environment);
             CppPhaseResult execution;
@@ -5958,7 +6036,7 @@ void complete_input_function_cases(const CppRunRequest& request,CppRunResult& re
     const auto driver=input_function_driver(request);
     if(!driver)return;
     std::optional<CppInputFunctionEvidence> captured;
-    if(execute_private_single_file_phases(request,result,compiler,environment,initial_toolchain,1,
+    if(execute_private_input_phases(request,result,compiler,environment,initial_toolchain,1,
             [&](std::size_t){return driver;},
             [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution) {
                 captured=CppInputFunctionEvidence{state::sha256(request.source_utf8),
@@ -5980,7 +6058,7 @@ void complete_input_procedures(const CppRunRequest& request,CppRunResult& result
         auto private_request=request;
         private_request.stdin_utf8=p.standard_input;
         std::optional<CppInputProcedureEvidence> captured;
-        if(!execute_private_single_file_phases(private_request,result,compiler,environment,initial_toolchain,1,
+        if(!execute_private_input_phases(private_request,result,compiler,environment,initial_toolchain,1,
             [&](std::size_t){return driver;},
             [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution) {
                 captured=CppInputProcedureEvidence{state::sha256(request.source_utf8),
@@ -5998,7 +6076,7 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
        !result.error_utf8.empty()||stop.stop_requested())return;
     // A failed private input is already conclusive. Avoid compiling the
     // remaining flow drivers, while retaining the original input diagnosis.
-    if(std::ranges::any_of(request.input_check->reference_checks,[](const auto& ref){return ref.kind=="functionFlow";})){
+    if(std::ranges::any_of(request.input_check->reference_checks,[](const auto& ref){return ref.kind=="functionFlow"||ref.kind=="procedure";})){
         const auto& inputs=request.input_check->probes;
         if(inputs.size()!=result.input_evidence.size())return;
         for(std::size_t i=0;i<inputs.size();++i){
@@ -6016,14 +6094,26 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
         std::optional<CppInputProcedureEvidence> capture;
         const auto attempt=[&](const std::string& driver) {
             capture.reset();
-            return execute_private_single_file_phases(private_request,result,compiler,environment,initial_toolchain,1,
+            return execute_private_input_phases(private_request,result,compiler,environment,initial_toolchain,1,
                 [&](std::size_t){return std::optional<std::string>{driver};},
                 [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution) {
-                    capture=CppInputProcedureEvidence{state::sha256(request.source_utf8),
+                    capture=CppInputProcedureEvidence{input_source_digest(request),
                         state::sha256(driver),p.input,compilation,execution};
-                },stop)&&capture.has_value();
+                },stop,p.files.empty()?nullptr:&p.files)&&capture.has_value();
         };
-        if(!attempt(native_int&&p.native_int_driver ? *p.native_int_driver : p.driver))return;
+        if(!attempt(native_int&&p.native_int_driver ? *p.native_int_driver : p.driver)){
+            if(p.kind=="procedure"&&!stop.stop_requested())throw std::runtime_error("Private evaluation unavailable");
+            return;
+        }
+        if(p.kind=="procedure"&&!stop.stop_requested()&&
+           (capture->compilation.status!=CppPhaseStatus::completed||
+            (!p.files.empty()&&!capture->compilation.succeeded())||
+            capture->execution.status==CppPhaseStatus::launch_failed)){
+            // QA can diagnose a compiler or linker failure. The learner
+            // only sees the retry notice, never private source or arguments.
+            result.input_reference_evidence.push_back(std::move(*capture));
+            throw std::runtime_error("Private evaluation tool unavailable");
+        }
         // A proxy can break template deduction in otherwise valid C++.
         // Retry only a compiler rejection of the first witness, never a
         // failed execution or missing provenance. Keep one ABI for the group.
@@ -6036,6 +6126,8 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
         if(first)native_int=false;
         result.input_reference_evidence.push_back(std::move(*capture));
         const auto& evidence=result.input_reference_evidence.back();
+        if(p.kind=="procedure"&&(!evidence.execution.succeeded()||
+           curriculum::cpp_function_flow_event(evidence.execution.stderr_bytes,p.nonce)!="OK"))return;
         if(p.kind=="functionFlow"&&(!evidence.execution.succeeded()||
            !curriculum::cpp_function_flow_phase(evidence.execution.stderr_bytes,p.nonce)||
            !curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,{p.input,p.outputs})))return;
@@ -6395,7 +6487,7 @@ void complete_named_rule_battery_single(const CppRunRequest& request,CppRunResul
         evidence.runs.push_back(named_rule_battery_observation((*plan)[index-offset],
             evidence.original_program_fingerprint,compilation,execution));
     };
-    if(execute_private_single_file_phases(aggregate_request,result,compiler,environment,initial_toolchain,
+    if(execute_private_input_phases(aggregate_request,result,compiler,environment,initial_toolchain,
             plan->size()+offset,make_source,observe,stop))
         result.named_rule_battery_evidence=std::move(evidence);
 }
@@ -6700,7 +6792,7 @@ void complete_boolean_battery_probe(const CppRunRequest& request,CppRunResult& r
         }
         evidence.runs.push_back(std::move(observation));
     };
-    if(execute_private_single_file_phases(request,result,compiler,environment,initial_toolchain,
+    if(execute_private_input_phases(request,result,compiler,environment,initial_toolchain,
             plan->size(),make_source,observe,stop))
         result.boolean_battery_evidence=std::move(evidence);
 }
@@ -6762,7 +6854,7 @@ void complete_local_role_check(const CppRunRequest& request,CppRunResult& result
                                     const CppPhaseResult& execution) {
                 observation.compilation=compilation;observation.execution=execution;
             };
-            if(!execute_private_single_file_phases(request,result,compiler,environment,
+            if(!execute_private_input_phases(request,result,compiler,environment,
                     initial_toolchain,1,make_source,capture,stop)) {
                 interrupted=true;return false;
             }
@@ -6837,7 +6929,7 @@ void complete_local_int_check(const CppRunRequest& request,CppRunResult& result,
         evidence.push_back(CppLocalIntEvidence{
             source?state::sha256(*source):std::string{},compilation,execution});
     };
-    if(execute_private_single_file_phases(request,result,compiler,environment,
+    if(execute_private_input_phases(request,result,compiler,environment,
             initial_toolchain,probes.size(),make_source,observe,stop))
         result.local_int_evidence=std::move(evidence);
 }
@@ -6864,7 +6956,7 @@ void complete_local_string_check(const CppRunRequest& request,CppRunResult& resu
             instrumented?state::sha256(*instrumented):std::string{},
             compilation,execution});
     };
-    if(execute_private_single_file_phases(request,result,compiler,environment,
+    if(execute_private_input_phases(request,result,compiler,environment,
             initial_toolchain,probes.size(),make_source,observe,stop))
         result.local_string_evidence=std::move(evidence);
 }
@@ -6912,7 +7004,7 @@ void complete_reduction_probe(const CppRunRequest& request,CppRunResult& result,
         }
         evidence.runs.push_back(std::move(observation));
     };
-    if(execute_private_single_file_phases(request,result,compiler,environment,initial_toolchain,
+    if(execute_private_input_phases(request,result,compiler,environment,initial_toolchain,
             plan->size(),make_source,observe,stop))
         result.reduction_evidence=std::move(evidence);
 }
@@ -7124,8 +7216,7 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
             complete_open_battery_probe(request,result,stop);
             return result;
         }
-        if(!request.project_files.empty()){run_multifile(request,result,input,compiler_input,stop);return result;}
-        write_exact(source, request.source_utf8);
+        if(request.project_files.empty())write_exact(source, request.source_utf8);
         const auto arguments=single_file_arguments(result.run_directory);
         const bool has_private_probe=request.input_check||request.local_int_check||request.local_string_check||request.local_role_check||request.boolean_battery_probe||request.reduction_probe||
             named_rule_battery_requested(request)||request.indexed_unique_transfer_probe||
@@ -7141,7 +7232,10 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
         const auto fixed_environment=has_private_probe?&private_environment:nullptr;
         // Localized MSVC diagnostics and Unicode paths need the same private
         // UTF-8 tool console as CMake. Program execution keeps raw binary I/O.
-        result.compilation = run_phase(compiler, arguments, result.run_directory,
+        if(!request.project_files.empty()){
+            result.project_fingerprint=fingerprint(request);
+            compile_multifile(request,result,request.project_files,compiler_input,stop,fixed_environment);
+        }else result.compilation = run_phase(compiler, arguments, result.run_directory,
             compiler_input, L"compilation", request.compile_timeout,
             request.output_limit_bytes, true, stop, true,fixed_environment);
         std::string input_executable;
@@ -7157,6 +7251,10 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
                     throw std::runtime_error("Input-check executable was not captured completely");
                 result.input_executable_sha256=state::sha256(input_executable);
             }
+            PublicProbeSnapshot project_build;
+            const bool retain_project=request.input_check&&!request.project_files.empty();
+            if(retain_project&&!project_build.capture(result,stop))
+                throw std::runtime_error("Project exceeds private capture capacity");
             if(has_private_probe) {
                 // Match the private executions: no phase source/object file
                 // remains visible to the public program while it runs.
@@ -7165,7 +7263,11 @@ CppRunResult run_cpp(const CppRunRequest& request, std::stop_token stop) {
             result.execution = run_phase(executable, {}, result.run_directory, input,
                 L"execution", request.execution_timeout, request.output_limit_bytes, false, stop,
                 false,fixed_environment);
-            if(has_private_probe) {
+            if(retain_project){
+                project_build.restore(result,stop);
+                write_probe_file(result,result.run_directory/L"execution-stdout.bin",result.execution.stdout_bytes,stop);
+                write_probe_file(result,result.run_directory/L"execution-stderr.bin",result.execution.stderr_bytes,stop);
+            }else if(has_private_probe) {
                 write_exact(source,request.source_utf8);
                 write_exact(result.run_directory/L"compilation-stdout.bin",result.compilation.stdout_bytes);
                 write_exact(result.run_directory/L"compilation-stderr.bin",result.compilation.stderr_bytes);

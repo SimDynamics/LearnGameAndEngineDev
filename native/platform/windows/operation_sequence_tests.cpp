@@ -1,59 +1,9 @@
 // Native acceptance of procedural objectives. All sources, snapshots and the
 // private profile root are explicit arguments, never a published lesson/profile.
-#include "core/attempts.hpp"
-#include "core/compiler_flow.hpp"
-#include "core/cpp_function_flow.hpp"
-#include "core/cpp_input_probe.hpp"
-#include "platform/windows/compiler_completion.hpp"
-#include "platform/windows/content_loader.hpp"
-#include "platform/windows/cpp_runner.hpp"
-#include "platform/windows/environment.hpp"
-#include "platform/windows/state_store.hpp"
-#include "presentation/windows/lesson_view.hpp"
-#include "presentation/windows/rich_text.hpp"
-
-#include <windows.h>
-#include <commctrl.h>
-#include <ole2.h>
-#include <richedit.h>
-#include <winrt/Windows.Data.Json.h>
-#include <winrt/Windows.Foundation.Collections.h>
-
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <filesystem>
-#include <iostream>
-#include <stdexcept>
-#include <string>
-#include <string_view>
-#include <vector>
+#include "procedure_test_support.hpp"
 
 namespace {
-using namespace lgaed;
-using namespace lgaed::curriculum;
-using namespace lgaed::windows;
-using namespace lgaed::presentation;
-using winrt::Windows::Data::Json::JsonObject;
-namespace fs=std::filesystem;
-
-void require(bool condition,std::string_view why) {
-    if(!condition)throw std::runtime_error(std::string(why));
-}
-std::string read_text(const fs::path& path) {
-    const auto bytes=state::read_bytes(path);
-    require(!bytes.empty(),"Missing or empty QA fixture "+path.string());
-    return std::string(bytes.begin(),bytes.end());
-}
-WindowsEnvironment private_environment(const fs::path& root) {
-    require(root.is_absolute(),"Provide an absolute QA directory");
-    const auto instance=L"seq-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64());
-    auto env=resolve_windows_environment({ProfileId::Codex,instance,false});
-    env.paths=make_profile_paths(root,root,ProfileId::Codex,instance);
-    require(!fs::exists(env.paths.root),"Expected a new private QA profile");
-    initialize_profile_directories(env.paths);
-    return env;
-}
+using namespace lgaed::procedure_test;
 struct Owner { int page;std::string_view editor,reference; };
 constexpr std::array<Owner,7> owners{{
     {3,"block_0002_0014","block_0002_0025"},
@@ -64,25 +14,11 @@ constexpr std::array<Owner,7> owners{{
     {12,"block_0011_0015","block_0011_0027"},
     {13,"block_0012_0013","block_0012_0023"}
 }};
-const Block& block_at(const Lesson& lesson,std::string_view id) {
-    const auto at=stable_block_position(lesson,id);
-    require(at.has_value(),"Missing block "+std::string(id));
-    return lesson.pages.at(at->page).blocks.at(at->block);
-}
 bool unlocked(const state::StateData& data,const Lesson& lesson,const Owner& owner) {
     const auto completed=[&](const Block& b){return compiler_puzzle_completed(data,lesson,b);};
     const auto proofs=compiler_completion_snapshot(lesson,completed);
     return compiler_reference_available(lesson,static_cast<std::size_t>(owner.page-1),
         block_at(lesson,owner.reference),proofs,completed);
-}
-void reject_in_both_loaders(std::string_view raw,std::string_view name) {
-    for(bool progress:{false,true}) {
-        try {
-            if(progress)(void)parse_lesson_progress_metadata(raw,"es");
-            else (void)parse_lesson_json(raw,"es");
-        } catch(const std::exception&) {continue;}
-        throw std::runtime_error(std::string(name)+(progress?" passed progress loader":" passed lesson loader"));
-    }
 }
 void contracts(const Lesson& before,const Lesson& after,const Lesson& metadata,const fs::path& directory) {
     std::size_t cases=0,probes=0;
@@ -125,7 +61,6 @@ std::string hidden_mutation(std::string source) {
     replace_one(source,"<< marca;","<< (aceptada ? marca : anterior);");
     return source;
 }
-struct Sample { int page; std::string name,kind,source; };
 std::vector<Sample> contrasts(const fs::path& manifest) {
     const auto records=JsonObject::Parse(winrt::to_hstring(read_text(manifest)));
     std::vector<Sample> tests;
@@ -178,49 +113,6 @@ void check_persistence(const fs::path& root,state::StateData& data,const Lesson&
         "Changed credit or reference access on editorial revision");
     if(!correct)require(compiler_puzzle_review(reopened,edited,editor,req)==feedback,
         "Lost review on editorial revision");
-}
-CppRunRequest request_for(const WindowsEnvironment& env,const Lesson& lesson,const Block& editor,
-        const Sample& sample,std::uint64_t sequence) {
-    CppRunRequest req;req.request_id=sequence;req.revision=sequence+100;
-    req.project_key=draft_key("programming",lesson,editor);req.projects_directory=env.paths.projects;
-    req.source_utf8=sample.source;req.stdin_utf8=editor.output_check->cases.front().standard_input;
-    req.input_check=editor.input_check;req.local_int_check=editor.local_int_check;
-    req.compile_timeout=std::chrono::seconds(60);req.execution_timeout=std::chrono::seconds(8);
-    require(compiler_runtime_request_allowed(editor,req)&&!compiler_input_is_optional(editor,req),
-        "Rejected the required request");
-    return req;
-}
-void missing_evidence(const Lesson& lesson,const Block& editor,const CppRunRequest& req,
-        CppRunResult& result,const state::StateData& initial) {
-    const auto complete=capture_cpp_execution(req,result);
-    auto undeclared=editor;
-    undeclared.required_procedures.pop_back();
-    require(!compiler_runtime_request_allowed(undeclared,req)&&
-        !compiler_independent_checks_satisfied(undeclared,complete),"Allowed partially declared sequence");
-    undeclared.required_procedures.clear();
-    require(!compiler_runtime_request_allowed(undeclared,req)&&
-        !compiler_independent_checks_satisfied(undeclared,complete),"Allowed undeclared sequence");
-    auto partial=req;
-    if(partial.input_check->reference_checks.size()>1) {
-        partial.input_check->reference_checks.pop_back();
-        auto incomplete=editor;incomplete.input_check=partial.input_check;
-        require(!compiler_runtime_request_allowed(incomplete,partial)&&
-            !compiler_independent_checks_satisfied(incomplete,complete),
-            "One contract incorrectly substituted for another required contract");
-    }
-    partial.input_check->reference_checks.clear();
-    require(!compiler_runtime_request_allowed(editor,partial),"Allowed request without required sequence");
-    auto stripped=editor;stripped.input_check.reset();partial.input_check.reset();
-    require(!compiler_runtime_request_allowed(stripped,partial)&&
-        !compiler_independent_checks_satisfied(stripped,complete),
-        "Allowed bare stdout despite requirements");
-    require(!result.input_reference_evidence.empty(),"No real procedure evidence");
-    result.input_reference_evidence.pop_back();
-    const auto incomplete=capture_cpp_execution(req,result);
-    auto data=initial;
-    require(!incomplete.input_check_correct&&!compiler_independent_checks_satisfied(editor,incomplete)&&
-        !record_compiler_puzzle_case(data,lesson,editor,req,incomplete,"QA")&&
-        !compiler_puzzle_completed(data,lesson,editor),"Incomplete evidence earned credit");
 }
 std::string run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& metadata,const Lesson& edited,
         const state::StateData& initial,const Owner& owner,const Sample& sample,std::uint64_t sequence,
@@ -386,87 +278,7 @@ void run_matrix(const WindowsEnvironment& env,const fs::path& dir,const fs::path
     std::cout<<"OPERATION_SEQUENCE_OK "<<count<<std::endl;
 }
 
-void pump() {
-    MSG message{};
-    while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE))
-        if(message.message!=WM_QUIT){TranslateMessage(&message);DispatchMessageW(&message);}
-}
 enum class ProcedureSuite { sequence, flow, digits, levels };
-struct HiddenReader {
-    const WindowsEnvironment& env;
-    const Lesson& model;
-    HWND host=nullptr,view=nullptr;
-    HiddenReader(const WindowsEnvironment& environment,const Lesson& lesson):env(environment),model(lesson) {
-        state::StateData data;
-        state::prepare_lesson_state(data,model);
-        data.preferences["native_windows"]["ui_language"]=std::string("es");
-        {state::StateStore store(env.paths.root);(void)store.load();store.save(data);}
-        host=CreateWindowExW(WS_EX_CONTROLPARENT|WS_EX_NOACTIVATE,L"STATIC",L"Sequence QA",WS_OVERLAPPEDWINDOW,
-            0,0,1100,850,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
-        require(host!=nullptr,"Failed to create private reader host");
-    }
-    ~HiddenReader() {if(host)DestroyWindow(host);}
-    void reopen() {
-        if(view){require(flush_lesson_view(view),"Cannot flush reader");DestroyWindow(view);}
-        view=create_lesson_view(host,env,model);
-        require(view!=nullptr,"Failed to create reader");
-        MoveWindow(view,0,0,1100,850,TRUE);pump();
-        require(!IsWindowVisible(host),"QA exposed a desktop window");
-    }
-    HWND find(int id) const {
-        struct Search {int id;HWND found=nullptr;} search{id};
-        EnumChildWindows(view,[](HWND item,LPARAM raw)->BOOL{
-            auto& query=*reinterpret_cast<Search*>(raw);
-            if(GetDlgCtrlID(item)!=query.id)return TRUE;
-            query.found=item;return FALSE;
-        },reinterpret_cast<LPARAM>(&search));
-        return search.found;
-    }
-    HWND control(int id) const {
-        const auto item=find(id);require(item!=nullptr,"Missing reader control "+std::to_string(id));return item;
-    }
-    void compile(const std::string& source) {
-        const auto editor=control(1010);
-        require(IsWindowEnabled(editor),"Unexpectedly locked editor");
-        CHARRANGE all{0,-1};
-        SendMessageW(editor,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&all));
-        const auto wide=winrt::to_hstring(source);
-        SendMessageW(editor,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(wide.c_str()));pump();
-        require(edit_text(editor)==source,"Unexpected source transformation");
-        const auto button=control(1011);
-        require(IsWindowEnabled(button),"Run action unavailable");
-        SendMessageW(button,BM_CLICK,0,0);pump();
-        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(150);
-        while(!IsWindowEnabled(button)&&std::chrono::steady_clock::now()<deadline){
-            MsgWaitForMultipleObjects(0,nullptr,FALSE,10,QS_ALLINPUT);pump();
-        }
-        require(IsWindowEnabled(button)&&!IsWindowVisible(host),"Reader compile did not finish in isolation");
-    }
-    std::string verify(bool passed,const std::string& source,const std::string& input,ProcedureSuite suite) const {
-        const auto specific=[&](const std::string& text){
-            if(passed)return true;
-            if(suite==ProcedureSuite::levels)return text.contains("original");
-            if(suite==ProcedureSuite::digits)return text.contains("retornos");
-            if(suite==ProcedureSuite::flow)return text.contains("total")&&text.contains("vacía");
-            return text.contains("destino");
-        };
-        require(flush_lesson_view(view),"Cannot persist reader state");
-        const auto data=read_lesson_state(view);
-        const auto& editor=model.pages.front().blocks.front();
-        const auto feedback=edit_text(control(1004));
-        require(!feedback.empty()&&specific(feedback),"Unexpected feedback "+feedback);
-        require(edit_text(control(1010))==source&&edit_text(control(1015))==input,"Changed source or stdin");
-        require(compiler_puzzle_completed(data,model,editor)==passed&&
-            lesson_page_state(view).can_next==passed&&((find(1101)!=nullptr||find(1105)!=nullptr)==passed),
-            "Inconsistent reader progress or solution visibility");
-        bool narrated=false;
-        for(const auto& region:lesson_reading_regions(view))
-            if(region.block_index==0&&region.feedback&&region.correct==passed&&region.required_compiler&&
-                specific(region.source_text))narrated=true;
-        require(narrated,"Missing or stale reader narration");
-        return feedback;
-    }
-};
 std::string omit_empty_sum(std::string program) {
     replace_one(program,"<< total(elegidos)","<< (elegidos.empty() ? 0 : total(elegidos))");
     return program;
@@ -493,7 +305,14 @@ void test_reader(const WindowsEnvironment& env,const fs::path& dir,ProcedureSuit
     for(bool correct:{false,true}) {
         const auto& program=correct?source:invalid;
         reader.compile(program);
-        const auto feedback=reader.verify(correct,program,input,suite);
+        const auto specific=[&](const std::string& text){
+            if(correct)return true;
+            if(suite==ProcedureSuite::levels)return text.contains("original");
+            if(suite==ProcedureSuite::digits)return text.contains("retornos");
+            if(suite==ProcedureSuite::flow)return text.contains("total")&&text.contains("vacía");
+            return text.contains("destino");
+        };
+        const auto feedback=reader.verify(correct,program,input,specific);
         const auto balance=[](HWND view){
             const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
@@ -501,7 +320,7 @@ void test_reader(const WindowsEnvironment& env,const fs::path& dir,ProcedureSuit
         };
         const auto attempts_before=balance(reader.view);
         reader.reopen();
-        require(reader.verify(correct,program,input,suite)==feedback&&balance(reader.view)==attempts_before,
+        require(reader.verify(correct,program,input,specific)==feedback&&balance(reader.view)==attempts_before,
             "Reopening altered feedback or attempts");
     }
     std::cout<<(levels?"LEVEL_FLOW_READER_OK":digits?"DIGIT_FLOW_READER_OK":flow?"FLOW_READER_OK":"OPERATION_READER_OK")<<std::endl;

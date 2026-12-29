@@ -1,0 +1,32 @@
+{
+  "modelo": {
+    "activity": "block_0000_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int sumar(int a, int b) { return a+b; }\nstatic_assert(sumar(2,3)==5, \"control\");\nint total(int n) {\n    if (n == 0) return 0;\n    const int previo=total(n-1);\n    return sumar(previo,n);\n}\nint main() {\n    constexpr int control{sumar(2,3)};\n    std::cout << total(3) << \":\" << control;\n}\n"
+  },
+  "variante": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int sumar(int a, int b) { return a+b; }\nstatic_assert(sumar(2,3)==5, \"control\");\nint total(int n) {\n    if (n == 0) return 0;\n    const int previo=total(n-1);\n    auto t=sumar(previo,n); return t;\n}\nint main() {\n    constexpr int control{sumar(2,3)};\n    std::cout << total(3) << \":\" << control;\n}\n"
+  },
+  "omite": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int sumar(int a, int b) { return a+b; }\nstatic_assert(sumar(2,3)==5, \"control\");\nint total(int n) {\n    if (n == 0) return 0;\n    const int previo=total(n-1);\n    return sumar(n*(n-1)/2,n);\n}\nint main() {\n    constexpr int control{sumar(2,3)};\n    std::cout << total(3) << \":\" << control;\n}\n"
+  },
+  "literal": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int sumar(int a, int b) { return a+b; }\nstatic_assert(sumar(2,3)==5, \"control\");\nint total(int n) {\n    if (n == 0) return 0;\n    const int previo=total(n-1);\n    return sumar(previo,n);\n}\nint main() {\n    constexpr int control{sumar(2,3)};\n    std::cout << 6 << \":\" << control;\n}\n"
+  },
+  "argumento_constante": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int sumar(int a, int b) { return a+b; }\nstatic_assert(sumar(2,3)==5, \"control\");\nint total(int n) {\n    if (n == 0) return 0;\n    const int previo=total(n-1);\n    return sumar(previo,n);\n}\nint main() {\n    constexpr int control{sumar(2,3)};\n    std::cout << total(control - 2) << \":\" << control;\n}\n"
+  },
+  "constante_ignorada": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int sumar(int a, int b) { return a+b; }\nstatic_assert(sumar(2,3)==5, \"control\");\nint total(int n) {\n    if (n == 0) return 0;\n    const int previo=total(n-1);\n    return sumar(previo,n);\n}\nint main() {\n    constexpr int control{sumar(2,3)};\n    std::cout << total(3) << \":\" << 5;\n}\n"
+  }
+}

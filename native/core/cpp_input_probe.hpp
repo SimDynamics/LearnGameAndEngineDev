@@ -83,15 +83,25 @@ inline bool cpp_input_has_extended_objective(const CppInputCheck& check) {
 
 inline bool cpp_procedures_present(const std::vector<std::string>& required,
                                    const std::optional<CppInputCheck>& check) {
+    if(required.size()==1&&required.front()=="outputOnly")
+        return !check||!cpp_input_has_extended_objective(*check);
     if(!check)return required.empty();
     const auto& refs=check->reference_checks;
     const auto declared=[&](std::string_view name){
         return std::ranges::find(required,name)!=required.end();
     };
+    std::set<std::string> evidence;
+    for(const auto& ref:refs)if(ref.kind=="procedure"){
+        if(!declared("referenceChecks")||!cpp_reference_check_valid(ref))return false;
+        for(const auto& name:cpp_plan_requirements(ref.procedure,ref.preserve))
+            if(!declared(name)||!evidence.insert(name).second)return false;
+    }
     for(const auto& ref:refs)if((ref.kind=="operationSequence"||ref.kind=="functionFlow")&&
         (!declared("referenceChecks")||!std::ranges::all_of(ref.operations,declared)||
          !cpp_reference_check_valid(ref)))return false;
     return std::ranges::all_of(required,[&](const std::string& name){
+        if(name.starts_with("procedure:"))return evidence.contains(name);
+        if(name=="procedure"||name=="outputOnly")return false;
         if(name=="procedureChecks")return !check->procedure_checks.empty();
         if(name=="referenceChecks")return !refs.empty();
         if(name=="functionCases")return !check->function_cases.empty();
@@ -129,6 +139,10 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
         frame+="references-v1/"+field(std::to_string(check.reference_checks.size()));
         for(const auto& ref:check.reference_checks) {
             frame+=field(ref.kind)+field(std::to_string(ref.signatures.size()));
+            if(ref.kind=="procedure"){
+                frame+=field(cpp_plan_frame(ref.procedure,ref.preserve,ref.template_source,ref.revision));
+                continue;
+            }
             if(ref.kind=="functionFlow"){
                 frame+="flow-v1/"+field(std::to_string(ref.revision))+field(ref.placement)+field(std::to_string(ref.max_count));
                 for(const auto& form:ref.forms)frame+=field(form);
@@ -201,12 +215,16 @@ inline bool cpp_input_check_valid(const CppInputCheck& check) {
     if(check.probes.size()>CppInputCheck::max_probes||
        (check.probes.empty()&&((check.procedure_checks.empty()&&check.reference_checks.empty())||check.allow_same_output||check.input_limits)))return false;
     if(check.procedure_checks.size()>4||check.reference_checks.size()>4)return false;
-    std::set<std::string> flow_functions;
+    std::set<std::string> flow_functions,plan_ids;
+    bool legacy_reference=false;
     for(const auto& ref:check.reference_checks){
         if(!cpp_reference_check_valid(ref))return false;
         if(ref.kind=="functionFlow"){
             for(const auto& signature:ref.signatures)if(!flow_functions.insert(signature.name).second)return false;
-        }else if(&ref!=&check.reference_checks.front())return false;
+        }else if(ref.kind=="procedure"){
+            if(!plan_ids.insert(ref.procedure.id).second)return false;
+        }else if(legacy_reference||!flow_functions.empty())return false;
+        else legacy_reference=true;
     }
     std::set<std::pair<std::string,std::string>> procedure_owners;
     for(const auto& procedure:check.procedure_checks)

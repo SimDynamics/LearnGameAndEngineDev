@@ -375,6 +375,58 @@ def published_content_paths(repository, commit):
     return {item for item in result.stdout.split("\0") if item}
 
 
+def _unchanged_lf_resources(repository, commit, paths):
+    """Only a tracked, unmodified JSON with an explicit text/eol=lf policy qualifies."""
+    def records(*args, data=None):
+        result = subprocess.run(["git", *args], cwd=repository, input=data, capture_output=True)
+        require(result.returncode == 0 and (not result.stdout or result.stdout.endswith(b"\0")),
+                "Cannot verify the Git line-ending policy for historical resources")
+        return result.stdout.decode("utf-8").split("\0")[:-1]
+
+    tracked = records("ls-files", "--cached", "-z", "--", CONTENT_DIRECTORY)
+    staged = records("diff-index", "--cached", "--no-renames", "--name-only", "-z",
+                     commit, "--", CONTENT_DIRECTORY)
+    eligible = {path for path in tracked if path in paths and path.endswith(".json")} - set(staged)
+    # Do not let an edited attributes file relax the publication check. Never
+    # invoke clean filters or change the index to compare historical JSON.
+    expected = {"text": "set", "eol": "lf", "filter": "unspecified",
+                "ident": "unspecified", "working-tree-encoding": "unspecified"}
+    for view in (["--source=" + commit], ["--cached"], []):
+        if not eligible:
+            break
+        data = "".join(path + "\0" for path in sorted(eligible)).encode("utf-8")
+        fields = records("check-attr", *view, "-z", "--stdin", *expected, data=data)
+        require(len(fields) == 3 * len(expected) * len(eligible),
+                "Incomplete Git attributes for historical resources")
+        attributes = {}
+        for i in range(0, len(fields), 3):
+            path, name, value = fields[i:i + 3]
+            attributes.setdefault(path, {})[name] = value
+        eligible = {path for path in eligible if attributes.get(path) == expected}
+    return eligible
+
+
+def _retention_check(repository, commit, paths):
+    # A Windows worktree predating a text/eol=lf rule can still have CRLF.
+    # Compare bytes, including BOM, spaces and final newline. Allow only the
+    # complete LF -> CRLF expansion, never mixed endings or a lone CR.
+    lf_resources = None
+
+    def intact(relative, retained, published):
+        nonlocal lf_resources
+        current = retained.read_bytes()
+        if current == published:
+            return True
+        if (not relative.endswith(".json") or b"\r" in published
+                or current != published.replace(b"\n", b"\r\n")):
+            return False
+        if lf_resources is None:
+            lf_resources = _unchanged_lf_resources(repository, commit, paths)
+        return relative in lf_resources
+
+    return intact
+
+
 def authenticate_source_publication(repository, commit, document, *, previous_paths=None, target_path=None):
     """Bind a copy proof to real Git bytes and the retained physical resource."""
     state = _state_module()
@@ -398,7 +450,8 @@ def authenticate_source_publication(repository, commit, document, *, previous_pa
     require(state.fingerprint(original) == proof["sourceDocumentSha256"],
             "courseEditionSource does not match the complete source at the verified Git base")
     retained = _edition_file(repository, relative, "copied legacy source")
-    require(retained.read_bytes() == published,
+    intact = _retention_check(repository, commit, {relative})
+    require(intact(relative, retained, published),
             "courseEditionSource must retain its exact published legacy resource")
 
 
@@ -501,6 +554,7 @@ def check_repository(repository, commit, *, documents=None, manifest_locales=(),
     content = repository / CONTENT_DIRECTORY
     if previous_paths is None:
         previous_paths = published_content_paths(repository, commit)
+    intact = _retention_check(repository, commit, previous_paths)
     current_courses = {path.relative_to(repository).as_posix(): _load(path)
                        for path in content.glob("*/*/*/course_*.json")}
     previous_courses = {}
@@ -608,7 +662,7 @@ def check_repository(repository, commit, *, documents=None, manifest_locales=(),
                 require(existing.is_file(),
                         "A course edition must retain its previous resources intact: " + path)
                 retained = _edition_file(repository, path, "historical resource")
-                require(retained.read_bytes() == _git_bytes(repository, commit, path),
+                require(intact(path, retained, _git_bytes(repository, commit, path)),
                         "A course edition must retain its previous resources intact: " + path)
         active_paths.update(paths.values())
     # Any new descriptor needs an index, including metadata omitted from an active
@@ -627,7 +681,7 @@ def check_repository(repository, commit, *, documents=None, manifest_locales=(),
             require(relative in previous_paths,
                     "An edition resource must be active or an unchanged historical resource: " + relative)
             retained = _edition_file(repository, relative, "inactive historical resource")
-            require(retained.read_bytes() == _git_bytes(repository, commit, relative),
+            require(intact(relative, retained, _git_bytes(repository, commit, relative)),
                     "An edition resource must be active or an unchanged historical resource: " + relative)
     return {"course_edition_boundaries": boundaries, "active_edition_resources": sorted(active_paths)}
 

@@ -234,6 +234,72 @@ class CourseEditionAuthoringTest(unittest.TestCase):
             with self.subTest(remove=remove), self.assertRaisesRegex(ValueError, "previous resources intact"):
                 self.check_tree(prior, current)
 
+    def test_historical_json_only_accepts_a_complete_checkout_expansion(self):
+        relative = f"{CONTENT}/es/programming/{COURSE}/original/lesson_primera.json"
+        published = b'{\n  "id": "abc",\n  "text": "a\\nb"\n}\n'
+        expanded = published.replace(b"\n", b"\r\n")
+        with tempfile.TemporaryDirectory(prefix="edition-eol-", dir=Path.cwd()) as temporary:
+            root = Path(temporary)
+            target = root / relative
+            target.parent.mkdir(parents=True)
+            with mock.patch.object(edition, "_unchanged_lf_resources", return_value={relative}) as policy:
+                intact = edition._retention_check(root, "0" * 40, {relative})
+                target.write_bytes(published)
+                self.assertTrue(intact(relative, target, published))
+                for raw in (expanded.replace(b"abc", b"abd"), expanded.replace(b"  ", b" ", 1),
+                            expanded.replace(b"\r\n", b"\n", 1), expanded.replace(b"\r\n", b"\r", 1),
+                            b"\xef\xbb\xbf" + expanded, expanded[:-2], expanded + b"\r\n"):
+                    with self.subTest(raw=raw):
+                        target.write_bytes(raw)
+                        self.assertFalse(intact(relative, target, published))
+                policy.assert_not_called()
+                target.write_bytes(expanded)
+                self.assertFalse(intact(relative, target, b"\xef\xbb\xbf" + published))
+                self.assertTrue(intact(relative, target, published))
+                self.assertTrue(intact(relative, target, published))
+                policy.assert_called_once_with(root, "0" * 40, {relative})
+                self.assertEqual(target.read_bytes(), expanded)
+
+    def test_crlf_exception_requires_unchanged_tracking_and_explicit_lf_attributes(self):
+        base = "1" * 40
+        names = ("valid.json", "untracked.json", "staged.json", "binary.png", "new.json",
+                 "prior.json", "index.json", "local.json", "filtered.json", "auto.json")
+        paths = {name: f"{CONTENT}/es/programming/{COURSE}/{name}" for name in names}
+        views = []
+
+        def git(command, **kwargs):
+            def packed(fields):
+                return SimpleNamespace(returncode=0, stdout=b"".join(s.encode() + b"\0" for s in fields))
+            if command[1] == "ls-files":
+                return packed(path for name, path in paths.items() if name != "untracked.json")
+            if command[1] == "diff-index":
+                self.assertIn("--cached", command)
+                self.assertIn(base, command)
+                return packed([paths["staged.json"]])
+            self.assertEqual(command[1], "check-attr")
+            view = ("prior" if "--source=" + base in command else
+                    "index" if "--cached" in command else "local")
+            views.append(view)
+            fields = []
+            for path in kwargs["input"].decode().split("\0")[:-1]:
+                attrs = {"text": "set", "eol": "lf", "filter": "unspecified",
+                         "ident": "unspecified", "working-tree-encoding": "unspecified"}
+                if path == paths[view + ".json"]:
+                    attrs["eol"] = "unspecified"
+                if path == paths["filtered.json"]:
+                    attrs["filter"] = "custom"
+                if path == paths["auto.json"]:
+                    attrs["text"] = "auto"
+                for key, value in attrs.items():
+                    fields.extend((path, key, value))
+            return packed(fields)
+
+        existing = set(paths.values()) - {paths["new.json"]}
+        with mock.patch.object(edition.subprocess, "run", side_effect=git):
+            self.assertEqual(edition._unchanged_lf_resources(Path.cwd(), base, existing),
+                             {paths["valid.json"]})
+        self.assertEqual(views, ["prior", "index", "local"])
+
     def test_unindexed_new_edition_resources_do_not_enter_the_publication(self):
         prior = current_documents()
         after = {**deepcopy(prior), **current_documents(descriptor())}

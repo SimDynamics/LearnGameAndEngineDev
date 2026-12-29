@@ -1,0 +1,406 @@
+#pragma once
+
+#include "cpp_procedure_contract.hpp"
+#include "cpp_project.hpp"
+#include <map>
+#include <optional>
+#include <utility>
+
+namespace lgaed::curriculum {
+
+// Finite observations. An event names an edge, not an operation in a
+// hard-coded pipeline. The same signature can participate in many edges.
+struct CppPlanValue {
+    std::vector<int> arguments;
+    int returns = 0;
+    bool operator==(const CppPlanValue&) const = default;
+};
+struct CppPlanFunction {
+    std::string name, return_type;
+    std::vector<std::string> parameters;
+    bool preserve = false, is_constexpr = false, loop = false;
+    std::vector<CppPlanValue> assertions, constant_calls;
+    std::string file;
+    bool local_using = false, match_by_signature = false;
+    bool operator==(const CppPlanFunction&) const = default;
+};
+struct CppPlanRow {
+    std::vector<int> arguments;
+    int returns = 0;
+    std::vector<std::vector<int>> children;
+    int delta = 0, response_delta = 0;
+    bool operator==(const CppPlanRow&) const = default;
+};
+struct CppPlanRelation {
+    std::string function;
+    std::vector<CppPlanRow> rows;
+    bool operator==(const CppPlanRelation&) const = default;
+};
+struct CppPlanCall {
+    std::string function, caller;
+    std::vector<int> arguments;
+    std::optional<int> returns;
+    std::vector<int> after;
+    std::optional<std::string> writes;
+    std::optional<int> replace;
+    std::optional<std::string> text_returns, text_replace;
+    std::vector<std::string> bindings;
+    std::map<std::size_t, std::vector<int>> vectors;
+    bool operator==(const CppPlanCall&) const = default;
+};
+struct CppPlanCase {
+    std::string standard_input;
+    std::vector<std::string> outputs;
+    std::optional<std::pair<int,int>> literal;
+    std::vector<CppPlanCall> calls;
+    bool ordered = true;
+    std::optional<std::string> main_writes;
+    bool operator==(const CppPlanCase&) const = default;
+};
+struct CppProcedurePlan {
+    std::string id;
+    std::vector<CppPlanFunction> functions;
+    std::vector<CppPlanRelation> relations;
+    std::vector<CppPlanCase> cases;
+    // Active translation units are selected by the editor, never by a plan.
+    // Retain initial files only when a source-preservation rule needs them.
+    CppProjectFiles project_files;
+    std::vector<std::string> source_files;
+    bool prohibit_using_namespace = false;
+    bool operator==(const CppProcedurePlan&) const = default;
+};
+
+// The declaration of required evidence lives outside the executable plan.
+// Removing a condition from the plan must not convert that condition into
+// a successful console-only check.
+inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan, std::string_view preserve) {
+    const auto id = "procedure:" + plan.id;
+    std::set<std::string> result{id};
+    const auto add = [&](std::string_view field) { result.insert(id + ":" + std::string(field)); };
+    if (preserve != "none") add(preserve);
+    if (plan.prohibit_using_namespace) add("prohibitUsingNamespace");
+    for (const auto& f : plan.functions) {
+        if (!f.file.empty()) add("file");
+        if (f.local_using) add("localUsing");
+        if (f.match_by_signature) add("matchBySignature");
+        if (f.preserve) add("preserve");
+        if (f.is_constexpr) add("constexpr");
+        if (f.loop) add("loop");
+        if (!f.assertions.empty()) add("assertions");
+        if (!f.constant_calls.empty()) add("constantCalls");
+    }
+    for (const auto& relation : plan.relations) {
+        add("relations");
+        for (const auto& row : relation.rows) {
+            if (!row.children.empty()) add("children");
+            if (row.delta) add("delta");
+        }
+    }
+    for (const auto& c : plan.cases) {
+        add("calls");
+        if (c.ordered && c.calls.size() > 1) add("ordered");
+        if (c.calls.empty()) add("omit");
+        if (c.literal) add("literal");
+        if (c.main_writes) add("writes");
+        for (const auto& call : c.calls) {
+            if (call.replace || call.text_replace) add("replace");
+            if (call.returns || call.text_returns) add("returns");
+            if (call.text_returns) add("textReturns");
+            if (!call.vectors.empty()) add("vectors");
+            if (!call.bindings.empty()) add("bindings");
+            if (call.writes) add("writes");
+            if (!call.after.empty()) add("after");
+        }
+    }
+    return result;
+}
+
+namespace cpp_plan_detail {
+inline bool name_valid(std::string_view name) {
+    if (name.size() > 128) return false;
+    for (;;) {
+        const auto at = name.find("::");
+        const auto part = name.substr(0, at);
+        if (!cpp_procedure_identifier(part) || part == "main") return false;
+        if (at == name.npos) return true;
+        name.remove_prefix(at + 2);
+    }
+}
+inline bool text_valid(std::string_view text) {
+    return text.size() <= 4096 && text.find('\0') == text.npos;
+}
+inline bool bounded(int n) { return -1000000 <= n && n <= 1000000; }
+inline bool scalar(int n, std::string_view type) {
+    return type == "bool" || type == "boolValue" ? (n == 0 || n == 1) : bounded(n);
+}
+inline bool arguments_valid(const CppPlanFunction& f, const std::vector<int>& args) {
+    if (args.size() != f.parameters.size()) return false;
+    for (std::size_t i = 0; i < args.size(); ++i)
+        if (!scalar(args[i], f.parameters[i])) return false;
+    return true;
+}
+inline bool mutable_reference(const CppPlanFunction& f) {
+    return std::ranges::find(f.parameters, "intRef") != f.parameters.end();
+}
+inline bool vector_parameter(const CppPlanFunction& f) {
+    return std::ranges::find(f.parameters, "constIntVectorRef") != f.parameters.end();
+}
+inline bool values_valid(const CppPlanFunction& f, const std::vector<CppPlanValue>& values) {
+    if (values.empty()) return true;
+    if (!f.is_constexpr || (f.return_type != "int" && f.return_type != "bool") ||
+        mutable_reference(f) || vector_parameter(f) || values.size() > 64) return false;
+    std::set<std::vector<int>> seen;
+    for (const auto& v : values)
+        if (!arguments_valid(f, v.arguments) || !scalar(v.returns, f.return_type) ||
+            !seen.insert(v.arguments).second) return false;
+    return true;
+}
+inline bool relation_valid(const CppPlanFunction& f, const CppPlanRelation& relation) {
+    if (f.return_type != "int" || mutable_reference(f) || vector_parameter(f) ||
+        relation.rows.empty() || relation.rows.size() > 64)
+        return false;
+    std::set<std::vector<int>> domain, reached;
+    for (const auto& row : relation.rows) {
+        if (!domain.insert(row.arguments).second || !arguments_valid(f, row.arguments) ||
+            !bounded(row.returns) || !bounded(row.delta) || !bounded(row.response_delta) ||
+            (row.delta == 0) != (row.response_delta == 0) || (row.delta && row.children.empty()) ||
+            row.children.size() > 64) return false;
+        std::set<std::vector<int>> children;
+        for (const auto& child : row.children)
+            if (!arguments_valid(f, child) || !children.insert(child).second) return false;
+    }
+    // Every allowed path must reach a terminal row in the domain. No
+    // dependence on argument order, sign, number or particular step size.
+    while (reached.size() < domain.size()) {
+        const auto before = reached.size();
+        for (const auto& row : relation.rows)
+            if (std::ranges::all_of(row.children, [&](const auto& args) { return reached.contains(args); }))
+                reached.insert(row.arguments);
+        if (before == reached.size()) return false;
+    }
+    return true;
+}
+inline std::string normalize(std::string_view text) {
+    std::string result;
+    for (std::size_t i = 0; i < text.size(); ++i)
+        if (text[i] != '\r' || i + 1 == text.size() || text[i+1] != '\n') result += text[i];
+    return result;
+}
+inline bool replaced(const CppPlanCase& c) {
+    return std::ranges::any_of(c.calls, [](const auto& call) { return call.replace || call.text_replace; });
+}
+} // namespace cpp_plan_detail
+
+inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preserve,
+                           std::string_view template_source) {
+    using namespace cpp_plan_detail;
+    if (!cpp_procedure_identifier(plan.id) ||
+        (preserve != "none" && preserve != "program" && preserve != "slots") ||
+        plan.functions.size() > 12 || plan.relations.size() > 12 || plan.cases.size() > 256 ||
+        (plan.functions.empty() && (preserve != "program" || !plan.cases.empty()))) return false;
+    bool needs_source = preserve != "none", has_local_using = false;
+    const std::set<std::string> selected(plan.source_files.begin(), plan.source_files.end());
+    if (selected.size() != plan.source_files.size() || selected.contains("") || selected.size() > 256)
+        return false;
+    std::set<std::string> names, relations;
+    for (const auto& f : plan.functions) {
+        needs_source |= f.preserve;
+        has_local_using |= f.local_using;
+        if (!name_valid(f.name) || !names.insert(f.name).second ||
+            (!f.file.empty() && !selected.contains(f.file)) ||
+            (f.local_using && !f.name.contains("::")) ||
+            (f.return_type != "int" && f.return_type != "void" && f.return_type != "bool" &&
+             f.return_type != "string") ||
+            f.parameters.size() > 4 || !values_valid(f, f.assertions) || !values_valid(f, f.constant_calls))
+            return false;
+        for (const auto& p : f.parameters)
+            if (p != "intValue" && p != "boolValue" && p != "intRef" && p != "constIntRef" &&
+                p != "constIntVectorRef") return false;
+    }
+    if (plan.prohibit_using_namespace && !has_local_using) return false;
+    if (selected.empty()) {
+        if (!plan.project_files.empty() || needs_source != !template_source.empty()) return false;
+    } else {
+        if (!template_source.empty() || needs_source != !plan.project_files.empty()) return false;
+        if (needs_source) {
+            std::set<std::string> paths;
+            for (const auto& file : plan.project_files)
+                if (!paths.insert(file.first).second) return false;
+            for (const auto& path : selected) if (!paths.contains(path)) return false;
+        }
+    }
+    if (std::ranges::any_of(plan.functions, [](const auto& f) { return !f.constant_calls.empty(); }) &&
+        std::ranges::none_of(plan.cases, [](const auto& c) { return !c.literal && !replaced(c); })) return false;
+    const auto fn = [&](const auto& name) {
+        return std::ranges::find(plan.functions, name, &CppPlanFunction::name);
+    };
+    for (const auto& r : plan.relations) {
+        const auto f = fn(r.function);
+        if (f == plan.functions.end() || !relations.insert(r.function).second || !relation_valid(*f, r)) return false;
+    }
+    for (const auto& c : plan.cases) {
+        if (!text_valid(c.standard_input) || c.calls.size() > 128 || c.outputs.empty() || c.outputs.size() > 4 ||
+            (c.main_writes && !text_valid(*c.main_writes))) return false;
+        if (c.literal) {
+            const auto [from, to] = *c.literal;
+            if (from < 0 || from == to || !bounded(from) || !bounded(to)) return false;
+        }
+        std::set<std::string> outputs;
+        for (const auto& o : c.outputs) if (!text_valid(o) || !outputs.insert(normalize(o)).second) return false;
+        std::set<std::string> reached{"main"};
+        std::map<std::string, std::size_t> binding_uses;
+        const CppPlanCall* change = nullptr;
+        for (const auto& call : c.calls) {
+            const auto f = fn(call.function);
+            if (f == plan.functions.end() || !arguments_valid(*f, call.arguments) ||
+                (call.caller == call.function && relations.contains(call.function)) ||
+                (c.ordered && !reached.contains(call.caller)) || (call.writes && !text_valid(*call.writes)) ||
+                (call.returns && (f->return_type == "void" || f->return_type == "string" ||
+                                  !scalar(*call.returns, f->return_type))) ||
+                (call.text_returns && (f->return_type != "string" || !text_valid(*call.text_returns)))) return false;
+            if (!call.bindings.empty() && (call.bindings.size() != f->parameters.size() ||
+                std::ranges::all_of(call.bindings, [](const auto& id) { return id.empty(); }))) return false;
+            if (call.vectors.size() > f->parameters.size() ||
+                (!call.vectors.empty() && call.vectors.rbegin()->first >= f->parameters.size())) return false;
+            for (std::size_t i = 0; i < f->parameters.size(); ++i) {
+                const auto& type = f->parameters[i];
+                if (call.vectors.contains(i) != (type == "constIntVectorRef")) return false;
+                if (type == "constIntVectorRef") {
+                    const auto& values = call.vectors.at(i);
+                    if (call.arguments[i] || values.size() > 256 ||
+                        !std::ranges::all_of(values, bounded)) return false;
+                }
+                if (!call.bindings.empty() && !call.bindings[i].empty()) {
+                    if ((type != "intRef" && type != "constIntRef") ||
+                        !cpp_procedure_identifier(call.bindings[i])) return false;
+                    ++binding_uses[call.bindings[i]];
+                }
+            }
+            // A relation also governs calls from main or from another
+            // function. Each argument tuple has a single expected result.
+            const auto relation = std::ranges::find(plan.relations, call.function, &CppPlanRelation::function);
+            if (relation != plan.relations.end()) {
+                const auto row = std::ranges::find(relation->rows, call.arguments, &CppPlanRow::arguments);
+                if (row == relation->rows.end() || (call.returns && *call.returns != row->returns)) return false;
+            }
+            if (!call.after.empty()) {
+                if (!mutable_reference(*f) || !arguments_valid(*f, call.after)) return false;
+                for (std::size_t i = 0; i < call.after.size(); ++i)
+                    if (f->parameters[i] != "intRef" && call.after[i] != call.arguments[i]) return false;
+            }
+            if (call.replace) {
+                if (change || !call.returns || call.returns == call.replace ||
+                    !scalar(*call.replace, f->return_type)) return false;
+                change = &call;
+            }
+            if (call.text_replace) {
+                if (change || !call.text_returns || call.text_returns == call.text_replace ||
+                    !text_valid(*call.text_replace)) return false;
+                change = &call;
+            }
+            if (reached.contains(call.caller)) reached.insert(call.function);
+        }
+        for (const auto& entry : binding_uses) if (entry.second < 2) return false;
+        if (!c.ordered) {
+            for (;;) {
+                const auto before = reached.size();
+                for (const auto& call : c.calls)
+                    if (reached.contains(call.caller)) reached.insert(call.function);
+                if (before == reached.size()) break;
+            }
+            for (const auto& call : c.calls) if (!reached.contains(call.caller)) return false;
+        }
+        // No credit for 'uses return' without a matched control with an
+        // observable difference, including when the original result is zero.
+        if (change && !std::ranges::any_of(plan.cases, [&](const auto& base) {
+            return base.standard_input == c.standard_input && base.literal == c.literal && !replaced(base) &&
+                std::ranges::none_of(base.outputs, [&](const auto& out) { return outputs.contains(normalize(out)); }) &&
+                std::ranges::any_of(base.calls, [&](const auto& call) {
+                    return call.function == change->function && call.caller == change->caller &&
+                        call.arguments == change->arguments && call.vectors == change->vectors &&
+                        call.returns == change->returns && call.text_returns == change->text_returns;
+                });
+        })) return false;
+    }
+    return true;
+}
+
+// Frame the typed plan used at execution. Counts, optional fields including
+// explicit zero and empty writes, and every ordered element have distinct
+// representations. Reformatting JSON or spelling a default leaves it intact.
+inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view preserve,
+                                  std::string_view template_source, int revision) {
+    std::string frame = "procedure-v1/";
+    const auto text = [&](std::string_view s) { frame += std::to_string(s.size()) + ":"; frame += s; };
+    const auto number = [&](auto n) { text(std::to_string(n)); };
+    const auto args = [&](const auto& values) {
+        number(values.size());
+        for (auto v : values) number(v);
+    };
+    const auto optional_field = [&](const auto& value, auto put) {
+        number(value.has_value());
+        if (value) put(*value);
+    };
+    // Keep the existing frame byte-for-byte for scalar single-source plans.
+    // Project selection, preserved files and all additional observations are
+    // part of the new seal. A student's submitted files are sealed separately.
+    const bool extended = !plan.source_files.empty() || plan.prohibit_using_namespace ||
+        std::ranges::any_of(plan.functions, [](const auto& f) { return f.local_using || f.match_by_signature || !f.file.empty(); }) ||
+        std::ranges::any_of(plan.cases, [](const auto& c) {
+            return std::ranges::any_of(c.calls, [](const auto& call) {
+                return call.text_returns || call.text_replace || !call.vectors.empty() || !call.bindings.empty();
+            });
+        });
+    if (extended) {
+        frame = "procedure-v2/";
+        number(plan.prohibit_using_namespace);
+        number(plan.source_files.size());
+        for (const auto& path : plan.source_files) text(path);
+        number(plan.project_files.size());
+        for (const auto& [path, source] : plan.project_files) { text(path); text(source); }
+    }
+    text(plan.id); number(revision); text(preserve); text(template_source);
+    number(plan.functions.size());
+    for (const auto& f : plan.functions) {
+        text(f.name); text(f.return_type); number(f.parameters.size());
+        for (const auto& p : f.parameters) text(p);
+        number(f.preserve); number(f.is_constexpr); number(f.loop);
+        if (extended) { text(f.file); number(f.local_using); number(f.match_by_signature); }
+        for (const auto* group : {&f.assertions, &f.constant_calls}) {
+            number(group->size());
+            for (const auto& v : *group) { args(v.arguments); number(v.returns); }
+        }
+    }
+    number(plan.relations.size());
+    for (const auto& r : plan.relations) {
+        text(r.function); number(r.rows.size());
+        for (const auto& row : r.rows) {
+            args(row.arguments); number(row.returns); number(row.children.size());
+            for (const auto& child : row.children) args(child);
+            number(row.delta); number(row.response_delta);
+        }
+    }
+    number(plan.cases.size());
+    for (const auto& c : plan.cases) {
+        text(c.standard_input); number(c.outputs.size());
+        for (const auto& output : c.outputs) text(output);
+        optional_field(c.literal, [&](const auto& v) { number(v.first); number(v.second); });
+        number(c.ordered); optional_field(c.main_writes, text);
+        number(c.calls.size());
+        for (const auto& call : c.calls) {
+            text(call.function); text(call.caller); args(call.arguments);
+            optional_field(call.returns, number); args(call.after);
+            optional_field(call.writes, text); optional_field(call.replace, number);
+            if (extended) {
+                optional_field(call.text_returns, text); optional_field(call.text_replace, text);
+                number(call.bindings.size());
+                for (const auto& binding : call.bindings) text(binding);
+                number(call.vectors.size());
+                for (const auto& [index, values] : call.vectors) { number(index); args(values); }
+            }
+        }
+    }
+    return frame;
+}
+
+} // namespace lgaed::curriculum

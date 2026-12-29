@@ -24,6 +24,7 @@ import exact_math_json
 import publication_history
 import operation_sequence
 import function_flow
+import procedure
 import catalog_layout
 from importlib import util as import_util
 
@@ -7839,7 +7840,7 @@ def _preserve_input_checks(baseline: dict, current: dict) -> None:
     updated_requirements = current.get("compilerProcedureRequirements", [])
     require(type(updated_requirements) is list and len(updated_requirements) >= len(required) and
             all(type(new) is dict and new.get("activity") == old["activity"] and
-                type(new.get("requires")) is list and new["requires"][:len(old["requires"])] == old["requires"]
+                procedure.preserves_requirements(old["requires"], new.get("requires"))
                 for old, new in zip(required, updated_requirements)),
             "Published procedure requirements cannot be removed or changed")
     published = baseline.get("compilerInputChecks", [])
@@ -7863,7 +7864,8 @@ def _preserve_input_checks(baseline: dict, current: dict) -> None:
 
 def _validate_compiler_input_checks(document: dict) -> None:
     """Require private input sensitivity while retaining all public cases."""
-    operation_sequence.validate_requirements(document, require)
+    operation_sequence.validate_requirements(document, require, _blocks(document)
+        if "compilerProcedureRequirements" in document and "stateLayout" in document else {})
     if "compilerInputChecks" not in document:
         return
     layout = document.get("stateLayout")
@@ -7925,12 +7927,23 @@ def _validate_compiler_input_checks(document: dict) -> None:
         owner = owners.get(identity)
         require(type(owner) is dict and owner.get("type") == "cpp_compiler" and
                 owner.get("language", "cpp") == "cpp" and
-                type(owner.get("initialCode")) is str and bool(owner["initialCode"]) and
                 type(owner.get("outputCheck")) is dict and
                 type(owner["outputCheck"].get("cases")) is list and
                 bool(owner["outputCheck"]["cases"]) and
-                not ({"compileCheck", "cmake", "projectFiles", "sourceFiles"} & set(owner)),
-                "An input check requires an existing single-file C++ output editor")
+                not ({"compileCheck", "cmake"} & set(owner)),
+                "An input check requires a C++ output editor without CMake or compile diagnostics")
+        sources = []
+        if "projectFiles" in owner:
+            _, sources = _validated_project_sources(owner)
+            require(not ({"functionCases", "earlyReturns", "procedureChecks"} & set(check)) and
+                    all(ref["kind"] == "procedure" for ref in check.get("referenceChecks", [])),
+                    "A project must describe its observations with procedure plans")
+        else:
+            require("sourceFiles" not in owner and type(owner.get("initialCode")) is str and owner["initialCode"],
+                    "A single-source input check requires initialCode")
+        for ref in check.get("referenceChecks", []):
+            if ref["kind"] == "procedure":
+                procedure.validate_sources(ref, sources, require)
         output_check = owner["outputCheck"]
         comparison = output_check.get("inputComparison", "exact")
         require(type(comparison) is str and comparison in {"exact", "tokens"},
@@ -7998,9 +8011,10 @@ def _validate_compiler_input_checks(document: dict) -> None:
         references = check.get("referenceChecks", [])
         if "referenceChecks" in check:
             require(1 <= len(references) <= 4, "Expected one to four reference objectives")
+        references = [ref for ref in references if ref["kind"] != "procedure"]
         for position, ref in enumerate(references):
             if ref["kind"] != "functionFlow":
-                require(position == 0, "Only function flows may extend a reference check")
+                require(position == 0, "Only independent plans may extend a reference check")
         references = [ref for ref in references if ref["kind"] != "functionFlow"]
         if len(references) == 1 and references[0]["kind"] == "operationSequence":
             operation_sequence.validate(references[0], output_check["cases"],
@@ -10729,6 +10743,8 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
             require(len(candidates)<=1,"Una lección reubicada tiene varios orígenes publicados: "+doc["id"])
             if candidates:
                 old_path,old=candidates[0]
+                if locale == "es":
+                    procedure.require_classification(old, doc, require)
                 if "stateLayout" in doc or "stateLayout" in old:
                     validate_publication_transition(old,doc)
                 else:
@@ -10736,6 +10752,8 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
                 processed.add(old_path)
             else:
                 require(publication_history.FIELD not in doc.get("stateLayout",{}),"Una lección nueva no puede inventar publicaciones previas")
+                if locale == "es" and course_edition.SOURCE_FIELD not in doc:
+                    procedure.require_classification(None, doc, require)
                 if course_edition.SOURCE_FIELD in doc:
                     course_edition.authenticate_source_publication(repository,commit,doc,target_path=path)
                 elif doc.get("stateLayout",{}).get("version")==2:
@@ -10770,8 +10788,23 @@ def check_repository(repository: Path, base_ref: str | None) -> dict:
             else:
                 # A new lesson has no positional state in the published app.
                 validate(current)
+            if path.startswith(CONTENT_DIRECTORY + "/es/") and course_edition.SOURCE_FIELD not in current:
+                procedure.require_classification(prior_documents.get(path), current, require)
         except (ValueError, KeyError, TypeError) as exc:
             raise LayoutError(path + ": " + str(exc)) from exc
+    # A new or changed graded editor must not evade the publication check
+    # simply by omitting the entire identity manifest. Old documents and
+    # ungraded laboratories remain readable, including previous snapshots.
+    unmapped = {path for path in documents.keys() - mapped - processed
+                if path.startswith(CONTENT_DIRECTORY + "/es/")}
+    if unmapped:
+        diff = subprocess.run(["git", "diff", "--no-renames", "--name-only", "-z",
+                               commit, "--", CONTENT_DIRECTORY + "/es/"], cwd=repository,
+                              capture_output=True, text=True, encoding="utf-8", check=True)
+        changed = set(diff.stdout.split("\0"))
+        for path in unmapped - (prior_paths - changed):
+            previous = _git_document(repository, commit, path) if path in prior_paths else None
+            procedure.require_classification(previous, documents[path], require)
     families, identity_families = {}, {}
     for path, document in documents.items():
         relative = PurePosixPath(path).relative_to(CONTENT_DIRECTORY)
@@ -11021,6 +11054,8 @@ def main() -> None:
             validate(source)
             validate_publication_transition(previous, source,
                 intermediate_publications=[load(path) for path in args.intermediate])
+            if source.get("stateLayout", {}).get("locale") == "es":
+                procedure.require_classification(previous, source, require)
             print("Lesson transition valid; run check-tree for all shipped translations before publication. "
                   "No student data or files changed.")
             return

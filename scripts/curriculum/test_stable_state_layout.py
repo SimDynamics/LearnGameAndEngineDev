@@ -888,8 +888,14 @@ class ExtendedRepositoryGateTest(unittest.TestCase):
         for malformed in (False, True):
             with self.subTest(malformed=malformed):
                 addition = new_activity(page=1); addition['progressPage'] = 'page_0000'
+                addition['block']['outputCheck'] = {'cases': [{'standardInput': '', 'outputs': ['']}]}
                 if malformed: addition['block']['initialCode'] = 42
                 added = m.reorder(prepared, plan, [addition])
+                if not malformed:
+                    self.write(self.files['es'], added)
+                    with self.assertRaisesRegex(m.LayoutError, "Falta clasificar.*new_original_execution"):
+                        m.check_repository(self.root, published)
+                added['compilerProcedureRequirements'] = [{'activity': addition['id'], 'requires': ['outputOnly']}]
                 self.write(self.files['es'], added)
                 output = io.StringIO()
                 with mock.patch.object(contract, 'ROOT', self.root), mock.patch.object(contract, 'CONTENT', content), \

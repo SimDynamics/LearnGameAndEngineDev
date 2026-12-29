@@ -1,6 +1,7 @@
 #pragma once
 #include "cpp_function_signature_check.hpp"
 #include "cpp_procedure_contract.hpp"
+#include "cpp_procedure_plan.hpp"
 #include <set>
 #include <tuple>
 #include <charconv>
@@ -32,6 +33,7 @@ struct CppReferenceCheck {
     std::vector<std::string> input_names;
     int floor=0,ceiling=0;
     std::string preserve,template_source;
+    CppProcedurePlan procedure;
     bool operator==(const CppReferenceCheck&) const = default;
 };
 inline bool cpp_reference_case_text(std::string_view s) {
@@ -392,6 +394,13 @@ inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
     return ordinary&&mandatory.empty()&&(!digits||(distinct_digits&&(!reads_digits||equal_digits)));
 }
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
+    if(spec.kind=="procedure")return spec.revision>=1&&spec.revision<=1000000&&
+        spec.signatures.empty()&&spec.cases.empty()&&spec.argument_sources.empty()&&
+        spec.guarded_operations.empty()&&spec.operations.empty()&&spec.forms.empty()&&
+        spec.placement.empty()&&spec.digit_order.empty()&&spec.input_names.empty()&&
+        !spec.minimum&&!spec.maximum&&!spec.max_count&&!spec.floor&&!spec.ceiling&&
+        cpp_plan_valid(spec.procedure,spec.preserve,spec.template_source);
+    if(spec.procedure!=CppProcedurePlan{})return false;
     if((spec.floor||spec.ceiling||!spec.preserve.empty()||!spec.template_source.empty())&&!cpp_level_flow(spec))return false;
     if(spec.kind=="functionFlow")return cpp_flow_contract_valid(spec);
     if(!spec.forms.empty()||!spec.placement.empty()||spec.max_count||spec.revision||

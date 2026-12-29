@@ -51,13 +51,32 @@ struct Fixture {
         {"blocks":[{"type":"paragraph","text":"Fin."}]}]})json");
     HWND host=nullptr,view=nullptr;
     int feedback_count=0;
-    explicit Fixture(const fs::path& root){
+    explicit Fixture(const fs::path& root,bool project=false){
         env.paths=make_profile_paths(root,root,ProfileId::Codex,*env.options.qa_instance);
         check(!fs::exists(env.paths.root),"Test profile must be isolated");
         initialize_profile_directories(env.paths);
         state::StateStore store(env.paths.root);
         auto data=store.load();data.preferences["native_windows"]["ui_language"]=std::string("es");store.save(data);
-        lesson.pages[0].blocks[0].input_check=curriculum::CppInputCheck{{{"11",{"12"}},{"17",{"18"}}}};
+        auto& editor=lesson.pages[0].blocks[0];
+        editor.input_check=curriculum::CppInputCheck{{{"11",{"12"}},{"17",{"18"}}}};
+        if(project){
+            editor.project_files={{"main.cpp",editor.initial_code},{"otro.cpp","int siguiente(int x){return x+1;}"}};
+            editor.source_files={"otro.cpp","main.cpp"};
+            curriculum::CppReferenceCheck ref;
+            ref.kind="procedure";ref.preserve="none";ref.revision=1;
+            auto& plan=ref.procedure;
+            plan.source_files=editor.source_files;plan.id="prueba";
+            auto& fn=plan.functions.emplace_back();
+            fn.name="siguiente";fn.return_type="int";fn.parameters={"intValue"};fn.file="otro.cpp";
+            auto& trial=plan.cases.emplace_back();
+            trial.standard_input="5";trial.outputs={"6"};
+            auto& call=trial.calls.emplace_back();
+            call.caller="main";call.function=fn.name;call.arguments={5};call.returns=6;
+            editor.input_check->reference_checks.push_back(ref);
+            editor.required_procedures={"referenceChecks"};
+            for(const auto& id:curriculum::cpp_plan_requirements(plan,ref.preserve))
+                editor.required_procedures.push_back(id);
+        }
         host=CreateWindowExW(WS_EX_NOACTIVATE,L"STATIC",L"Private evaluation QA",WS_OVERLAPPEDWINDOW,
             0,0,1100,850,nullptr,nullptr,GetModuleHandleW(nullptr),nullptr);
         check(host!=nullptr,"Cannot create hidden host");open();
@@ -88,10 +107,10 @@ struct Fixture {
     // handle. No production test hook, guessed compilation duration or user input.
     void edit(bool correct){
         const std::string source="#include <windows.h>\n#include <iostream>\n"
-            "int main(){int x;std::cin>>x;if(x==11){HANDLE ready=OpenEventA(EVENT_MODIFY_STATE,FALSE,\""+key+
+            "int siguiente(int);\nint main(){int x;std::cin>>x;if(x==11){HANDLE ready=OpenEventA(EVENT_MODIFY_STATE,FALSE,\""+key+
             "-ready\");if(ready){HANDLE go=OpenEventA(SYNCHRONIZE,FALSE,\""+key+
             "-go\");SetEvent(ready);WaitForSingleObject(go,3000);CloseHandle(go);CloseHandle(ready);}}std::cout<<"+
-            (correct?"(x+1)":"6")+";}";
+            (correct?(lesson.pages[0].blocks[0].project_files.empty()?"(x+1)":"siguiente(x)"):"6")+";}";
         CHARRANGE all{0,-1};const auto editor=control(10);
         SendMessageW(editor,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&all));
         SendMessageW(editor,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(winrt::to_hstring(source).c_str()));pump();
@@ -169,6 +188,17 @@ void verify(const fs::path& root){
     qa.run(Lock::none);qa.credit(true);
     check(bytes(second/L"program.exe")=="replacement","Cleanup removed a different file");
     qa.open();qa.credit(true);
+
+    Fixture project(root,true);
+    project.edit(true);
+    const auto blocked=project.run(Lock::persistent);
+    project.credit(false);
+    project.open();
+    project.credit(false);
+    project.run(Lock::brief);
+    project.credit(true);
+    check(!fs::exists(blocked/L"program.exe"),"Private project executable was retained");
+    project.open();project.credit(true);
 }
 } // namespace
 

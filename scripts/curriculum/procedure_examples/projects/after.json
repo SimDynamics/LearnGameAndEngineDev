@@ -1,0 +1,2485 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_proyectos",
+  "title": "Proyectos de prueba",
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "sourceFiles": [
+            "movimientos.cpp",
+            "main.cpp",
+            "resumen.cpp"
+          ],
+          "initialCode": "#include \"registro.h\"\n#include <iostream>\nint main() { int saldo{4}; mover(saldo, 3); std::cout << resumen(saldo); }\n",
+          "projectFiles": [
+            {
+              "path": "registro.h",
+              "initialCode": "#pragma once\nvoid mover(int& valor, int nuevos);\nint resumen(const int& valor);\n"
+            },
+            {
+              "path": "resumen.cpp",
+              "initialCode": "#include \"registro.h\"\nint resumen(const int& valor) { return 2 * valor; }\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"registro.h\"\n#include <iostream>\nint main() { int saldo{4}; mover(saldo, 3); std::cout << resumen(saldo); }\n"
+            },
+            {
+              "path": "movimientos.cpp",
+              "initialCode": "#include \"registro.h\"\nvoid mover(int& valor, int nuevos) { valor += nuevos; }\n"
+            },
+            {
+              "path": "alternativa.cpp",
+              "initialCode": "#include \"registro.h\"\nint resumen(const int& valor) { return 0; }\n"
+            }
+          ],
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "14",
+                  "14\n"
+                ],
+                "explanation": "La actualización y la consulta comparten el mismo entero."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include \"registro.h\"\n#include <iostream>\nint main() { int saldo{4}; mover(saldo, 3); std::cout << resumen(saldo); }\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    std::cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\";\n    std::cout << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\";\n    std::cout << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n    std::cout << \"\\n\" << estado_serie(0, 40) << \": \" << tareas_pendientes(0, 40) << \"\\n\";\n    std::cout << estado_serie(40, 40) << \": \" << tareas_pendientes(40, 40);\n\n    return 0;\n}\n",
+          "projectFiles": [
+            {
+              "path": "serie.h",
+              "initialCode": "// Archivo: serie.h\n#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total);\nstd::string estado_serie(int hechas, int total);\n\n#endif\n"
+            },
+            {
+              "path": "serie.cpp",
+              "initialCode": "// Archivo: serie.cpp\n#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nstd::string estado_serie(int hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    std::cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\";\n    std::cout << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\";\n    std::cout << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n    std::cout << \"\\n\" << estado_serie(0, 40) << \": \" << tareas_pendientes(0, 40) << \"\\n\";\n    std::cout << estado_serie(40, 40) << \": \" << tareas_pendientes(40, 40);\n\n    return 0;\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "serie.cpp",
+            "main.cpp"
+          ],
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0",
+                  "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0\n"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int pequenas{0};\n    int grandes{0};\n\n    std::cin >> pequenas >> grandes;\n\n    if (!cantidades_validas(pequenas, grandes)) {\n        std::cout << \"Cantidades invalidas\\n\";\n        return 0;\n    }\n\n    std::cout << \"Espacios: \" << espacios_ocupados(pequenas, grandes) << '\\n';\n    std::cout << \"Carga: \" << descripcion_carga(pequenas, grandes) << '\\n';\n\n    return 0;\n}\n",
+          "projectFiles": [
+            {
+              "path": "estante.h",
+              "initialCode": "#ifndef CPP_FUNDAMENTALS_ESTANTE_H\n#define CPP_FUNDAMENTALS_ESTANTE_H\n\n#include <string>\n\n// Cantidades admitidas: cada una entre 0 y 10, ambos incluidos.\nbool cantidades_validas(int pequenas, int grandes);\n\n// Requieren cantidades validas.\nint espacios_ocupados(int pequenas, int grandes);\nstd::string descripcion_carga(int pequenas, int grandes);\n\n#endif\n"
+            },
+            {
+              "path": "conteo.cpp",
+              "initialCode": "#include \"estante.h\"\n\nbool cantidades_validas(int pequenas, int grandes) {\n    return pequenas >= 0 && pequenas <= 10\n        && grandes >= 0 && grandes <= 10;\n}\n\nint espacios_ocupados(int pequenas, int grandes) {\n    return 3 * pequenas + 4 * grandes;\n}\n"
+            },
+            {
+              "path": "estado.cpp",
+              "initialCode": "#include \"estante.h\"\n\nstd::string descripcion_carga(int pequenas, int grandes) {\n    const int espacios{espacios_ocupados(pequenas, grandes)};\n\n    if (espacios == 0) {\n        return \"Vacio\";\n    }\n\n    if (espacios <= 24) {\n        return \"Ligero\";\n    }\n\n    return \"Pesado\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int pequenas{0};\n    int grandes{0};\n\n    std::cin >> pequenas >> grandes;\n\n    if (!cantidades_validas(pequenas, grandes)) {\n        std::cout << \"Cantidades invalidas\\n\";\n        return 0;\n    }\n\n    std::cout << \"Espacios: \" << espacios_ocupados(pequenas, grandes) << '\\n';\n    std::cout << \"Carga: \" << descripcion_carga(pequenas, grandes) << '\\n';\n\n    return 0;\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "conteo.cpp",
+            "estado.cpp",
+            "main.cpp"
+          ],
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "0 6",
+                "outputs": [
+                  "Espacios: 24\nCarga: Ligero",
+                  "Espacios: 24\nCarga: Ligero\n"
+                ]
+              },
+              {
+                "standardInput": "7 1",
+                "outputs": [
+                  "Espacios: 25\nCarga: Pesado",
+                  "Espacios: 25\nCarga: Pesado\n"
+                ]
+              },
+              {
+                "standardInput": "2 3",
+                "outputs": [
+                  "Espacios: 18\nCarga: Ligero",
+                  "Espacios: 18\nCarga: Ligero\n"
+                ]
+              },
+              {
+                "standardInput": "-1 2",
+                "outputs": [
+                  "Cantidades invalidas",
+                  "Cantidades invalidas\n"
+                ]
+              }
+            ]
+          },
+          "initialStandardInput": "0 6"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    std::cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\";\n    std::cout << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\";\n    std::cout << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n    std::cout << \"\\n\" << estado_serie(0, 40) << \": \" << tareas_pendientes(0, 40) << \"\\n\";\n    std::cout << estado_serie(40, 40) << \": \" << tareas_pendientes(40, 40);\n\n    return 0;\n}\n",
+          "projectFiles": [
+            {
+              "path": "serie.h",
+              "initialCode": "// Archivo: serie.h\n#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total);\nstd::string estado_serie(int hechas, int total);\n\n#endif\n"
+            },
+            {
+              "path": "serie.cpp",
+              "initialCode": "// Archivo: serie.cpp\n#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nstd::string estado_serie(int hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    std::cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\";\n    std::cout << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\";\n    std::cout << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n    std::cout << \"\\n\" << estado_serie(0, 40) << \": \" << tareas_pendientes(0, 40) << \"\\n\";\n    std::cout << estado_serie(40, 40) << \": \" << tareas_pendientes(40, 40);\n\n    return 0;\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "serie.cpp",
+            "main.cpp"
+          ],
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0",
+                  "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0\n"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "registro",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "mover",
+              "file": "movimientos.cpp",
+              "returnType": "void",
+              "parameters": [
+                "intRef",
+                "intValue"
+              ]
+            },
+            {
+              "name": "resumen",
+              "file": "resumen.cpp",
+              "returnType": "int",
+              "parameters": [
+                "constIntRef"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "14",
+                "14\n"
+              ],
+              "calls": [
+                {
+                  "function": "mover",
+                  "caller": "main",
+                  "arguments": [
+                    4,
+                    3
+                  ],
+                  "after": [
+                    7,
+                    3
+                  ],
+                  "bindings": [
+                    "saldo",
+                    ""
+                  ]
+                },
+                {
+                  "function": "resumen",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "bindings": [
+                    "saldo"
+                  ],
+                  "returns": 14
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "21",
+                "21\n"
+              ],
+              "calls": [
+                {
+                  "function": "mover",
+                  "caller": "main",
+                  "arguments": [
+                    4,
+                    3
+                  ],
+                  "after": [
+                    7,
+                    3
+                  ],
+                  "bindings": [
+                    "saldo",
+                    ""
+                  ]
+                },
+                {
+                  "function": "resumen",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "bindings": [
+                    "saldo"
+                  ],
+                  "returns": 14,
+                  "replace": 21
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "serie",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "estado_serie",
+              "file": "serie.cpp",
+              "returnType": "string",
+              "parameters": [
+                "intValue",
+                "intValue"
+              ]
+            },
+            {
+              "name": "tareas_pendientes",
+              "file": "serie.cpp",
+              "returnType": "int",
+              "parameters": [
+                "intValue",
+                "intValue"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0",
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En pausa: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0",
+                "En pausa: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso",
+                  "replace": "En pausa"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 17\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0",
+                "En curso: 17\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2,
+                  "replace": 17
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nEn pausa: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0",
+                "En curso: 2\nEn pausa: 0\nTerminada: 0\nEn curso: 40\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada",
+                  "replace": "En pausa"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nTerminada: 17\nTerminada: 0\nEn curso: 40\nTerminada: 0",
+                "En curso: 2\nTerminada: 17\nTerminada: 0\nEn curso: 40\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0,
+                  "replace": 17
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nTerminada: 0\nEn pausa: 0\nEn curso: 40\nTerminada: 0",
+                "En curso: 2\nTerminada: 0\nEn pausa: 0\nEn curso: 40\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada",
+                  "replace": "En pausa"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nTerminada: 0\nTerminada: 17\nEn curso: 40\nTerminada: 0",
+                "En curso: 2\nTerminada: 0\nTerminada: 17\nEn curso: 40\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0,
+                  "replace": 17
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn pausa: 40\nTerminada: 0",
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn pausa: 40\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso",
+                  "replace": "En pausa"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 17\nTerminada: 0",
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 17\nTerminada: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40,
+                  "replace": 17
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nEn pausa: 0",
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nEn pausa: 0\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada",
+                  "replace": "En pausa"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 17",
+                "En curso: 2\nTerminada: 0\nTerminada: 0\nEn curso: 40\nTerminada: 17\n"
+              ],
+              "calls": [
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    5
+                  ],
+                  "returns": 2
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    5
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": "En curso"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    40
+                  ],
+                  "returns": 40
+                },
+                {
+                  "function": "estado_serie",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": "Terminada"
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "estado_serie",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0
+                },
+                {
+                  "function": "tareas_pendientes",
+                  "caller": "main",
+                  "arguments": [
+                    40,
+                    40
+                  ],
+                  "returns": 0,
+                  "replace": 17
+                }
+              ],
+              "ordered": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "estante",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "cantidades_validas",
+              "file": "conteo.cpp",
+              "returnType": "bool",
+              "parameters": [
+                "intValue",
+                "intValue"
+              ]
+            },
+            {
+              "name": "espacios_ocupados",
+              "file": "conteo.cpp",
+              "returnType": "int",
+              "parameters": [
+                "intValue",
+                "intValue"
+              ]
+            },
+            {
+              "name": "descripcion_carga",
+              "file": "estado.cpp",
+              "returnType": "string",
+              "parameters": [
+                "intValue",
+                "intValue"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "0 6",
+              "outputs": [
+                "Espacios: 24\nCarga: Ligero",
+                "Espacios: 24\nCarga: Ligero\n"
+              ],
+              "calls": [
+                {
+                  "function": "cantidades_validas",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 1
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 24
+                },
+                {
+                  "function": "descripcion_carga",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": "Ligero"
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "descripcion_carga",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 24
+                }
+              ]
+            },
+            {
+              "standardInput": "0 6",
+              "outputs": [
+                "Cantidades invalidas",
+                "Cantidades invalidas\n"
+              ],
+              "calls": [
+                {
+                  "function": "cantidades_validas",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 1,
+                  "replace": 0
+                }
+              ]
+            },
+            {
+              "standardInput": "0 6",
+              "outputs": [
+                "Espacios: 28\nCarga: Ligero",
+                "Espacios: 28\nCarga: Ligero\n"
+              ],
+              "calls": [
+                {
+                  "function": "cantidades_validas",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 1
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 24,
+                  "replace": 28
+                },
+                {
+                  "function": "descripcion_carga",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": "Ligero"
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "descripcion_carga",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 24
+                }
+              ]
+            },
+            {
+              "standardInput": "0 6",
+              "outputs": [
+                "Espacios: 24\nCarga: Distinto",
+                "Espacios: 24\nCarga: Distinto\n"
+              ],
+              "calls": [
+                {
+                  "function": "cantidades_validas",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 1
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 24
+                },
+                {
+                  "function": "descripcion_carga",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": "Ligero",
+                  "replace": "Distinto"
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "descripcion_carga",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 24
+                }
+              ]
+            },
+            {
+              "standardInput": "0 6",
+              "outputs": [
+                "Espacios: 24\nCarga: Pesado",
+                "Espacios: 24\nCarga: Pesado\n"
+              ],
+              "calls": [
+                {
+                  "function": "cantidades_validas",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 1
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 24
+                },
+                {
+                  "function": "descripcion_carga",
+                  "caller": "main",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": "Pesado"
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "descripcion_carga",
+                  "arguments": [
+                    0,
+                    6
+                  ],
+                  "returns": 24,
+                  "replace": 25
+                }
+              ]
+            },
+            {
+              "standardInput": "7 1",
+              "outputs": [
+                "Espacios: 25\nCarga: Pesado",
+                "Espacios: 25\nCarga: Pesado\n"
+              ],
+              "calls": [
+                {
+                  "function": "cantidades_validas",
+                  "caller": "main",
+                  "arguments": [
+                    7,
+                    1
+                  ],
+                  "returns": 1
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "main",
+                  "arguments": [
+                    7,
+                    1
+                  ],
+                  "returns": 25
+                },
+                {
+                  "function": "descripcion_carga",
+                  "caller": "main",
+                  "arguments": [
+                    7,
+                    1
+                  ],
+                  "returns": "Pesado"
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "descripcion_carga",
+                  "arguments": [
+                    7,
+                    1
+                  ],
+                  "returns": 25
+                }
+              ]
+            },
+            {
+              "standardInput": "2 3",
+              "outputs": [
+                "Espacios: 18\nCarga: Ligero",
+                "Espacios: 18\nCarga: Ligero\n"
+              ],
+              "calls": [
+                {
+                  "function": "cantidades_validas",
+                  "caller": "main",
+                  "arguments": [
+                    2,
+                    3
+                  ],
+                  "returns": 1
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "main",
+                  "arguments": [
+                    2,
+                    3
+                  ],
+                  "returns": 18
+                },
+                {
+                  "function": "descripcion_carga",
+                  "caller": "main",
+                  "arguments": [
+                    2,
+                    3
+                  ],
+                  "returns": "Ligero"
+                },
+                {
+                  "function": "espacios_ocupados",
+                  "caller": "descripcion_carga",
+                  "arguments": [
+                    2,
+                    3
+                  ],
+                  "returns": 18
+                }
+              ]
+            },
+            {
+              "standardInput": "-1 2",
+              "outputs": [
+                "Cantidades invalidas",
+                "Cantidades invalidas\n"
+              ],
+              "calls": [
+                {
+                  "function": "cantidades_validas",
+                  "caller": "main",
+                  "arguments": [
+                    -1,
+                    2
+                  ],
+                  "returns": 0
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:registro",
+        "procedure:registro:after",
+        "procedure:registro:bindings",
+        "procedure:registro:calls",
+        "procedure:registro:file",
+        "procedure:registro:ordered",
+        "procedure:registro:replace",
+        "procedure:registro:returns"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:serie",
+        "procedure:serie:calls",
+        "procedure:serie:file",
+        "procedure:serie:replace",
+        "procedure:serie:returns",
+        "procedure:serie:textReturns"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:estante",
+        "procedure:estante:calls",
+        "procedure:estante:file",
+        "procedure:estante:ordered",
+        "procedure:estante:replace",
+        "procedure:estante:returns",
+        "procedure:estante:textReturns"
+      ]
+    },
+    {
+      "activity": "block_0003_0000",
+      "requires": [
+        "outputOnly"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "3511076191a7512b25f572c6228ae10cdceb3a5e51afe165e0df224b768df8b9"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "220f5d4fbc6280c065a3d6cbea9c1a8b2e5cd5f3c3dfd8a4ca81621185dbc326"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "8afed33c1e1587612a141a6e69fccabab1389c74d965ab8080a3b5222ac5cad0"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "919d783038833aea6709dfefb5a9df5d825e7a719143e352a2c501809e02ff4c"
+          }
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {
+            "id": "block_0003_0000",
+            "sha256": "8afed33c1e1587612a141a6e69fccabab1389c74d965ab8080a3b5222ac5cad0"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000"
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          "block_0003_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "44a15aedff69dc6c29d7c02a8a2a530f44feeabce6bfb04ea37d8bb3a4d83f78",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "3511076191a7512b25f572c6228ae10cdceb3a5e51afe165e0df224b768df8b9"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "220f5d4fbc6280c065a3d6cbea9c1a8b2e5cd5f3c3dfd8a4ca81621185dbc326"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "8afed33c1e1587612a141a6e69fccabab1389c74d965ab8080a3b5222ac5cad0"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "919d783038833aea6709dfefb5a9df5d825e7a719143e352a2c501809e02ff4c"
+              }
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {
+                "id": "block_0003_0000",
+                "sha256": "8afed33c1e1587612a141a6e69fccabab1389c74d965ab8080a3b5222ac5cad0"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

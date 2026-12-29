@@ -2,6 +2,7 @@
 from copy import deepcopy
 import math
 import re
+import procedure
 
 
 def attach(document, activity, operations, cases, *, minimum, maximum, writer=None, lookup=None):
@@ -32,7 +33,7 @@ def attach(document, activity, operations, cases, *, minimum, maximum, writer=No
     obligations.append(requirement)
 
 
-def validate_requirements(document, require):
+def validate_requirements(document, require, owners=None):
     obligations = document.get("compilerProcedureRequirements", [])
     checks = document.get("compilerInputChecks", [])
     require(type(obligations) is list and type(checks) is list and
@@ -44,27 +45,51 @@ def validate_requirements(document, require):
                 type(entry["activity"]) is str and entry["activity"] not in declared,
                 "Missing or repeated procedure owner")
         names = entry["requires"]
-        require(type(names) is list and 1 <= len(names) <= 32 and
+        require(type(names) is list and 1 <= len(names) <= 96 and
                 all(type(s) is str and s for s in names) and len(set(names)) == len(names),
                 "Expected distinct procedure requirements")
+        if "outputOnly" in names:
+            owner = (owners or {}).get(entry["activity"], {})
+            meta = document.get("stateLayout", {})
+            require(names == ["outputOnly"] and meta.get("version") == 2 and
+                    meta.get("locale") == "es" and owner.get("type") == "cpp_compiler" and
+                    ("outputCheck" in owner or "compileCheck" in owner) and
+                    not procedure.other_checks(document, entry["activity"]),
+                    "outputOnly requiere un editor evaluado, sin requisitos de procedimiento")
         declared[entry["activity"]] = set(names)
     for check in checks:
         require(type(check) is dict and type(check.get("activity")) is str, "Missing input check identity")
         names = declared.pop(check["activity"], set())
         available = {key for key in ("procedureChecks", "referenceChecks", "functionCases", "earlyReturns")
                      if check.get(key)}
+        if names == {"outputOnly"}:
+            require(not available, "Un objetivo de resultado no puede exigir procedimientos")
+            names.clear()
         refs = check.get("referenceChecks", [])
         require(type(refs) is list, "Expected a reference list")
+        ids = set()
         for ref in refs:
             require(type(ref) is dict and type(ref.get("kind")) is str, "Missing reference kind")
-            available.add(ref["kind"])
+            if ref["kind"] == "procedure":
+                try:
+                    evidence = set(procedure.obligations(ref))
+                except ValueError as error:
+                    require(False, f"{check['activity']} / {ref.get('id')}: {error}")
+                require(ref["id"] not in ids, "Un contrato de procedimiento está repetido")
+                ids.add(ref["id"])
+                require({"referenceChecks", *evidence} <= names,
+                        f"{check['activity']} requiere declarar todas las obligaciones de {ref['id']}")
+                available.update(evidence)
+            else:
+                available.add(ref["kind"])
             if ref["kind"] in ("operationSequence", "functionFlow"):
                 steps = ref.get("operations")
                 require(type(steps) is list and all(type(s) is str for s in steps) and
                         {"referenceChecks", *steps} <= names, "Declare every required operation")
                 available.update(steps)
-        require(names <= available, "A required procedure is missing")
-    require(not declared, "A required activity has no input check")
+        require(names <= available, f"{check['activity']} sin evidencia para {', '.join(sorted(names - available))}")
+    require(all(names == {"outputOnly"} for names in declared.values()),
+            "A required activity has no input check")
 
 
 def validate(ref, public, key, valid_function, require):

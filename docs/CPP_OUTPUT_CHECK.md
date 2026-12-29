@@ -1,5 +1,13 @@
 # Comprobación de objetivos del compilador
 
+En Windows, para preparar un editor nuevo o revisar su objetivo, consulta
+[Autoría y prueba de procedimientos C++](CPP_PROCEDURE.md). Explica cómo
+declarar si basta el resultado, componer observaciones por datos, comprobar
+la cobertura y contrastar soluciones con el mismo evaluador. En proyectos
+MSVC con varias unidades de traducción, consulta [cómo observar llamadas y
+referencias entre archivos](CPP_PROCEDURE.md#cómo-observar-un-proyecto-entre-archivos).
+Los diagnósticos intencionales conservan su comprobación de fase.
+
 `cpp_compiler` admite `outputCheck` para declarar un objetivo de stdout. Con él,
 el botón muestra «Compilar, ejecutar y comprobar»: una pulsación construye,
 ejecuta y comprueba la salida nueva. No se añade un segundo botón. Work incorpora
@@ -4994,8 +5002,9 @@ El ejecutor conserva el stdout, stderr y código de salida del ensayo público. 
 Los editores que enseñan un procedimiento de paso por referencia o una llamada
 real pueden añadir la lista `referenceChecks` al editor de
 `compilerInputChecks`. El primer contrato admite cualquiera de los tipos
-documentados. Se pueden añadir contratos `functionFlow` hasta alcanzar cuatro
-contratos por editor. Cada contrato se comprueba por separado.
+documentados. Los planes `procedure` pueden intercalarse con los contratos
+anteriores, que conservan su orden relativo y sus restricciones. En total
+se admiten cuatro contratos por editor. Cada uno se comprueba por separado.
 Mantener las entradas y resultados públicos y los `probes` ya publicados. Si solo
 se necesita el contrato de referencia se admite `"probes":[]`.
 

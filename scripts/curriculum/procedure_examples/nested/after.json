@@ -1,0 +1,350 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_anidada",
+  "title": "Prueba de llamadas anidadas",
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main(){}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "6:5"
+                ],
+                "explanation": "El primer valor acumula uno, dos y tres. El segundo procede de la suma constante de dos y tres."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int sumar(int a, int b) { return a+b; }\nstatic_assert(sumar(2,3)==5, \"control\");\nint total(int n) {\n    if (n == 0) return 0;\n    const int previo=total(n-1);\n    return sumar(previo,n);\n}\nint main() {\n    constexpr int control{sumar(2,3)};\n    std::cout << total(3) << \":\" << control;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Fin de la prueba."
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "anidada",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "sumar",
+              "parameters": [
+                "intValue",
+                "intValue"
+              ],
+              "returnType": "int",
+              "constexpr": true,
+              "assertions": [
+                {
+                  "arguments": [
+                    2,
+                    3
+                  ],
+                  "returns": 5
+                }
+              ],
+              "constantCalls": [
+                {
+                  "arguments": [
+                    2,
+                    3
+                  ],
+                  "returns": 5
+                }
+              ]
+            },
+            {
+              "name": "total",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int"
+            }
+          ],
+          "relations": [
+            {
+              "function": "total",
+              "rows": [
+                {
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0
+                },
+                {
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "children": [
+                    [
+                      0
+                    ]
+                  ],
+                  "delta": 3,
+                  "responseDelta": 3
+                },
+                {
+                  "arguments": [
+                    2
+                  ],
+                  "returns": 3,
+                  "children": [
+                    [
+                      1
+                    ]
+                  ],
+                  "delta": 3,
+                  "responseDelta": 3
+                },
+                {
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 6,
+                  "children": [
+                    [
+                      2
+                    ]
+                  ],
+                  "delta": 3,
+                  "responseDelta": 3
+                }
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "6:5"
+              ],
+              "calls": [
+                {
+                  "function": "total",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 6,
+                  "writes": ""
+                },
+                {
+                  "function": "sumar",
+                  "caller": "total",
+                  "arguments": [
+                    0,
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "function": "sumar",
+                  "caller": "total",
+                  "arguments": [
+                    1,
+                    2
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                },
+                {
+                  "function": "sumar",
+                  "caller": "total",
+                  "arguments": [
+                    3,
+                    3
+                  ],
+                  "returns": 6,
+                  "writes": ""
+                }
+              ],
+              "mainWrites": "6:5"
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "11:5"
+              ],
+              "calls": [
+                {
+                  "function": "total",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 6,
+                  "writes": "",
+                  "replace": 11
+                },
+                {
+                  "function": "sumar",
+                  "caller": "total",
+                  "arguments": [
+                    0,
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "function": "sumar",
+                  "caller": "total",
+                  "arguments": [
+                    1,
+                    2
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                },
+                {
+                  "function": "sumar",
+                  "caller": "total",
+                  "arguments": [
+                    3,
+                    3
+                  ],
+                  "returns": 6,
+                  "writes": ""
+                }
+              ],
+              "mainWrites": "11:5"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:anidada",
+        "procedure:anidada:assertions",
+        "procedure:anidada:calls",
+        "procedure:anidada:children",
+        "procedure:anidada:constantCalls",
+        "procedure:anidada:constexpr",
+        "procedure:anidada:delta",
+        "procedure:anidada:ordered",
+        "procedure:anidada:relations",
+        "procedure:anidada:replace",
+        "procedure:anidada:returns",
+        "procedure:anidada:writes"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "b4b70129f30da92d475649298fc9b6a84626b1e0f825c86f3bc4dbe73cdac518"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "490fa9227c42ec1fa34788b8b0d720b9a14e22acdc4ad0c425301311d4524b0a"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "ec35094e63e832ebdf8d49269d2adce7dc38d611d8fcec5ec0d8fd022d2777f2",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "b4b70129f30da92d475649298fc9b6a84626b1e0f825c86f3bc4dbe73cdac518"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "490fa9227c42ec1fa34788b8b0d720b9a14e22acdc4ad0c425301311d4524b0a"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

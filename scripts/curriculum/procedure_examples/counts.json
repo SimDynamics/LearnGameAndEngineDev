@@ -1,0 +1,580 @@
+{
+  "block_0003_0004": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "program",
+    "functions": [
+      {"name": "sumaIterativa", "returnType": "int", "parameters": ["intValue"], "loop": true},
+      {"name": "sumaRecursiva", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "sumaRecursiva",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [2], "returns": 3, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [3], "returns": 6, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 10, "children": [[3]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 15, "children": [[4]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 21, "children": [[5]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 28, "children": [[6]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 36, "children": [[7]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "", "outputs": ["6 6", "6 6\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [3], "returns": 6, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [3], "returns": 6, "writes": ""}]},
+      {"standardInput": "", "outputs": ["17 6", "17 6\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [3], "returns": 6, "writes": "", "replace": 17}, {"function": "sumaRecursiva", "caller": "main", "arguments": [3], "returns": 6, "writes": ""}]},
+      {"standardInput": "", "outputs": ["6 18", "6 18\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [3], "returns": 6, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [3], "returns": 6, "writes": "", "replace": 18}]}
+    ]
+  },
+  "block_0004_0004": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "program",
+    "functions": [
+      {"name": "sumaIterativa", "returnType": "int", "parameters": ["intValue"], "loop": true},
+      {"name": "sumaRecursiva", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "sumaRecursiva",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [2], "returns": 3, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [3], "returns": 6, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 10, "children": [[3]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 15, "children": [[4]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 21, "children": [[5]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 28, "children": [[6]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 36, "children": [[7]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "-2", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "-1", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "0", "outputs": ["0 0", "0 0\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}]},
+      {"standardInput": "0", "outputs": ["11 0", "11 0\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 11}, {"function": "sumaRecursiva", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}]},
+      {"standardInput": "0", "outputs": ["0 12", "0 12\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 12}]},
+      {"standardInput": "1", "outputs": ["1 1", "1 1\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [1], "returns": 1, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [1], "returns": 1, "writes": ""}]},
+      {"standardInput": "1", "outputs": ["12 1", "12 1\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [1], "returns": 1, "writes": "", "replace": 12}, {"function": "sumaRecursiva", "caller": "main", "arguments": [1], "returns": 1, "writes": ""}]},
+      {"standardInput": "1", "outputs": ["1 13", "1 13\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [1], "returns": 1, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [1], "returns": 1, "writes": "", "replace": 13}]},
+      {"standardInput": "2", "outputs": ["3 3", "3 3\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [2], "returns": 3, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [2], "returns": 3, "writes": ""}]},
+      {"standardInput": "2", "outputs": ["14 3", "14 3\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [2], "returns": 3, "writes": "", "replace": 14}, {"function": "sumaRecursiva", "caller": "main", "arguments": [2], "returns": 3, "writes": ""}]},
+      {"standardInput": "2", "outputs": ["3 15", "3 15\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [2], "returns": 3, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [2], "returns": 3, "writes": "", "replace": 15}]},
+      {"standardInput": "3", "outputs": ["6 6", "6 6\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [3], "returns": 6, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [3], "returns": 6, "writes": ""}]},
+      {"standardInput": "3", "outputs": ["17 6", "17 6\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [3], "returns": 6, "writes": "", "replace": 17}, {"function": "sumaRecursiva", "caller": "main", "arguments": [3], "returns": 6, "writes": ""}]},
+      {"standardInput": "3", "outputs": ["6 18", "6 18\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [3], "returns": 6, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [3], "returns": 6, "writes": "", "replace": 18}]},
+      {"standardInput": "4", "outputs": ["10 10", "10 10\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [4], "returns": 10, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [4], "returns": 10, "writes": ""}]},
+      {"standardInput": "4", "outputs": ["21 10", "21 10\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [4], "returns": 10, "writes": "", "replace": 21}, {"function": "sumaRecursiva", "caller": "main", "arguments": [4], "returns": 10, "writes": ""}]},
+      {"standardInput": "4", "outputs": ["10 22", "10 22\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [4], "returns": 10, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [4], "returns": 10, "writes": "", "replace": 22}]},
+      {"standardInput": "5", "outputs": ["15 15", "15 15\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [5], "returns": 15, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [5], "returns": 15, "writes": ""}]},
+      {"standardInput": "5", "outputs": ["26 15", "26 15\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [5], "returns": 15, "writes": "", "replace": 26}, {"function": "sumaRecursiva", "caller": "main", "arguments": [5], "returns": 15, "writes": ""}]},
+      {"standardInput": "5", "outputs": ["15 27", "15 27\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [5], "returns": 15, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [5], "returns": 15, "writes": "", "replace": 27}]},
+      {"standardInput": "6", "outputs": ["21 21", "21 21\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [6], "returns": 21, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [6], "returns": 21, "writes": ""}]},
+      {"standardInput": "6", "outputs": ["32 21", "32 21\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [6], "returns": 21, "writes": "", "replace": 32}, {"function": "sumaRecursiva", "caller": "main", "arguments": [6], "returns": 21, "writes": ""}]},
+      {"standardInput": "6", "outputs": ["21 33", "21 33\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [6], "returns": 21, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [6], "returns": 21, "writes": "", "replace": 33}]},
+      {"standardInput": "7", "outputs": ["28 28", "28 28\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [7], "returns": 28, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [7], "returns": 28, "writes": ""}]},
+      {"standardInput": "7", "outputs": ["39 28", "39 28\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [7], "returns": 28, "writes": "", "replace": 39}, {"function": "sumaRecursiva", "caller": "main", "arguments": [7], "returns": 28, "writes": ""}]},
+      {"standardInput": "7", "outputs": ["28 40", "28 40\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [7], "returns": 28, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [7], "returns": 28, "writes": "", "replace": 40}]},
+      {"standardInput": "8", "outputs": ["36 36", "36 36\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [8], "returns": 36, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [8], "returns": 36, "writes": ""}]},
+      {"standardInput": "8", "outputs": ["47 36", "47 36\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [8], "returns": 36, "writes": "", "replace": 47}, {"function": "sumaRecursiva", "caller": "main", "arguments": [8], "returns": 36, "writes": ""}]},
+      {"standardInput": "8", "outputs": ["36 48", "36 48\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [8], "returns": 36, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [8], "returns": 36, "writes": "", "replace": 48}]},
+      {"standardInput": "9", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "10", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []}
+    ]
+  },
+  "block_0004_0020": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "program",
+    "functions": [
+      {"name": "sumaIterativa", "returnType": "int", "parameters": ["intValue"], "loop": true},
+      {"name": "sumaRecursiva", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "sumaRecursiva",
+        "rows": [
+          {"arguments": [0], "returns": 1},
+          {"arguments": [1], "returns": 2, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [2], "returns": 4, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [3], "returns": 7, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 11, "children": [[3]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 16, "children": [[4]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 22, "children": [[5]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 29, "children": [[6]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 37, "children": [[7]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "", "outputs": ["0 1", "0 1\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [0], "returns": 1, "writes": ""}]},
+      {"standardInput": "", "outputs": ["11 1", "11 1\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 11}, {"function": "sumaRecursiva", "caller": "main", "arguments": [0], "returns": 1, "writes": ""}]},
+      {"standardInput": "", "outputs": ["0 13", "0 13\n"], "calls": [{"function": "sumaIterativa", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "sumaRecursiva", "caller": "main", "arguments": [0], "returns": 1, "writes": "", "replace": 13}]}
+    ]
+  },
+  "block_0006_0009": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "none",
+    "functions": [
+      {"name": "parejasRecursivas", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "parejasRecursivas",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [3], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 2, "children": [[2], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 2, "children": [[3], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 3, "children": [[4], [2], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 3, "children": [[5], [3], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 4, "children": [[6], [4], [2], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 4, "children": [[7], [5], [3], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 5, "children": [[8], [6], [4], [2], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 5, "children": [[9], [7], [5], [3], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 6, "children": [[10], [8], [6], [4], [2], [0]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "", "outputs": ["Parejas:3;Fichas:7", "Parejas:3;Fichas:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}]},
+      {"standardInput": "", "outputs": ["Parejas:14;Fichas:7", "Parejas:14;Fichas:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": "", "replace": 14}]},
+      {"standardInput": "", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": [], "literal": {"from": 7, "to": -1}},
+      {"standardInput": "", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": [], "literal": {"from": 7, "to": 13}},
+      {"standardInput": "", "outputs": ["Parejas:6;Fichas:12", "Parejas:6;Fichas:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}], "literal": {"from": 7, "to": 12}},
+      {"standardInput": "", "outputs": ["Parejas:17;Fichas:12", "Parejas:17;Fichas:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": "", "replace": 17}], "literal": {"from": 7, "to": 12}}
+    ]
+  },
+  "block_0007_0008": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "program",
+    "functions": [
+      {"name": "parejasRecursivas", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "parejasRecursivas",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [3], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 2, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 2, "children": [[3]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 3, "children": [[4]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 3, "children": [[5]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 4, "children": [[6]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 4, "children": [[7]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 5, "children": [[8]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 5, "children": [[9]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 6, "children": [[10]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "-2", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "-1", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "0", "outputs": ["Parejas:0;Fichas:0", "Parejas:0;Fichas:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}]},
+      {"standardInput": "0", "outputs": ["Parejas:11;Fichas:0", "Parejas:11;Fichas:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 11}]},
+      {"standardInput": "1", "outputs": ["Parejas:0;Fichas:1", "Parejas:0;Fichas:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}]},
+      {"standardInput": "1", "outputs": ["Parejas:11;Fichas:1", "Parejas:11;Fichas:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": "", "replace": 11}]},
+      {"standardInput": "2", "outputs": ["Parejas:1;Fichas:2", "Parejas:1;Fichas:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}]},
+      {"standardInput": "2", "outputs": ["Parejas:12;Fichas:2", "Parejas:12;Fichas:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": "", "replace": 12}]},
+      {"standardInput": "3", "outputs": ["Parejas:1;Fichas:3", "Parejas:1;Fichas:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}]},
+      {"standardInput": "3", "outputs": ["Parejas:12;Fichas:3", "Parejas:12;Fichas:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": "", "replace": 12}]},
+      {"standardInput": "4", "outputs": ["Parejas:2;Fichas:4", "Parejas:2;Fichas:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}]},
+      {"standardInput": "4", "outputs": ["Parejas:13;Fichas:4", "Parejas:13;Fichas:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": "", "replace": 13}]},
+      {"standardInput": "5", "outputs": ["Parejas:2;Fichas:5", "Parejas:2;Fichas:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}]},
+      {"standardInput": "5", "outputs": ["Parejas:13;Fichas:5", "Parejas:13;Fichas:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": "", "replace": 13}]},
+      {"standardInput": "6", "outputs": ["Parejas:3;Fichas:6", "Parejas:3;Fichas:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}]},
+      {"standardInput": "6", "outputs": ["Parejas:14;Fichas:6", "Parejas:14;Fichas:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": "", "replace": 14}]},
+      {"standardInput": "7", "outputs": ["Parejas:3;Fichas:7", "Parejas:3;Fichas:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}]},
+      {"standardInput": "7", "outputs": ["Parejas:14;Fichas:7", "Parejas:14;Fichas:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": "", "replace": 14}]},
+      {"standardInput": "8", "outputs": ["Parejas:4;Fichas:8", "Parejas:4;Fichas:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}]},
+      {"standardInput": "8", "outputs": ["Parejas:15;Fichas:8", "Parejas:15;Fichas:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": "", "replace": 15}]},
+      {"standardInput": "9", "outputs": ["Parejas:4;Fichas:9", "Parejas:4;Fichas:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}]},
+      {"standardInput": "9", "outputs": ["Parejas:15;Fichas:9", "Parejas:15;Fichas:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": "", "replace": 15}]},
+      {"standardInput": "10", "outputs": ["Parejas:5;Fichas:10", "Parejas:5;Fichas:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}]},
+      {"standardInput": "10", "outputs": ["Parejas:16;Fichas:10", "Parejas:16;Fichas:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": "", "replace": 16}]},
+      {"standardInput": "11", "outputs": ["Parejas:5;Fichas:11", "Parejas:5;Fichas:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}]},
+      {"standardInput": "11", "outputs": ["Parejas:16;Fichas:11", "Parejas:16;Fichas:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": "", "replace": 16}]},
+      {"standardInput": "12", "outputs": ["Parejas:6;Fichas:12", "Parejas:6;Fichas:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}]},
+      {"standardInput": "12", "outputs": ["Parejas:17;Fichas:12", "Parejas:17;Fichas:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": "", "replace": 17}]},
+      {"standardInput": "13", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "14", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []}
+    ]
+  },
+  "block_0008_0009": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "program",
+    "functions": [
+      {"name": "parejasRecursivas", "returnType": "int", "parameters": ["intValue"]},
+      {"name": "parejasIterativas", "returnType": "int", "parameters": ["intValue"], "loop": true}
+    ],
+    "relations": [
+      {
+        "function": "parejasRecursivas",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [3], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 2, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 2, "children": [[3]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 3, "children": [[4]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 3, "children": [[5]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 4, "children": [[6]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 4, "children": [[7]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 5, "children": [[8]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 5, "children": [[9]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 6, "children": [[10]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "-2", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "-1", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "0", "outputs": ["0:0:0", "0:0:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}]},
+      {"standardInput": "0", "outputs": ["11:0:0", "11:0:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 11}, {"function": "parejasIterativas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}]},
+      {"standardInput": "0", "outputs": ["0:12:0", "0:12:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 12}]},
+      {"standardInput": "1", "outputs": ["0:0:1", "0:0:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}]},
+      {"standardInput": "1", "outputs": ["11:0:1", "11:0:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": "", "replace": 11}, {"function": "parejasIterativas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}]},
+      {"standardInput": "1", "outputs": ["0:12:1", "0:12:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [1], "returns": 0, "writes": "", "replace": 12}]},
+      {"standardInput": "2", "outputs": ["1:1:2", "1:1:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}]},
+      {"standardInput": "2", "outputs": ["12:1:2", "12:1:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": "", "replace": 12}, {"function": "parejasIterativas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}]},
+      {"standardInput": "2", "outputs": ["1:13:2", "1:13:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [2], "returns": 1, "writes": "", "replace": 13}]},
+      {"standardInput": "3", "outputs": ["1:1:3", "1:1:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}]},
+      {"standardInput": "3", "outputs": ["12:1:3", "12:1:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": "", "replace": 12}, {"function": "parejasIterativas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}]},
+      {"standardInput": "3", "outputs": ["1:13:3", "1:13:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [3], "returns": 1, "writes": "", "replace": 13}]},
+      {"standardInput": "4", "outputs": ["2:2:4", "2:2:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}]},
+      {"standardInput": "4", "outputs": ["13:2:4", "13:2:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": "", "replace": 13}, {"function": "parejasIterativas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}]},
+      {"standardInput": "4", "outputs": ["2:14:4", "2:14:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [4], "returns": 2, "writes": "", "replace": 14}]},
+      {"standardInput": "5", "outputs": ["2:2:5", "2:2:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}]},
+      {"standardInput": "5", "outputs": ["13:2:5", "13:2:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": "", "replace": 13}, {"function": "parejasIterativas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}]},
+      {"standardInput": "5", "outputs": ["2:14:5", "2:14:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [5], "returns": 2, "writes": "", "replace": 14}]},
+      {"standardInput": "6", "outputs": ["3:3:6", "3:3:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}]},
+      {"standardInput": "6", "outputs": ["14:3:6", "14:3:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": "", "replace": 14}, {"function": "parejasIterativas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}]},
+      {"standardInput": "6", "outputs": ["3:15:6", "3:15:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [6], "returns": 3, "writes": "", "replace": 15}]},
+      {"standardInput": "7", "outputs": ["3:3:7", "3:3:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}]},
+      {"standardInput": "7", "outputs": ["14:3:7", "14:3:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": "", "replace": 14}, {"function": "parejasIterativas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}]},
+      {"standardInput": "7", "outputs": ["3:15:7", "3:15:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [7], "returns": 3, "writes": "", "replace": 15}]},
+      {"standardInput": "8", "outputs": ["4:4:8", "4:4:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}]},
+      {"standardInput": "8", "outputs": ["15:4:8", "15:4:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": "", "replace": 15}, {"function": "parejasIterativas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}]},
+      {"standardInput": "8", "outputs": ["4:16:8", "4:16:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [8], "returns": 4, "writes": "", "replace": 16}]},
+      {"standardInput": "9", "outputs": ["4:4:9", "4:4:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}]},
+      {"standardInput": "9", "outputs": ["15:4:9", "15:4:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": "", "replace": 15}, {"function": "parejasIterativas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}]},
+      {"standardInput": "9", "outputs": ["4:16:9", "4:16:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [9], "returns": 4, "writes": "", "replace": 16}]},
+      {"standardInput": "10", "outputs": ["5:5:10", "5:5:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}]},
+      {"standardInput": "10", "outputs": ["16:5:10", "16:5:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": "", "replace": 16}, {"function": "parejasIterativas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}]},
+      {"standardInput": "10", "outputs": ["5:17:10", "5:17:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [10], "returns": 5, "writes": "", "replace": 17}]},
+      {"standardInput": "11", "outputs": ["5:5:11", "5:5:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}]},
+      {"standardInput": "11", "outputs": ["16:5:11", "16:5:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": "", "replace": 16}, {"function": "parejasIterativas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}]},
+      {"standardInput": "11", "outputs": ["5:17:11", "5:17:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [11], "returns": 5, "writes": "", "replace": 17}]},
+      {"standardInput": "12", "outputs": ["6:6:12", "6:6:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}]},
+      {"standardInput": "12", "outputs": ["17:6:12", "17:6:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": "", "replace": 17}, {"function": "parejasIterativas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}]},
+      {"standardInput": "12", "outputs": ["6:18:12", "6:18:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}, {"function": "parejasIterativas", "caller": "main", "arguments": [12], "returns": 6, "writes": "", "replace": 18}]},
+      {"standardInput": "13", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "14", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []}
+    ]
+  },
+  "block_0010_0007": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "none",
+    "functions": [
+      {"name": "gruposRecursivos", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "gruposRecursivos",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 0},
+          {"arguments": [3], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 1, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 2, "children": [[3], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 2, "children": [[4], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 2, "children": [[5], [2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 3, "children": [[6], [3], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 3, "children": [[7], [4], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 3, "children": [[8], [5], [2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 4, "children": [[9], [6], [3], [0]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "", "outputs": ["Grupos:2;Fichas:8", "Grupos:2;Fichas:8\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": ""}]},
+      {"standardInput": "", "outputs": ["Grupos:13;Fichas:8", "Grupos:13;Fichas:8\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": "", "replace": 13}]},
+      {"standardInput": "", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": [], "literal": {"from": 8, "to": -1}},
+      {"standardInput": "", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": [], "literal": {"from": 8, "to": 13}},
+      {"standardInput": "", "outputs": ["Grupos:4;Fichas:12", "Grupos:4;Fichas:12\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": ""}], "literal": {"from": 8, "to": 12}},
+      {"standardInput": "", "outputs": ["Grupos:15;Fichas:12", "Grupos:15;Fichas:12\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": "", "replace": 15}], "literal": {"from": 8, "to": 12}}
+    ]
+  },
+  "block_0011_0010": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "program",
+    "functions": [
+      {"name": "gruposRecursivos", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "gruposRecursivos",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 0},
+          {"arguments": [3], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 1, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 2, "children": [[3]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 2, "children": [[4]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 2, "children": [[5]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 3, "children": [[6]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 3, "children": [[7]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 3, "children": [[8]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 4, "children": [[9]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "-2", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "-1", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "0", "outputs": ["Grupos:0;Fichas:0", "Grupos:0;Fichas:0\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}]},
+      {"standardInput": "0", "outputs": ["Grupos:11;Fichas:0", "Grupos:11;Fichas:0\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 11}]},
+      {"standardInput": "1", "outputs": ["Grupos:0;Fichas:1", "Grupos:0;Fichas:1\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}]},
+      {"standardInput": "1", "outputs": ["Grupos:11;Fichas:1", "Grupos:11;Fichas:1\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [1], "returns": 0, "writes": "", "replace": 11}]},
+      {"standardInput": "2", "outputs": ["Grupos:0;Fichas:2", "Grupos:0;Fichas:2\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [2], "returns": 0, "writes": ""}]},
+      {"standardInput": "2", "outputs": ["Grupos:11;Fichas:2", "Grupos:11;Fichas:2\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [2], "returns": 0, "writes": "", "replace": 11}]},
+      {"standardInput": "3", "outputs": ["Grupos:1;Fichas:3", "Grupos:1;Fichas:3\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}]},
+      {"standardInput": "3", "outputs": ["Grupos:12;Fichas:3", "Grupos:12;Fichas:3\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [3], "returns": 1, "writes": "", "replace": 12}]},
+      {"standardInput": "4", "outputs": ["Grupos:1;Fichas:4", "Grupos:1;Fichas:4\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [4], "returns": 1, "writes": ""}]},
+      {"standardInput": "4", "outputs": ["Grupos:12;Fichas:4", "Grupos:12;Fichas:4\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [4], "returns": 1, "writes": "", "replace": 12}]},
+      {"standardInput": "5", "outputs": ["Grupos:1;Fichas:5", "Grupos:1;Fichas:5\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [5], "returns": 1, "writes": ""}]},
+      {"standardInput": "5", "outputs": ["Grupos:12;Fichas:5", "Grupos:12;Fichas:5\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [5], "returns": 1, "writes": "", "replace": 12}]},
+      {"standardInput": "6", "outputs": ["Grupos:2;Fichas:6", "Grupos:2;Fichas:6\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [6], "returns": 2, "writes": ""}]},
+      {"standardInput": "6", "outputs": ["Grupos:13;Fichas:6", "Grupos:13;Fichas:6\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [6], "returns": 2, "writes": "", "replace": 13}]},
+      {"standardInput": "7", "outputs": ["Grupos:2;Fichas:7", "Grupos:2;Fichas:7\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [7], "returns": 2, "writes": ""}]},
+      {"standardInput": "7", "outputs": ["Grupos:13;Fichas:7", "Grupos:13;Fichas:7\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [7], "returns": 2, "writes": "", "replace": 13}]},
+      {"standardInput": "8", "outputs": ["Grupos:2;Fichas:8", "Grupos:2;Fichas:8\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": ""}]},
+      {"standardInput": "8", "outputs": ["Grupos:13;Fichas:8", "Grupos:13;Fichas:8\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": "", "replace": 13}]},
+      {"standardInput": "9", "outputs": ["Grupos:3;Fichas:9", "Grupos:3;Fichas:9\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [9], "returns": 3, "writes": ""}]},
+      {"standardInput": "9", "outputs": ["Grupos:14;Fichas:9", "Grupos:14;Fichas:9\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [9], "returns": 3, "writes": "", "replace": 14}]},
+      {"standardInput": "10", "outputs": ["Grupos:3;Fichas:10", "Grupos:3;Fichas:10\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [10], "returns": 3, "writes": ""}]},
+      {"standardInput": "10", "outputs": ["Grupos:14;Fichas:10", "Grupos:14;Fichas:10\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [10], "returns": 3, "writes": "", "replace": 14}]},
+      {"standardInput": "11", "outputs": ["Grupos:3;Fichas:11", "Grupos:3;Fichas:11\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [11], "returns": 3, "writes": ""}]},
+      {"standardInput": "11", "outputs": ["Grupos:14;Fichas:11", "Grupos:14;Fichas:11\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [11], "returns": 3, "writes": "", "replace": 14}]},
+      {"standardInput": "12", "outputs": ["Grupos:4;Fichas:12", "Grupos:4;Fichas:12\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": ""}]},
+      {"standardInput": "12", "outputs": ["Grupos:15;Fichas:12", "Grupos:15;Fichas:12\n"], "calls": [{"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": "", "replace": 15}]},
+      {"standardInput": "13", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "14", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []}
+    ]
+  },
+  "block_0012_0009": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "slots",
+    "functions": [
+      {"name": "parejasRecursivas", "returnType": "int", "parameters": ["intValue"]},
+      {"name": "gruposRecursivos", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "parejasRecursivas",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [3], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 2, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 2, "children": [[3]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 3, "children": [[4]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 3, "children": [[5]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 4, "children": [[6]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 4, "children": [[7]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 5, "children": [[8]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 5, "children": [[9]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 6, "children": [[10]], "delta": 7, "responseDelta": 7}
+        ]
+      },
+      {
+        "function": "gruposRecursivos",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 0},
+          {"arguments": [3], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 1, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 2, "children": [[3]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 2, "children": [[4]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 2, "children": [[5]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 3, "children": [[6]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 3, "children": [[7]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 3, "children": [[8]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 4, "children": [[9]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "-2", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "-1", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "0", "outputs": ["0:0:0", "0:0:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}]},
+      {"standardInput": "0", "outputs": ["11:0:0", "11:0:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 11}, {"function": "gruposRecursivos", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}]},
+      {"standardInput": "0", "outputs": ["0:12:0", "0:12:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 12}]},
+      {"standardInput": "1", "outputs": ["0:0:1", "0:0:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}]},
+      {"standardInput": "1", "outputs": ["11:0:1", "11:0:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": "", "replace": 11}, {"function": "gruposRecursivos", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}]},
+      {"standardInput": "1", "outputs": ["0:12:1", "0:12:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [1], "returns": 0, "writes": "", "replace": 12}]},
+      {"standardInput": "2", "outputs": ["1:0:2", "1:0:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [2], "returns": 0, "writes": ""}]},
+      {"standardInput": "2", "outputs": ["12:0:2", "12:0:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": "", "replace": 12}, {"function": "gruposRecursivos", "caller": "main", "arguments": [2], "returns": 0, "writes": ""}]},
+      {"standardInput": "2", "outputs": ["1:12:2", "1:12:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [2], "returns": 0, "writes": "", "replace": 12}]},
+      {"standardInput": "3", "outputs": ["1:1:3", "1:1:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}]},
+      {"standardInput": "3", "outputs": ["12:1:3", "12:1:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": "", "replace": 12}, {"function": "gruposRecursivos", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}]},
+      {"standardInput": "3", "outputs": ["1:13:3", "1:13:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [3], "returns": 1, "writes": "", "replace": 13}]},
+      {"standardInput": "4", "outputs": ["2:1:4", "2:1:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [4], "returns": 1, "writes": ""}]},
+      {"standardInput": "4", "outputs": ["13:1:4", "13:1:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": "", "replace": 13}, {"function": "gruposRecursivos", "caller": "main", "arguments": [4], "returns": 1, "writes": ""}]},
+      {"standardInput": "4", "outputs": ["2:13:4", "2:13:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [4], "returns": 1, "writes": "", "replace": 13}]},
+      {"standardInput": "5", "outputs": ["2:1:5", "2:1:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [5], "returns": 1, "writes": ""}]},
+      {"standardInput": "5", "outputs": ["13:1:5", "13:1:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": "", "replace": 13}, {"function": "gruposRecursivos", "caller": "main", "arguments": [5], "returns": 1, "writes": ""}]},
+      {"standardInput": "5", "outputs": ["2:13:5", "2:13:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [5], "returns": 1, "writes": "", "replace": 13}]},
+      {"standardInput": "6", "outputs": ["3:2:6", "3:2:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [6], "returns": 2, "writes": ""}]},
+      {"standardInput": "6", "outputs": ["14:2:6", "14:2:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": "", "replace": 14}, {"function": "gruposRecursivos", "caller": "main", "arguments": [6], "returns": 2, "writes": ""}]},
+      {"standardInput": "6", "outputs": ["3:14:6", "3:14:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [6], "returns": 2, "writes": "", "replace": 14}]},
+      {"standardInput": "7", "outputs": ["3:2:7", "3:2:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [7], "returns": 2, "writes": ""}]},
+      {"standardInput": "7", "outputs": ["14:2:7", "14:2:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": "", "replace": 14}, {"function": "gruposRecursivos", "caller": "main", "arguments": [7], "returns": 2, "writes": ""}]},
+      {"standardInput": "7", "outputs": ["3:14:7", "3:14:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [7], "returns": 2, "writes": "", "replace": 14}]},
+      {"standardInput": "8", "outputs": ["4:2:8", "4:2:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": ""}]},
+      {"standardInput": "8", "outputs": ["15:2:8", "15:2:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": "", "replace": 15}, {"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": ""}]},
+      {"standardInput": "8", "outputs": ["4:14:8", "4:14:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": "", "replace": 14}]},
+      {"standardInput": "9", "outputs": ["4:3:9", "4:3:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [9], "returns": 3, "writes": ""}]},
+      {"standardInput": "9", "outputs": ["15:3:9", "15:3:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": "", "replace": 15}, {"function": "gruposRecursivos", "caller": "main", "arguments": [9], "returns": 3, "writes": ""}]},
+      {"standardInput": "9", "outputs": ["4:15:9", "4:15:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [9], "returns": 3, "writes": "", "replace": 15}]},
+      {"standardInput": "10", "outputs": ["5:3:10", "5:3:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [10], "returns": 3, "writes": ""}]},
+      {"standardInput": "10", "outputs": ["16:3:10", "16:3:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": "", "replace": 16}, {"function": "gruposRecursivos", "caller": "main", "arguments": [10], "returns": 3, "writes": ""}]},
+      {"standardInput": "10", "outputs": ["5:15:10", "5:15:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [10], "returns": 3, "writes": "", "replace": 15}]},
+      {"standardInput": "11", "outputs": ["5:3:11", "5:3:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [11], "returns": 3, "writes": ""}]},
+      {"standardInput": "11", "outputs": ["16:3:11", "16:3:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": "", "replace": 16}, {"function": "gruposRecursivos", "caller": "main", "arguments": [11], "returns": 3, "writes": ""}]},
+      {"standardInput": "11", "outputs": ["5:15:11", "5:15:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [11], "returns": 3, "writes": "", "replace": 15}]},
+      {"standardInput": "12", "outputs": ["6:4:12", "6:4:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": ""}]},
+      {"standardInput": "12", "outputs": ["17:4:12", "17:4:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": "", "replace": 17}, {"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": ""}]},
+      {"standardInput": "12", "outputs": ["6:16:12", "6:16:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": "", "replace": 16}]},
+      {"standardInput": "13", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "14", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []}
+    ]
+  },
+  "block_0013_0012": {
+    "kind": "procedure",
+    "id": "conteo",
+    "revision": 1,
+    "preserve": "none",
+    "functions": [
+      {"name": "parejasRecursivas", "returnType": "int", "parameters": ["intValue"]},
+      {"name": "gruposRecursivos", "returnType": "int", "parameters": ["intValue"]}
+    ],
+    "relations": [
+      {
+        "function": "parejasRecursivas",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [3], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 2, "children": [[2], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 2, "children": [[3], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 3, "children": [[4], [2], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 3, "children": [[5], [3], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 4, "children": [[6], [4], [2], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 4, "children": [[7], [5], [3], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 5, "children": [[8], [6], [4], [2], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 5, "children": [[9], [7], [5], [3], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 6, "children": [[10], [8], [6], [4], [2], [0]], "delta": 7, "responseDelta": 7}
+        ]
+      },
+      {
+        "function": "gruposRecursivos",
+        "rows": [
+          {"arguments": [0], "returns": 0},
+          {"arguments": [1], "returns": 0},
+          {"arguments": [2], "returns": 0},
+          {"arguments": [3], "returns": 1, "children": [[0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [4], "returns": 1, "children": [[1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [5], "returns": 1, "children": [[2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [6], "returns": 2, "children": [[3], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [7], "returns": 2, "children": [[4], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [8], "returns": 2, "children": [[5], [2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [9], "returns": 3, "children": [[6], [3], [0]], "delta": 7, "responseDelta": 7},
+          {"arguments": [10], "returns": 3, "children": [[7], [4], [1]], "delta": 7, "responseDelta": 7},
+          {"arguments": [11], "returns": 3, "children": [[8], [5], [2]], "delta": 7, "responseDelta": 7},
+          {"arguments": [12], "returns": 4, "children": [[9], [6], [3], [0]], "delta": 7, "responseDelta": 7}
+        ]
+      }
+    ],
+    "cases": [
+      {"standardInput": "-2", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "-1", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "0", "outputs": ["0:0:0", "0:0:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}], "ordered": false},
+      {"standardInput": "0", "outputs": ["11:0:0", "11:0:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 11}, {"function": "gruposRecursivos", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}], "ordered": false},
+      {"standardInput": "0", "outputs": ["0:12:0", "0:12:0\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [0], "returns": 0, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [0], "returns": 0, "writes": "", "replace": 12}], "ordered": false},
+      {"standardInput": "1", "outputs": ["0:0:1", "0:0:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}], "ordered": false},
+      {"standardInput": "1", "outputs": ["11:0:1", "11:0:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": "", "replace": 11}, {"function": "gruposRecursivos", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}], "ordered": false},
+      {"standardInput": "1", "outputs": ["0:12:1", "0:12:1\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [1], "returns": 0, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [1], "returns": 0, "writes": "", "replace": 12}], "ordered": false},
+      {"standardInput": "2", "outputs": ["1:0:2", "1:0:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [2], "returns": 0, "writes": ""}], "ordered": false},
+      {"standardInput": "2", "outputs": ["12:0:2", "12:0:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": "", "replace": 12}, {"function": "gruposRecursivos", "caller": "main", "arguments": [2], "returns": 0, "writes": ""}], "ordered": false},
+      {"standardInput": "2", "outputs": ["1:12:2", "1:12:2\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [2], "returns": 1, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [2], "returns": 0, "writes": "", "replace": 12}], "ordered": false},
+      {"standardInput": "3", "outputs": ["1:1:3", "1:1:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}], "ordered": false},
+      {"standardInput": "3", "outputs": ["12:1:3", "12:1:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": "", "replace": 12}, {"function": "gruposRecursivos", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}], "ordered": false},
+      {"standardInput": "3", "outputs": ["1:13:3", "1:13:3\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [3], "returns": 1, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [3], "returns": 1, "writes": "", "replace": 13}], "ordered": false},
+      {"standardInput": "4", "outputs": ["2:1:4", "2:1:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [4], "returns": 1, "writes": ""}], "ordered": false},
+      {"standardInput": "4", "outputs": ["13:1:4", "13:1:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": "", "replace": 13}, {"function": "gruposRecursivos", "caller": "main", "arguments": [4], "returns": 1, "writes": ""}], "ordered": false},
+      {"standardInput": "4", "outputs": ["2:13:4", "2:13:4\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [4], "returns": 2, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [4], "returns": 1, "writes": "", "replace": 13}], "ordered": false},
+      {"standardInput": "5", "outputs": ["2:1:5", "2:1:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [5], "returns": 1, "writes": ""}], "ordered": false},
+      {"standardInput": "5", "outputs": ["13:1:5", "13:1:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": "", "replace": 13}, {"function": "gruposRecursivos", "caller": "main", "arguments": [5], "returns": 1, "writes": ""}], "ordered": false},
+      {"standardInput": "5", "outputs": ["2:13:5", "2:13:5\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [5], "returns": 2, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [5], "returns": 1, "writes": "", "replace": 13}], "ordered": false},
+      {"standardInput": "6", "outputs": ["3:2:6", "3:2:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [6], "returns": 2, "writes": ""}], "ordered": false},
+      {"standardInput": "6", "outputs": ["14:2:6", "14:2:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": "", "replace": 14}, {"function": "gruposRecursivos", "caller": "main", "arguments": [6], "returns": 2, "writes": ""}], "ordered": false},
+      {"standardInput": "6", "outputs": ["3:14:6", "3:14:6\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [6], "returns": 3, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [6], "returns": 2, "writes": "", "replace": 14}], "ordered": false},
+      {"standardInput": "7", "outputs": ["3:2:7", "3:2:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [7], "returns": 2, "writes": ""}], "ordered": false},
+      {"standardInput": "7", "outputs": ["14:2:7", "14:2:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": "", "replace": 14}, {"function": "gruposRecursivos", "caller": "main", "arguments": [7], "returns": 2, "writes": ""}], "ordered": false},
+      {"standardInput": "7", "outputs": ["3:14:7", "3:14:7\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [7], "returns": 3, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [7], "returns": 2, "writes": "", "replace": 14}], "ordered": false},
+      {"standardInput": "8", "outputs": ["4:2:8", "4:2:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": ""}], "ordered": false},
+      {"standardInput": "8", "outputs": ["15:2:8", "15:2:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": "", "replace": 15}, {"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": ""}], "ordered": false},
+      {"standardInput": "8", "outputs": ["4:14:8", "4:14:8\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [8], "returns": 4, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [8], "returns": 2, "writes": "", "replace": 14}], "ordered": false},
+      {"standardInput": "9", "outputs": ["4:3:9", "4:3:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [9], "returns": 3, "writes": ""}], "ordered": false},
+      {"standardInput": "9", "outputs": ["15:3:9", "15:3:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": "", "replace": 15}, {"function": "gruposRecursivos", "caller": "main", "arguments": [9], "returns": 3, "writes": ""}], "ordered": false},
+      {"standardInput": "9", "outputs": ["4:15:9", "4:15:9\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [9], "returns": 4, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [9], "returns": 3, "writes": "", "replace": 15}], "ordered": false},
+      {"standardInput": "10", "outputs": ["5:3:10", "5:3:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [10], "returns": 3, "writes": ""}], "ordered": false},
+      {"standardInput": "10", "outputs": ["16:3:10", "16:3:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": "", "replace": 16}, {"function": "gruposRecursivos", "caller": "main", "arguments": [10], "returns": 3, "writes": ""}], "ordered": false},
+      {"standardInput": "10", "outputs": ["5:15:10", "5:15:10\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [10], "returns": 5, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [10], "returns": 3, "writes": "", "replace": 15}], "ordered": false},
+      {"standardInput": "11", "outputs": ["5:3:11", "5:3:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [11], "returns": 3, "writes": ""}], "ordered": false},
+      {"standardInput": "11", "outputs": ["16:3:11", "16:3:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": "", "replace": 16}, {"function": "gruposRecursivos", "caller": "main", "arguments": [11], "returns": 3, "writes": ""}], "ordered": false},
+      {"standardInput": "11", "outputs": ["5:15:11", "5:15:11\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [11], "returns": 5, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [11], "returns": 3, "writes": "", "replace": 15}], "ordered": false},
+      {"standardInput": "12", "outputs": ["6:4:12", "6:4:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": ""}], "ordered": false},
+      {"standardInput": "12", "outputs": ["17:4:12", "17:4:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": "", "replace": 17}, {"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": ""}], "ordered": false},
+      {"standardInput": "12", "outputs": ["6:16:12", "6:16:12\n"], "calls": [{"function": "parejasRecursivas", "caller": "main", "arguments": [12], "returns": 6, "writes": ""}, {"function": "gruposRecursivos", "caller": "main", "arguments": [12], "returns": 4, "writes": "", "replace": 16}], "ordered": false},
+      {"standardInput": "13", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []},
+      {"standardInput": "14", "outputs": ["Fuera del dominio", "Fuera del dominio\n"], "calls": []}
+    ]
+  }
+}

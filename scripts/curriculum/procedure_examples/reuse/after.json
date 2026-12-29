@@ -1,0 +1,935 @@
+{
+  "id": "cpp_fundamentals__qa__procedure",
+  "title": "Pruebas de procedimientos",
+  "compilerPuzzlesRequired": true,
+  "pages": [
+    {
+      "title": "pila",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\nint main() {\n    // Construye las funciones, la validacion y las marcas.\n    \n    return 0;\n}\n",
+          "initialStandardInput": "0",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {"standardInput": "0", "outputs": ["B0|M0:0", "B0|M0:0\n"]},
+              {"standardInput": "2", "outputs": ["E3|T3|S3:9|M2:12", "E3|T3|S3:9|M2:12\n"]},
+              {"standardInput": "5", "outputs": ["E6|T6|S6:18|M5:24", "E6|T6|S6:18|M5:24\n"]},
+              {"standardInput": "-1", "outputs": ["Datos invalidos", "Datos invalidos\n"]},
+              {"standardInput": "6", "outputs": ["Datos invalidos", "Datos invalidos\n"]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "constante",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\n// Construye suma_hasta y las comprobaciones antes de main.\n\nint main() {\n    // Usa la misma funcion en los dos contextos solicitados.\n    return 0;\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {"standardInput": "", "outputs": ["15:6", "15:6\n"]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "tabla",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\n// Pre: ultimo esta entre 0 y 10.\nconstexpr int suma_hasta(int ultimo) {\n    int total{0};\n\n    for (int numero = 1; numero <= ultimo; ++numero) {\n        total += numero;\n    }\n\n    return total;\n}\n\nint main() {\n    // Recorre los once argumentos y presenta una fila por llamada.\n    return 0;\n}\n",
+          "outputCheck": {
+            "inputComparison": "exact",
+            "cases": [
+              {"standardInput": "", "outputs": ["0:0\n1:1\n2:3\n3:6\n4:10\n5:15\n6:21\n7:28\n8:36\n9:45\n10:55", "0:0\n1:1\n2:3\n3:6\n4:10\n5:15\n6:21\n7:28\n8:36\n9:45\n10:55\n"], "explanation": "Las once filas recorren todo el dominio declarado. Cada llamada comienza su propia suma en cero; el recorrido de main elige los argumentos y presenta los resultados."}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "conservar",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\n// Pre: ultimo esta entre 0 y 10.\nconstexpr int suma_hasta(int ultimo) {\n    int total{0};\n\n    for (int numero = 1; numero <= ultimo; ++numero) {\n        total += numero;\n    }\n\n    return total;\n}\n\nstatic_assert(suma_hasta(0) == 0);\nstatic_assert(suma_hasta(4) == 10);\n\nint main() {\n    constexpr int modelo = suma_hasta(5);\n\n    int caso{0};\n\n    std::cin >> caso;\n\n    int calculado = suma_hasta(caso);\n\n    std::cout << modelo << ':' << calculado;\n\n    return 0;\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {"standardInput": "3", "outputs": ["15:6", "15:6\n"]},
+              {"standardInput": "10", "outputs": ["15:55", "15:55\n"]}
+            ]
+          },
+          "initialStandardInput": "3"
+        }
+      ]
+    },
+    {
+      "title": "pedidos3",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\nint main() {\n    int piezas{7};\n\n    std::cout << \"Pedido de \" << piezas << \" piezas\\n\";\n    std::cout << \"Estimacion pendiente\";\n\n    return 0;\n}\n",
+          "outputCheck": {
+            "cases": [
+              {"standardInput": "", "outputs": ["0=0\n2=7\n7=17\n10=23\n"], "explanation": "El pedido vacío conserva cero minutos. Los demás incluyen una sola preparación de tres minutos y dos minutos por pieza."}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "pedidos4",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\nint main() {\n    return 0;\n}\n",
+          "outputCheck": {
+            "cases": [
+              {"standardInput": "", "outputs": ["0=0\n2=8\n7=18\n10=24\n"], "explanation": "Cambió la preparación de los pedidos no vacíos. El caso cero no recibe ese coste y conserva su resultado."}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "nombres",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\n\nint main() {\n    const std::vector<int> piezas = {1, 5, 8};\n    return 0;\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {"standardInput": "", "outputs": ["Estuches: 5\nCajas: 4", "Estuches: 5\nCajas: 4\n"]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "estado",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main(){}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {"standardInput": "", "outputs": ["12"]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "binaria",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main(){}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {"standardInput": "", "outputs": ["5"]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "resultado",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main(){}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {"standardInput": "", "outputs": ["5"]}
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Guarda y cambio de saldo",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main(){}\n",
+          "initialStandardInput": "8",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {"standardInput": "8", "outputs": ["5"]}
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {"id": "block_0000_0000", "sha256": "488bc818e397f728d55b5984992984145de607052236f740c3ce4fef95027101"}
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {"id": "block_0001_0000", "sha256": "fff4b444fd611117b03a3a6e40554af7e87e18028ed4a33acd4a09447ec6552a"}
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {"id": "block_0002_0000", "sha256": "ebfd559804eed9f4c816b94e9525c1530a7462272537b4d8be7093d4c8c018fe"}
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {"id": "block_0003_0000", "sha256": "f09b9a57ed1e8cabdd5a7ad40dcd02be71573ec674648ac7e2ab63fb33a173cf"}
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          {"id": "block_0004_0000", "sha256": "21e640a707ff7adb6f3299f3e50a5ad462b8d03d01d96d49f1b3a345cf6639d9"}
+        ]
+      },
+      {
+        "id": "page_0005",
+        "blocks": [
+          {"id": "block_0005_0000", "sha256": "80a50b876294710aa7d64731c636e146e4882c645277788460c7c79e7cef7b9a"}
+        ]
+      },
+      {
+        "id": "page_0006",
+        "blocks": [
+          {"id": "block_0006_0000", "sha256": "21a375a9f682632b9f15610df315aa4581efd9d1faa35a13dcf5d2f8059ae1d5"}
+        ]
+      },
+      {
+        "id": "page_0007",
+        "blocks": [
+          {"id": "block_0007_0000", "sha256": "9a774d65de50435c9b12d1ed44a2ae68b193a2e6d65ad89096ee3e658cd7df4f"}
+        ]
+      },
+      {
+        "id": "page_0008",
+        "blocks": [
+          {"id": "block_0008_0000", "sha256": "53e027bf03305ee78aaddaaec3fabf5ced28b49627ecc7a77d99c2a5d1e73e4b"}
+        ]
+      },
+      {
+        "id": "page_0009",
+        "blocks": [
+          {"id": "block_0009_0000", "sha256": "53e027bf03305ee78aaddaaec3fabf5ced28b49627ecc7a77d99c2a5d1e73e4b"}
+        ]
+      },
+      {
+        "id": "page_0010",
+        "blocks": [
+          {"id": "block_0010_0000", "sha256": "869bcbce2269d780d41545d780ea630ba3ab2aecca1f17bf6fcdf8d1ce630269"}
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": ["block_0000_0000"]
+      },
+      {
+        "id": "page_0001",
+        "blocks": ["block_0001_0000"]
+      },
+      {
+        "id": "page_0002",
+        "blocks": ["block_0002_0000"]
+      },
+      {
+        "id": "page_0003",
+        "blocks": ["block_0003_0000"]
+      },
+      {
+        "id": "page_0004",
+        "blocks": ["block_0004_0000"]
+      },
+      {
+        "id": "page_0005",
+        "blocks": ["block_0005_0000"]
+      },
+      {
+        "id": "page_0006",
+        "blocks": ["block_0006_0000"]
+      },
+      {
+        "id": "page_0007",
+        "blocks": ["block_0007_0000"]
+      },
+      {
+        "id": "page_0008",
+        "blocks": ["block_0008_0000"]
+      },
+      {
+        "id": "page_0009",
+        "blocks": ["block_0009_0000"]
+      },
+      {
+        "id": "page_0010",
+        "blocks": ["block_0010_0000"]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "379aa1ad0e58beb06bf2232cc291f2c56482058d7daffb1878b85c7b9da25da6",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {"id": "block_0000_0000", "sha256": "488bc818e397f728d55b5984992984145de607052236f740c3ce4fef95027101"}
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {"id": "block_0001_0000", "sha256": "fff4b444fd611117b03a3a6e40554af7e87e18028ed4a33acd4a09447ec6552a"}
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {"id": "block_0002_0000", "sha256": "ebfd559804eed9f4c816b94e9525c1530a7462272537b4d8be7093d4c8c018fe"}
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {"id": "block_0003_0000", "sha256": "f09b9a57ed1e8cabdd5a7ad40dcd02be71573ec674648ac7e2ab63fb33a173cf"}
+            ]
+          },
+          {
+            "id": "page_0004",
+            "blocks": [
+              {"id": "block_0004_0000", "sha256": "21e640a707ff7adb6f3299f3e50a5ad462b8d03d01d96d49f1b3a345cf6639d9"}
+            ]
+          },
+          {
+            "id": "page_0005",
+            "blocks": [
+              {"id": "block_0005_0000", "sha256": "80a50b876294710aa7d64731c636e146e4882c645277788460c7c79e7cef7b9a"}
+            ]
+          },
+          {
+            "id": "page_0006",
+            "blocks": [
+              {"id": "block_0006_0000", "sha256": "21a375a9f682632b9f15610df315aa4581efd9d1faa35a13dcf5d2f8059ae1d5"}
+            ]
+          },
+          {
+            "id": "page_0007",
+            "blocks": [
+              {"id": "block_0007_0000", "sha256": "9a774d65de50435c9b12d1ed44a2ae68b193a2e6d65ad89096ee3e658cd7df4f"}
+            ]
+          },
+          {
+            "id": "page_0008",
+            "blocks": [
+              {"id": "block_0008_0000", "sha256": "53e027bf03305ee78aaddaaec3fabf5ced28b49627ecc7a77d99c2a5d1e73e4b"}
+            ]
+          },
+          {
+            "id": "page_0009",
+            "blocks": [
+              {"id": "block_0009_0000", "sha256": "53e027bf03305ee78aaddaaec3fabf5ced28b49627ecc7a77d99c2a5d1e73e4b"}
+            ]
+          },
+          {
+            "id": "page_0010",
+            "blocks": [
+              {"id": "block_0010_0000", "sha256": "869bcbce2269d780d41545d780ea630ba3ab2aecca1f17bf6fcdf8d1ce630269"}
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  },
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "evaluar", "parameters": ["intValue"], "returnType": "int"},
+            {"name": "triplicar", "parameters": ["intValue"], "returnType": "int"}
+          ],
+          "cases": [
+            {"standardInput": "-1", "outputs": ["Datos invalidos"], "calls": []},
+            {"standardInput": "6", "outputs": ["Datos invalidos"], "calls": []},
+            {"standardInput": "0", "outputs": ["B0|M0:0"], "calls": [{"function": "evaluar", "caller": "main", "arguments": [0], "returns": 0, "writes": "B0|"}], "mainWrites": "M0:0"},
+            {"standardInput": "2", "outputs": ["E3|T3|S3:9|M2:12"], "calls": [{"function": "evaluar", "caller": "main", "arguments": [2], "returns": 12, "writes": "E3|S3:9|"}, {"function": "triplicar", "caller": "evaluar", "arguments": [3], "returns": 9, "writes": "T3|"}], "mainWrites": "M2:12"},
+            {"standardInput": "2", "outputs": ["E3|T3|S3:17|M2:20"], "calls": [{"function": "evaluar", "caller": "main", "arguments": [2], "returns": 20, "writes": "E3|S3:17|"}, {"function": "triplicar", "caller": "evaluar", "arguments": [3], "returns": 9, "writes": "T3|", "replace": 17}], "mainWrites": "M2:20"},
+            {"standardInput": "2", "outputs": ["E3|T3|S3:9|M2:19"], "calls": [{"function": "evaluar", "caller": "main", "arguments": [2], "returns": 12, "writes": "E3|S3:9|", "replace": 19}, {"function": "triplicar", "caller": "evaluar", "arguments": [3], "returns": 9, "writes": "T3|"}], "mainWrites": "M2:19"},
+            {"standardInput": "5", "outputs": ["E6|T6|S6:18|M5:24"], "calls": [{"function": "evaluar", "caller": "main", "arguments": [5], "returns": 24, "writes": "E6|S6:18|"}, {"function": "triplicar", "caller": "evaluar", "arguments": [6], "returns": 18, "writes": "T6|"}], "mainWrites": "M5:24"},
+            {"standardInput": "5", "outputs": ["E6|T6|S6:26|M5:32"], "calls": [{"function": "evaluar", "caller": "main", "arguments": [5], "returns": 32, "writes": "E6|S6:26|"}, {"function": "triplicar", "caller": "evaluar", "arguments": [6], "returns": 18, "writes": "T6|", "replace": 26}], "mainWrites": "M5:32"},
+            {"standardInput": "5", "outputs": ["E6|T6|S6:18|M5:31"], "calls": [{"function": "evaluar", "caller": "main", "arguments": [5], "returns": 24, "writes": "E6|S6:18|", "replace": 31}, {"function": "triplicar", "caller": "evaluar", "arguments": [6], "returns": 18, "writes": "T6|"}], "mainWrites": "M5:31"}
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "suma_hasta", "parameters": ["intValue"], "returnType": "int", "constexpr": true, "loop": true, "assertions": [{"arguments": [0], "returns": 0}, {"arguments": [4], "returns": 10}], "constantCalls": [{"arguments": [5], "returns": 15}]}
+          ],
+          "cases": [
+            {"standardInput": "", "outputs": ["15:6"], "calls": [{"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6}]},
+            {"standardInput": "", "outputs": ["15:12"], "calls": [{"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6, "replace": 12}]}
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "suma_hasta", "parameters": ["intValue"], "returnType": "int", "preserve": true}
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:6\n4:10\n5:15\n6:21\n7:28\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:13\n1:1\n2:3\n3:6\n4:10\n5:15\n6:21\n7:28\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0, "replace": 13},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:14\n2:3\n3:6\n4:10\n5:15\n6:21\n7:28\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1, "replace": 14},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:16\n3:6\n4:10\n5:15\n6:21\n7:28\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3, "replace": 16},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:19\n4:10\n5:15\n6:21\n7:28\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6, "replace": 19},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:6\n4:23\n5:15\n6:21\n7:28\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10, "replace": 23},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:6\n4:10\n5:28\n6:21\n7:28\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15, "replace": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:6\n4:10\n5:15\n6:34\n7:28\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21, "replace": 34},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:6\n4:10\n5:15\n6:21\n7:41\n8:36\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28, "replace": 41},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:6\n4:10\n5:15\n6:21\n7:28\n8:49\n9:45\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36, "replace": 49},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:6\n4:10\n5:15\n6:21\n7:28\n8:36\n9:58\n10:55\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45, "replace": 58},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0:0\n1:1\n2:3\n3:6\n4:10\n5:15\n6:21\n7:28\n8:36\n9:45\n10:68\n"],
+              "calls": [
+                {"function": "suma_hasta", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "suma_hasta", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "suma_hasta", "caller": "main", "arguments": [2], "returns": 3},
+                {"function": "suma_hasta", "caller": "main", "arguments": [3], "returns": 6},
+                {"function": "suma_hasta", "caller": "main", "arguments": [4], "returns": 10},
+                {"function": "suma_hasta", "caller": "main", "arguments": [5], "returns": 15},
+                {"function": "suma_hasta", "caller": "main", "arguments": [6], "returns": 21},
+                {"function": "suma_hasta", "caller": "main", "arguments": [7], "returns": 28},
+                {"function": "suma_hasta", "caller": "main", "arguments": [8], "returns": 36},
+                {"function": "suma_hasta", "caller": "main", "arguments": [9], "returns": 45},
+                {"function": "suma_hasta", "caller": "main", "arguments": [10], "returns": 55, "replace": 68}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0003_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "program",
+          "functions": []
+        }
+      ]
+    },
+    {
+      "activity": "block_0004_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "estimar", "parameters": ["intValue"], "returnType": "int"}
+          ],
+          "cases": [
+            {"standardInput": "", "outputs": ["0=0\n2=7\n7=17\n10=23\n"], "calls": [{"function": "estimar", "caller": "main", "arguments": [0], "returns": 0}, {"function": "estimar", "caller": "main", "arguments": [2], "returns": 7}, {"function": "estimar", "caller": "main", "arguments": [7], "returns": 17}, {"function": "estimar", "caller": "main", "arguments": [10], "returns": 23}]},
+            {
+              "standardInput": "",
+              "outputs": ["0=9\n2=7\n7=17\n10=23\n"],
+              "calls": [
+                {"function": "estimar", "caller": "main", "arguments": [0], "returns": 0, "replace": 9},
+                {"function": "estimar", "caller": "main", "arguments": [2], "returns": 7},
+                {"function": "estimar", "caller": "main", "arguments": [7], "returns": 17},
+                {"function": "estimar", "caller": "main", "arguments": [10], "returns": 23}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0=0\n2=16\n7=17\n10=23\n"],
+              "calls": [
+                {"function": "estimar", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "estimar", "caller": "main", "arguments": [2], "returns": 7, "replace": 16},
+                {"function": "estimar", "caller": "main", "arguments": [7], "returns": 17},
+                {"function": "estimar", "caller": "main", "arguments": [10], "returns": 23}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0=0\n2=7\n7=26\n10=23\n"],
+              "calls": [
+                {"function": "estimar", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "estimar", "caller": "main", "arguments": [2], "returns": 7},
+                {"function": "estimar", "caller": "main", "arguments": [7], "returns": 17, "replace": 26},
+                {"function": "estimar", "caller": "main", "arguments": [10], "returns": 23}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0=0\n2=7\n7=17\n10=32\n"],
+              "calls": [
+                {"function": "estimar", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "estimar", "caller": "main", "arguments": [2], "returns": 7},
+                {"function": "estimar", "caller": "main", "arguments": [7], "returns": 17},
+                {"function": "estimar", "caller": "main", "arguments": [10], "returns": 23, "replace": 32}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0005_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "estimar", "parameters": ["intValue"], "returnType": "int"}
+          ],
+          "cases": [
+            {"standardInput": "", "outputs": ["0=0\n2=8\n7=18\n10=24\n"], "calls": [{"function": "estimar", "caller": "main", "arguments": [0], "returns": 0}, {"function": "estimar", "caller": "main", "arguments": [2], "returns": 8}, {"function": "estimar", "caller": "main", "arguments": [7], "returns": 18}, {"function": "estimar", "caller": "main", "arguments": [10], "returns": 24}]},
+            {
+              "standardInput": "",
+              "outputs": ["0=9\n2=8\n7=18\n10=24\n"],
+              "calls": [
+                {"function": "estimar", "caller": "main", "arguments": [0], "returns": 0, "replace": 9},
+                {"function": "estimar", "caller": "main", "arguments": [2], "returns": 8},
+                {"function": "estimar", "caller": "main", "arguments": [7], "returns": 18},
+                {"function": "estimar", "caller": "main", "arguments": [10], "returns": 24}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0=0\n2=17\n7=18\n10=24\n"],
+              "calls": [
+                {"function": "estimar", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "estimar", "caller": "main", "arguments": [2], "returns": 8, "replace": 17},
+                {"function": "estimar", "caller": "main", "arguments": [7], "returns": 18},
+                {"function": "estimar", "caller": "main", "arguments": [10], "returns": 24}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0=0\n2=8\n7=27\n10=24\n"],
+              "calls": [
+                {"function": "estimar", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "estimar", "caller": "main", "arguments": [2], "returns": 8},
+                {"function": "estimar", "caller": "main", "arguments": [7], "returns": 18, "replace": 27},
+                {"function": "estimar", "caller": "main", "arguments": [10], "returns": 24}
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": ["0=0\n2=8\n7=18\n10=33\n"],
+              "calls": [
+                {"function": "estimar", "caller": "main", "arguments": [0], "returns": 0},
+                {"function": "estimar", "caller": "main", "arguments": [2], "returns": 8},
+                {"function": "estimar", "caller": "main", "arguments": [7], "returns": 18},
+                {"function": "estimar", "caller": "main", "arguments": [10], "returns": 24, "replace": 33}
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0006_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "Estuches::necesarios", "parameters": ["intValue"], "returnType": "int"},
+            {"name": "Cajas::necesarios", "parameters": ["intValue"], "returnType": "int"}
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": ["Estuches: 5\nCajas: 4"],
+              "calls": [
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [5], "returns": 2},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [5], "returns": 1},
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [8], "returns": 2},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [8], "returns": 2}
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": ["Estuches: 10\nCajas: 4"],
+              "calls": [
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [1], "returns": 1, "replace": 6},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [5], "returns": 2},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [5], "returns": 1},
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [8], "returns": 2},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [8], "returns": 2}
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": ["Estuches: 5\nCajas: 9"],
+              "calls": [
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [1], "returns": 1},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [1], "returns": 1, "replace": 6},
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [5], "returns": 2},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [5], "returns": 1},
+                {"function": "Estuches::necesarios", "caller": "main", "arguments": [8], "returns": 2},
+                {"function": "Cajas::necesarios", "caller": "main", "arguments": [8], "returns": 2}
+              ],
+              "ordered": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0007_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "suma", "parameters": ["intValue", "intValue"], "returnType": "int"},
+            {"name": "acumular", "parameters": ["intRef", "constIntRef"], "returnType": "void"}
+          ],
+          "cases": [
+            {"standardInput": "", "outputs": ["12"], "calls": [{"function": "suma", "caller": "main", "arguments": [2, 3], "returns": 5}, {"function": "acumular", "caller": "main", "arguments": [7, 5], "after": [12, 5]}]},
+            {"standardInput": "", "outputs": ["20"], "calls": [{"function": "suma", "caller": "main", "arguments": [2, 3], "returns": 5, "replace": 13}, {"function": "acumular", "caller": "main", "arguments": [7, 13], "after": [20, 13]}]}
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0008_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "suma", "parameters": ["intValue", "intValue"], "returnType": "int"}
+          ],
+          "cases": [
+            {"standardInput": "", "outputs": ["5"], "calls": [{"function": "suma", "caller": "main", "arguments": [2, 3], "returns": 5}]},
+            {"standardInput": "", "outputs": ["8"], "calls": [{"function": "suma", "caller": "main", "arguments": [2, 3], "returns": 5, "replace": 8}]}
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0010_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "saldo",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {"name": "alcanza", "returnType": "bool", "parameters": ["intValue", "intValue"]},
+            {"name": "cobrar", "returnType": "void", "parameters": ["intRef", "intValue"]}
+          ],
+          "cases": [
+            {"standardInput": "8", "outputs": ["5"], "calls": [{"function": "alcanza", "caller": "main", "arguments": [8, 3], "returns": 1, "writes": ""}, {"function": "cobrar", "caller": "main", "arguments": [8, 3], "after": [5, 3], "writes": ""}], "mainWrites": "5"},
+            {"standardInput": "8", "outputs": ["8"], "calls": [{"function": "alcanza", "caller": "main", "arguments": [8, 3], "returns": 1, "writes": "", "replace": 0}], "mainWrites": "8"},
+            {"standardInput": "2", "outputs": ["2"], "calls": [{"function": "alcanza", "caller": "main", "arguments": [2, 3], "returns": 0, "writes": ""}], "mainWrites": "2"},
+            {"standardInput": "2", "outputs": ["-1"], "calls": [{"function": "alcanza", "caller": "main", "arguments": [2, 3], "returns": 0, "writes": "", "replace": 1}, {"function": "cobrar", "caller": "main", "arguments": [2, 3], "after": [-1, 3], "writes": ""}], "mainWrites": "-1"},
+            {"standardInput": "3", "outputs": ["0"], "calls": [{"function": "alcanza", "caller": "main", "arguments": [3, 3], "returns": 1, "writes": ""}, {"function": "cobrar", "caller": "main", "arguments": [3, 3], "after": [0, 3], "writes": ""}], "mainWrites": "0"},
+            {"standardInput": "3", "outputs": ["3"], "calls": [{"function": "alcanza", "caller": "main", "arguments": [3, 3], "returns": 1, "writes": "", "replace": 0}], "mainWrites": "3"}
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:calls", "procedure:observacion:omit", "procedure:observacion:ordered", "procedure:observacion:replace", "procedure:observacion:returns", "procedure:observacion:writes"]
+    },
+    {
+      "activity": "block_0001_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:assertions", "procedure:observacion:calls", "procedure:observacion:constantCalls", "procedure:observacion:constexpr", "procedure:observacion:loop", "procedure:observacion:replace", "procedure:observacion:returns"]
+    },
+    {
+      "activity": "block_0002_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:calls", "procedure:observacion:ordered", "procedure:observacion:preserve", "procedure:observacion:replace", "procedure:observacion:returns"]
+    },
+    {
+      "activity": "block_0003_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:program"]
+    },
+    {
+      "activity": "block_0004_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:calls", "procedure:observacion:ordered", "procedure:observacion:replace", "procedure:observacion:returns"]
+    },
+    {
+      "activity": "block_0005_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:calls", "procedure:observacion:ordered", "procedure:observacion:replace", "procedure:observacion:returns"]
+    },
+    {
+      "activity": "block_0006_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:calls", "procedure:observacion:replace", "procedure:observacion:returns"]
+    },
+    {
+      "activity": "block_0007_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:after", "procedure:observacion:calls", "procedure:observacion:ordered", "procedure:observacion:replace", "procedure:observacion:returns"]
+    },
+    {
+      "activity": "block_0008_0000",
+      "requires": ["referenceChecks", "procedure:observacion", "procedure:observacion:calls", "procedure:observacion:replace", "procedure:observacion:returns"]
+    },
+    {
+      "activity": "block_0009_0000",
+      "requires": ["outputOnly"]
+    },
+    {
+      "activity": "block_0010_0000",
+      "requires": ["referenceChecks", "procedure:saldo", "procedure:saldo:after", "procedure:saldo:calls", "procedure:saldo:ordered", "procedure:saldo:replace", "procedure:saldo:returns", "procedure:saldo:writes"]
+    }
+  ]
+}

@@ -4986,8 +4986,14 @@ struct LessonView {
         if (worker.joinable()) worker.join();
         auto& vm = controls.at(index); EnableWindow(vm.compile, TRUE);refresh_project_actions(index);
         if (result->revision != vm.revision) return;
-        if(result->private_file_busy){
-            vm.environment_notice=ui(
+        const bool project_tool_failed=running_program.input_check&&!running_program.project_files.empty()&&
+            (!result->error_utf8.empty()||result->compilation.status==windows::CppPhaseStatus::launch_failed||
+             result->execution.status==windows::CppPhaseStatus::launch_failed);
+        if(result->private_file_busy||project_tool_failed){
+            vm.environment_notice=!result->private_file_busy?ui(
+                "No se pudo completar la comprobación del proyecto en este equipo. Vuelve a intentarlo sin perder un intento.",
+                "Project evaluation was unavailable on this computer. Retry without losing an attempt.",
+                "La vérification du projet est indisponible sur cet ordinateur. Réessaie sans perdre de tentative."):ui(
                 "Windows mantiene ocupado un archivo de la ejecución. Vuelve a ejecutar el programa para completar la comprobación.",
                 "Windows is keeping a run file busy. Run the program again to complete the check.",
                 "Windows utilise encore un fichier d’exécution. Relancez le programme pour terminer la vérification.");
@@ -5430,7 +5436,13 @@ struct LessonView {
                         :ui("La salida estándar es correcta; falta el diagnóstico solicitado en stderr.",
                             "Standard output is correct; the requested runtime diagnostic is missing from stderr.",
                             "La sortie standard est correcte ; le diagnostic d’exécution demandé manque dans stderr."));
-                else if (!evaluation.feedback.empty()) text += "\n" + evaluation.feedback;
+                // A matching public output can carry a success explanation.
+                // Keep it (and its narration path) for the actual success,
+                // never after a failed independent procedure.
+                else if (!evaluation.feedback.empty()&&(correct||!dependency_feedback))
+                    text += "\n" + evaluation.feedback;
+                const std::string_view feedback_path=dependency_feedback&&!correct
+                    ?std::string_view{}:std::string_view(evaluation.feedback_path);
                 // A prior stdout-only receipt stays stored, but is not a new
                 // history achievement. A previously authenticated sequence
                 // remains earned across reopening or unrelated edits.
@@ -5446,10 +5458,10 @@ struct LessonView {
                     mark_dirty();flush();
                 }
                 if(windows::compiler_input_is_optional(block(index),running_program)){
-                    feedback(index,text,correct,true,false,evaluation.feedback_path,nullptr,true);
+                    feedback(index,text,correct,true,false,feedback_path,nullptr,true);
                     if(correct&&vm.status)set_rich_text(vm.status,compiler_progress_text(index,true));
                 }else if(!correct||objective_completed){
-                    feedback(index,text,objective_completed,true,false,evaluation.feedback_path,nullptr,false,true);
+                    feedback(index,text,objective_completed,true,false,feedback_path,nullptr,false,true);
                     publish_verdict(index,objective_completed);
                     // An earned first-case achievement already unlocks navigation.
                     // Keep the visible status consistent with that completion:

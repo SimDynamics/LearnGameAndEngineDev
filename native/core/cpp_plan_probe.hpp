@@ -1,0 +1,226 @@
+#pragma once
+#include "core/cpp_plan_source.hpp"
+#include "core/cpp_plan_observer.hpp"
+
+namespace lgaed::curriculum::cpp_plan {
+
+inline std::string quote(std::string_view text){
+    // Fixed-width escapes keep all data (including UTF-8) out of C++ syntax.
+    std::string str="\"";
+    for(unsigned char ch:text){
+        if(ch>=32&&ch<127&&ch!='"'&&ch!='\\')str+=static_cast<char>(ch);
+        else{
+            str+='\\';
+            for(int shift:{6,3,0})str+=static_cast<char>('0'+((ch>>shift)&7));
+        }
+    }
+    return str+"\"";
+}
+inline std::string writes(const std::optional<std::string>& value){
+    return value?quote(*value):"nullptr";
+}
+inline std::string opt(const std::optional<int>& n){
+    return n?"true,"+std::to_string(*n):"false,0";
+}
+inline std::string type_of(const std::string& p){
+    if(p=="constIntVectorRef")return "::std::vector<int> const&";
+    if(p=="intRef")return "int&";
+    if(p=="constIntRef")return "const int&";
+    if(p=="boolValue")return "bool";
+    return "int";
+}
+
+inline std::optional<CppProjectFiles> probe(const CppProjectFiles& files,const CppReferenceCheck& ref,
+        const std::string& nonce,std::string* feedback){
+    const auto fail=[&](std::string message)->std::optional<CppProjectFiles>{
+        if(feedback)*feedback=std::move(message);
+        return {};
+    };
+    if(ref.kind!="procedure"||!cpp_reference_check_valid(ref))return fail("Falta evidencia para comprobar el procedimiento.");
+    Program program;
+    std::vector<Edit> constants;
+    if(!check_source(program,files,ref,constants,feedback))return {};
+    const auto& plan=program.resolved?*program.resolved:ref.procedure;
+    const auto& main_path=program.locations.at("main");
+    const auto& client_unit=program.owner("main");
+    const auto& t=client_unit.t;
+    const auto& entry=*client_unit.find("main");
+    const auto contents=[&](const std::string& path)->std::string_view{
+        return std::ranges::find(files,path,&CppProjectFiles::value_type::first)->second;
+    };
+    const auto source=contents(main_path);
+    const auto ns=nonce+"_plan",scope="::"+ns+"::";
+    std::string driver=R"CPP(#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <iostream>
+#include <map>
+#include <sstream>
+#include <type_traits>
+#include <vector>
+namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\n";
+    driver+=observer;
+    driver+="}\n";
+    // All selected translation units share the same inline observer after
+    // the real link. Keep declarations, internal linkage and includes local.
+    const auto prelude=driver;
+    std::map<std::string,std::vector<Edit>> edits;
+    std::map<std::string,std::string> suffix;
+    std::map<std::string,std::string> ids{{"main","0"}};
+    std::string forwards;
+    for(const auto& f:plan.functions){
+        const auto& path=program.locations.at(f.name);
+        const auto& unit=program.units.at(path);
+        const auto& site=*unit.find(f.name);
+        auto& assertions=suffix[path];
+        const auto id=std::to_string(ids.size());
+        ids.emplace(f.name,id);
+        std::string params,args,post,addresses,vectors;
+        for(std::size_t i=0;i<site.parameters.size();++i){
+            if(i){params+=",";args+=",";post+=",";addresses+=",";vectors+=",";}
+            const auto& type=f.parameters[i];
+            const auto& name=site.parameters[i].name;
+            params+=type_of(type);
+            args+=type=="constIntVectorRef"?"0":name;
+            addresses+=type=="intRef"||type=="constIntRef"?"&"+name:"nullptr";
+            vectors+=type=="constIntVectorRef"?"&"+name:"nullptr";
+            post+=type=="intRef"?name:nonce+"_args["+std::to_string(i)+"]";
+        }
+        const std::string result=f.return_type=="string"?"::std::string":f.return_type;
+        const auto signature=result+"(*)("+params+")";
+        assertions+="static_assert(::std::is_convertible_v<decltype(&::"+f.name+"),"+signature+">);\n";
+        for(const auto* tests:{&f.assertions,&f.constant_calls})for(const auto& test:*tests){
+            assertions+="static_assert(::"+f.name+"("+arguments(test.arguments)+")=="+std::to_string(test.returns)+");\n";
+        }
+        const auto first=unit.t[site.brace].begin,last=unit.t[site.last].end;
+        const auto body=std::string(contents(path).substr(first,last-first));
+        const auto frame=nonce+"_frame",value=nonce+"_value";
+        std::string wrapper="{\n";
+        if(site.constant)wrapper+="if(::std::is_constant_evaluated())"+body+"\n";
+        wrapper+="const "+scope+"Args "+nonce+"_args{"+args+"};\n";
+        wrapper+=scope+"Frame "+frame+"{"+id+","+scope+"active};\n"+scope+"enter("+frame+","+nonce+"_args,{"+addresses+"},{"+vectors+"});\n";
+        const bool is_void=f.return_type=="void";
+        if(!is_void)wrapper+="const auto "+value+"=";
+        wrapper+="[&]()->"+(site.result=="auto"?"auto":result)+body+"();\n";
+        if(!is_void)wrapper+="return ";
+        wrapper+=scope+"leave("+frame+",{"+post+"},"+(is_void?"0":value)+");\n}";
+        edits[path].push_back({first,last,std::move(wrapper)});
+    }
+    // Rename only the entry definition. Replicas always have the same scope,
+    // even for functions declared before and defined after the original main.
+    const auto start=t[entry.start].begin,end=t[entry.last].end;
+    std::string clients;
+    const auto client=[&](const std::string& label,std::optional<Edit> change){
+        std::vector<Edit> changes{{t[entry.open-1].begin,t[entry.open-1].end,nonce+"_"+label},
+                                {t[entry.last].begin,t[entry.last].begin,"\nreturn 0;\n"}};
+        if(change)changes.push_back(*change);
+        for(auto& e:changes){e.first-=start;e.end-=start;}
+        clients+=apply_edits(source.substr(start,end-start),std::move(changes))+"\n";
+        return "&::"+nonce+"_"+label;
+    };
+    const auto normal=client("ordinary",{});
+    std::vector<std::string> contrasts;
+    for(const auto& change:constants)contrasts.push_back(client("constant"+std::to_string(contrasts.size()),change));
+    std::map<std::pair<int,int>,std::string> variants;
+    for(const auto& c:plan.cases)if(c.literal&&!variants.contains(*c.literal)){
+        const auto [from,to]=*c.literal;
+        std::optional<Edit> change;
+        for(auto j=entry.brace+1;j<entry.last;++j)if(t[j].value=="number:"+std::to_string(from)){
+            if(change)return fail("Identifica el dato fijo de main con un único literal para comprobar la validación previa.");
+            change=Edit{t[j].begin,t[j].end,"("+std::to_string(to)+")"};
+        }
+        if(!change)return fail("Conserva en main el dato inicial solicitado para comprobar la validación previa.");
+        variants.emplace(*c.literal,client("variant"+std::to_string(variants.size()),change));
+    }
+    edits[main_path].push_back({start,end,std::move(clients)});
+    driver="\nnamespace "+ns+" {\nvoid verify(){\n"
+        "Capture stream;auto saved=::std::cout.rdbuf(&stream);\n";
+    std::string dispatch;
+    for(const auto& relation:plan.relations){
+        const auto id=ids.at(relation.function);
+        for(const auto& row:relation.rows){
+            driver+="rows.push_back({"+id+",{"+arguments(row.arguments)+"},"+std::to_string(row.returns)+",{";
+            for(const auto& child:row.children)driver+="{"+arguments(child)+"},";
+            driver+="},"+std::to_string(row.delta)+","+std::to_string(row.response_delta)+"});\n";
+        }
+        // Invoke isolated rows beside their definition, even for a helper
+        // with internal linkage that the student's main never names.
+        const auto target="invoke"+id;
+        const auto decl="void "+target+"(const Args& a)";
+        forwards+=decl+";\n";
+        auto& isolated=suffix[program.locations.at(relation.function)];
+        isolated+="namespace "+ns+" {"+decl+"{ (void)::"+relation.function+"(";
+        dispatch+="case "+id+": "+target+"(a); break;";
+        for(std::size_t i=0;i<relation.rows.front().arguments.size();++i){
+            if(i)isolated+=",";
+            isolated+="a["+std::to_string(i)+"]";
+        }
+        isolated+="); }}\n";
+    }
+    if(!dispatch.empty())driver+="isolated([](int id,const Args& a){switch(id){"+dispatch+"}});\n";
+    if(!contrasts.empty())driver+="bool used["+std::to_string(contrasts.size())+"]{};\n";
+    for(const auto& c:plan.cases){
+        driver+="{ Trial x{"+quote(c.standard_input)+",{";
+        for(const auto& output:c.outputs)driver+=quote(output)+",";
+        driver+="},{";
+        bool ordinary=true;
+        for(const auto& call:c.calls){
+            if(call.replace||call.text_replace)ordinary=false;
+            driver+="{"+ids.at(call.function)+","+ids.at(call.caller)+",{"+arguments(call.arguments)+"},"+
+                opt(call.returns)+",{"+arguments(call.after)+"},"+writes(call.writes)+","+opt(call.replace)+","+
+                writes(call.text_returns)+","+writes(call.text_replace)+",{";
+            for(const auto& binding:call.bindings)driver+=quote(binding)+",";
+            driver+="},{";
+            for(const auto& [index,values]:call.vectors)
+                driver+="{"+std::to_string(index)+",{"+arguments(values)+"}},";
+            driver+="}},";
+        }
+        driver+="},"+std::string(c.ordered?"true":"false")+","+writes(c.main_writes)+","+
+            (c.literal?variants.at(*c.literal):normal)+"};run(x);\n";
+        if(ordinary&&!c.literal)for(std::size_t i=0;i<contrasts.size();++i){
+            const auto flag="used["+std::to_string(i)+"]";
+            driver+="if(!"+flag+")"+flag+"=run(x,"+contrasts[i]+");\n";
+        }
+        driver+="}\n";
+    }
+    if(!contrasts.empty())driver+="for(bool changed:used)if(!changed)fail(\"CONSTANT\");\n";
+    driver+="::std::cout.rdbuf(saved);\n::std::fprintf(stderr,\"\\n%sOK\\n\",prefix);\n}\n}\n"
+        "int main(){"+scope+"verify();}\n";
+    suffix[main_path]+="\nnamespace "+ns+" {"+forwards+"}\n"+driver;
+    auto instrumented=files;
+    for(auto& [path,text]:instrumented)if(program.units.contains(path)){
+        auto translated=apply_edits(text,std::move(edits[path]));
+        if(translated.empty()&&!text.empty())return fail("No se pudieron separar las definiciones para observar las llamadas.");
+        text=prelude+translated+"\n"+suffix[path];
+    }
+    return instrumented;
+}
+
+inline std::string hint(std::string_view event,const std::vector<std::string>& names){
+    const auto slash=event.find('/');
+    std::size_t index=0;
+    if(slash!=event.npos){
+        std::from_chars(event.data()+slash+1,event.data()+event.size(),index);
+        event=event.substr(0,slash);
+    }
+    const auto subject=index&&index<=names.size()?names[index-1]:std::string("la función");
+    if(event=="BOUND")return "Revisa la condición de parada y evita repetir llamadas sin avanzar.";
+    if(event=="GUARD")return "Valida los datos antes de llamar a "+subject+". Omite esa llamada cuando se rechaza la entrada.";
+    if(event=="ARGS"||event=="DOMAIN")return "Comprueba los valores que pasas a "+subject+" y su dominio antes de llamar.";
+    if(event=="BASE")return "Detén las llamadas al llegar a la base y evita duplicar el paso recursivo en "+subject+".";
+    if(event=="CHILD")return "En "+subject+", resuelve el subproblema con una llamada recursiva cuando corresponda.";
+    if(event=="PROGRESS")return "Revisa cómo reduces el argumento de "+subject+" para avanzar hasta la base.";
+    if(event=="CHILD_USE")return "Usa la respuesta de la llamada recursiva para construir el resultado de "+subject+".";
+    if(event=="BASE_RESULT")return "Revisa lo que devuelve "+subject+" al llegar a la base.";
+    if(event=="RETURN")return "Revisa el resultado que devuelve "+subject+" antes de continuar.";
+    if(event=="BINDING")return "Pasa el mismo objeto por referencia a "+subject+". Revisa si usaste una copia.";
+    if(event=="STATE")return "Comprueba qué valores debe dejar "+subject+" en las referencias al terminar.";
+    if(event=="WRITES")return "Revisa qué parte de la salida corresponde escribir a "+subject+".";
+    if(event=="MISSING")return "Falta una llamada a "+subject+" en el recorrido solicitado.";
+    if(event=="ORDER")return "Revisa desde dónde, cuántas veces y en qué orden llamas a "+subject+".";
+    if(event=="USE")return "Utiliza cada resultado devuelto en el cálculo siguiente y al escribir el informe.";
+    if(event=="CONSTANT")return "Usa el resultado constante solicitado en la salida de main.";
+    if(event=="OUTPUT")return "Revisa la validación y la salida de main cuando cambian los datos.";
+    return "No se pudo confirmar el procedimiento. Revisa las firmas, los casos y la terminación de las llamadas.";
+}
+} // namespace lgaed::curriculum::cpp_plan

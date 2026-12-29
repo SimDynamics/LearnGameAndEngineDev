@@ -2472,7 +2472,39 @@ if(BUILD_TESTING)
     add_executable(lgaed_operation_sequence_tests native/platform/windows/operation_sequence_tests.cpp)
     target_link_libraries(lgaed_operation_sequence_tests PRIVATE lgaed_presentation_windows lgaed_host_options)
     add_dependencies(lgaed_operation_sequence_tests lgaed_cpp_tool_host)
+    add_executable(lgaed_procedure_tests native/platform/windows/procedure_tests.cpp)
+    target_link_libraries(lgaed_procedure_tests PRIVATE lgaed_presentation_windows lgaed_host_options)
+    add_dependencies(lgaed_procedure_tests lgaed_cpp_tool_host)
     set(operation_qa "C:/LGAED-QA/operation-sequence-${LGAED_DEFAULT_PROFILE}")
+    set(procedure_examples "${CMAKE_SOURCE_DIR}/scripts/curriculum/procedure_examples")
+    add_test(NAME native.procedure_plan_authoring COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_procedure.py")
+    add_test(NAME native.procedure_reuse COMMAND lgaed_procedure_tests
+        "${procedure_examples}/reuse" "${operation_qa}/procedure-reuse")
+    add_test(NAME native.procedure_nested COMMAND lgaed_procedure_tests
+        "${procedure_examples}/nested" "${operation_qa}/procedure-nested")
+    add_test(NAME native.procedure_nested_reader COMMAND lgaed_procedure_tests
+        "${procedure_examples}/nested" "${operation_qa}/procedure-nested-reader" --reader --only omite)
+    set(procedure_projects "${procedure_examples}/projects")
+    set(procedure_history "${CMAKE_SOURCE_DIR}/app/src/main/assets/content/es/programming/cpp_fundamentals/funciones_y_contratos")
+    add_test(NAME native.procedure_projects COMMAND lgaed_procedure_tests
+        "${procedure_projects}" "${operation_qa}/procedure-projects")
+    add_test(NAME native.procedure_namespaces COMMAND lgaed_procedure_tests
+        "${procedure_examples}/namespaces" "${operation_qa}/procedure-namespaces")
+    add_test(NAME native.procedure_project_reader COMMAND lgaed_procedure_tests
+        "${procedure_projects}" "${operation_qa}/procedure-project-reader" --reader --only copia)
+    add_test(NAME native.procedure_interfaces COMMAND lgaed_procedure_tests
+        "${procedure_projects}" "${operation_qa}/procedure-interfaces"
+        --manifest "${procedure_projects}/interfaces.json"
+        --historical "${procedure_history}/lesson_interfaces_cabeceras_y_programas_con_varios_archivos.json")
+    add_test(NAME native.procedure_construction COMMAND lgaed_procedure_tests
+        "${procedure_projects}" "${operation_qa}/procedure-construction"
+        --manifest "${procedure_projects}/construction.json"
+        --historical "${procedure_history}/lesson_construir_un_proyecto_desde_su_interfaz.json")
+    set_tests_properties(native.procedure_reuse native.procedure_nested native.procedure_nested_reader
+        native.procedure_projects native.procedure_project_reader native.procedure_interfaces native.procedure_construction
+        native.procedure_namespaces
+        PROPERTIES RUN_SERIAL TRUE TIMEOUT 2400)
     set(operation_fixture "${operation_qa}/fixtures")
     add_test(NAME native.operation_sequence_authoring COMMAND "${Python3_EXECUTABLE}" -B
         "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_operation_sequence.py")

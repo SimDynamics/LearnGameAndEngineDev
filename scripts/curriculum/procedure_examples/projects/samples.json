@@ -1,0 +1,174 @@
+{
+  "cuenta": {
+    "activity": "block_0000_0000",
+    "kind": "referencia",
+    "files": {}
+  },
+  "cuenta_alias": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "main.cpp": "#include \"registro.h\"\n#include <iostream>\nint main() {\n    int a{4}; int& b=a; mover(b, 3); int r = resumen(a); std::cout << r;\n}\n"
+    }
+  },
+  "copia": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"registro.h\"\n#include <iostream>\nint main() {\n    int original{4}; int copia=original; mover(copia, 3); original=copia; std::cout << resumen(original);\n}\n"
+    }
+  },
+  "ignora_valor": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"registro.h\"\n#include <iostream>\nint main() {\n    int a{4}; mover(a, 3); resumen(a); std::cout << 14;\n}\n"
+    }
+  },
+  "sin_cambio": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"registro.h\"\n#include <iostream>\nint main() {\n    int a{4}; mover(a, 3); a=7; std::cout << resumen(a);\n}\n",
+      "movimientos.cpp": "#include \"registro.h\"\nvoid mover(int& valor, int nuevos) { int copia=valor; copia += nuevos; }\n"
+    }
+  },
+  "direccion_cambiada": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"registro.h\"\n#include <iostream>\nint main() {\n    int a{4}; mover(a, 3); int b=a; std::cout << resumen(b);\n}\n"
+    }
+  },
+  "informe_fijo": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"registro.h\"\n#include <iostream>\nint main() {\n    std::cout << 14;\n}\n"
+    }
+  },
+  "serie": {
+    "activity": "block_0001_0000",
+    "kind": "referencia",
+    "files": {}
+  },
+  "serie_intermedios": {
+    "activity": "block_0001_0000",
+    "kind": "valida",
+    "files": {
+      "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    int hechas[]{3,0,5,0,40}, total[]{5,0,5,40,40};\n    for (int i=0; i<5; ++i) {\n        const int n=tareas_pendientes(hechas[i], total[i]);\n        const auto estado=estado_serie(hechas[i], total[i]);\n        std::cout << estado << \": \" << n << '\\n';\n    }\n}\n"
+    }
+  },
+  "ignora_tareas": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    int hechas[]{3,0,5,0,40}, total[]{5,0,5,40,40};\n    for (int i=0; i<5; ++i) {\n        const int n=tareas_pendientes(hechas[i], total[i]);\n        const auto estado=estado_serie(hechas[i], total[i]);\n        std::cout << estado << \": \" << (total[i]-hechas[i]) << '\\n';\n    }\n}\n"
+    }
+  },
+  "ignora_estado": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    int hechas[]{3,0,5,0,40}, total[]{5,0,5,40,40};\n    for (int i=0; i<5; ++i) {\n        const int n=tareas_pendientes(hechas[i], total[i]);\n        const auto estado=estado_serie(hechas[i], total[i]);\n        std::cout << (total[i]==hechas[i] ? \"Terminada\" : \"En curso\") << \": \" << n << '\\n';\n    }\n}\n"
+    }
+  },
+  "ignora_ambos": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    int hechas[]{3,0,5,0,40}, total[]{5,0,5,40,40};\n    for (int i=0; i<5; ++i) {\n        const int n=tareas_pendientes(hechas[i], total[i]);\n        const auto estado=estado_serie(hechas[i], total[i]);\n        std::cout << (total[i]==hechas[i] ? \"Terminada\" : \"En curso\") << \": \" << (total[i]-hechas[i]) << '\\n';\n    }\n}\n"
+    }
+  },
+  "serie_impresa": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    std::cout << \"En curso: 2\\nTerminada: 0\\nTerminada: 0\\nEn curso: 40\\nTerminada: 0\";\n}\n"
+    }
+  },
+  "serie_argumentos": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    int hechas[]{3,0,5,0,40}, total[]{5,0,5,40,40};\n    for (int i=0; i<5; ++i) {\n        const int n=tareas_pendientes(0, total[i]-hechas[i]);\n        const auto estado=estado_serie(hechas[i], total[i]);\n        std::cout << estado << \": \" << n << '\\n';\n    }\n}\n"
+    }
+  },
+  "serie_cliente_define": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    std::cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\";\n    std::cout << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\";\n    std::cout << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n    std::cout << \"\\n\" << estado_serie(0, 40) << \": \" << tareas_pendientes(0, 40) << \"\\n\";\n    std::cout << estado_serie(40, 40) << \": \" << tareas_pendientes(40, 40);\n\n    return 0;\n}\n\n// Archivo: serie.cpp\n#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nstd::string estado_serie(int hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n",
+      "serie.cpp": "#include \"serie.h\"\n"
+    }
+  },
+  "estante": {
+    "activity": "block_0002_0000",
+    "kind": "referencia",
+    "files": {}
+  },
+  "estante_intermedio": {
+    "activity": "block_0002_0000",
+    "kind": "valida",
+    "files": {
+      "main.cpp": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int p,g; std::cin >> p >> g; bool ok=cantidades_validas(p,g); if (!ok) { std::cout<<\"Cantidades invalidas\"; return 0; } auto n=espacios_ocupados(p,g); auto d=descripcion_carga(p,g); std::cout<<\"Espacios: \"<<n<<\"\\nCarga: \"<<d;\n}\n"
+    }
+  },
+  "antes_validar": {
+    "activity": "block_0002_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int pequenas{0};\n    int grandes{0};\n\n    std::cin >> pequenas >> grandes;\n\n    const int n=espacios_ocupados(pequenas, grandes);\n    if (!cantidades_validas(pequenas, grandes)) {\n        std::cout << \"Cantidades invalidas\\n\";\n        return 0;\n    }\n\n    std::cout << \"Espacios: \" << n << '\\n';\n    std::cout << \"Carga: \" << descripcion_carga(pequenas, grandes) << '\\n';\n\n    return 0;\n}\n"
+    }
+  },
+  "valida_pero_calcula": {
+    "activity": "block_0002_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int pequenas{0};\n    int grandes{0};\n\n    std::cin >> pequenas >> grandes;\n\n    const bool valida=cantidades_validas(pequenas, grandes);\n    const int n=espacios_ocupados(pequenas, grandes);\n    if (!valida) {\n        std::cout << \"Cantidades invalidas\\n\";\n        return 0;\n    }\n\n    std::cout << \"Espacios: \" << n << '\\n';\n    std::cout << \"Carga: \" << descripcion_carga(pequenas, grandes) << '\\n';\n\n    return 0;\n}\n"
+    }
+  },
+  "guarda_falsa": {
+    "activity": "block_0002_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int pequenas{0};\n    int grandes{0};\n\n    std::cin >> pequenas >> grandes;\n\n    cantidades_validas(pequenas, grandes);\n    if (pequenas < 0 || grandes < 0 || pequenas > 10 || grandes > 10) {\n        std::cout << \"Cantidades invalidas\\n\";\n        return 0;\n    }\n\n    std::cout << \"Espacios: \" << espacios_ocupados(pequenas, grandes) << '\\n';\n    std::cout << \"Carga: \" << descripcion_carga(pequenas, grandes) << '\\n';\n\n    return 0;\n}\n"
+    }
+  },
+  "recalcula": {
+    "activity": "block_0002_0000",
+    "kind": "procedimiento",
+    "files": {
+      "estado.cpp": "#include \"estante.h\"\n\nstd::string descripcion_carga(int pequenas, int grandes) {\n    espacios_ocupados(pequenas, grandes);\n    const int espacios{3*pequenas+4*grandes};\n\n    if (espacios == 0) {\n        return \"Vacio\";\n    }\n\n    if (espacios <= 24) {\n        return \"Ligero\";\n    }\n\n    return \"Pesado\";\n}\n"
+    }
+  },
+  "otro_llamador": {
+    "activity": "block_0002_0000",
+    "kind": "procedimiento",
+    "files": {
+      "estado.cpp": "#include \"estante.h\"\n\nstd::string descripcion_carga(int pequenas, int grandes) {\n    const int espacios{3*pequenas+4*grandes};\n\n    if (espacios == 0) {\n        return \"Vacio\";\n    }\n\n    if (espacios <= 24) {\n        return \"Ligero\";\n    }\n\n    return \"Pesado\";\n}\n",
+      "main.cpp": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int pequenas{0};\n    int grandes{0};\n\n    std::cin >> pequenas >> grandes;\n\n    if (!cantidades_validas(pequenas, grandes)) {\n        std::cout << \"Cantidades invalidas\\n\";\n        return 0;\n    }\n\n    std::cout << \"Espacios: \" << espacios_ocupados(pequenas, grandes) << '\\n';\n    espacios_ocupados(pequenas, grandes);\n    std::cout << \"Carga: \" << descripcion_carga(pequenas, grandes) << '\\n';\n\n    return 0;\n}\n"
+    }
+  },
+  "descarta_cliente": {
+    "activity": "block_0002_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int pequenas{0};\n    int grandes{0};\n\n    std::cin >> pequenas >> grandes;\n\n    if (!cantidades_validas(pequenas, grandes)) {\n        std::cout << \"Cantidades invalidas\\n\";\n        return 0;\n    }\n\n    std::cout << \"Espacios: \" << (espacios_ocupados(pequenas, grandes),3*pequenas+4*grandes) << '\\n';\n    std::cout << \"Carga: \" << descripcion_carga(pequenas, grandes) << '\\n';\n\n    return 0;\n}\n"
+    }
+  },
+  "descarta_texto": {
+    "activity": "block_0002_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"estante.h\"\n#include <iostream>\n\nint main() {\n    int pequenas{0};\n    int grandes{0};\n\n    std::cin >> pequenas >> grandes;\n\n    if (!cantidades_validas(pequenas, grandes)) {\n        std::cout << \"Cantidades invalidas\\n\";\n        return 0;\n    }\n\n    std::cout << \"Espacios: \" << espacios_ocupados(pequenas, grandes) << '\\n';\n    std::cout << \"Carga: \" << (descripcion_carga(pequenas, grandes),3*pequenas+4*grandes>24 ? \"Pesado\" : \"Ligero\") << '\\n';\n\n    return 0;\n}\n"
+    }
+  },
+  "serie_solo_resultado": {
+    "activity": "block_0003_0000",
+    "kind": "referencia",
+    "files": {
+      "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    int hechas[]{3,0,5,0,40}, total[]{5,0,5,40,40};\n    for (int i=0; i<5; ++i) {\n        const int n=tareas_pendientes(hechas[i], total[i]);\n        const auto estado=estado_serie(hechas[i], total[i]);\n        std::cout << (total[i]==hechas[i] ? \"Terminada\" : \"En curso\") << \": \" << (total[i]-hechas[i]) << '\\n';\n    }\n}\n"
+    }
+  }
+}

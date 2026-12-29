@@ -1,0 +1,1578 @@
+{
+  "id": "cpp_fundamentals__qa__qualified",
+  "title": "Espacios de nombres y colecciones",
+  "compilerPuzzlesRequired": true,
+  "pages": [
+    {
+      "title": "Políticas con nombre común",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\n\nint main() {\n    const std::vector<int> piezas = {1, 5, 8};\n    return 0;\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "Estuches: 5\nCajas: 4",
+                  "Estuches: 5\nCajas: 4\n"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "title": "Validación por firma en Pedido",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\n\nint main() {\n    // Construye los espacios de nombres, las funciones, la lectura y el informe.\n    \n    return 0;\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "4 0 4 7 20",
+                "outputs": [
+                  "Estuches: 8\nCajas: 5",
+                  "Estuches: 8\nCajas: 5\n"
+                ],
+                "explanation": "Para los pedidos cero, cuatro, siete y veinte, los estuches necesarios son 0, 1, 2 y 5; las cajas necesarias son 0, 1, 1 y 3. Al acumular por pedido aparecen Estuches: 8 y Cajas: 5. El pedido sin piezas no añade recipientes y ninguno comparte sus sobrantes con otro.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió el informe. Revisa cada pedido por separado, incluidos el vacío y las capacidades exactas. Acumula después las necesidades de cada política sin juntar previamente todas las piezas."
+                  }
+                ]
+              },
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "Estuches: 0\nCajas: 0",
+                  "Estuches: 0\nCajas: 0\n"
+                ],
+                "explanation": "La cantidad cero produce una colección vacía válida. No se llama a ningún cálculo individual y ambos contadores permanecen en cero. Las dos líneas son Estuches: 0 y Cajas: 0; no corresponde un rechazo.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió el informe. Vacío está permitido y los contadores necesitan su inicialización local aunque el recorrido no tenga vueltas. Presenta ambos rótulos con sus totales, sin tratar la ausencia de pedidos como un rechazo."
+                  }
+                ]
+              },
+              {
+                "standardInput": "6 20 20 20 20 20 20",
+                "outputs": [
+                  "Estuches: 30\nCajas: 18",
+                  "Estuches: 30\nCajas: 18\n"
+                ],
+                "explanation": "Cada pedido de veinte piezas requiere cinco estuches o tres cajas. Hay seis pedidos independientes: sus totales son treinta y dieciocho, por lo que aparecen Estuches: 30 y Cajas: 18. Tanto la cantidad de pedidos como sus piezas están en los extremos admitidos.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió el informe. La colección alcanza el tamaño máximo válido y cada pedido también está en su extremo superior. Comprueba la inclusión de ambas fronteras y la acumulación por pedido en cada política."
+                  }
+                ]
+              },
+              {
+                "standardInput": "1 0",
+                "outputs": [
+                  "Estuches: 0\nCajas: 0",
+                  "Estuches: 0\nCajas: 0\n"
+                ],
+                "explanation": "El pedido tiene cero piezas y no consume ningún recipiente. Ambas políticas devuelven cero: Estuches: 0 y Cajas: 0. No es lo mismo que no tener pedidos, aunque sus totales coincidan; la colección debe conservar ese elemento.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió el informe. Existe un pedido válido sin piezas. Comprueba que las funciones no añaden un recipiente cuando el resto es cero y que el dato original sigue perteneciendo a la colección."
+                  }
+                ]
+              },
+              {
+                "standardInput": "1 4",
+                "outputs": [
+                  "Estuches: 1\nCajas: 1",
+                  "Estuches: 1\nCajas: 1\n"
+                ],
+                "explanation": "Cuatro piezas llenan un estuche y caben también en una caja. Se obtiene Estuches: 1 y Cajas: 1. La igualdad con la capacidad no necesita un segundo estuche; sólo un resto pendiente exige otro recipiente.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió el informe. Comprueba qué ocurre cuando la división por la capacidad es exacta. No debe añadirse otro recipiente por una cantidad de piezas que ya está completamente empaquetada."
+                  }
+                ]
+              },
+              {
+                "standardInput": "1 7",
+                "outputs": [
+                  "Estuches: 2\nCajas: 1",
+                  "Estuches: 2\nCajas: 1\n"
+                ],
+                "explanation": "Siete piezas necesitan dos estuches de capacidad cuatro y una caja de capacidad siete. Por eso aparecen Estuches: 2 y Cajas: 1. Las funciones conservan nombres iguales, pero aplican capacidades diferentes.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió el informe. Este pedido distingue las capacidades: el espacio del nombre debe llevar a la regla prevista. Comprueba cada llamada y el tratamiento del resto en cada política."
+                  }
+                ]
+              },
+              {
+                "standardInput": "1 -1",
+                "outputs": [
+                  "Pedido invalido",
+                  "Pedido invalido\n"
+                ],
+                "explanation": "Menos uno está fuera del dominio de piezas. La validación rechaza toda la colección antes de calcular y la única salida es Pedido invalido. No se transforma el dato negativo en una necesidad de recipientes.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió ninguna salida. Hay un pedido con piezas negativas. Comprueba la validación de la colección y presenta Pedido invalido sin calcular ni imprimir un prefijo de totales."
+                  }
+                ]
+              },
+              {
+                "standardInput": "1 21",
+                "outputs": [
+                  "Pedido invalido",
+                  "Pedido invalido\n"
+                ],
+                "explanation": "Veintiuno supera el máximo de veinte piezas por pedido. Aunque la colección tenga un tamaño válido, debe aparecer sólo Pedido invalido. La comprobación del tamaño no sustituye revisar cada cantidad.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió ninguna salida. Este pedido supera el máximo de piezas admitido. Comprueba que se revisan los valores individuales antes de llamar a cualquiera de las políticas y que se muestra Pedido invalido."
+                  }
+                ]
+              },
+              {
+                "standardInput": "7 0 0 0 0 0 0 0",
+                "outputs": [
+                  "Pedido invalido",
+                  "Pedido invalido\n"
+                ],
+                "explanation": "Los siete pedidos contienen cero piezas, pero el tamaño supera el máximo de seis. Por eso la salida completa es Pedido invalido. Que cada elemento cumpla su intervalo no convierte la colección completa en válida.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió ninguna salida. Todos los valores individuales son válidos, pero la colección tiene demasiados elementos. Comprueba el límite de tamaño antes de calcular totales y presenta Pedido invalido."
+                  }
+                ]
+              },
+              {
+                "standardInput": "2 1 1",
+                "outputs": [
+                  "Estuches: 2\nCajas: 2",
+                  "Estuches: 2\nCajas: 2\n"
+                ],
+                "explanation": "Cada uno de los dos pedidos tiene una pieza y necesita su propio estuche y su propia caja. Los totales son Estuches: 2 y Cajas: 2. Si se sumaran primero las dos piezas, cabrían en un recipiente de cada política y se obtendría un plan distinto del solicitado.",
+                "reviewFeedback": [
+                  {
+                    "outputs": [
+                      ""
+                    ],
+                    "text": "No se recibió el informe. La pertenencia a un espacio no garantiza empaquetar por pedido. Comprueba que cada elemento tiene su propia llamada y que sólo después se suman sus necesidades; los sobrantes de pedidos diferentes no comparten recipiente."
+                  }
+                ]
+              }
+            ]
+          },
+          "initialStandardInput": "4 0 4 7 20"
+        }
+      ]
+    },
+    {
+      "title": "Observación del programa",
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\n\nnamespace Pedido {\n    bool datos_validos(const std::vector<int>& piezas) {\n        if (piezas.size() > 6) {\n            return false;\n        }\n\n        for (int cantidad : piezas) {\n            if (cantidad < 0 || cantidad > 20) {\n                return false;\n            }\n        }\n\n        return true;\n    }\n}\n\nnamespace Estuches {\n    int necesarios(int piezas) {\n        return (piezas + 3) / 4;\n    }\n}\n\nnamespace Cajas {\n    int necesarios(int piezas) {\n        return (piezas + 6) / 7;\n    }\n}\n\nint main() {\n    std::vector<int> piezas;\n    int cantidad_entrada{0};\n\n    std::cin >> cantidad_entrada;\n\n    for (int entrada{0}; entrada < cantidad_entrada; ++entrada) {\n        int dato{0};\n\n        std::cin >> dato;\n        piezas.push_back(dato);\n    }\n\n    if (!Pedido::datos_validos(piezas)) {\n        std::cout << \"Pedido invalido\";\n        return 0;\n    }\n\n    using Estuches::necesarios;\n\n    int total_estuches = 0;\n    int total_cajas = 0;\n\n    for (int cantidad : piezas) {\n        total_estuches += necesarios(cantidad);\n        total_cajas += Cajas::necesarios(cantidad);\n    }\n\n    std::cout << \"Estuches: \" << total_estuches;\n    std::cout << \"\\nCajas: \" << total_cajas;\n\n    return 0;\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "4 0 4 7 20",
+                "outputs": [
+                  "Estuches: 8\nCajas: 5",
+                  "Estuches: 8\nCajas: 5\n"
+                ]
+              },
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "Estuches: 0\nCajas: 0",
+                  "Estuches: 0\nCajas: 0\n"
+                ]
+              },
+              {
+                "standardInput": "6 20 20 20 20 20 20",
+                "outputs": [
+                  "Estuches: 30\nCajas: 18",
+                  "Estuches: 30\nCajas: 18\n"
+                ]
+              },
+              {
+                "standardInput": "1 0",
+                "outputs": [
+                  "Estuches: 0\nCajas: 0",
+                  "Estuches: 0\nCajas: 0\n"
+                ]
+              },
+              {
+                "standardInput": "1 4",
+                "outputs": [
+                  "Estuches: 1\nCajas: 1",
+                  "Estuches: 1\nCajas: 1\n"
+                ]
+              },
+              {
+                "standardInput": "1 7",
+                "outputs": [
+                  "Estuches: 2\nCajas: 1",
+                  "Estuches: 2\nCajas: 1\n"
+                ]
+              },
+              {
+                "standardInput": "1 -1",
+                "outputs": [
+                  "Pedido invalido",
+                  "Pedido invalido\n"
+                ]
+              },
+              {
+                "standardInput": "1 21",
+                "outputs": [
+                  "Pedido invalido",
+                  "Pedido invalido\n"
+                ]
+              },
+              {
+                "standardInput": "7 0 0 0 0 0 0 0",
+                "outputs": [
+                  "Pedido invalido",
+                  "Pedido invalido\n"
+                ]
+              }
+            ]
+          },
+          "initialStandardInput": "4 0 4 7 20"
+        }
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "21a375a9f682632b9f15610df315aa4581efd9d1faa35a13dcf5d2f8059ae1d5"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "fa8bf08a1646a310d7e84d7fd03820d8b9879792dcfe0c971f498092c5ac4651"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "4e291200ea9b94a10feb642fa6a6ff5a08a47d1e47139cc24bb9b5aa66c68d8e"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "c9972e20c62c936eb282b219af912e12a6fce9be77063b07c7a1c55c55f4b111",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "21a375a9f682632b9f15610df315aa4581efd9d1faa35a13dcf5d2f8059ae1d5"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "fa8bf08a1646a310d7e84d7fd03820d8b9879792dcfe0c971f498092c5ac4651"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "4e291200ea9b94a10feb642fa6a6ff5a08a47d1e47139cc24bb9b5aa66c68d8e"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  },
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "pedidos",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "Estuches::necesarios",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "localUsing": true
+            },
+            {
+              "name": "Cajas::necesarios",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "localUsing": true
+            },
+            {
+              "name": "Pedido::datos_validos",
+              "parameters": [
+                "constIntVectorRef"
+              ],
+              "returnType": "bool",
+              "matchBySignature": true
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "Pedido invalido",
+                "Pedido invalido\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      1,
+                      5,
+                      8
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "Estuches: 5\nCajas: 4",
+                "Estuches: 5\nCajas: 4\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      1,
+                      5,
+                      8
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    8
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    8
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "Estuches: 8\nCajas: 4",
+                "Estuches: 8\nCajas: 4\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      1,
+                      5,
+                      8
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 4
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    8
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    8
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "Estuches: 5\nCajas: 7",
+                "Estuches: 5\nCajas: 7\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      1,
+                      5,
+                      8
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 4
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    8
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    8
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "pedidos",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "Estuches::necesarios",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "localUsing": true
+            },
+            {
+              "name": "Cajas::necesarios",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "localUsing": true
+            },
+            {
+              "name": "Pedido::datos_validos",
+              "parameters": [
+                "constIntVectorRef"
+              ],
+              "returnType": "bool",
+              "matchBySignature": true
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "4 0 4 7 20",
+              "outputs": [
+                "Pedido invalido",
+                "Pedido invalido\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      0,
+                      4,
+                      7,
+                      20
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "4 0 4 7 20",
+              "outputs": [
+                "Estuches: 8\nCajas: 5",
+                "Estuches: 8\nCajas: 5\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      0,
+                      4,
+                      7,
+                      20
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 5,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "0",
+              "outputs": [
+                "Pedido invalido",
+                "Pedido invalido\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    []
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 0
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "0",
+              "outputs": [
+                "Estuches: 0\nCajas: 0",
+                "Estuches: 0\nCajas: 0\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    []
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "6 20 20 20 20 20 20",
+              "outputs": [
+                "Estuches: 30\nCajas: 18",
+                "Estuches: 30\nCajas: 18\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      20,
+                      20,
+                      20,
+                      20,
+                      20,
+                      20
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 5,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 5,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 5,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 5,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 5,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 5,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    20
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 0",
+              "outputs": [
+                "Estuches: 0\nCajas: 0",
+                "Estuches: 0\nCajas: 0\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      0
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 0",
+              "outputs": [
+                "Estuches: 3\nCajas: 0",
+                "Estuches: 3\nCajas: 0\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      0
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": "",
+                  "replace": 3
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 0",
+              "outputs": [
+                "Estuches: 0\nCajas: 3",
+                "Estuches: 0\nCajas: 3\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      0
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": "",
+                  "replace": 3
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 4",
+              "outputs": [
+                "Estuches: 1\nCajas: 1",
+                "Estuches: 1\nCajas: 1\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      4
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 7",
+              "outputs": [
+                "Estuches: 2\nCajas: 1",
+                "Estuches: 2\nCajas: 1\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      7
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 7",
+              "outputs": [
+                "Estuches: 5\nCajas: 1",
+                "Estuches: 5\nCajas: 1\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      7
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 2,
+                  "writes": "",
+                  "replace": 5
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 7",
+              "outputs": [
+                "Estuches: 2\nCajas: 4",
+                "Estuches: 2\nCajas: 4\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      7
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 4
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 -1",
+              "outputs": [
+                "Pedido invalido",
+                "Pedido invalido\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      -1
+                    ]
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "1 21",
+              "outputs": [
+                "Pedido invalido",
+                "Pedido invalido\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      21
+                    ]
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "7 0 0 0 0 0 0 0",
+              "outputs": [
+                "Pedido invalido",
+                "Pedido invalido\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0,
+                      0
+                    ]
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "2 1 1",
+              "outputs": [
+                "Estuches: 2\nCajas: 2",
+                "Estuches: 2\nCajas: 2\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      1,
+                      1
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "2 1 1",
+              "outputs": [
+                "Estuches: 5\nCajas: 2",
+                "Estuches: 5\nCajas: 2\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      1,
+                      1
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 4
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            },
+            {
+              "standardInput": "2 1 1",
+              "outputs": [
+                "Estuches: 2\nCajas: 5",
+                "Estuches: 2\nCajas: 5\n"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "Pedido::datos_validos",
+                  "arguments": [
+                    [
+                      1,
+                      1
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 4
+                },
+                {
+                  "caller": "main",
+                  "function": "Estuches::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "Cajas::necesarios",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ],
+              "ordered": false
+            }
+          ],
+          "prohibitUsingNamespace": true
+        }
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "observacion",
+          "revision": 1,
+          "preserve": "program",
+          "functions": []
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:pedidos",
+        "procedure:pedidos:calls",
+        "procedure:pedidos:localUsing",
+        "procedure:pedidos:matchBySignature",
+        "procedure:pedidos:replace",
+        "procedure:pedidos:returns",
+        "procedure:pedidos:vectors",
+        "procedure:pedidos:writes"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:pedidos",
+        "procedure:pedidos:calls",
+        "procedure:pedidos:localUsing",
+        "procedure:pedidos:matchBySignature",
+        "procedure:pedidos:prohibitUsingNamespace",
+        "procedure:pedidos:replace",
+        "procedure:pedidos:returns",
+        "procedure:pedidos:vectors",
+        "procedure:pedidos:writes"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:observacion",
+        "procedure:observacion:program"
+      ]
+    }
+  ]
+}
