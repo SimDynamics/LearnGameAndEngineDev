@@ -870,6 +870,16 @@ Por ejemplo, con siete fichas se forman tres parejas. Un programa puede llamar a
 
 Codex y GPT Codex identifican la causa común y comprueban si se repite en otros tipos de actividad. Permiten combinar las reglas admitidas sin depender del identificador del curso, la lección, el tema o los nombres del ejemplo. Evitan sustituir esos identificadores por una lista cerrada de combinaciones que haya que ampliar en cada lección. Documentan cómo puede Work configurar la capacidad, qué evidencia produce y qué casos siguen siendo indistinguibles. Si falta observar un hecho realmente nuevo, explican cuál y por qué las comprobaciones actuales no lo cubren. Protegen el progreso compatible y el acceso al contenido anterior.
 
+ELEGIR QUÉ DEBE DEMOSTRAR EL ESTUDIANTE Y CÓMO COMPROBARLO
+
+Antes de redactar el puzle, identifica qué debe aprender el estudiante. Cuando se exija un método, precisa cómo distinguir una solución válida de otra que obtiene la misma salida sin seguirlo. Si solo se pide el resultado, acepta cualquier método válido. Si el objetivo es diseñar un algoritmo, conserva la programación libre y comprueba ejemplos, límites y propiedades que deban cumplirse para distintas entradas. En proyectos, combina pruebas entre archivos con revisión explícita de las decisiones que las pruebas no puedan valorar.
+
+Elige el recurso que permita practicar esa destreza. Para seguir un bucle, una tabla puede pedir el valor del acumulador después de cada vuelta. Para practicar una instrucción concreta, se puede completar esa línea dentro de un programa dado. Si el objetivo es escribir el bucle completo, acertar la tabla o completar una línea no demuestra esa habilidad. Conserva el editor y admite implementaciones alternativas que cumplan los requisitos anunciados.
+
+Antes de incorporar la actividad, comprueba con las herramientas de autoría que la combinación de requisitos del JSON se puede verificar. Contrasta una solución válida, otra equivalente y, cuando se exija un método, una que dé la salida correcta sin usarlo. Si dos soluciones que requieren veredictos distintos resultan indistinguibles, identifica la evidencia que falta. Elige otra interacción solo si demuestra el mismo aprendizaje. Si falta una capacidad del motor, documenta la carencia en la ficha común antes de publicar esa exigencia.
+
+Distingue tres resultados para cada procedimiento obligatorio. «Procedimiento acreditado» exige evidencia de todos sus pasos aplicables. «Incumplimiento demostrado» exige indicar qué paso se incumplió y qué dato del código o de la ejecución lo demuestra. «Evidencia insuficiente» significa que el evaluador no pudo decidir. En este último caso, conserva el trabajo y los aciertos compatibles. La obligación queda pendiente sin sumar un intento fallido, conceder un acierto nuevo ni revelar la solución. Mantén la distinción entre el primer caso obligatorio y los ensayos opcionales. Comprueba que el aviso explique qué quedó sin verificar y ofrezca una vía real para completar la misma actividad. Una limitación persistente requiere corregir la evaluación o proporcionar una comprobación equivalente.
+
 AUTORÍA DE ACTIVIDADES Y RECURSOS COMPATIBLES
 
 Consulta esquemas, contenido actual, índices y pruebas antes de escribir. No inventes propiedades ni tipos. Todo recurso compatible debe quedar integrado como contenido funcional, incluidos distractores, respuestas, ejemplos, soluciones, referencias e índices del alcance autorizado.
@@ -1044,6 +1054,8 @@ Codex reproduce el fallo, comprueba la corrección en Windows con actividades de
 Work verifica la actividad con el mismo ejecutable y las mismas herramientas de autoría, cambiando únicamente los datos curriculares. En un evaluador, prueba una solución correcta, otra equivalente y otra que produzca la misma salida incumpliendo un paso obligatorio. Comprueba que la última solo se rechace cuando ese paso sea exigible. Verifica también el reintento, la reapertura y la conservación de los aciertos compatibles. En otros recursos comprueba el comportamiento equivalente que corresponda a su finalidad.
 
 Si para esa actividad hace falta otro cambio técnico pese a usar capacidades ya admitidas, Work mantiene abierta la misma ficha y añade el caso que falló. Solo la retira tras integrar la capacidad y comprobar su reutilización. Esta prueba se realiza al aceptar la reparación general. Las lecciones posteriores que la reutilizan solo requieren las comprobaciones curriculares pertinentes.
+
+Al revisar una unidad, informa cuántas lecciones consecutivas con editores pudo incorporar Work cambiando solo datos curriculares, con el mismo motor y las mismas herramientas de autoría. Indica desde qué lección se comprobó y qué requisito interrumpió la serie, si lo hubo. Distingue las causas de una intervención técnica. Indica si se añadió una observación nueva o si falló una combinación que el motor ya debía admitir. Usa las evidencias de revisión existentes. No cuentes lecciones sin verificar ni cambies objetivos, reduzcas pruebas o restrinjas soluciones válidas para mejorar la cifra.
 
 CONTROL EDITORIAL OBLIGATORIO PARA TODOS LOS CURSOS
 
