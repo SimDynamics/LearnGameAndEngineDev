@@ -371,6 +371,11 @@ inline std::string resolve_roles(Program& program,const CppProcedurePlan& plan){
         names.emplace(role,fn.name);
     }
     for(auto& relation:resolved.relations)relation.function=names.at(relation.function);
+    for(auto& group:resolved.call_forms){
+        group.caller=names.at(group.caller);
+        for(auto& fn:group.functions)fn=names.at(fn);
+    }
+    for(auto& total:resolved.local_totals)total.function=names.at(total.function);
     for(auto& trial:resolved.cases)for(auto& call:trial.calls){
         call.function=names.at(call.function);
         call.caller=names.at(call.caller);
@@ -433,6 +438,7 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
             if(unit.t[i-1].value=="id:using"&&unit.t[i].value=="id:namespace")
                 return reject("Importa solo el nombre que necesitas dentro de main.");
     }
+    const bool semantic_using=cpp_plan_using_in_calls(plan);
     bool require_using=false,imported=false;
     for(const auto& fn:plan.functions){
         if(!program.locations.contains(fn.name))
@@ -443,7 +449,7 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
             " está definida en otro archivo. Mueve su definición a "+fn.file+".");
         const auto& u=program.owner(fn.name);
         const auto site=u.find(fn.name);
-        if(fn.local_using){
+        if(fn.local_using&&!semantic_using){
             require_using=true;
             imported|=has_local_import(client,*entry,fn.name);
         }

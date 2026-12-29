@@ -1,7 +1,7 @@
 # Autoría y prueba de procedimientos C++ en Windows
 
 Para diseñar un editor con cambios reales de estado o campos de salida
-consulta la [guía del catálogo 2](CPP_PROCEDURE_CATALOG.md). Incluye un
+consulta la [guía del catálogo 3](CPP_PROCEDURE_CATALOG.md). Incluye un
 mapa completo, plantillas de datos y la comprobación previa de dependencias.
 El [diseño del evaluador](CPP_PROCEDURE_EVIDENCE.md) explica las garantías,
 las decisiones técnicas y los límites de la observación.
@@ -141,6 +141,9 @@ de hasta 64 caracteres, una `revision` entera positiva, `preserve` y
 | `file` | Ruta exacta de la unidad de traducción que debe contener la definición. Opcional en proyectos. |
 | `matchBySignature: true` | Usa `name` como identificador del rol en el plan. Permite elegir el nombre local de una única función con ese espacio de nombres, retorno y parámetros. |
 | `localUsing: true` | Marca una función calificada como candidata. Se pide al menos una declaración local en `main` y una llamada posterior por el nombre corto dentro de ese ámbito. |
+| `callForms` | En el plan, agrupa por llamador las funciones que deben invocarse por nombre corto o calificado. Elige los recuentos. |
+| `preserveVectors` | En cada firma, enumera desde cero las posiciones de los vectores que deben conservar longitud, orden y valores a partir de la llamada. |
+| `localTotals` | En el plan, asocia cada productor de enteros con el campo impreso que debe sumar sus retornos mediante objetos locales de `main`. |
 | `prohibitUsingNamespace: true` | Campo del plan con candidatos a `localUsing`. Prohíbe las directivas `using namespace` en las unidades compiladas. |
 | `constexpr: true` | Se exige el especificador en la definición. |
 | `loop: true` | Se exige la presencia de `for` o `while` en la función. |
@@ -551,9 +554,10 @@ Los límites acotan el coste de las pruebas privadas.
 * Se observan definiciones directas en las unidades seleccionadas, con parámetros
   identificables y `main` sin argumentos. No se garantiza instrumentar macros,
   sobrecargas, definiciones solo en cabeceras, plantillas o expresiones
-  constantes arbitrarias. La presencia de un `using` local y del nombre corto
-  es una comprobación de fuente. Por sí sola no prueba qué expresión se
-  ejecutó ni cómo se resolvió un alias. La captura
+  constantes arbitrarias. Por sí solo, `localUsing` comprueba la fuente.
+  Para resolver el alias y exigir la llamada corta ejecutada, combínalo
+  con un grupo de `callForms` de `main` que requiera al menos un nombre
+  corto entre las candidatas. La captura
   atribuye escrituras de `std::cout` según la función observada activa.
 * Cada ejecución privada admite hasta 16 384 entradas a funciones observadas
   y 128 niveles de llamada. Hay un límite de 262 144 entradas instrumentadas
@@ -582,7 +586,8 @@ identifican ejemplos de autoría y no condicionan al evaluador.
 | --- | --- |
 | U6L16, 3 editores | La traza y las marcas permiten separar las escrituras de cada llamada, la omisión y el retorno interior. No prueban cómo se llamaban dos variables locales ni dónde ocupan memoria. |
 | U6L17, 4 editores | Firma, bucle, aserciones, constante, cálculo en ejecución, conservación y once llamadas. La presencia de un comentario de precondición y la identidad de la variable local de entrada no se deducen de los valores. |
-| U6L18, 3 editores | El ejemplo [namespaces](../scripts/curriculum/procedure_examples/namespaces) reúne nombres calificados, importación local, vectores y conservación del programa. Las dos prácticas permiten elegir el nombre local de la guarda en `Pedido`. La segunda copia de QA completa la entrada inicial ausente con `4 0 4 7 20`. La lectura del vector en la guarda no acredita por sí sola que sus elementos permanezcan intactos hasta el final. |
+| U6L18, 3 editores | [namespaces](../scripts/curriculum/procedure_examples/namespaces) conserva el contrato histórico. La [configuración del catálogo 3](CPP_PROCEDURE_CATALOG.md#aplicación-a-los-dos-editores-de-pedidos) amplía solo los dos editores libres. El editor de observación conserva sus reglas. |
+| Composición en el cliente | [Balance de sensores](../scripts/curriculum/procedure_examples/client) combina conservación, totales con signo y control de entradas. [Carrera por tramos](../scripts/curriculum/procedure_examples/client_project) combina formas de llamada, tres campos de salida, identidad y cambios por referencia entre cuatro unidades. |
 | U6L19, 14 editores | En [projects](../scripts/curriculum/procedure_examples/projects), el cliente de la serie utiliza retornos de texto y de entero. Otra actividad acepta el mismo informe por salida. Se conservan siete editores de salida y siete diagnósticos históricos. |
 | U6L20, 10 editores | En el proyecto del estante se contrastan la guarda, la omisión con datos inválidos y las dos rutas de cálculo, desde el cliente y desde la descripción. Se conservan ocho editores de salida y dos diagnósticos históricos. |
 | U7L1, 2 editores | La misma firma y los mismos contrastes de uso sirven para ambas tarifas. Cambian los casos y las respuestas esperadas. |

@@ -15,7 +15,8 @@ python -B scripts/curriculum/procedure.py --catalog
 ```
 
 Elige `catalogVersion` por plan. Al omitirla se conserva el catálogo 1.
-Usa la versión 2 para `accumulation` y `outputField`. La versión del catálogo
+La versión 2 incorpora `accumulation` y `outputField`. La versión 3 añade
+`callForms`, `preserveVectors` y `localTotals`. La versión del catálogo
 determina qué capacidades admite el plan. Por separado, `revision` identifica
 la modificación de ese objetivo en el editor. Los planes existentes conservan
 su versión y sus requisitos hasta que se revisen explícitamente.
@@ -152,6 +153,127 @@ con argumentos escalares de lectura. Tanto la transformación original como
 la de contraste deben caber en `int`. Los índices admitidos van de 0 a 2047.
 Los campos identifican números enteros en el texto completo. Las fechas,
 los decimales o los textos con cifras también pueden producir varios campos.
+
+## Versión 3. Nombres de llamada, vectores y totales locales
+
+Las tres obligaciones son independientes. Se pueden combinar entre sí y
+con las de versiones anteriores, también en un proyecto con varias unidades
+compiladas. Todas requieren el analizador local. Activa solo los controles
+que pida la práctica. Si el enunciado acepta cualquier algoritmo con la
+salida correcta, conserva `outputOnly`.
+
+### Aplicación a los dos editores de pedidos
+
+Usa como base el plan completo de cada editor de la lección. En el mapa,
+las claves de los dos editores son `block_0007_0027` y `block_0008_0019`.
+Para pasar de la revisión 1 a la 2 del objetivo `pedidos`, actualiza en ambos
+planes los campos de este fragmento. **Conserva los `cases` de cada plan**,
+incluidos los contrastes con `replace` y el valor de `ordered`. Mantén además
+`prohibitUsingNamespace: true` en el segundo editor. El fragmento muestra
+solo la parte común. El mapa necesita los planes completos.
+
+```json
+{
+  "kind": "procedure",
+  "id": "pedidos",
+  "revision": 2,
+  "catalogVersion": 3,
+  "preserve": "none",
+  "functions": [
+    {"name":"Estuches::necesarios","parameters":["intValue"],"returnType":"int","localUsing":true},
+    {"name":"Cajas::necesarios","parameters":["intValue"],"returnType":"int","localUsing":true},
+    {"name":"Pedido::datosValidos","parameters":["constIntVectorRef"],"returnType":"bool",
+     "matchBySignature":true,"preserveVectors":[0]}
+  ],
+  "callForms": [
+    {"caller":"main","functions":["Estuches::necesarios","Cajas::necesarios"],"short":1,"qualified":1}
+  ],
+  "localTotals": [
+    {"function":"Estuches::necesarios","outputField":0},
+    {"function":"Cajas::necesarios","outputField":1}
+  ]
+}
+```
+
+La herramienta recalcula los requisitos y la marca de cobertura. Verifica en
+la vista previa que los campos 0 y 1 correspondan a los estuches y las cajas,
+respectivamente. El caso con tres pedidos muestra 5 y 4. El de cuatro pedidos
+muestra 8 y 5. La guarda admite un nombre elegido por el estudiante dentro
+de `Pedido`. El editor de observación mantiene su contrato anterior.
+Al cambiar el objetivo de un editor se necesita una nueva comprobación de
+ese objetivo. No edites manualmente los recibos de progreso.
+
+### Formas de llamada
+
+Cada entrada de `callForms` reúne un llamador y un conjunto de funciones de
+la lista `functions` del plan. Usa `main` o el nombre de un rol declarado
+como `caller`. Los recuentos enteros no negativos `short` y `qualified` suman
+el número de **funciones distintas** del grupo. Una función llamada varias
+veces debe mantener su forma en ese caso. En el ejemplo se puede intercambiar
+qué función se nombra por completo. Un alias del espacio de nombres también
+permite calificar la llamada.
+
+Para pedir que todas las llamadas a una función desde otra usen el nombre calificado,
+configura el grupo con el nombre de esa función en `caller`, una lista
+de un elemento, `"short":0` y `"qualified":1`. La cantidad de invocaciones
+sale de `cases[].calls`. `localUsing` exige una declaración local en `main`
+para al menos una de sus candidatas. Combínala con un grupo de `main` que
+exija nombres cortos para comprobar la importación en la llamada ejecutada.
+`prohibitUsingNamespace` controla por separado las directivas de importación.
+
+Cada grupo admite las funciones que quepan en el plan, hasta 12, sin
+repetir. Se permiten hasta 64 grupos. Si el llamador no invoca a ningún
+miembro en un caso, se omite ese grupo en ese caso. Si invoca a alguno,
+debe invocarlos a todos. Para recorridos condicionales define grupos
+distintos. Cada grupo necesita al menos un caso completo. Se rechaza repetir
+el mismo conjunto para el mismo llamador. La validación del mapa no resuelve
+la compatibilidad conjunta de todos los grupos solapados. Ensaya las
+combinaciones con un programa de referencia y con roles intercambiados.
+
+### Conservación del objeto entregado
+
+En la firma, `preserveVectors` contiene índices distintos desde cero de
+parámetros `constIntVectorRef`, hasta cuatro. La función necesita al menos
+una llamada. El argumento de esa llamada sigue especificando los valores
+de entrada, incluso para una lista vacía o con duplicados. Se toma como
+referencia el vector entregado y se observa el mismo objeto durante su vida.
+Las referencias que designan ese objeto comparten la observación. Una
+segunda llamada no restablece el estado de partida. Recorrerlo en sentido
+inverso o reordenar una copia independiente es compatible con la conservación.
+
+El motor compara la longitud, el orden y los valores al entrar y salir de
+funciones observadas, al escribir en la consola capturada y al abandonar
+el ámbito del propietario local registrado.
+Una escritura temporal que se deshace entre observaciones puede pasar
+inadvertida. Dos elementos iguales intercambiados son indistinguibles.
+El contrato tampoco identifica cuál de dos copias iguales se pretendía
+entregar antes de la primera llamada. Si no se puede establecer la vida
+del objeto, por ejemplo con un temporal o un subobjeto sin propietario
+observable, la comprobación queda pendiente.
+
+### Procedencia y ámbito de un total
+
+Cada entrada de `localTotals` indica una función de retorno `int` y el índice
+del entero impreso, de 0 a 2047 según la numeración de `outputField`.
+Se admiten hasta 64 parejas distintas. El productor necesita al menos una
+llamada directa desde `main`. En cada caso se suman sus retornos efectivos
+desde ese llamador, incluidos ceros, negativos y repeticiones. Declara
+`returns` en todas esas llamadas. Cuando una lleva `replace`, cuenta el valor
+sustituido. Por ejemplo, si dos aportes valen 4 y el contraste sustituye
+uno por −4, el campo esperado cambia de 8 a 0. Un caso sin llamadas de
+ese productor desde `main` omite ese total. Una
+misma salida de cada caso debe satisfacer a la vez todos sus campos activos.
+
+La suma escrita debe proceder de un acumulador automático local de `main`.
+Puede residir en un bloque interior. Reiniciar un global o copiar su
+resultado a un local al final no acredita la acumulación local. Usa
+`ordered:false` si se admite otro orden. Para pruebas de procedencia añade
+contrastes `replace` que cambien un aporte por vez y verifica qué campos
+cambian y cuáles permanecen intactos. Las rutas observadas no bastan para
+demostrar la necesidad matemática de cada operación en todas las entradas.
+La coincidencia numérica de la tabla
+solo permite validar los datos de autoría. La comprobación de variables,
+llamadas y salida se realiza sobre el programa ejecutado.
 
 ## Componer mapas sin código adicional
 

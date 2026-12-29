@@ -1,6 +1,9 @@
 #pragma once
 #include "core/cpp_plan_flow.hpp"
 #include "core/cpp_plan_observer.hpp"
+#include "core/cpp_plan_client_observer.hpp"
+#include "core/cpp_plan_vector_observer.hpp"
+#include "core/cpp_plan_vector_watch.hpp"
 
 namespace lgaed::curriculum::cpp_plan {
 
@@ -62,8 +65,13 @@ inline std::optional<CppProjectFiles> probe(const CppProjectFiles& files,const C
 #include <type_traits>
 #include <vector>
 namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\n";
+    const bool vectors_requested=watches_vectors(plan);
+    const bool client_requested=!plan.call_forms.empty()||!plan.local_totals.empty();
+    if(vectors_requested)driver+=vector_observer;
+    else driver+="inline void check_vectors(){} inline void reset_vectors(){} inline void finish_vectors(){}\n";
     driver+=observer;
     driver+=observer_trials;
+    driver+=client_requested?client_observer:empty_client;
     driver+="}\n";
     // All selected translation units share the same inline observer after
     // the real link. Keep declarations, internal linkage and includes local.
@@ -71,14 +79,14 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     std::map<std::string,std::vector<Edit>> edits;
     std::map<std::string,std::string> suffix;
     std::map<std::string,std::string> ids{{"main","0"}};
+    for(const auto& f:plan.functions)ids.emplace(f.name,std::to_string(ids.size()));
     std::string forwards;
     for(const auto& f:plan.functions){
         const auto& path=program.locations.at(f.name);
         const auto& unit=program.units.at(path);
         const auto& site=*unit.find(f.name);
         auto& assertions=suffix[path];
-        const auto id=std::to_string(ids.size());
-        ids.emplace(f.name,id);
+        const auto& id=ids.at(f.name);
         std::string params,args,post,addresses,vectors,mutable_refs;
         for(std::size_t i=0;i<site.parameters.size();++i){
             if(i){params+=",";args+=",";post+=",";addresses+=",";vectors+=",";}
@@ -112,14 +120,23 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
                 return fail("No se pudo observar la actualización de "+site.name+
                     " dentro de una macro o de una expresión indirecta. Se necesita ampliar el análisis.");
         }
-        if(!sites.collect(plan,facts.get()))return fail("No se pudo delimitar el recorrido de "+site.name+". Revisa las condiciones y el cuerpo del bucle.");
-        const auto body=sites.rewrite(contents(path),first,last);
+        const auto* accumulation=facts.get();
+        std::vector<Edit> guards;
+        if(vectors_requested||std::ranges::any_of(plan.call_forms,[&](const auto& g){return g.caller==f.name;})){
+            if(!facts)facts=resolve_unit(files,path);
+            if(!facts->valid)return fail("No se pudieron analizar los objetos y las llamadas en "+site.name+".");
+            if(vectors_requested)vector_guard_edits(*facts,first,last,nonce,guards);
+        }
+        if(!sites.collect(plan,accumulation,client_requested?facts.get():nullptr,ids))
+            return fail("No se pudo delimitar el recorrido de "+site.name+". Revisa las condiciones y el cuerpo del bucle.");
+        const auto body=sites.rewrite(contents(path),first,last,std::move(guards));
         if(body.empty())return fail("No se pudo observar el cálculo dentro de "+site.name+".");
         const auto frame=nonce+"_frame",value=nonce+"_value";
         std::string wrapper="{\n";
         if(site.constant)wrapper+="if(::std::is_constant_evaluated())"+std::string(contents(path).substr(first,last-first))+"\n";
         wrapper+="const "+scope+"Args "+nonce+"_args{"+args+"};\n";
         wrapper+=scope+"Frame "+frame+"{"+id+","+scope+"active};\n"+scope+"enter("+frame+","+nonce+"_args,{"+addresses+"},{"+vectors+"});\n";
+        wrapper+=watch_vectors(f,site,scope,id);
         const bool is_void=f.return_type=="void";
         if(!is_void)wrapper+="const auto "+value+"=";
         wrapper+="[&]()->"+(site.result=="auto"?"auto":result)+body+"();\n";
@@ -131,12 +148,18 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     // even for functions declared before and defined after the original main.
     const auto start=t[entry.start].begin,end=t[entry.last].end;
     FlowSites main_sites(client_unit,entry,ns);
-    if(!main_sites.collect(plan))return fail("No se pudo delimitar el recorrido de main. Revisa el cuerpo del bucle.");
+    std::shared_ptr<const SemanticUnit> client_facts;
+    if(client_requested||vectors_requested){
+        client_facts=resolve_unit(files,main_path);
+        if(!client_facts->valid)return fail("No se pudieron identificar los objetos y las llamadas de main.");
+    }
+    if(!main_sites.collect(plan,nullptr,client_requested?client_facts.get():nullptr,ids))
+        return fail("No se pudo delimitar el recorrido de main. Revisa el cuerpo del bucle.");
     std::vector<CppPlanValue> producers;
     std::vector<unsigned> origins(constants.size());
     for(const auto& f:plan.functions)for(const auto& value:f.constant_calls)producers.push_back(value);
-    if(std::ranges::any_of(producers,[](const auto& v){return v.output_field>=0;})){
-        const auto facts=resolve_unit(files,main_path);
+    if(!plan.local_totals.empty()||std::ranges::any_of(producers,[](const auto& v){return v.output_field>=0;})){
+        const auto facts=client_facts?client_facts:resolve_unit(files,main_path);
         if(!facts->valid)return fail("No se pudo analizar la procedencia de la salida en main. Revisa el componente de análisis.");
         for(std::size_t i=0;i<constants.size();++i)if(producers[i].output_field>=0){
             const auto it=facts->initializers.lower_bound(static_cast<unsigned>(constants[i].first));
@@ -144,13 +167,14 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
                 return fail("No se pudo identificar el origen de la constante impresa.");
             origins[i]=it->second;
         }
-        main_sites.fields(*facts);
+        main_sites.fields(*facts,!plan.local_totals.empty());
     }
     std::string clients;
     const auto client=[&](const std::string& label,std::optional<Edit> change){
         std::vector<Edit> changes{{t[entry.open-1].begin,t[entry.open-1].end,nonce+"_"+label},
                                 {t[entry.last].begin,t[entry.last].begin,"\nreturn 0;\n"}};
         if(change)changes.push_back(*change);
+        if(vectors_requested)vector_guard_edits(*client_facts,start,end,nonce,changes);
         clients+=main_sites.rewrite(source,start,end,std::move(changes))+"\n";
         return "&::"+nonce+"_"+label;
     };
@@ -170,6 +194,21 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     driver="\nnamespace "+ns+" {\nvoid verify(){\n"
         "Capture stream;auto saved=::std::cout.rdbuf(&stream);\n";
     std::string dispatch;
+    for(const auto& group:plan.call_forms){
+        driver+="requested_forms.push_back({"+ids.at(group.caller)+",{";
+        for(const auto& fn:group.functions)driver+=ids.at(fn)+",";
+        driver+="},"+std::to_string(group.short_count)+","+std::to_string(group.qualified_count)+"});\n";
+    }
+    if(cpp_plan_using_in_calls(plan))for(const auto& f:plan.functions)if(f.local_using)
+        driver+="import_options.push_back("+ids.at(f.name)+");\n";
+    for(const auto& total:plan.local_totals)
+        driver+="requested_totals.emplace_back("+ids.at(total.function)+","+std::to_string(total.output_field)+");\n";
+    if(!plan.local_totals.empty()){
+        const auto inside=[&](unsigned pos){return start<=pos&&pos<end;};
+        if(std::ranges::any_of(client_facts->unsupported_writes,inside)||
+           std::ranges::any_of(client_facts->opaque_bindings,inside))
+            driver+="opaque_path=true;\n";
+    }
     for(const auto& relation:plan.relations){
         const auto id=ids.at(relation.function);
         for(const auto& row:relation.rows){
@@ -242,7 +281,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
         driver+="}\n";
     }
     if(!contrasts.empty())driver+="for(bool changed:used)if(!changed)fail(\"CONSTANT\");\n";
-    driver+="::std::cout.rdbuf(saved);\n::std::fprintf(stderr,\"\\n%sOK\\n\",prefix);\n}\n}\n"
+    driver+="finish_vectors();::std::cout.rdbuf(saved);\n::std::fprintf(stderr,\"\\n%sOK\\n\",prefix);\n}\n}\n"
         "int main(){"+scope+"verify();}\n";
     suffix[main_path]+="\nnamespace "+ns+" {"+forwards+"}\n"+driver;
     auto instrumented=files;
@@ -293,6 +332,13 @@ inline std::string hint(std::string_view event,const std::vector<std::string>& n
     if(event=="USE")return "Utiliza cada resultado devuelto en el cálculo siguiente y al escribir el informe.";
     if(event=="CONSTANT")return "Usa el resultado constante solicitado en la salida de main.";
     if(event=="OUTPUT")return "Revisa la validación y la salida de main cuando cambian los datos.";
+    if(event=="CALL_FORM")return "Revisa qué funciones llamas por su nombre corto y en cuáles identificas expresamente el espacio de nombres. Respeta la cantidad solicitada de cada forma.";
+    if(event=="LOCAL_USING")return "Usa una declaración using dentro de main y llama a la función importada por su nombre corto en ese ámbito.";
+    if(event=="VECTOR_LENGTH")return "Cambió la longitud de la colección original entregada a "+subject+". Conserva sus elementos durante el cálculo y el informe.";
+    if(event=="VECTOR_ORDER")return "Cambió el orden de la colección original entregada a "+subject+". Si necesitas reordenar los elementos, trabaja con una copia.";
+    if(event=="VECTOR_VALUES")return "Cambiaron los valores de la colección original entregada a "+subject+". Revisa las escrituras, también a través de referencias.";
+    if(event=="LOCAL_TOTAL")return "El total de "+subject+" se acumula en un objeto global o estático. Usa un acumulador local de main, también puede estar en un bloque anidado.";
+    if(event=="TOTAL_USE")return "Revisa que el total impreso proceda de acumular localmente cada retorno de "+subject+" en el campo solicitado.";
     if(recognized)*recognized=false;
     return "No se pudo completar la observación del procedimiento.";
 }

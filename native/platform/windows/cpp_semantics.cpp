@@ -84,7 +84,11 @@ struct Api {
     CX_API(Cursor,getTranslationUnitCursor,void*);
     CX_API(Cursor,getCursorReferenced,Cursor);
     CX_API(Cursor,getCursorSemanticParent,Cursor);
+    CX_API(int,Cursor_hasVarDeclGlobalStorage,Cursor);
+    CX_API(unsigned,getNumOverloadedDecls,Cursor);
+    CX_API(Cursor,getOverloadedDecl,Cursor,unsigned);
     CX_API(Type,getCursorType,Cursor);
+    CX_API(Type,getCanonicalType,Type);
     CX_API(unsigned,getCursorUnaryOperatorKind,Cursor);
     CX_API(unsigned,getCursorBinaryOperatorKind,Cursor);
     CX_API(Range,getCursorExtent,Cursor);
@@ -106,7 +110,8 @@ struct Api {
             CX_BIND(disposeTranslationUnit);CX_BIND(getNumDiagnostics);CX_BIND(getDiagnostic);
             CX_BIND(getDiagnosticSeverity);CX_BIND(disposeDiagnostic);CX_BIND(visitChildren);
             CX_BIND(getTranslationUnitCursor);CX_BIND(getCursorReferenced);CX_BIND(getCursorType);
-            CX_BIND(getCursorSemanticParent);
+            CX_BIND(getCursorSemanticParent);CX_BIND(getCanonicalType);
+            CX_BIND(Cursor_hasVarDeclGlobalStorage);CX_BIND(getNumOverloadedDecls);CX_BIND(getOverloadedDecl);
             CX_BIND(getCursorExtent);CX_BIND(getCursorLocation);CX_BIND(getRangeStart);
             CX_BIND(getCursorUnaryOperatorKind);CX_BIND(getCursorBinaryOperatorKind);
             CX_BIND(getRangeEnd);CX_BIND(Location_isFromMainFile);CX_BIND(getExpansionLocation);
@@ -159,11 +164,98 @@ struct Tree {
     using Ids=std::set<unsigned>;
     std::map<unsigned,Ids> definitions;
     std::set<unsigned> constant_copies,choices;
+    static unsigned result_id(unsigned index){return 0x20000000u+index;}
+    std::string qualified(Cursor declaration)const{
+        if(declaration.kind!=8)return {}; // CXCursor_FunctionDecl
+        auto name=api.spelling(declaration);
+        for(auto parent=api.getCursorSemanticParent(declaration);parent.kind==22;
+            parent=api.getCursorSemanticParent(parent)){
+            const auto part=api.spelling(parent);
+            if(!part.empty())name=part+"::"+name;
+        }
+        return name;
+    }
+    // Resolve the declaration through Clang. An alias changes the written
+    // qualification but leaves the identity of the called function intact.
+    void resolve_sites(std::string_view source){
+        struct Import {std::string name;unsigned start,end;};
+        std::vector<Import> imports;
+        for(unsigned i=1;i<nodes.size();++i){
+            const auto& n=nodes[i];
+            if(n.cursor.kind==Var&&n.id){
+                const auto type=api.getCanonicalType(api.getCursorType(n.cursor)).kind;
+                if(type==103||type==104){
+                    // Parentheses and single-element braced reference
+                    // bindings designate the same object. A returned int
+                    // bound to const& keeps its original lifetime: only
+                    // associate its result node, never wrap the initializer.
+                    if(n.children.empty())continue;
+                    auto target=n.children.back();
+                    while(nodes[target].children.size()==1&&
+                          (nodes[target].cursor.kind==100||nodes[target].cursor.kind==111||
+                           nodes[target].cursor.kind==119))target=nodes[target].children.front();
+                    if(nodes[target].cursor.kind==Ref&&nodes[target].id)
+                        result.aliases[n.id]=result.underlying(nodes[target].id);
+                    else if(nodes[target].cursor.kind==Call)
+                        result.aliases[n.id]=result_id(target);
+                    else result.opaque_bindings.insert(n.first);
+                    continue;
+                }
+                const int storage=api.Cursor_hasVarDeclGlobalStorage(n.cursor);
+                if(storage==0)result.automatic.insert(n.id); // includes for- and if-initializers
+                else if(storage==1)result.nonlocal.insert(n.id);
+            }
+            if(n.cursor.kind!=202)continue; // direct children of a compound statement
+            for(auto j:n.children){
+                const auto& stmt=nodes[j];
+                if(stmt.cursor.kind!=231||!stmt.last||stmt.last>source.size())continue;
+                for(auto k:stmt.children){
+                    const auto& decl=nodes[k];
+                    if(decl.cursor.kind==35){ // a block-local using-declaration
+                        const auto declarations=api.getCursorReferenced(decl.cursor);
+                        for(unsigned d=0;d<api.getNumOverloadedDecls(declarations);++d)
+                            imports.push_back({qualified(api.getOverloadedDecl(declarations,d)),stmt.last,n.last});
+                        continue;
+                    }
+                    if(decl.cursor.kind!=Var||!decl.id)continue;
+                    const auto type=api.getCanonicalType(api.getCursorType(decl.cursor)).kind;
+                    if(type==103||type==104)continue;
+                    if(api.Cursor_hasVarDeclGlobalStorage(decl.cursor)!=0)continue;
+                    if(source[stmt.last-1]==';'){
+                        const auto name=api.spelling(decl.cursor);
+                        if(!name.empty())result.vector_owners[stmt.last].push_back(name);
+                    }
+                }
+            }
+        }
+        for(unsigned i=1;i<nodes.size();++i){
+            const auto& n=nodes[i];
+            if(n.cursor.kind!=Call||n.children.empty()||n.first>=n.last||n.last>source.size())continue;
+            auto callee=n.children.front();
+            while((nodes[callee].cursor.kind==100||nodes[callee].cursor.kind==111)&&
+                   nodes[callee].children.size()==1)callee=nodes[callee].children.front();
+            const auto& ref=nodes[callee];
+            if(ref.cursor.kind!=Ref||ref.first>=ref.last||ref.last>source.size())continue;
+            const auto name=qualified(api.getCursorReferenced(ref.cursor));
+            if(name.empty())continue;
+            // NamespaceRef includes namespace aliases. A leading global
+            // qualifier also counts, unlike a separator inside a comment.
+            const bool spelled=source.substr(ref.first,2)=="::"||
+                std::ranges::any_of(ref.children,[&](unsigned child){return nodes[child].cursor.kind==46;});
+            const bool imported=!spelled&&std::ranges::any_of(imports,[&](const auto& use){
+                return use.start<=n.first&&n.last<=use.end&&use.name==name;
+            });
+            result.invocations.push_back({n.first,n.last,result_id(i),ref.first,name,spelled,imported});
+        }
+    }
     Ids inputs(unsigned index,bool expand=true){
         const auto& n=nodes[index];
         Ids ids;
+        if(n.cursor.kind==Binary&&n.children.size()==2&&api.getCursorBinaryOperatorKind(n.cursor)==33)
+            return inputs(n.children.back(),expand); // built-in comma discards the first value
+        if(!expand&&n.cursor.kind==Call)ids.insert(result_id(index));
         if(n.cursor.kind==Ref&&n.id){
-            ids.insert(n.id);
+            ids.insert(result.underlying(n.id));
             if(const auto it=definitions.find(n.id);it!=definitions.end()&&(expand||constant_copies.contains(n.id)))
                 ids.insert(it->second.begin(),it->second.end());
         }
@@ -188,6 +280,7 @@ struct Tree {
         return ids;
     }
     void extract(std::string_view source){
+        resolve_sites(source);
         std::set<unsigned> initialized;
         for(unsigned i=1;i<nodes.size();++i){
             const auto& n=nodes[i];
@@ -197,7 +290,7 @@ struct Tree {
                 initialized.insert(n.id);
                 definitions[n.id]=inputs(i);
                 const auto& init=nodes[n.children.back()];
-                const auto type=api.getCursorType(n.cursor).kind;
+                const auto type=api.getCanonicalType(api.getCursorType(n.cursor)).kind;
                 if(n.first<init.first&&init.last<=source.size()&&
                    source.substr(n.first,init.first-n.first).find("constexpr")!=source.npos)
                     constant_copies.insert(n.id);
@@ -205,7 +298,11 @@ struct Tree {
                    n.first<init.first&&!constant_copies.contains(n.id)){
                     auto rhs=n.children.back();
                     if(source[init.first]=='{'&&init.children.size()==1)rhs=init.children.front();
-                    if(nodes[rhs].first<source.size()&&source[nodes[rhs].first]!='{'&&!definitions[n.id].empty())
+                    // The implicit range-for initializer points at the
+                    // colon token. It is not a written C++ expression.
+                    if(nodes[rhs].first<source.size()&&source[nodes[rhs].first]!='{'&&
+                       (!definitions[n.id].empty()||nodes[rhs].cursor.kind==Call)&&
+                       source.substr(nodes[rhs].first,nodes[rhs].last-nodes[rhs].first)!=":")
                         result.transfers.push_back({nodes[rhs].first,nodes[rhs].last,n.id,inputs(rhs,false)});
                 }
                 // Enclosing declaration of each possible constexpr producer.
@@ -219,7 +316,7 @@ struct Tree {
             if(kind==Call&&n.children.size()>=2&&api.spelling(n.cursor)=="operator<<"){
                 const auto arg=n.children.back();
                 const auto& v=nodes[arg];
-                const int type=api.getCursorType(v.cursor).kind;
+                const int type=api.getCanonicalType(api.getCursorType(v.cursor)).kind;
                 auto operand=arg;
                 while(nodes[operand].cursor.kind==100&&nodes[operand].children.size()==1)
                     operand=nodes[operand].children.front(); // implicit conversions
@@ -237,7 +334,10 @@ struct Tree {
             }
             // CXBinaryOperator_Assign. Cursor spelling is optional here too.
             if(kind==Binary&&api.getCursorBinaryOperatorKind(n.cursor)!=22)continue;
-            const auto& lhs=nodes[n.children.front()];
+            auto target=n.children.front();
+            while(nodes[target].cursor.kind==111&&nodes[target].children.size()==1)
+                target=nodes[target].children.front();
+            const auto& lhs=nodes[target];
             if(lhs.cursor.kind!=Ref||!lhs.id){
                 result.unsupported_writes.insert(n.first);continue;
             }
@@ -252,11 +352,14 @@ struct Tree {
             };
             const bool readable=initialized.contains(lhs.id)||(kind==Binary&&reads(reads,n.children.back()));
             result.stores.emplace(lhs.first,SemanticUnit::Write{lhs.id,readable});
-            if(kind==Binary&&n.children.size()==2){
+            if((kind==Binary||kind==Compound)&&n.children.size()==2){
                 const auto rhs=n.children.back();
                 const auto& v=nodes[rhs];
-                if(v.first<v.last&&v.last<=source.size()&&source[v.first]!='{')
-                    result.transfers.push_back({v.first,v.last,lhs.id,inputs(rhs,false)});
+                if(v.first<v.last&&v.last<=source.size()&&source[v.first]!='{'){
+                    auto dependencies=inputs(rhs,false);
+                    if(kind==Compound)dependencies.insert(result.underlying(lhs.id));
+                    result.transfers.push_back({v.first,v.last,result.underlying(lhs.id),std::move(dependencies),kind==Compound});
+                }
                 definitions[lhs.id].merge(inputs(rhs));
             }
         }

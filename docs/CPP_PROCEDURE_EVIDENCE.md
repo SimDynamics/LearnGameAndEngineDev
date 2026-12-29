@@ -107,6 +107,45 @@ necesaria. Cambiar los datos admitidos por el catálogo no recompila la app.
    se identifica por separado. Un ensayo opcional no cambia el requisito
    obligatorio. Antes de publicar contrasta la reapertura con y sin logro.
 
+## Llamadas, objetos y resultados del cliente
+
+Comprobar el valor de un argumento en la entrada de una función deja
+abierta la pregunta de qué le ocurre después a ese objeto. Del mismo
+modo, conocer la función llamada no determina cómo se nombró y una suma
+correcta no identifica el objeto donde se acumuló. El catálogo 3 separa
+esas tres observaciones. Cada una se activa desde el mapa de autoría.
+
+* **Resolución.** Clang identifica la declaración de destino, el
+  calificador de espacio de nombres y las importaciones del bloque. MSVC
+  ejecuta las marcas de las llamadas. Se compara el número de marcas
+  ejecutadas con las entradas a cada función por llamador. Un nombre
+  calificado en una rama que no se toma no satisface la obligación.
+* **Identidad.** Una guarda automática delimita la vida de cada vector
+  local observado. El primer préstamo exigido fija una copia de sus valores
+  y vincula la dirección del objeto, incluso cuando cambia su almacenamiento
+  interno. Otra referencia al mismo vector conserva la primera copia.
+  Se compara antes y después de llamadas observadas, al emitir caracteres
+  y al abandonar el ámbito. Un cambio restaurado entre dos comprobaciones
+  puede pasar inadvertido. Un objeto sin vida observable queda pendiente.
+* **Ámbito y procedencia.** Cada retorno de interés recibe una identidad
+  por ejecución. Las asignaciones propagan esas identidades hacia las
+  inserciones de salida. Las actualizaciones de una suma conservan la
+  clasificación de almacenamiento a través de las copias posteriores.
+  El destino de una referencia directa se resuelve por declaración. Se
+  distingue entre un resultado descartado por el operador coma, un valor
+  intermedio, una suma y la copia de un total global. Al final se contrastan
+  el campo escrito, la suma de los retornos efectivos y las contribuciones
+  que llegaron a la inserción. Si falta el enlace de una escritura indirecta
+  no se presupone que el objeto sea global.
+
+La traza de dependencias es evidencia experimental. Una expresión que
+anula algebraicamente una contribución y la reconstruye por otra vía
+puede conservar el mismo conjunto de orígenes. Añade variaciones privadas
+de un retorno por vez mediante `replace`. Las variaciones deben incluir
+valores repetidos, ceros y ramas distintas cuando el dominio lo permita.
+Los resultados no se extrapolan a entradas sin ensayar, temporales sin
+propietario, destrucciones manuales, hilos ni alias arbitrarios.
+
 ## Fronteras de la evidencia y ampliaciones
 
 - Una traza finita, una trayectoria y una respuesta a perturbaciones prueban

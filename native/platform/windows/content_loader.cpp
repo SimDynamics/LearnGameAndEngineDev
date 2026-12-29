@@ -6354,7 +6354,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     (void)original.ordered_frame(raw); // duplicate keys, including inside a row
     require_integer_json_numbers(original.text(raw));
     allowed_keys(object, {"kind","id","revision","preserve","functions","relations","cases","prohibitUsingNamespace",
-                          "catalogVersion"});
+                          "catalogVersion","callForms","localTotals"});
     const auto list = [](const JsonObject& o, std::string_view field, unsigned high, unsigned low = 1) {
         const auto values = array(o,field);
         require(values.Size() >= low && values.Size() <= high, "Invalid procedure array length.");
@@ -6400,7 +6400,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     for (const auto& value : list(object,"functions",12,0)) {
         const auto f = value.GetObject();
         allowed_keys(f, {"name","returnType","parameters","preserve","constexpr","loop","assertions","constantCalls",
-                         "file","localUsing","matchBySignature","assertionPlacement"});
+                         "file","localUsing","matchBySignature","assertionPlacement","preserveVectors"});
         auto& fn = plan.functions.emplace_back();
         fn.name = text(f,"name");
         fn.return_type = text(f,"returnType");
@@ -6415,6 +6415,8 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
         }
         fn.local_using = flag(f,"localUsing");
         fn.match_by_signature = flag(f,"matchBySignature");
+        if (f.HasKey(L"preserveVectors"))
+            fn.preserve_vectors = arguments(list(f,"preserveVectors",4));
         if (f.HasKey(L"file")) {
             fn.file = text(f,"file");
             require(!fn.file.empty() && std::ranges::find(plan.source_files,fn.file) != plan.source_files.end(),
@@ -6443,6 +6445,22 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     if (needs_source) {
         if (owner.project_files.empty()) result.template_source = owner.initial_code;
         else plan.project_files = owner.project_files;
+    }
+    if (object.HasKey(L"callForms")) for (const auto& value : list(object,"callForms",64)) {
+        const auto record = value.GetObject();
+        allowed_keys(record, {"caller","functions","short","qualified"}, true);
+        auto& group = plan.call_forms.emplace_back();
+        group.caller = text(record,"caller");
+        group.functions = strings(list(record,"functions",12));
+        group.short_count = number(record.GetNamedValue(L"short"));
+        group.qualified_count = number(record.GetNamedValue(L"qualified"));
+    }
+    if (object.HasKey(L"localTotals")) for (const auto& value : list(object,"localTotals",64)) {
+        const auto record = value.GetObject();
+        allowed_keys(record, {"function","outputField"}, true);
+        auto& total = plan.local_totals.emplace_back();
+        total.function = text(record,"function");
+        total.output_field = number(record.GetNamedValue(L"outputField"));
     }
     if (object.HasKey(L"relations")) for (const auto& value : list(object,"relations",12)) {
         const auto r = value.GetObject();

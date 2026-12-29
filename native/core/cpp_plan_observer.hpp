@@ -87,8 +87,13 @@ inline Args origins(const Args& operands){
     result.erase(::std::unique(result.begin(),result.end()),result.end());
     return result;
 }
-template<class T> decltype(auto) transfer(int destination,Args operands,T&& value){
-    dependencies[destination]=origins(operands);
+inline void classify(Args&,int,bool);
+inline void reset_client();
+inline void check_client(const Trial&);
+template<class T> decltype(auto) transfer(int destination,Args operands,int storage,T&& value){
+    auto inputs=origins(operands);
+    if(storage)classify(inputs,storage,::std::find(operands.begin(),operands.end(),destination)!=operands.end());
+    dependencies[destination]=::std::move(inputs);
     return static_cast<T&&>(value);
 }
 // The operand may be prepared before the stream to its left. Associate
@@ -281,6 +286,7 @@ template<class T> auto post(int site,T& value,bool increment){
 }
 struct Capture final : ::std::streambuf {
     int_type overflow(int_type c) override {
+        check_vectors();
         if(traits_type::eq_int_type(c,traits_type::eof()))return traits_type::not_eof(c);
         if(transcript.size()>=65536)fail("OUTPUT");
         transcript+=traits_type::to_char_type(c);
@@ -294,6 +300,7 @@ inline bool matches(const Text& s,const char* expected){
 inline void enter(Frame& frame,const Args& args,
         const ::std::vector<const int*>& addresses,
         const ::std::vector<const Args*>& vectors){
+    check_vectors();
     const auto fn=frame.fn;
     if(--budget<0||++depth>128)fail("BOUND",fn);
     // A constant feeds arbitrary later arguments and branches. Replaying the
@@ -344,6 +351,7 @@ inline void enter(Frame& frame,const Args& args,
 }
 template<class T> T leave(Frame& frame,const Args& after,T value,
         ::std::initializer_list<::std::pair<int,int*>> refs){
+    check_vectors();
     const auto fn=frame.fn;
     if(active!=&frame)fail("ORDER",fn);
     active=frame.parent;
@@ -401,6 +409,8 @@ template<class T> T leave(Frame& frame,const Args& after,T value,
     return value;
 }
 inline void reset(){
+    reset_vectors();
+    reset_client();
     active=nullptr;depth=0;budget=16384;altered=false;
     current=nullptr;categories=0;serial=steps=0;groups.clear();lengths.clear();
     transcript.clear();outside.clear();identities.clear();emitters.clear();dependencies.clear();literals.clear();
@@ -437,6 +447,7 @@ inline bool execute(Trial& x,int (*contrast)()=nullptr){
     if(contrast)return !accepted;
     check_coverage();
     for(const auto& c:x.calls)if(!c.seen)fail(c.variables.empty()?"MISSING":"VARIABLE",c.fn);
+    check_client(x);
     if(!accepted||!matches(outside,x.main_writes))fail(altered?"USE":"OUTPUT");
     return true;
 }
@@ -445,7 +456,7 @@ inline bool execute(Trial& x,int (*contrast)()=nullptr){
 inline constexpr std::string_view observer_trials=R"CPP(
 // Numeric fields are counted in the *emitted* stream. A disappearing
 // line and a guarded literal cannot serve as evidence for a numeric value.
-inline void prove_field(int field,int producer,long long expected){
+inline const Args& field_sources(int field,long long& number){
     auto digit=[](char c){return '0'<=c&&c<='9';};
     for(::std::size_t i=0;i<transcript.size();){
         const auto start=i;
@@ -459,7 +470,7 @@ inline void prove_field(int field,int producer,long long expected){
         }
         if(field--!=0)continue;
         if(transcript[start]=='-')value=-value;
-        if(value!=expected)fail("FIELD");
+        number=value;
         const auto it=emitters.find(start);
         if(it==emitters.end()){
             // A numeric literal embedded in text has a known, independent
@@ -471,11 +482,15 @@ inline void prove_field(int field,int producer,long long expected){
             }
             fail("UNOBSERVED");
         }
-        if(::std::find(it->second.begin(),it->second.end(),producer)==it->second.end())
-            fail("INDIRECT");
-        return;
+        return it->second;
     }
     fail("FIELD");
+}
+inline void prove_field(int field,int producer,long long expected){
+    long long number=0;
+    const auto& inputs=field_sources(field,number);
+    if(number!=expected)fail("FIELD");
+    if(::std::find(inputs.begin(),inputs.end(),producer)==inputs.end())fail("INDIRECT");
 }
 // Contrast the complete target with the target after each possible prefix
 // of ONE dynamic loop. All unrelated arguments, branches after the loop and

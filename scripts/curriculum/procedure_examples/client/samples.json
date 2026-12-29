@@ -1,0 +1,82 @@
+{
+  "base": {
+    "kind": "referencia",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "alias_de_local": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int cuenta{};\n        auto& neto = cuenta;\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "inversa": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (auto j = v.size(); j > 0; --j) {\n            const int x = v[j-1];\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "copia_independiente": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        auto otro = v;\n        ++otro[1];\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "cambio_por_alias": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        auto& r = v;\n        ++r[1];\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "longitud": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        v.pop_back();\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "orden": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::swap(v[0], v[2]);\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "global_oculto": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint saldo{};\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        saldo = 0;\n        auto& neto = saldo;\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "descartado": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            diferencia(x);\n            neto += x - 4;\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "temporal": {
+    "kind": "insuficiente",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(std::vector<int>{a,b,c})) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "referencia_con_llaves": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int cuenta{};\n        int& neto{cuenta};\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "temporal_con_referencia": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            const int& parte = diferencia(x);\n            neto += parte;\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "acumulador_en_condicion": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    if (int neto{}; v.size() == 3) {\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "memoria_indirecta": {
+    "kind": "insuficiente",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            int* destino = &neto;\n            *destino += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "estatico_reiniciado": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        static int neto{};\n        neto = 0;\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  },
+  "operador_coma": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "source": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            neto += (diferencia(x), x - 4);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+  }
+}

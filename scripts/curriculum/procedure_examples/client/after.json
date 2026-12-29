@@ -1,0 +1,492 @@
+{
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_balance",
+  "title": "Balance de tres sensores",
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n",
+          "initialStandardInput": "0 5 3",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "0 5 3",
+                "outputs": [
+                  "Saldo -4"
+                ],
+                "explanation": "El primer y el tercer sensor quedan por debajo de cuatro."
+              },
+              {
+                "standardInput": "8 1 5",
+                "outputs": [
+                  "Saldo 2"
+                ],
+                "explanation": "El exceso neto es de dos unidades."
+              },
+              {
+                "standardInput": "-1 2 8",
+                "outputs": [
+                  "Invalido"
+                ],
+                "explanation": "Una lectura negativa impide calcular el saldo."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\nbool aptas(const std::vector<int>& lecturas) {\n    for (int x : lecturas) if (x < 0) return false;\n    return true;\n}\nint diferencia(int valor) { return valor - 4; }\nint main() {\n    int a{}, b{}, c{};\n    std::cin >> a >> b >> c;\n    std::vector<int> v{a,b,c};\n    if (!aptas(v)) {\n        std::cout << \"Invalido\";\n        return 0;\n    }\n    {\n        int neto{};\n        for (int x : v) {\n            neto += diferencia(x);\n        }\n        std::cout << \"Saldo \" << neto;\n    }\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Valida el vector y conserva el original. Acumula en una variable local la diferencia de cada lectura respecto a cuatro."
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "catalogVersion": 3,
+          "id": "balance",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "aptas",
+              "parameters": [
+                "constIntVectorRef"
+              ],
+              "returnType": "bool",
+              "preserveVectors": [
+                0
+              ]
+            },
+            {
+              "name": "diferencia",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int"
+            }
+          ],
+          "localTotals": [
+            {
+              "function": "diferencia",
+              "outputField": 0
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "0 5 3",
+              "outputs": [
+                "Saldo -4"
+              ],
+              "ordered": false,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "aptas",
+                  "arguments": [
+                    [
+                      0,
+                      5,
+                      3
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": -4,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": -1,
+                  "writes": ""
+                }
+              ]
+            },
+            {
+              "standardInput": "8 1 5",
+              "outputs": [
+                "Saldo 2"
+              ],
+              "ordered": false,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "aptas",
+                  "arguments": [
+                    [
+                      8,
+                      1,
+                      5
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    8
+                  ],
+                  "returns": 4,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": -3,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ]
+            },
+            {
+              "standardInput": "2 2 1",
+              "outputs": [
+                "Saldo -7"
+              ],
+              "ordered": false,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "aptas",
+                  "arguments": [
+                    [
+                      2,
+                      2,
+                      1
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    2
+                  ],
+                  "returns": -2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    2
+                  ],
+                  "returns": -2,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": -3,
+                  "writes": ""
+                }
+              ]
+            },
+            {
+              "standardInput": "4 4 4",
+              "outputs": [
+                "Saldo 0"
+              ],
+              "ordered": false,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "aptas",
+                  "arguments": [
+                    [
+                      4,
+                      4,
+                      4
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ]
+            },
+            {
+              "standardInput": "0 5 3",
+              "outputs": [
+                "Invalido"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "aptas",
+                  "arguments": [
+                    [
+                      0,
+                      5,
+                      3
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": "",
+                  "replace": 0
+                }
+              ]
+            },
+            {
+              "standardInput": "0 5 3",
+              "outputs": [
+                "Saldo 4"
+              ],
+              "ordered": false,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "aptas",
+                  "arguments": [
+                    [
+                      0,
+                      5,
+                      3
+                    ]
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": -4,
+                  "writes": "",
+                  "replace": 4
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "diferencia",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": -1,
+                  "writes": ""
+                }
+              ]
+            },
+            {
+              "standardInput": "-1 2 8",
+              "outputs": [
+                "Invalido"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "aptas",
+                  "arguments": [
+                    [
+                      -1,
+                      2,
+                      8
+                    ]
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:balance",
+        "procedure:balance:calls",
+        "procedure:balance:flow_18138967359204055239",
+        "procedure:balance:localTotals",
+        "procedure:balance:preserveVectors",
+        "procedure:balance:replace",
+        "procedure:balance:returns",
+        "procedure:balance:vectors",
+        "procedure:balance:writes"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "ae1ff1af921c1aad88da800500a7fac4d8cf50ea5f50f0248fc0180f84a5ee81"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "255221c973031c4b8ae85d0554e06fac1131abf667cbc115bddb46a8fe344822"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "b211bfb89e03c320dbfe4ceaf71ca655f70f92283b0c9684067e182b795c3ad7",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "ae1ff1af921c1aad88da800500a7fac4d8cf50ea5f50f0248fc0180f84a5ee81"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "255221c973031c4b8ae85d0554e06fac1131abf667cbc115bddb46a8fe344822"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

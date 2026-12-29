@@ -1,0 +1,258 @@
+{
+  "block_0000_0000": {
+    "kind": "procedure",
+    "catalogVersion": 3,
+    "id": "balance",
+    "revision": 1,
+    "preserve": "none",
+    "functions": [
+      {
+        "name": "aptas",
+        "parameters": [
+          "constIntVectorRef"
+        ],
+        "returnType": "bool",
+        "preserveVectors": [
+          0
+        ]
+      },
+      {
+        "name": "diferencia",
+        "parameters": [
+          "intValue"
+        ],
+        "returnType": "int"
+      }
+    ],
+    "localTotals": [
+      {
+        "function": "diferencia",
+        "outputField": 0
+      }
+    ],
+    "cases": [
+      {
+        "$each": "row",
+        "in": [
+          {
+            "a": 0,
+            "b": 5,
+            "c": 3,
+            "da": -4,
+            "db": 1,
+            "dc": -1,
+            "result": -4
+          },
+          {
+            "a": 8,
+            "b": 1,
+            "c": 5,
+            "da": 4,
+            "db": -3,
+            "dc": 1,
+            "result": 2
+          },
+          {
+            "a": 2,
+            "b": 2,
+            "c": 1,
+            "da": -2,
+            "db": -2,
+            "dc": -3,
+            "result": -7
+          },
+          {
+            "a": 4,
+            "b": 4,
+            "c": 4,
+            "da": 0,
+            "db": 0,
+            "dc": 0,
+            "result": 0
+          }
+        ],
+        "emit": {
+          "standardInput": {
+            "$text": [
+              {
+                "$ref": "row.a"
+              },
+              " ",
+              {
+                "$ref": "row.b"
+              },
+              " ",
+              {
+                "$ref": "row.c"
+              }
+            ]
+          },
+          "outputs": [
+            {
+              "$text": [
+                "Saldo ",
+                {
+                  "$ref": "row.result"
+                }
+              ]
+            }
+          ],
+          "ordered": false,
+          "calls": [
+            {
+              "caller": "main",
+              "function": "aptas",
+              "arguments": [
+                [
+                  {
+                    "$ref": "row.a"
+                  },
+                  {
+                    "$ref": "row.b"
+                  },
+                  {
+                    "$ref": "row.c"
+                  }
+                ]
+              ],
+              "returns": 1,
+              "writes": ""
+            },
+            {
+              "caller": "main",
+              "function": "diferencia",
+              "arguments": [
+                {
+                  "$ref": "row.a"
+                }
+              ],
+              "returns": {
+                "$ref": "row.da"
+              },
+              "writes": ""
+            },
+            {
+              "caller": "main",
+              "function": "diferencia",
+              "arguments": [
+                {
+                  "$ref": "row.b"
+                }
+              ],
+              "returns": {
+                "$ref": "row.db"
+              },
+              "writes": ""
+            },
+            {
+              "caller": "main",
+              "function": "diferencia",
+              "arguments": [
+                {
+                  "$ref": "row.c"
+                }
+              ],
+              "returns": {
+                "$ref": "row.dc"
+              },
+              "writes": ""
+            }
+          ]
+        }
+      },
+      {
+        "standardInput": "0 5 3",
+        "outputs": [
+          "Invalido"
+        ],
+        "calls": [
+          {
+            "caller": "main",
+            "function": "aptas",
+            "arguments": [
+              [
+                0,
+                5,
+                3
+              ]
+            ],
+            "returns": 1,
+            "writes": "",
+            "replace": 0
+          }
+        ]
+      },
+      {
+        "standardInput": "0 5 3",
+        "outputs": [
+          "Saldo 4"
+        ],
+        "ordered": false,
+        "calls": [
+          {
+            "caller": "main",
+            "function": "aptas",
+            "arguments": [
+              [
+                0,
+                5,
+                3
+              ]
+            ],
+            "returns": 1,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "diferencia",
+            "arguments": [
+              0
+            ],
+            "returns": -4,
+            "writes": "",
+            "replace": 4
+          },
+          {
+            "caller": "main",
+            "function": "diferencia",
+            "arguments": [
+              5
+            ],
+            "returns": 1,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "diferencia",
+            "arguments": [
+              3
+            ],
+            "returns": -1,
+            "writes": ""
+          }
+        ]
+      },
+      {
+        "standardInput": "-1 2 8",
+        "outputs": [
+          "Invalido"
+        ],
+        "calls": [
+          {
+            "caller": "main",
+            "function": "aptas",
+            "arguments": [
+              [
+                -1,
+                2,
+                8
+              ]
+            ],
+            "returns": 0,
+            "writes": ""
+          }
+        ]
+      }
+    ]
+  }
+}

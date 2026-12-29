@@ -40,3 +40,6 @@ LGAED_CAP("branch", 1, "contrast", "effect", "Influencia de invertir una condici
 LGAED_CAP("contributions", 1, "contrast", "effect sequences responseDelta", "Diferencias entre ejecuciones por prefijos")
 LGAED_CAP("accumulation", 2, "execution", "effect sequences responseDelta grouping affine analyzer", "Cambios de estado en la ejecución completa y destino final")
 LGAED_CAP("outputField", 2, "semantic", "affine analyzer", "Procedencia y valor de un campo numérico de salida")
+LGAED_CAP("callForms", 3, "semantic", "analyzer", "Funciones llamadas por nombre corto o calificado por llamador y ejecución")
+LGAED_CAP("preserveVectors", 3, "execution", "analyzer", "Conservación de los vectores observados por posición de argumento")
+LGAED_CAP("localTotals", 3, "execution", "analyzer", "Acumulación local en main de retornos efectivos y su campo numérico de salida")

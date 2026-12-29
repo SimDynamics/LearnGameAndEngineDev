@@ -20,7 +20,23 @@ struct SemanticUnit {
     struct Transfer {
         unsigned first,last,object;
         std::set<unsigned> inputs;
+        bool compound=false;
     };
+    struct Invocation {
+        unsigned first,last,object,callee;
+        std::string name;
+        bool qualified,imported;
+    };
+    std::vector<Invocation> invocations;
+    std::set<unsigned> automatic;
+    std::set<unsigned> nonlocal;
+    std::set<unsigned> opaque_bindings;
+    std::map<unsigned,std::vector<std::string>> vector_owners;
+    std::map<unsigned,unsigned> aliases;
+    unsigned underlying(unsigned id) const {
+        if(auto a=aliases.find(id);a!=aliases.end())return a->second;
+        return id;
+    }
     std::map<unsigned,Write> stores;
     std::vector<Insertion> insertions;
     std::vector<Insertion> returns;

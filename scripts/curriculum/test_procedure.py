@@ -49,6 +49,26 @@ def recursive():
                 {"arguments": [1], "returns": 3, "children": [[0]]}, {"arguments": [0], "returns": 0}]}]}
 
 
+def measured():
+    names = ["carga::variacion", "descarga::variacion"]
+    calls = [dict(caller="main", function="sensor::comprobar", arguments=[[], 1, [4, 4]], returns=1)]
+    for _ in range(2):
+        calls.extend(dict(caller="main", function=n, arguments=[4], returns=d)
+                     for n, d in zip(names, (4, -4)))
+    ordinary = dict(standardInput="", outputs=["8|-8"], calls=calls, ordered=False)
+    change = deepcopy(ordinary)
+    change["calls"][1]["replace"] = -4
+    change["outputs"] = ["0|-8"]
+    return dict(kind="procedure", id="energia", catalogVersion=3, revision=1, preserve="none",
+                functions=[dict(name="sensor::comprobar", returnType="bool", matchBySignature=True,
+                                parameters=["constIntVectorRef", "intValue", "constIntVectorRef"],
+                                preserveVectors=[0, 2]),
+                           *(dict(name=n, parameters=["intValue"], returnType="int", localUsing=True) for n in names)],
+                callForms=[dict(caller="main", functions=names, short=1, qualified=1)],
+                localTotals=[dict(function=n, outputField=i) for i, n in enumerate(names)],
+                cases=[ordinary, change, dict(standardInput="-1", calls=[], outputs=["sin datos"])])
+
+
 class ProcedureTest(unittest.TestCase):
     def test_catalog_template_roundtrip_preserves_hybrid_contracts(self):
         path = Path(__file__).resolve().with_name("procedure_examples") / "hybrid"
@@ -78,7 +98,7 @@ class ProcedureTest(unittest.TestCase):
         for change in (dict(grouping="turns"), dict(scale=1, offset=4), dict(responseDelta=2)):
             event["effects"] = [dict(effect, **change)]
             self.assertNotEqual(features, procedure.obligations(spec))
-        for version in (0, 1, 3, "2", True):
+        for version in (0, 1, procedure.catalog.VERSION + 1, "2", True):
             with self.subTest(version=version), self.assertRaisesRegex(ValueError, "catalogVersion"):
                 procedure.features(dict(spec, catalogVersion=version))
         for change in (dict(minHits=1), dict(occurrence="first"), dict(grouping="unspecified"),
@@ -126,6 +146,97 @@ class ProcedureTest(unittest.TestCase):
         fn["assertions"] = [item]
         with self.assertRaisesRegex(ValueError, "assertions"):
             procedure.features(spec)
+
+    def test_observations_are_independent_and_versioned(self):
+        for mask in range(8):
+            spec = measured()
+            active = set()
+            for i, key in enumerate(("callForms", "localTotals", "preserveVectors")):
+                if mask & (1 << i):
+                    active.add(key)
+                else:
+                    (spec["functions"][0] if i == 2 else spec).pop(key)
+            with self.subTest(active=active):
+                names = procedure.features(spec)
+                self.assertEqual(active, names & {"callForms", "localTotals", "preserveVectors"})
+                self.assertTrue(all("analyzer" in procedure.catalog.CAPABILITIES[k].traits for k in active))
+                for version in (1, 2):
+                    if active:
+                        with self.assertRaisesRegex(ValueError, "catalogVersion 3"):
+                            procedure.features(dict(spec, catalogVersion=version))
+                    else:
+                        self.assertEqual(names, procedure.features(dict(spec, catalogVersion=version)))
+
+    def test_roles_and_repeated_obligations_survive_publication(self):
+        spec = measured()
+        doc = procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        self.assertEqual(doc, procedure.configure(doc, {FIRST: spec}))
+        for detail in ("preserveVectors · índices [0, 2]", "short 1 · qualified 1", "localTotals · main"):
+            self.assertIn(detail, procedure.preview(doc))
+        with patch.object(procedure.catalog, "analyzer_available", return_value=False):
+            with self.assertRaisesRegex(ValueError, FIRST + " · energia · callForms, localTotals, preserveVectors"):
+                procedure.preflight(doc)
+        for change in (
+                lambda r: r["callForms"][0].update(short=0, qualified=2),
+                lambda r: r["localTotals"].pop(),
+                lambda r: r["functions"][0]["preserveVectors"].pop(),
+                lambda r: r["cases"].pop(1)):
+            broken = deepcopy(doc)
+            check = broken["compilerInputChecks"][0]["referenceChecks"][0]
+            change(check)
+            self.assertNotEqual(procedure.obligations(spec), procedure.obligations(check))
+            with self.assertRaises(state.LayoutError):
+                state._validate_compiler_input_checks(broken)
+
+    def test_call_forms_require_complete_groups_in_the_same_execution(self):
+        nested = dict(plan(), catalogVersion=3, callForms=[
+            dict(caller="ventas::importe", functions=["tasas::importe"], short=0, qualified=1),
+            dict(caller="main", functions=["ventas::importe"], short=1, qualified=0)])
+        self.assertIn("callForms", procedure.features(nested))
+        group = measured()["callForms"][0]
+        for updated in ([], [group] * 65, [group, dict(group, functions=group["functions"][::-1])],
+                        *([dict(group, **kwargs)] for kwargs in (
+                            dict(short=False), dict(short=-1, qualified=3), dict(qualified=2),
+                            dict(short=0), dict(caller="desconocida"), dict(caller=group["functions"][0]),
+                            dict(functions=["otra"]), dict(functions=[group["functions"][0]] * 2),
+                            dict(functions=[]), dict(shortNames=1)))):
+            with self.subTest(groups=len(updated)), self.assertRaisesRegex(ValueError, "callForms"):
+                procedure.features(dict(measured(), callForms=updated))
+        spec = measured()
+        spec["cases"][2]["calls"].append(spec["cases"][0]["calls"][1])
+        with self.assertRaisesRegex(ValueError, r"cases\[2\] · callForms\[0\]"):
+            procedure.features(spec)
+
+    def test_preservation_requires_observed_vector_positions(self):
+        for indices in ([], [1], [True], [-1], [3], [2, 2], "0", [0, 1, 2, 3, 4]):
+            spec = measured()
+            spec["functions"][0]["preserveVectors"] = indices
+            with self.subTest(indices=indices), self.assertRaisesRegex(ValueError, "preserveVectors"):
+                procedure.features(spec)
+        spec = measured()
+        for case in spec["cases"][:2]:
+            case["calls"].pop(0)
+        with self.assertRaisesRegex(ValueError, "sensor::comprobar.preserveVectors"):
+            procedure.features(spec)
+
+    def test_totals_require_printed_sums_of_effective_returns(self):
+        total = measured()["localTotals"][0]
+        for updated in ([], [total, total], [total] * 65, [dict(total, function="sensor::comprobar")],
+                        [dict(total, function="otra")], [dict(total, scale=1)],
+                        *([dict(total, outputField=i)] for i in (-1, True, 1, 2048))):
+            with self.subTest(totals=len(updated)), self.assertRaisesRegex(ValueError, "localTotals"):
+                procedure.features(dict(measured(), localTotals=updated))
+        spec = measured()
+        spec["cases"][1]["outputs"] = ["9|-8", "0|8"]
+        with self.assertRaisesRegex(ValueError, r"cases\[1\] · localTotals.*todos los campos"):
+            procedure.features(spec)
+        spec = measured()
+        spec["cases"][0]["calls"][3].pop("returns")
+        with self.assertRaisesRegex(ValueError, r"calls\[3\] · localTotals.*returns"):
+            procedure.features(spec)
+        nested = dict(plan(), catalogVersion=3, localTotals=[dict(function="tasas::importe", outputField=0)])
+        with self.assertRaisesRegex(ValueError, "localTotals.*desde main"):
+            procedure.features(nested)
 
     def test_expansion_is_bounded_typed_and_lexically_scoped(self):
         expand = procedure.catalog.expand
@@ -649,7 +760,8 @@ class ProcedureTest(unittest.TestCase):
     def test_shared_native_examples(self):
         examples = Path(__file__).resolve().with_name("procedure_examples")
         for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects",
-                       examples / "flow", examples / "turns", examples / "hybrid"):
+                       examples / "flow", examples / "turns", examples / "hybrid",
+                       examples / "client", examples / "client_project"):
             lesson = state.load(folder / "after.json")
             samples = state.load(folder / "samples.json")
             with self.subTest(directory=folder.name):

@@ -3849,6 +3849,9 @@ std::string observation_subject(const curriculum::CppProcedurePlan& plan) {
     if(has("accumulation")||has("contributions"))add("cómo se acumulan los valores en el bucle");
     else if(has("effects"))add("qué operaciones intervienen en el resultado");
     if(has("outputField"))add("de dónde procede el campo impreso");
+    if(has("localTotals"))add("si los totales impresos se acumulan en objetos locales");
+    if(has("callForms"))add("cómo se nombran las funciones al llamarlas");
+    if(has("preserveVectors"))add("si se conserva la colección original");
     if(has("loopGroup"))add("en qué vueltas se hacen las llamadas");
     if(has("bindings")||has("after"))add("qué ocurre con los argumentos por referencia");
     if(has("relations"))add("cómo se usan las llamadas recursivas");

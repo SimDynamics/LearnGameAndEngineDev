@@ -13,6 +13,7 @@ class FlowSites {
     const std::string scope, prefix;
     std::vector<std::size_t> mate;
     std::map<std::size_t,std::string> before,after;
+    std::map<std::size_t,std::string> targets;
     std::set<std::size_t> argument_uses;
     bool retry_argument=false;
     bool at(std::size_t i,std::string_view text) const {
@@ -94,7 +95,9 @@ class FlowSites {
         for(auto outer=begin;at(outer-1,"op:(")&&mate[outer-1]==open;--outer)++open;
         if(!at(open,"op:("))return;
         for(const auto& [target,indices]:requested){
-            if(target!=name&&!target.ends_with("::"+name))continue;
+            if(auto it=targets.find(t[begin].begin);it!=targets.end()){
+                if(target!=it->second)continue;
+            }else if(target!=name&&!target.ends_with("::"+name))continue;
             wrap(begin,i+1,scope+"direct(",")");
             int index=0;
             const auto close=mate[open];
@@ -113,7 +116,8 @@ class FlowSites {
 public:
     FlowSites(const Unit& u,const Site& f,const std::string& ns)
         :t(u.t),fn(f),scope("::"+ns+"::"),prefix(ns+"_loop"),mate(f.last+1,f.last){}
-    bool collect(const CppProcedurePlan& plan,const SemanticUnit* semantics=nullptr){
+    bool collect(const CppProcedurePlan& plan,const SemanticUnit* semantics=nullptr,
+                 const SemanticUnit* client=nullptr,const std::map<std::string,std::string>& ids={}){
         bool updates=false,iterations=false,groups=false,branches=false;
         std::map<std::string,std::set<int>> requested;
         for(const auto& trial:plan.cases)for(const auto& c:trial.calls){
@@ -129,7 +133,10 @@ public:
             }
         }
         retry_argument=!requested.empty();
-        if(!updates&&!iterations&&!groups&&!branches&&!retry_argument)return true;
+        if(!updates&&!iterations&&!groups&&!branches&&!retry_argument){
+            if(client)client_calls(*client,plan,ids);
+            return true;
+        }
         std::vector<std::size_t> stack;
         for(auto i=fn.brace+1;i<fn.last;++i){
             if(opening(i))stack.push_back(i);
@@ -142,9 +149,9 @@ public:
         if(semantics){
             for(const auto& ret:semantics->returns){
                 if(ret.first<t[fn.brace].begin||ret.last>t[fn.last].end)continue;
-                std::string ids;
-                for(auto id:ret.inputs)ids+=std::to_string(id)+",";
-                before[ret.first]+="("+scope+"return_path({"+ids+"}),(";
+                std::string sources;
+                for(auto id:ret.inputs)sources+=std::to_string(id)+",";
+                before[ret.first]+="("+scope+"return_path({"+sources+"}),(";
                 after[ret.last]="))"+after[ret.last];
             }
         }
@@ -193,13 +200,45 @@ public:
                 if(first<close)wrap(first,close,scope+"branch("+id+",static_cast<bool>(", "))");
             }
             if(updates&&!control.contains(i)&&((i>=body_begin&&i<inside)||(i>=increment&&i<increment_end)))update(i,semantics);
-            if(retry_argument)call_sites(i,requested);
         }
+        // Enclose the call inside its control path and wrap only the callee
+        // for category observation. This order also handles unbraced loops.
+        if(client)client_calls(*client,plan,ids);
+        if(retry_argument)for(auto i=fn.brace+1;i<fn.last;++i)call_sites(i,requested);
         return true;
     }
-    // Only insert numeric emitters identified by overload resolution.
-    // Mark the actual output position together with its value dependencies.
-    void fields(const SemanticUnit& unit){
+    // Only an executed expression supplies evidence. Clang resolves its
+    // declaration even when several namespace aliases share a short name.
+    void client_calls(const SemanticUnit& unit,const CppProcedurePlan& plan,
+                      const std::map<std::string,std::string>& ids){
+        for(const auto& site:unit.invocations){
+            if(site.first<t[fn.brace].begin||site.last>t[fn.last].end||!ids.contains(site.name))continue;
+            targets[site.callee]=site.name;
+            const bool form=std::ranges::any_of(plan.call_forms,[&](const auto& group){
+                return group.caller==fn.name&&std::ranges::find(group.functions,site.name)!=group.functions.end();
+            })||(fn.name=="main"&&cpp_plan_using_in_calls(plan)&&std::ranges::any_of(plan.functions,
+                [&](const auto& f){return f.name==site.name&&f.local_using;}));
+            const bool total=fn.name=="main"&&std::ranges::any_of(plan.local_totals,
+                [&](const auto& entry){return entry.function==site.name;});
+            if(!form&&!total)continue;
+            const auto& id=ids.at(site.name);
+            std::string left,right;
+            if(form){
+                left="("+scope+"form("+ids.at(fn.name)+","+id+","+
+                    (site.qualified?"2":site.imported?"5":"1")+"),(";
+                right="))";
+            }
+            if(total){
+                left+=scope+"produced("+std::to_string(site.object)+","+id+",(";
+                right+="))";
+            }
+            before[site.first]+=left;
+            after[site.last]=right+after[site.last];
+        }
+    }
+    // Numeric emitters are identified by overload resolution and associated
+    // with the byte position where the operand actually reaches cout.
+    void fields(const SemanticUnit& unit,bool totals=false){
         const auto ids=[](const auto& inputs){
             std::string text;
             for(auto id:inputs)text+=std::to_string(id)+",";
@@ -209,15 +248,17 @@ public:
         // A write in an untaken else cannot replace a value in the taken arm.
         for(const auto& edge:unit.transfers){
             if(edge.first<t[fn.brace].begin||edge.last>t[fn.last].end)continue;
+            if(edge.compound&&!totals)continue;
+            const int storage=!totals?0:unit.automatic.contains(edge.object)?1:unit.nonlocal.contains(edge.object)?2:0;
             before[edge.first]=scope+"transfer("+std::to_string(edge.object)+","+
-                ids(edge.inputs)+",("+before[edge.first];
+                ids(edge.inputs)+","+std::to_string(storage)+",("+before[edge.first];
             after[edge.last]+="))";
         }
         for(const auto& sink:unit.insertions){
             if(sink.first<t[fn.brace].begin||sink.last>t[fn.last].end)continue;
-            before[sink.first]+=scope+"emit("+ids(sink.inputs)+",(";
+            before[sink.first]=scope+"emit("+ids(sink.inputs)+",("+before[sink.first];
             auto& suffix=after[sink.last];
-            suffix="))"+suffix;
+            suffix+="))";
         }
     }
     // Only vary the producer of an argument. The same number can appear in

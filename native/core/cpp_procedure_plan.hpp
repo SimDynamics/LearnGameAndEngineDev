@@ -28,6 +28,7 @@ struct CppPlanFunction {
     std::string file;
     bool local_using = false, match_by_signature = false;
     bool assertion_placement = false;
+    std::vector<int> preserve_vectors;
     bool operator==(const CppPlanFunction&) const = default;
 };
 struct CppPlanRow {
@@ -82,6 +83,17 @@ struct CppPlanCase {
     std::optional<std::string> main_writes;
     bool operator==(const CppPlanCase&) const = default;
 };
+struct CppPlanCallForm {
+    std::string caller;
+    std::vector<std::string> functions;
+    int short_count = 0, qualified_count = 0;
+    bool operator==(const CppPlanCallForm&) const = default;
+};
+struct CppPlanLocalTotal {
+    std::string function;
+    int output_field = -1;
+    bool operator==(const CppPlanLocalTotal&) const = default;
+};
 struct CppProcedurePlan {
     std::string id;
     std::vector<CppPlanFunction> functions;
@@ -93,8 +105,21 @@ struct CppProcedurePlan {
     std::vector<std::string> source_files;
     bool prohibit_using_namespace = false;
     int catalog_version = 1;
+    std::vector<CppPlanCallForm> call_forms;
+    std::vector<CppPlanLocalTotal> local_totals;
     bool operator==(const CppProcedurePlan&) const = default;
 };
+
+// In a grouped observation the AST resolves aliases and using declarations
+// at the actual call. Preserve the historical disjunction among candidates.
+inline bool cpp_plan_using_in_calls(const CppProcedurePlan& plan) {
+    return std::ranges::any_of(plan.call_forms, [&](const auto& group) {
+        if (group.caller != "main" || group.short_count == 0) return false;
+        return std::ranges::any_of(plan.functions, [&](const auto& fn) {
+            return fn.local_using && std::ranges::find(group.functions, fn.name) != group.functions.end();
+        });
+    });
+}
 
 // A feature name alone cannot detect deletion of the second of two
 // obligations of the same kind. Include their positions, routes and
@@ -111,8 +136,20 @@ inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
     };
     const auto number = [&](auto n) { field(std::to_string(n)); };
     if (plan.catalog_version != 1) { field("catalogVersion"); number(plan.catalog_version); }
+    for (const auto& group : plan.call_forms) {
+        field("callForms"); field(group.caller); number(group.functions.size());
+        for (const auto& name : group.functions) field(name);
+        number(group.short_count); number(group.qualified_count);
+    }
+    for (const auto& total : plan.local_totals) {
+        field("localTotals"); field(total.function); number(total.output_field);
+    }
     for (std::size_t i = 0; i < plan.functions.size(); ++i) {
         const auto& fn = plan.functions[i];
+        if (!fn.preserve_vectors.empty()) {
+            field("preserveVectors"); number(i); field(fn.name); number(fn.preserve_vectors.size());
+            for (int index : fn.preserve_vectors) number(index);
+        }
         for (const auto& item : fn.constant_calls) if (item.output_field >= 0) {
             field("outputField"); number(i); field(fn.name); number(item.arguments.size());
             for (int arg : item.arguments) number(arg);
@@ -130,6 +167,12 @@ inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
         const auto& calls = plan.cases[i].calls;
         for (std::size_t j = 0; j < calls.size(); ++j) {
             const auto& call = calls[j];
+            // Every call can be a witness for a plan-wide obligation.
+            if (plan.catalog_version >= 3) {
+                field("route"); number(i); number(j); field(call.caller); field(call.function);
+                if (call.returns) { field("returns"); number(*call.returns); }
+                if (call.replace) { field("replace"); number(*call.replace); }
+            }
             if (call.mutable_arguments.empty() && call.loop_group.empty() && call.effects.empty()) continue;
             field("call"); number(i); number(j); field(call.caller); field(call.function); field(call.loop_group);
             for (int index : call.mutable_arguments) number(index);
@@ -164,7 +207,10 @@ inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan,
     if (const auto coverage = cpp_flow_coverage(plan); !coverage.empty()) add(coverage);
     if (preserve != "none") add(preserve);
     if (plan.prohibit_using_namespace) add("prohibitUsingNamespace");
+    if (!plan.call_forms.empty()) add("callForms");
+    if (!plan.local_totals.empty()) add("localTotals");
     for (const auto& f : plan.functions) {
+        if (!f.preserve_vectors.empty()) add("preserveVectors");
         if (!f.file.empty()) add("file");
         if (f.local_using) add("localUsing");
         if (f.match_by_signature) add("matchBySignature");
@@ -314,6 +360,95 @@ inline std::string normalize(std::string_view text) {
 }
 inline bool replaced(const CppPlanCase& c) {
     return std::ranges::any_of(c.calls, [](const auto& call) { return call.replace || call.text_replace; });
+}
+
+inline bool call_obligations_valid(const CppProcedurePlan& plan, const std::set<std::string>& names) {
+    if (plan.call_forms.size() > 64 || plan.local_totals.size() > 64 ||
+        (!plan.call_forms.empty() && !cpp_plan_capability("callForms", plan.catalog_version)) ||
+        (!plan.local_totals.empty() && !cpp_plan_capability("localTotals", plan.catalog_version))) return false;
+    const auto called = [&](const auto& name, bool from_main) {
+        return std::ranges::any_of(plan.cases, [&](const auto& c) {
+            return std::ranges::any_of(c.calls, [&](const auto& call) {
+                return call.function == name && (!from_main || call.caller == "main");
+            });
+        });
+    };
+    for (const auto& fn : plan.functions) if (!fn.preserve_vectors.empty()) {
+        if (!cpp_plan_capability("preserveVectors", plan.catalog_version) ||
+            fn.preserve_vectors.size() > fn.parameters.size() || !called(fn.name, false)) return false;
+        std::set<int> indices;
+        for (int index : fn.preserve_vectors)
+            if (index < 0 || static_cast<std::size_t>(index) >= fn.parameters.size() ||
+                fn.parameters[index] != "constIntVectorRef" || !indices.insert(index).second) return false;
+    }
+    std::set<std::pair<std::string, std::set<std::string>>> groups;
+    for (const auto& group : plan.call_forms) {
+        if ((group.caller != "main" && !names.contains(group.caller)) ||
+            group.functions.empty() || group.functions.size() > names.size() ||
+            group.short_count < 0 || group.qualified_count < 0 ||
+            static_cast<std::size_t>(group.short_count) + static_cast<std::size_t>(group.qualified_count)
+                != group.functions.size()) return false;
+        const std::set<std::string> members(group.functions.begin(), group.functions.end());
+        if (members.size() != group.functions.size() || !groups.emplace(group.caller, members).second ||
+            !std::ranges::all_of(members, [&](const auto& name) { return names.contains(name); })) return false;
+        bool observed = false;
+        for (const auto& c : plan.cases) {
+            std::set<std::string> used;
+            for (const auto& call : c.calls)
+                if (call.caller == group.caller && members.contains(call.function)) used.insert(call.function);
+            if (used.empty()) continue;
+            if (used.size() != members.size()) return false;
+            observed = true;
+        }
+        if (!observed) return false;
+    }
+    std::set<std::pair<std::string, int>> totals;
+    for (const auto& total : plan.local_totals) {
+        const auto fn = std::ranges::find(plan.functions, total.function, &CppPlanFunction::name);
+        if (fn == plan.functions.end() || fn->return_type != "int" ||
+            total.output_field < 0 || total.output_field >= 2048 ||
+            !totals.emplace(total.function, total.output_field).second || !called(total.function, true)) return false;
+    }
+    return true;
+}
+
+inline bool output_fields_valid(const CppProcedurePlan& plan) {
+    using Fields = std::vector<std::pair<std::size_t, long long>>;
+    Fields constants;
+    for (const auto& f : plan.functions) for (const auto& v : f.constant_calls) {
+        if (v.output_field >= 0)
+            constants.emplace_back(static_cast<std::size_t>(v.output_field),
+                                   static_cast<long long>(v.returns) * v.scale + v.offset);
+    }
+    if (constants.empty() && plan.local_totals.empty()) return true;
+    for (const auto& c : plan.cases) {
+        Fields fields;
+        if (!c.literal && !replaced(c)) fields = constants;
+        for (const auto& total : plan.local_totals) {
+            long long sum = 0;
+            bool active = false;
+            for (const auto& call : c.calls) {
+                if (call.caller != "main" || call.function != total.function) continue;
+                if (!call.returns) return false;
+                active = true;
+                sum += call.replace.value_or(*call.returns);
+            }
+            if (active) fields.emplace_back(static_cast<std::size_t>(total.output_field), sum);
+        }
+        if (fields.empty()) continue;
+        std::size_t width = 0;
+        for (const auto& item : fields) width = (std::max)(width, item.first + 1);
+        // A single complete output must satisfy every applicable field.
+        if (!std::ranges::any_of(c.outputs, [&](const auto& out) {
+            std::vector<long long> values;
+            values.reserve(width);
+            collect_output_fields(out, values, width);
+            return std::ranges::all_of(fields, [&](const auto& field) {
+                return field.first < values.size() && values[field.first] == field.second;
+            });
+        })) return false;
+    }
+    return true;
 }
 using LoopGroups = std::map<std::string, std::pair<std::string, bool>>;
 inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
@@ -507,29 +642,7 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
                 });
         })) return false;
     }
-    std::vector<std::pair<std::size_t, long long>> fields;
-    std::size_t width = 0;
-    for (const auto& f : plan.functions) for (const auto& v : f.constant_calls) {
-        if (v.output_field < 0) continue;
-        const auto expected = static_cast<long long>(v.returns) * v.scale + v.offset;
-        const auto index = static_cast<std::size_t>(v.output_field);
-        fields.emplace_back(index, expected);
-        width = (std::max)(width, index + 1);
-    }
-    // The probe checks every ordinary control. At least one complete output
-    // per control must be consistent with all declared fields at once.
-    if (!fields.empty()) for (const auto& c : plan.cases) {
-        if (c.literal || replaced(c)) continue;
-        if (!std::ranges::any_of(c.outputs, [&](const auto& out) {
-            std::vector<long long> values;
-            values.reserve(width);
-            collect_output_fields(out, values, width);
-            return std::ranges::all_of(fields, [&](const auto& field) {
-                return field.first < values.size() && values[field.first] == field.second;
-            });
-        })) return false;
-    }
-    return true;
+    return call_obligations_valid(plan, names) && output_fields_valid(plan);
 }
 
 // Frame the typed plan used at execution. Counts, optional fields including
@@ -566,8 +679,19 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
             });
         });
     if (extended) {
-        frame = plan.catalog_version != 1 ? "procedure-v4/" : flow ? "procedure-v3/" : "procedure-v2/";
+        frame = plan.catalog_version >= 3 ? "procedure-v5/" :
+            plan.catalog_version != 1 ? "procedure-v4/" : flow ? "procedure-v3/" : "procedure-v2/";
         if (plan.catalog_version != 1) number(plan.catalog_version);
+        if (plan.catalog_version >= 3) {
+            number(plan.call_forms.size());
+            for (const auto& group : plan.call_forms) {
+                text(group.caller); number(group.functions.size());
+                for (const auto& name : group.functions) text(name);
+                number(group.short_count); number(group.qualified_count);
+            }
+            number(plan.local_totals.size());
+            for (const auto& total : plan.local_totals) { text(total.function); number(total.output_field); }
+        }
         number(plan.prohibit_using_namespace);
         number(plan.source_files.size());
         for (const auto& path : plan.source_files) text(path);
@@ -582,6 +706,7 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
         number(f.preserve); number(f.is_constexpr); number(f.loop);
         if (extended) { text(f.file); number(f.local_using); number(f.match_by_signature); }
         if (flow) number(f.assertion_placement);
+        if (plan.catalog_version >= 3) args(f.preserve_vectors);
         for (const auto* group : {&f.assertions, &f.constant_calls}) {
             number(group->size());
             for (const auto& v : *group) {

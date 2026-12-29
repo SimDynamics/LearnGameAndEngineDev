@@ -1,0 +1,320 @@
+{
+  "block_0000_0000": {
+    "kind": "procedure",
+    "catalogVersion": 3,
+    "id": "carrera",
+    "revision": 1,
+    "preserve": "none",
+    "functions": [
+      {
+        "name": "Motor::avance",
+        "file": "motor.cpp",
+        "parameters": [
+          "intValue",
+          "intRef"
+        ],
+        "returnType": "int",
+        "localUsing": true
+      },
+      {
+        "name": "Viento::rafaga",
+        "file": "aire.cpp",
+        "parameters": [
+          "intValue"
+        ],
+        "returnType": "int",
+        "localUsing": true
+      },
+      {
+        "name": "Pista::penalizacion",
+        "file": "pista.cpp",
+        "parameters": [
+          "intValue"
+        ],
+        "returnType": "int",
+        "localUsing": true
+      }
+    ],
+    "localTotals": [
+      {
+        "function": "Motor::avance",
+        "outputField": 1
+      },
+      {
+        "function": "Viento::rafaga",
+        "outputField": 2
+      },
+      {
+        "function": "Pista::penalizacion",
+        "outputField": 3
+      }
+    ],
+    "callForms": [
+      {
+        "caller": "main",
+        "functions": [
+          "Motor::avance",
+          "Viento::rafaga",
+          "Pista::penalizacion"
+        ],
+        "short": 2,
+        "qualified": 1
+      }
+    ],
+    "prohibitUsingNamespace": true,
+    "cases": [
+      {
+        "$each": "row",
+        "in": [
+          {
+            "a": 5,
+            "b": 4,
+            "ma": 7,
+            "mb": 6,
+            "ra": -2,
+            "rb": -1,
+            "fa": -5,
+            "fb": -4,
+            "report": "6 13 -3 -9"
+          },
+          {
+            "a": 1,
+            "b": 3,
+            "ma": 3,
+            "mb": 5,
+            "ra": 2,
+            "rb": 0,
+            "fa": -1,
+            "fb": -3,
+            "report": "6 8 2 -4"
+          },
+          {
+            "a": 2,
+            "b": 2,
+            "ma": 4,
+            "mb": 4,
+            "ra": 1,
+            "rb": 1,
+            "fa": -2,
+            "fb": -2,
+            "report": "6 8 2 -4"
+          },
+          {
+            "a": 0,
+            "b": 6,
+            "ma": 2,
+            "mb": 8,
+            "ra": 3,
+            "rb": -3,
+            "fa": 0,
+            "fb": -6,
+            "report": "6 10 0 -6"
+          }
+        ],
+        "emit": {
+          "standardInput": {
+            "$text": [
+              {
+                "$ref": "row.a"
+              },
+              " ",
+              {
+                "$ref": "row.b"
+              }
+            ]
+          },
+          "outputs": [
+            {
+              "$ref": "row.report"
+            }
+          ],
+          "ordered": false,
+          "calls": [
+            {
+              "caller": "main",
+              "function": "Motor::avance",
+              "arguments": [
+                {
+                  "$ref": "row.a"
+                },
+                10
+              ],
+              "returns": {
+                "$ref": "row.ma"
+              },
+              "writes": "",
+              "after": [
+                {
+                  "$ref": "row.a"
+                },
+                8
+              ],
+              "bindings": [
+                "",
+                "energia"
+              ]
+            },
+            {
+              "caller": "main",
+              "function": "Viento::rafaga",
+              "arguments": [
+                {
+                  "$ref": "row.a"
+                }
+              ],
+              "returns": {
+                "$ref": "row.ra"
+              },
+              "writes": ""
+            },
+            {
+              "caller": "main",
+              "function": "Pista::penalizacion",
+              "arguments": [
+                {
+                  "$ref": "row.a"
+                }
+              ],
+              "returns": {
+                "$ref": "row.fa"
+              },
+              "writes": ""
+            },
+            {
+              "caller": "main",
+              "function": "Motor::avance",
+              "arguments": [
+                {
+                  "$ref": "row.b"
+                },
+                8
+              ],
+              "returns": {
+                "$ref": "row.mb"
+              },
+              "writes": "",
+              "after": [
+                {
+                  "$ref": "row.b"
+                },
+                6
+              ],
+              "bindings": [
+                "",
+                "energia"
+              ]
+            },
+            {
+              "caller": "main",
+              "function": "Viento::rafaga",
+              "arguments": [
+                {
+                  "$ref": "row.b"
+                }
+              ],
+              "returns": {
+                "$ref": "row.rb"
+              },
+              "writes": ""
+            },
+            {
+              "caller": "main",
+              "function": "Pista::penalizacion",
+              "arguments": [
+                {
+                  "$ref": "row.b"
+                }
+              ],
+              "returns": {
+                "$ref": "row.fb"
+              },
+              "writes": ""
+            }
+          ]
+        }
+      },
+      {
+        "standardInput": "5 4",
+        "outputs": [
+          "6 13 5 -9"
+        ],
+        "ordered": false,
+        "calls": [
+          {
+            "caller": "main",
+            "function": "Motor::avance",
+            "arguments": [
+              5,
+              10
+            ],
+            "returns": 7,
+            "writes": "",
+            "after": [
+              5,
+              8
+            ],
+            "bindings": [
+              "",
+              "energia"
+            ]
+          },
+          {
+            "caller": "main",
+            "function": "Viento::rafaga",
+            "arguments": [
+              5
+            ],
+            "returns": -2,
+            "writes": "",
+            "replace": 6
+          },
+          {
+            "caller": "main",
+            "function": "Pista::penalizacion",
+            "arguments": [
+              5
+            ],
+            "returns": -5,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "Motor::avance",
+            "arguments": [
+              4,
+              8
+            ],
+            "returns": 6,
+            "writes": "",
+            "after": [
+              4,
+              6
+            ],
+            "bindings": [
+              "",
+              "energia"
+            ]
+          },
+          {
+            "caller": "main",
+            "function": "Viento::rafaga",
+            "arguments": [
+              4
+            ],
+            "returns": -1,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "Pista::penalizacion",
+            "arguments": [
+              4
+            ],
+            "returns": -4,
+            "writes": ""
+          }
+        ]
+      }
+    ]
+  }
+}

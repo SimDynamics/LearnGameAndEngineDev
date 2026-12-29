@@ -1,0 +1,71 @@
+{
+  "base": {
+    "kind": "referencia",
+    "activity": "block_0000_0000",
+    "files": {}
+  },
+  "otra_cualificada": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "files": {
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using R::penalizacion;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += Motor::avance(x, carga);\n            aire += rafaga(x);\n            freno += penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  },
+  "local_por_referencia": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "files": {
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int viento{};\n        int& aire{viento};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, carga);\n            aire += rafaga(x);\n            freno += R::penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  },
+  "orden_alterno": {
+    "kind": "valida",
+    "activity": "block_0000_0000",
+    "files": {
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            freno += R::penalizacion(x);\n            marcha += avance(x, carga);\n            aire += rafaga(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  },
+  "formula_y_llamada": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "files": {
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, carga);\n            rafaga(x);\n            aire += 3-x;\n            freno += R::penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  },
+  "global_con_copia": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "files": {
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint acumulado{};\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        acumulado = 0;\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, carga);\n            acumulado += rafaga(x);\n            freno += R::penalizacion(x);\n        }\n        const int aire = acumulado;\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  },
+  "solo_un_nombre_corto": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "files": {
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, carga);\n            aire += Viento::rafaga(x);\n            freno += R::penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  },
+  "todos_cortos": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "files": {
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, carga);\n            aire += rafaga(x);\n            using R::penalizacion;\n            freno += penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  },
+  "distintas_referencias": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "files": {
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    int otra{8};\n    int turno{};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, (++turno == 1 ? carga : otra));\n            if (turno == 2) carga = otra;\n            aire += rafaga(x);\n            freno += R::penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  },
+  "mutacion_falsa": {
+    "kind": "procedimiento",
+    "activity": "block_0000_0000",
+    "files": {
+      "motor.cpp": "#include \"tramos.h\"\nnamespace Motor {\n    int avance(int n, int& carga) {\n        (void)carga;\n        return n + 2;\n    }\n}\n",
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, carga);\n            carga -= 2;\n            aire += rafaga(x);\n            freno += R::penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
+  }
+}
