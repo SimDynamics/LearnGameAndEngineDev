@@ -858,6 +858,20 @@ Verifica datos y respuestas; no los asignes de memoria. Una restricción incorre
 
 9. AUTORÍA DIRECTA EN JSON Y RECURSOS REALES
 
+CORREGIR EL MOTOR DE RAÍZ Y REUTILIZAR SUS CAPACIDADES EN TODOS LOS CURSOS
+
+Una lección puede revelar un defecto del motor. La reparación debe servir también para las demás actividades que necesitan la misma capacidad. Work y GPT Work deben poder cambiar el contexto, los nombres, los valores, los límites y las combinaciones compatibles de reglas mediante los datos curriculares. Incorporar otra práctica que usa capacidades ya disponibles no debe exigir modificar el lector, los validadores o el compilador, escribir un generador exclusivo para esa lección ni recompilar la aplicación.
+
+Antes de preparar los ejercicios de una unidad, Work revisa en conjunto los procedimientos de las lecciones pendientes y la primera práctica de la unidad siguiente, cuando esté disponible. Mantiene el avance de una lección por turno cuando así lo haya pedido el usuario. Comprueba qué puede configurar con los recursos existentes. Si varias actividades necesitan la misma capacidad ausente, reúne las ubicaciones y los ejemplos en una sola ficha del apartado 10.
+
+En cada ejercicio nuevo o cuyo objetivo se revise, Work especifica si basta el resultado o si también se exige un procedimiento. Para cada paso obligatorio identifica qué se debe observar, cuándo se debe omitir y qué alternativas son válidas. Distingue lo que se comprueba al compilar, al ejecutar y al comparar la salida. Si una condición no se puede comprobar, la autoría debe señalarla antes de incorporar el ejercicio. No rebajes el enunciado para disimular la carencia ni des por acreditado un procedimiento solo porque coincida la salida.
+
+Por ejemplo, con siete fichas se forman tres parejas. Un programa puede llamar a la función recursiva con cinco fichas, ignorar su respuesta y calcular tres mediante división entera. Si se pide usar el resultado recursivo, hay que detectar que lo descartó. Si solo se pide el número de parejas, la división es válida. Work debe poder elegir qué se evalúa sin pedir dos versiones del motor.
+
+Codex y GPT Codex identifican la causa común y comprueban si se repite en otros tipos de actividad. Permiten combinar las reglas admitidas sin depender del identificador del curso, la lección, el tema o los nombres del ejemplo. Evitan sustituir esos identificadores por una lista cerrada de combinaciones que haya que ampliar en cada lección. Documentan cómo puede Work configurar la capacidad, qué evidencia produce y qué casos siguen siendo indistinguibles. Si falta observar un hecho realmente nuevo, explican cuál y por qué las comprobaciones actuales no lo cubren. Protegen el progreso compatible y el acceso al contenido anterior.
+
+AUTORÍA DE ACTIVIDADES Y RECURSOS COMPATIBLES
+
 Consulta esquemas, contenido actual, índices y pruebas antes de escribir. No inventes propiedades ni tipos. Todo recurso compatible debe quedar integrado como contenido funcional, incluidos distractores, respuestas, ejemplos, soluciones, referencias e índices del alcance autorizado.
 
 Conserva identificadores y relaciones para no perder progreso. Comprueba sintaxis, escapado, caracteres, saltos, campos, referencias y coherencia entre enunciado, representación, respuesta y explicación. No marques completo lo pendiente ni actives referencias a archivos o recursos inexistentes.
@@ -1022,6 +1036,14 @@ Conserva contenido, preguntas e IDs útiles. No elimines práctica para embellec
 No inicies otro curso ni abras rutas paralelas para evitar terminar lo pendiente, salvo encargo expreso. Tras verificar completamente un curso, continúa al siguiente y crea su carpeta independiente.
 
 14. VALIDACIÓN Y CRITERIO DE TERMINACIÓN
+
+PRUEBA OBLIGATORIA DE REUTILIZACIÓN ANTES DE CERRAR UNA CAPACIDAD DEL MOTOR
+
+Codex reproduce el fallo, comprueba la corrección en Windows con actividades de estructura distinta y conserva una prueba de regresión. Después de recibir la implementación, Work elige y prepara una actividad inédita que combine de otra manera las capacidades admitidas. Cambiar solo los nombres o las constantes del ejemplo original no demuestra que la solución sea general.
+
+Work verifica la actividad con el mismo ejecutable y las mismas herramientas de autoría, cambiando únicamente los datos curriculares. En un evaluador, prueba una solución correcta, otra equivalente y otra que produzca la misma salida incumpliendo un paso obligatorio. Comprueba que la última solo se rechace cuando ese paso sea exigible. Verifica también el reintento, la reapertura y la conservación de los aciertos compatibles. En otros recursos comprueba el comportamiento equivalente que corresponda a su finalidad.
+
+Si para esa actividad hace falta otro cambio técnico pese a usar capacidades ya admitidas, Work mantiene abierta la misma ficha y añade el caso que falló. Solo la retira tras integrar la capacidad y comprobar su reutilización. Esta prueba se realiza al aceptar la reparación general. Las lecciones posteriores que la reutilizan solo requieren las comprobaciones curriculares pertinentes.
 
 CONTROL EDITORIAL OBLIGATORIO PARA TODOS LOS CURSOS
 
