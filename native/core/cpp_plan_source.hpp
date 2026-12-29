@@ -246,6 +246,13 @@ inline std::string_view enclosing_namespace(std::string_view name){
     const auto separator=name.rfind("::");
     return separator==name.npos?std::string_view{}:name.substr(0,separator);
 }
+inline std::string definition_location(const CppPlanFunction& fn){
+    std::string location;
+    const auto space=enclosing_namespace(fn.name);
+    if(!space.empty())location+=" en el espacio de nombres "+std::string(space);
+    if(!fn.file.empty())location+=(space.empty()?" en el archivo ":" del archivo ")+fn.file;
+    return location;
+}
 inline std::string resolve_roles(Program& program,const CppProcedurePlan& plan){
     if(std::ranges::none_of(plan.functions,&CppPlanFunction::match_by_signature))return {};
     auto& resolved=program.resolved.emplace(plan);
@@ -262,13 +269,13 @@ inline std::string resolve_roles(Program& program,const CppProcedurePlan& plan){
                        enclosing_namespace(site.name)!=enclosing_namespace(role)||
                        (site.result!=fn.return_type&&site.result!="auto")||
                        !std::ranges::equal(site.parameters,fn.parameters,{},&Parameter::type))continue;
-                    if(candidate)return "Hay varias funciones con la firma solicitada para "+role+
-                        ". Identifica una sola definición en el ámbito solicitado.";
+                    if(candidate)return "Hay varias funciones con la firma solicitada"+definition_location(fn)+
+                        ". Revisa cuál debe cumplir la tarea de "+role+".";
                     candidate=&site;
                 }
             }
-            if(!candidate)return "Revisa el espacio de nombres, el archivo y los tipos de la función para "+role+
-                ". Puedes elegir su nombre local.";
+            if(!candidate)return "Falta una función con la firma solicitada para "+role+definition_location(fn)+
+                ". Revisa el tipo de retorno y los parámetros. Puedes elegir el nombre de la función.";
             fn.name=candidate->name;
         }
         if(!used.insert(fn.name).second)return "Dos funciones del plan coinciden con la misma definición.";
@@ -299,7 +306,7 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
         for(const auto& site:unit.sites)if(site.brace!=site.last){
             if(site.name!="main"&&std::ranges::none_of(plan.functions,[&](const auto& f){return f.name==site.name;}))continue;
             if(!program.locations.emplace(site.name,path).second)
-                return reject("Define una sola vez "+site.name+" en los archivos que se compilan.");
+                return reject("Hay varias definiciones de la función "+site.name+". Conserva una sola definición.");
         }
     }
     if(!program.locations.contains("main"))return reject("Define main en uno de los archivos que se compilan.");
@@ -336,9 +343,11 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
     bool require_using=false,imported=false;
     for(const auto& fn:plan.functions){
         if(!program.locations.contains(fn.name))
-            return reject("Define una sola función "+fn.name+" en el espacio de nombres y el archivo solicitados.");
+            return reject("Falta la definición de la función "+fn.name+". Escribe su cuerpo"+
+                definition_location(fn)+" para que el programa pueda llamarla.");
         const auto& path=program.locations.at(fn.name);
-        if(!fn.file.empty()&&fn.file!=path)return reject("Define "+fn.name+" en "+fn.file+".");
+        if(!fn.file.empty()&&fn.file!=path)return reject("La función "+fn.name+
+            " está definida en otro archivo. Mueve su definición a "+fn.file+".");
         const auto& u=program.owner(fn.name);
         const auto site=u.find(fn.name);
         if(fn.local_using){

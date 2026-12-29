@@ -1,6 +1,7 @@
 // Data-driven Windows acceptance runner. The lesson, all trials and the
 // private QA root are independent of the application and the user's profile.
 #include "procedure_test_support.hpp"
+#include "core/cpp_plan_source.hpp"
 
 #include <charconv>
 #include <map>
@@ -8,6 +9,34 @@
 
 namespace {
 using namespace lgaed::procedure_test;
+
+void definition_feedback() {
+    using namespace lgaed::curriculum;
+    CppReferenceCheck ref;
+    ref.kind="procedure";ref.preserve="none";ref.revision=1;
+    auto& fn=ref.procedure.functions.emplace_back();
+    fn.name="calcular";fn.return_type="int";
+    const auto expect=[&](const CppProjectFiles& sources,std::string_view expected){
+        cpp_plan::Program program;
+        std::vector<cpp_plan::Edit> edits;
+        std::string feedback;
+        const bool accepted=cpp_plan::check_source(program,sources,ref,edits,&feedback);
+        require(!accepted&&feedback==expected,"Expected "+std::string(expected)+" but got "+feedback);
+    };
+    expect({{"","int calcular(); int main(){}"}},
+        "Falta la definición de la función calcular. Escribe su cuerpo para que el programa pueda llamarla.");
+    expect({{"","int calcular(){return 1;} int calcular(){return 2;} int main(){}"}},
+        "Hay varias definiciones de la función calcular. Conserva una sola definición.");
+    fn.name="Datos::calcular";
+    expect({{"","int calcular(){return 1;} int main(){}"}},
+        "Falta la definición de la función Datos::calcular. Escribe su cuerpo en el espacio de nombres Datos para que el programa pueda llamarla.");
+    fn.name="calcular";fn.file="datos.cpp";
+    ref.procedure.source_files={"inicio.cpp","datos.cpp"};
+    expect({{"inicio.cpp","int main(){}"},{"datos.cpp","int calcular();"}},
+        "Falta la definición de la función calcular. Escribe su cuerpo en el archivo datos.cpp para que el programa pueda llamarla.");
+    expect({{"inicio.cpp","int calcular(){return 1;} int main(){}"},{"datos.cpp","int calcular();"}},
+        "La función calcular está definida en otro archivo. Mueve su definición a datos.cpp.");
+}
 
 struct Trial {
     std::string activity;
@@ -559,6 +588,7 @@ void reader_trial(const WindowsEnvironment& env,const Options& args,const Lesson
 }
 
 void run(const Options& args) {
+    definition_feedback();
     const auto env=private_environment(args.profile);
     if(!args.historical.empty())return historical(env,args);
     const auto lesson=parse_lesson_json(read_text(args.folder/"after.json"),"es");
