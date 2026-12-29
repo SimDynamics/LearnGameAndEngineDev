@@ -30,6 +30,8 @@ struct CppReferenceCheck {
     int max_count=0,revision=0;
     std::string digit_order;
     std::vector<std::string> input_names;
+    int floor=0,ceiling=0;
+    std::string preserve,template_source;
     bool operator==(const CppReferenceCheck&) const = default;
 };
 inline bool cpp_reference_case_text(std::string_view s) {
@@ -163,6 +165,111 @@ inline bool cpp_digit_flow(const CppReferenceCheck& spec) {
     return spec.kind=="functionFlow"&&spec.operations.size()==2&&spec.operations[0]=="appendDigit"&&
         (spec.operations[1]=="add"||spec.operations[1]=="subtract");
 }
+inline bool cpp_level_flow(const CppReferenceCheck& spec) {
+    if(spec.kind!="functionFlow")return false;
+    const auto& ops=spec.operations;
+    return (ops.size()==1&&(ops[0]=="validateLevels"||ops[0]=="clampLevel"))||
+        (ops.size()==2&&ops[0]=="clampLevel"&&ops[1]=="adjustLevels")||
+        (ops.size()==4&&ops[0]=="validateLevels"&&ops[1]=="clampLevel"&&
+         ops[2]=="adjustLevels"&&ops[3]=="countCeiling");
+}
+
+// A fixed program has no stdin. Otherwise the authored values must describe
+// exactly the scalar or the count followed by the original (unadjusted) vector.
+inline bool cpp_level_input_matches(std::string_view input,const std::vector<int>& values,bool scalar) {
+    if(input.empty())return true;
+    constexpr std::string_view spaces=" \t\n\r\f\v";
+    const auto consume=[&](int expected) {
+        const auto first=input.find_first_not_of(spaces);
+        if(first==input.npos)return false;
+        input.remove_prefix(first);
+        if(input.front()=='+'){
+            input.remove_prefix(1);
+            if(input.empty()||input.front()=='-')return false;
+        }
+        int value{};
+        const auto [end,error]=std::from_chars(input.data(),input.data()+input.size(),value);
+        if(error!=std::errc{}||value!=expected)return false;
+        input.remove_prefix(static_cast<std::size_t>(end-input.data()));
+        return input.empty()||spaces.find(input.front())!=spaces.npos;
+    };
+    if(!scalar&&!consume(static_cast<int>(values.size())))return false;
+    for(int v:values)if(!consume(v))return false;
+    return input.find_first_not_of(spaces)==input.npos;
+}
+
+inline bool cpp_level_contract_valid(const CppReferenceCheck& spec) {
+    const auto& ops=spec.operations;
+    if(!cpp_level_flow(spec)||spec.revision<1||spec.revision>1000000||
+       spec.signatures.size()!=ops.size()||spec.forms.size()!=ops.size()||
+       !spec.argument_sources.empty()||!spec.guarded_operations.empty()||
+       spec.cases.empty()||spec.cases.size()>12)return false;
+    const bool full=ops.size()==4,scalar=ops.size()==1&&ops.front()=="clampLevel";
+    const bool validates=ops.front()=="validateLevels",adjusts=ops.size()>=2;
+    const bool by_role=spec.placement=="byRole";
+    if(spec.minimum < -100||spec.maximum>100||spec.floor<spec.minimum||spec.floor>=spec.ceiling||
+       spec.ceiling>spec.maximum||spec.max_count<1||spec.max_count>32||
+       !spec.digit_order.empty()||!spec.input_names.empty()||
+       (by_role?(!full||spec.preserve!="none"):spec.placement!="beforeMain"))return false;
+    if(spec.preserve!="none"&&spec.preserve!="program"&&
+       !(spec.preserve=="definitions"&&validates)&&
+       !(spec.preserve=="rangeBinding"&&ops.size()==2))return false;
+    if((spec.preserve=="none")!=spec.template_source.empty()||
+       spec.template_source.find('\0')!=std::string::npos)return false;
+    std::set<std::string> names;
+    for(std::size_t i=0;i<ops.size();++i){
+        const auto& fn=spec.signatures[i];
+        const auto result=ops[i]=="validateLevels"?"bool":ops[i]=="adjustLevels"?"void":"int";
+        const auto arg=ops[i]=="clampLevel"?"intValue":ops[i]=="adjustLevels"?"intVectorRef":"constIntVectorRef";
+        if(spec.forms[i]!="explicit"||!cpp_procedure_identifier(fn.name)||fn.name=="main"||
+           (by_role&&fn.name!=ops[i])||!names.insert(fn.name).second||fn.return_type!=result||
+           fn.parameters.size()!=1||fn.parameters.front()!=arg)return false;
+    }
+    std::set<std::pair<std::string,std::string>> seen;
+    bool accepted=false,rejected=false,force_rejected=false,force_element=false,force_result=false;
+    for(const auto& c:spec.cases){
+        if(!cpp_reference_case_text(c.standard_input)||c.standard_input.empty()!=spec.cases.front().standard_input.empty()||
+           c.expected_outputs.empty()||c.expected_outputs.size()>4||c.initial_destination||!c.expected_calls.empty()||
+           !seen.emplace(c.standard_input,c.mode).second||c.expected_areas.size()>33||
+           (scalar&&c.expected_areas.size()!=1)||c.function_index!=(c.mode=="forceResult"&&full?3u:0u))return false;
+        std::set<std::string> outputs;
+        for(const auto& out:c.expected_outputs)if(!cpp_reference_case_text(out)||!outputs.insert(out).second)return false;
+        std::vector<int> values;
+        bool valid=c.expected_areas.size()<=static_cast<std::size_t>(spec.max_count);
+        for(const auto& token:c.expected_areas){
+            int v{};
+            const auto [end,error]=std::from_chars(token.data(),token.data()+token.size(),v);
+            if(error!=std::errc{}||end!=token.data()+token.size()||v < -1000000||v>1000000)return false;
+            valid=valid&&v>=spec.minimum&&v<=spec.maximum;
+            values.push_back(v);
+        }
+        if((!valid&&!validates)||!cpp_level_input_matches(c.standard_input,values,scalar))return false;
+        if(c.mode=="ordinary"){
+            if(c.forced_value)return false;
+            accepted|=valid;
+            rejected|=!valid;
+            continue;
+        }
+        if(!valid||values.empty()||std::ranges::none_of(spec.cases,[&](const auto& base){
+            return base.mode=="ordinary"&&base.standard_input==c.standard_input&&base.expected_areas==c.expected_areas;
+        }))return false;
+        const auto first=std::clamp(values.front(),spec.floor,spec.ceiling);
+        if(c.mode=="forceRejected"){
+            if(!validates||c.forced_value)return false;
+            force_rejected=true;
+        }else if(c.mode=="forceElement"){
+            if(!adjusts||c.forced_value<spec.floor||c.forced_value>spec.ceiling||c.forced_value==first)return false;
+            force_element=true;
+        }else if(c.mode=="forceResult"){
+            if((!scalar&&!full)||c.forced_value < -100||c.forced_value>100)return false;
+            const auto result=scalar?first:std::ranges::count_if(values,[&](int v){return v>=spec.ceiling;});
+            if(c.forced_value==result)return false;
+            force_result=true;
+        }else return false;
+    }
+    return accepted&&(!validates||force_rejected||(!full&&rejected))&&
+        (!adjusts||force_element)&&(!(full||scalar)||force_result);
+}
 // Values always describe the original operands. Only the side effect and
 // the order of the two recorded returns follow digit_order.
 inline bool cpp_digit_witness_valid(const CppReferenceCheck& spec,const CppReferenceCase& c,int left,int right) {
@@ -184,6 +291,7 @@ inline bool cpp_digit_witness_valid(const CppReferenceCheck& spec,const CppRefer
 }
 // Roles describe the observations, not names in the student's code.
 inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
+    if(cpp_level_flow(spec))return cpp_level_contract_valid(spec);
     const auto& ops=spec.operations;
     const bool pipeline=ops==std::vector<std::string>{"validateRange","filterGreater","sum"};
     const bool digits=cpp_digit_flow(spec);
@@ -284,6 +392,7 @@ inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
     return ordinary&&mandatory.empty()&&(!digits||(distinct_digits&&(!reads_digits||equal_digits)));
 }
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
+    if((spec.floor||spec.ceiling||!spec.preserve.empty()||!spec.template_source.empty())&&!cpp_level_flow(spec))return false;
     if(spec.kind=="functionFlow")return cpp_flow_contract_valid(spec);
     if(!spec.forms.empty()||!spec.placement.empty()||spec.max_count||spec.revision||
        !spec.digit_order.empty()||!spec.input_names.empty())return false;

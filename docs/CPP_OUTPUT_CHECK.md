@@ -5283,6 +5283,97 @@ una reescritura válida. Las sustituciones prueban la dependencia en los
 ensayos configurados. Dos programas que producen las mismas observaciones
 en todos ellos pueden recibir el mismo dictamen.
 
+#### Validación, ajuste por posición e informe
+
+El [generador de U6L14](../scripts/curriculum/level_flow_fixture_source.py)
+permite probar los siete editores en una copia. Para adoptar los contratos,
+aplica `level_flow_fixture_source.configure(before)` al borrador de la
+lección. La función devuelve el documento actualizado. Para inspeccionarlo,
+compara `before.json` y `after.json` tras ejecutar desde la raíz del proyecto
+
+```powershell
+python -B scripts/curriculum/level_flow_fixture_source.py C:\LGAED-QA\ejemplo-niveles
+```
+
+Usa `function_flow.attach` para otras prácticas. Incluye `explicit` en cada
+tupla de función y selecciona uno de estos grupos, en el orden indicado.
+
+| Operaciones | Qué debe ocurrir | Conservación en U6L14 |
+| --- | --- | --- |
+| `validateLevels` | Consultar la lista completa y decidir si la longitud y todos los valores son válidos | Pág. 4, `definitions` |
+| `clampLevel` | Recibir un entero por valor, conservar la variable de entrada y guardar el retorno en otra variable | Pág. 5, `none` |
+| `clampLevel`, `adjustLevels` | Aplicar la función a cada posición del vector original y guardar allí su retorno | Pág. 7, `rangeBinding` |
+| `validateLevels`, `clampLevel`, `adjustLevels`, `countCeiling` | Validar antes del ajuste, omitir ajuste y recuento si hay rechazo y, si se acepta, contar los máximos antes de imprimir | Págs. 10 y 15, `none`. Pág. 11, `program`. Pág. 14, `definitions` |
+
+La cantidad admitida va de cero a `max_count` (1 a 32). Los límites
+inclusivos cumplen `-100 <= minimum <= floor < ceiling <= maximum <= 100`.
+El primer intervalo, de `minimum` a `maximum`, determina la validez. El
+segundo, de `floor` a `ceiling`, determina el ajuste y el máximo que se cuenta.
+
+Con `placement="beforeMain"` usa nombres concretos y definiciones anteriores
+a `main`. Las firmas canónicas son `bool(const std::vector<int>&)`,
+`int(int)`, `void(std::vector<int>&)` e `int(const std::vector<int>&)`.
+`preserve="program"` conserva el programa inicial, `definitions` permite
+completar los prototipos del grupo en su lugar y `rangeBinding` permite
+cambiar el tipo del elemento del bucle de ajuste. Se comparan los tokens
+del programa sin comentarios, espacios ni directivas de inclusión.
+
+Con `placement="byRole"` usa el grupo completo, `preserve="none"` y
+`[(op, op, "explicit") for op in function_flow.LEVEL_PIPELINE]`.
+El estudiante elige nombres y puede declarar antes de `main` y definir
+después. Una consulta puede recibir una copia o una referencia sin cambiar
+los datos. El recuento admite tipos enteros como `std::size_t`. El ajuste
+debe modificar el original por referencia, aunque también devuelva el vector.
+Las funciones se identifican por sus declaraciones y usos. El compilador
+comprueba sus tipos y su comportamiento sobre otros datos, incluso en
+programas sin entrada.
+
+En cada ensayo escribe en `values` los niveles originales, sin la cantidad.
+Para un escalar usa una lista de un elemento. Con entrada, `standardInput`
+contiene la cantidad seguida de los niveles, o solo el escalar. Para un
+programa con literales deja la entrada vacía en todos los ensayos.
+Mantén los casos públicos, las salidas admitidas y las pruebas numéricas.
+Cada cambio privado parte de un caso público ordinario válido y no vacío.
+
+| Modo | Efecto sobre la salida esperada |
+| --- | --- |
+| `ordinary` | Resultado real. En validación aislada incluye aceptación y rechazo o simula este último con `forceRejected`. |
+| `forceRejected` | Fuerza una decisión negativa. En el grupo completo exige el mensaje de rechazo y el vector intacto. |
+| `forceElement` | Sustituye el retorno para la posición cero por otro `forcedValue` en el intervalo de ajuste. Actualiza también el recuento cuando cambie. |
+| `forceResult` | Sustituye el escalar guardado (`functionIndex=0`) o el recuento (`functionIndex=3`) por un entero distinto entre −100 y 100. |
+
+Por ejemplo, con intervalo de ajuste de −2 a 13 y una entrada pública
+`32`, se puede comprobar una salida con separador `/` de esta forma.
+
+```python
+base = dict(mode="ordinary", standardInput="32", values=[32], expectedOutputs=["32/13"])
+function_flow.attach(
+    draft, owner, [("acotar", "clampLevel", "explicit")],
+    [base, dict(base, mode="forceResult", functionIndex=0,
+                forcedValue=7, expectedOutputs=["32/7"])],
+    minimum=-50, maximum=60, max_count=10, floor=-2, ceiling=13, preserve="none",
+)
+```
+
+La carga y el cálculo del progreso exigen los roles declarados en
+`compilerProcedureRequirements`. Una evidencia incompleta no acredita el
+editor. Al cambiar los criterios aumenta solo la revisión del flujo afectado.
+Para ejecutar la matriz de autoría en Windows usa `native.level_flow` y
+`native.level_flow_reader`. La prueba nativa también admite `--levels
+--manifest <pasos_lector.json>` con `pasos_extra.json` en la misma carpeta
+y `--only` seguido de la página o del nombre de una variante.
+
+**Alcance.** La prueba privada sigue la identidad del vector, el origen de
+los enteros y la posición de cada retorno. Las copias conservan estas marcas.
+Dos retornos iguales de posiciones distintas siguen teniendo marcas distintas.
+Las comprobaciones observan los límites de las llamadas, las escrituras en
+`cout` y el estado final. Un cambio deshecho entre dos observaciones puede
+pasar inadvertido. Se admiten funciones libres con tipos reconocibles.
+Sobrecargas ambiguas, alias de tipos, llamadas indirectas, plantillas o
+conversiones que pierdan las marcas pueden impedir la comprobación. Los
+ensayos son finitos. Si dos ejecuciones generan las mismas observaciones
+en todos ellos, el evaluador puede darles el mismo dictamen.
+
 #### Procedencia de una selección
 
 El grupo `validateRange`, `filterGreater`, `sum` incluye esta comprobación

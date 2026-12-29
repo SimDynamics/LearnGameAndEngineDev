@@ -6,11 +6,18 @@ import re
 SCALARS = ("mean", "maximum")
 PIPELINE = ("validateRange", "filterGreater", "sum")
 DIGIT_FLOWS = (("appendDigit", "add"), ("appendDigit", "subtract"))
+LEVEL_PIPELINE = ("validateLevels", "clampLevel", "adjustLevels", "countCeiling")
+LEVEL_FLOWS = (("validateLevels",), ("clampLevel",), ("clampLevel", "adjustLevels"), LEVEL_PIPELINE)
+LEVEL_PARAMETERS = dict(validateLevels="constIntVectorRef", clampLevel="intValue",
+                        adjustLevels="intVectorRef", countCeiling="constIntVectorRef")
 RETURNS = dict(mean="double", maximum="int", validateRange="bool", filterGreater="intVector", sum="int",
-               appendDigit="int", add="int", subtract="int")
+               appendDigit="int", add="int", subtract="int",
+               validateLevels="bool", clampLevel="int", adjustLevels="void", countCeiling="int")
 
 
 def signature(name, role):
+    if role in LEVEL_PARAMETERS:
+        return dict(name=name, parameters=[LEVEL_PARAMETERS[role]], returnType=RETURNS[role])
     if role == "appendDigit":
         parameters = ["intRef"]
     elif role in (*SCALARS, "add", "subtract"):
@@ -23,7 +30,8 @@ def signature(name, role):
 
 
 def attach(document, owner, functions, cases, *, minimum, maximum, max_count=0,
-           placement="beforeMain", revision=1, digit_order=None, input_names=()):
+           placement="beforeMain", revision=1, digit_order=None, input_names=(),
+           floor=None, ceiling=None, preserve=None):
     """Append a contract, or explicitly revise one with the same roles."""
     names, roles, forms = zip(*functions)
     spec = dict(kind="functionFlow", placement=placement, forms=list(forms), operations=list(roles),
@@ -35,6 +43,12 @@ def attach(document, owner, functions, cases, *, minimum, maximum, max_count=0,
         spec.update(digitOrder=digit_order, inputNames=list(input_names))
     elif digit_order is not None or input_names:
         raise ValueError("Only a digit flow can bind a registration order or input names")
+    if roles in LEVEL_FLOWS:
+        if floor is None or ceiling is None or preserve is None:
+            raise ValueError("A level flow requires both bounds and an explicit preservation policy")
+        spec.update(floor=floor, ceiling=ceiling, preserve=preserve)
+    elif any(value is not None for value in (floor, ceiling, preserve)):
+        raise ValueError("Only a level flow can bind bounds and a preservation policy")
     checks = document.setdefault("compilerInputChecks", [])
     check = next((c for c in checks if c["activity"] == owner), None)
     if check is None:
@@ -99,6 +113,38 @@ def _digit_witness_fields(spec, case, require):
     return {"forcedValue"}
 
 
+def _level_witness_fields(spec, case, require):
+    """Tie the original values to the input and perturb exactly one observed result."""
+    mode, values, inp = case["mode"], case["values"], case["standardInput"]
+    scalar = spec["operations"] == ["clampLevel"]
+    require(not scalar or len(values) == 1, "Expected a single level")
+    require(bool(inp) == bool(spec["cases"][0]["standardInput"]), "Mixed fixed and read levels")
+    if inp:
+        expected = values if scalar else [len(values), *values]
+        tokens = re.findall(r"\S+", inp, re.ASCII)
+        require(len(tokens) == len(expected) and all(re.fullmatch(r"[+-]?[0-9]+", token) and
+                int(token) == value for token, value in zip(tokens, expected)),
+                "Levels must match the original input in order")
+    valid = len(values) <= spec["maxCount"] and all(spec["minimum"] <= v <= spec["maximum"] for v in values)
+    require(valid or mode == "ordinary" and "validateLevels" in spec["operations"],
+            "Invalid levels need an ordinary validation case")
+    if mode == "ordinary":
+        return set(), valid
+    require(values, "Perturb only nonempty inputs")
+    if mode == "forceRejected":
+        return set(), valid
+    low, high = spec["floor"], spec["ceiling"]
+    first = max(low, min(high, values[0]))
+    forced = case.get("forcedValue")
+    if mode == "forceElement":
+        require(type(forced) is int and low <= forced <= high and forced != first,
+                "Change the first adjusted level within the allowed bounds")
+        return {"forcedValue"}, valid
+    actual = first if scalar else sum(value >= high for value in values)
+    require(type(forced) is int and -100 <= forced <= 100 and forced != actual, "Result must change")
+    return {"forcedValue", "functionIndex"}, valid
+
+
 def validate(spec, public, key, valid_function, require, *, probes=()):
     def integer(n, minimum=-1000000, maximum=1000000):
         return type(n) is int and minimum <= n <= maximum
@@ -114,23 +160,37 @@ def validate(spec, public, key, valid_function, require, *, probes=()):
     roles = spec.get("operations")
     require(type(roles) is list and all(type(role) is str for role in roles), "Invalid function roles")
     digits = tuple(roles) in DIGIT_FLOWS
+    levels = tuple(roles) in LEVEL_FLOWS
     if digits:
         fields.update(("digitOrder", "inputNames"))
+    if levels:
+        fields.update(("floor", "ceiling", "preserve"))
     require(set(spec) == fields, "Unexpected function flow fields")
     forms = spec["forms"]
     vectors = tuple(roles) == PIPELINE
     lo, hi, count = spec["minimum"], spec["maximum"], spec["maxCount"]
     require(integer(lo, 0 if vectors else -10000, 9999) and integer(hi, lo + 1, 10000) and
-            integer(count, 1 if vectors else 0, 32 if vectors else 0) and integer(spec["revision"], 1),
+            (integer(count, 1, 32) if vectors or levels else integer(count, 0, 0)) and integer(spec["revision"], 1),
             "Invalid function domain or revision")
-    require(vectors or digits or (1 <= len(roles) <= 2 and len(set(roles)) == len(roles)
+    require(vectors or digits or levels or (1 <= len(roles) <= 2 and len(set(roles)) == len(roles)
                                   and set(roles) <= set(SCALARS)),
             "Unknown or unordered function roles")
-    require(spec["placement"] in ("beforeMain", "prototypeBeforeMain") and
+    if levels:
+        require(-100 <= lo < hi <= 100 and integer(spec["floor"], lo, hi - 1) and
+                integer(spec["ceiling"], spec["floor"] + 1, hi), "Invalid output bounds for levels")
+        policy = spec["preserve"]
+        require(policy in ("none", "program") or policy == "definitions" and "validateLevels" in roles or
+                policy == "rangeBinding" and roles == ["clampLevel", "adjustLevels"], "Invalid preservation policy")
+        require(spec["placement"] == "beforeMain" or spec["placement"] == "byRole" and
+                tuple(roles) == LEVEL_PIPELINE and policy == "none", "Invalid level function placement")
+    require((levels or spec["placement"] in ("beforeMain", "prototypeBeforeMain")) and
             type(forms) is list and type(spec["signatures"]) is list and
             len(roles) == len(forms) == len(spec["signatures"]), "Incomplete declarations")
     for role, form, fn in zip(roles, forms, spec["signatures"]):
-        if digits:
+        if levels:
+            require(form == "explicit" and (spec["placement"] != "byRole" or
+                    type(fn) is dict and fn.get("name") == role), "Invalid level signature binding")
+        elif digits:
             require(form == "explicit" and spec["placement"] == "beforeMain",
                     "Digit functions need explicit return types and definitions before main")
         else:
@@ -144,6 +204,14 @@ def validate(spec, public, key, valid_function, require, *, probes=()):
     required = {("forceResult", i) for i, role in enumerate(roles) if role in (*SCALARS, "sum")}
     if vectors:
         required.update((mode, 0) for mode in ("forceRejected", "forceSelection", "forceOriginalSize"))
+    if levels:
+        accepted = set()
+        if "validateLevels" in roles:
+            required.add(("forceRejected", 0))
+        if "adjustLevels" in roles:
+            required.add(("forceElement", 0))
+        if roles == ["clampLevel"] or "countCeiling" in roles:
+            required.add(("forceResult", len(roles) - 1))
     if digits:
         names = spec["inputNames"]
         require(0 <= lo < hi <= 9 and spec["digitOrder"] in ("leftFirst", "rightFirst"),
@@ -163,7 +231,7 @@ def validate(spec, public, key, valid_function, require, *, probes=()):
         require(integer(i, 0, len(roles)-1) and text(inp) and (inp, mode, i) not in seen and
                 (mode == "ordinary" or (mode, i) in required), "Duplicate or unexpected function witness")
         require(type(values) is list and len(values) <= 33 and all(integer(n) for n in values)
-                and (integer(case["limit"]) if vectors else len(values) == 2), "Invalid arguments")
+                and (integer(case["limit"]) if vectors else levels or len(values) == 2), "Invalid arguments")
         require(type(outputs) is list and 1 <= len(outputs) <= 4 and all(map(text, outputs))
                 and len(set(outputs)) == len(outputs), "Invalid witness outputs")
         visible = next((canonical(p["outputs"]) for p in public if key(p["standardInput"]) == key(inp)), None)
@@ -175,9 +243,14 @@ def validate(spec, public, key, valid_function, require, *, probes=()):
             valid = len(values) <= count and lo <= case["limit"] <= hi and all(lo <= v <= hi for v in values)
             selected = [v for v in values if v > case["limit"]]
             require(valid or mode == "ordinary", "Perturb only accepted data")
-        else:
+        elif not levels:
             require(all(lo <= v <= hi for v in values), "Arguments outside the scalar domain")
-        if digits:
+        if levels:
+            extra, valid = _level_witness_fields(spec, case, require)
+            fields.update(extra)
+            if mode == "ordinary":
+                accepted.add(valid)
+        elif digits:
             fields.update(_digit_witness_fields(spec, case, require))
         elif mode == "forceResult":
             fields.update(("functionIndex", "forcedValue"))
@@ -195,6 +268,8 @@ def validate(spec, public, key, valid_function, require, *, probes=()):
                     "Original count must change")
         require(set(case) == fields, "Wrong fields for the selected observation")
         seen[inp, mode, i] = values, case.get("limit")
+    if levels and roles == ["validateLevels"] and accepted == {True, False}:
+        required.remove(("forceRejected", 0))
     require(required <= {(mode, i) for _, mode, i in seen} and
             all(seen.get((inp, "ordinary", 0)) == data for (inp, _, _), data in seen.items()),
             "Each function needs a matching ordinary case and a change of its result")

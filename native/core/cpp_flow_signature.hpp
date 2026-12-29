@@ -3,6 +3,8 @@
 #include "core/cpp_read_reference_usage_check.hpp"
 #include "core/cpp_reference_contract.hpp"
 #include "core/cpp_digit_flow.hpp"
+#include "core/cpp_level_signature.hpp"
+#include "core/cpp_level_isolated.hpp"
 
 namespace lgaed::curriculum {
 namespace cpp_flow_signature_detail {
@@ -142,6 +144,7 @@ inline std::optional<std::vector<CppFunctionSignatureMatch>> cpp_flow_signatures
     Tokens t;
     for(const auto& token:*scanned)
         if(!token.value.starts_with("comment:")&&!token.value.starts_with("directive:"))t.push_back(token);
+    if(cpp_level_flow(spec))return cpp_level_flow_detail::signatures(t,*entry,spec,feedback);
     std::vector<CppFunctionSignatureMatch> matches;
     for(std::size_t k=0;k<spec.signatures.size();++k){
         const auto& req=spec.signatures[k];
@@ -226,7 +229,9 @@ inline std::optional<std::string> make_cpp_flow_independent_probe(
     driver.append(source.substr(entry->body_close+1));
     driver+="\n#include <cstdio>\n#include <type_traits>\n#include <vector>\nnamespace "+ns+" {\n"
         "constexpr int low="+std::to_string(spec.minimum)+", high="+std::to_string(spec.maximum)+";\n";
-    if(cpp_digit_flow(spec)){
+    if(cpp_level_flow(spec)){
+        driver+=cpp_level_flow_detail::isolated(spec,matches);
+    }else if(cpp_digit_flow(spec)){
         driver+=cpp_digit_flow_detail::isolated;
         driver+="const char* test(){return digits(::"+matches[0].name+",::"+matches[1].name+","+
             (spec.operations[1]=="add"?"true":"false")+");}\n";

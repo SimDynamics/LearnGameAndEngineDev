@@ -241,10 +241,11 @@ std::string run_sample(const WindowsEnvironment& env,const Lesson& after,const L
     const auto output=evaluate_cpp_output_check(*editor.output_check,proof,req.revision);
     const bool public_match=output.verdict==OutputVerdict::correct;
     const auto& feedback=public_match?proof.input_check_feedback:output.feedback;
-    if(editor.input_check&&std::ranges::any_of(editor.input_check->reference_checks,cpp_digit_flow))
+    const bool levels=editor.input_check&&std::ranges::any_of(editor.input_check->reference_checks,cpp_level_flow);
+    if(levels||(editor.input_check&&std::ranges::any_of(editor.input_check->reference_checks,cpp_digit_flow)))
         require(std::ranges::all_of(result.input_reference_evidence,[](const auto& item) {
             return item.compilation.succeeded();
-        }),"A private compiler error masked the digit check");
+        }),"A private compiler error masked the procedure check");
     require(output.verdict!=OutputVerdict::unavailable,"Missing public verdict");
     require(public_match||sample.kind=="salida","Expected a matching public answer, got "+result.execution.stdout_bytes);
     require((public_match&&(!editor.input_check||proof.input_check_correct))==correct,"Unexpected verdict "+feedback);
@@ -259,7 +260,7 @@ std::string run_sample(const WindowsEnvironment& env,const Lesson& after,const L
         require(!feedback.empty(),"Missing procedural feedback");
         if(sample.name=="p7_borra_destino")require(feedback.find("destino")!=feedback.npos,
             "Hidden overwrite did not identify destination "+feedback);
-        if(sample.name.ends_with("_sin_llamada"))require(feedback.find("redondearEntero")!=feedback.npos,
+        if(!levels&&sample.name.ends_with("_sin_llamada"))require(feedback.find("redondearEntero")!=feedback.npos,
             "Missing conversion call not identified "+feedback);
         if(sample.name.ends_with("_sin_busqueda")||sample.name.ends_with("_busca_rechazo"))
             require(feedback.find("contiene")!=feedback.npos,"Missing lookup guidance "+feedback);
@@ -390,7 +391,7 @@ void pump() {
     while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE))
         if(message.message!=WM_QUIT){TranslateMessage(&message);DispatchMessageW(&message);}
 }
-enum class ProcedureSuite { sequence, flow, digits };
+enum class ProcedureSuite { sequence, flow, digits, levels };
 struct HiddenReader {
     const WindowsEnvironment& env;
     const Lesson& model;
@@ -444,6 +445,7 @@ struct HiddenReader {
     std::string verify(bool passed,const std::string& source,const std::string& input,ProcedureSuite suite) const {
         const auto specific=[&](const std::string& text){
             if(passed)return true;
+            if(suite==ProcedureSuite::levels)return text.contains("original");
             if(suite==ProcedureSuite::digits)return text.contains("retornos");
             if(suite==ProcedureSuite::flow)return text.contains("total")&&text.contains("vacía");
             return text.contains("destino");
@@ -477,12 +479,16 @@ void test_reader(const WindowsEnvironment& env,const fs::path& dir,ProcedureSuit
         "Visible reference or open page before first attempt");
     const auto input=edit_text(reader.control(1015));
     const bool flow=suite==ProcedureSuite::flow,digits=suite==ProcedureSuite::digits;
+    const bool levels=suite==ProcedureSuite::levels;
     if(flow)require(input=="0 4","Reader did not open the required empty selection");
     if(digits)require(input=="2 7","Expected both original digit inputs");
-    const auto source=digits?cpp_input_normalize_newlines(read_text(dir/"p8_referencia.cpp")):
+    if(levels)require(input=="4 -10 0 6 10","Expected the first level editor input");
+    const auto source=levels?cpp_input_normalize_newlines(read_text(dir/"p15_referencia.cpp")):
+        digits?cpp_input_normalize_newlines(read_text(dir/"p8_referencia.cpp")):
         flow?cpp_input_normalize_newlines(read_text(dir/"p13_referencia.cpp")):reference(dir,7);
     auto invalid=source;
-    if(digits)replace_one(invalid,"sumar(deIzquierda, deDerecha)","sumar(izquierda, derecha)");
+    if(levels)replace_one(invalid,"ajustarNiveles(niveles);","auto copia=niveles; ajustarNiveles(copia); niveles=copia;");
+    else if(digits)replace_one(invalid,"sumar(deIzquierda, deDerecha)","sumar(izquierda, derecha)");
     else invalid=flow?omit_empty_sum(source):hidden_mutation(source);
     for(bool correct:{false,true}) {
         const auto& program=correct?source:invalid;
@@ -498,16 +504,17 @@ void test_reader(const WindowsEnvironment& env,const fs::path& dir,ProcedureSuit
         require(reader.verify(correct,program,input,suite)==feedback&&balance(reader.view)==attempts_before,
             "Reopening altered feedback or attempts");
     }
-    std::cout<<(digits?"DIGIT_FLOW_READER_OK":flow?"FLOW_READER_OK":"OPERATION_READER_OK")<<std::endl;
+    std::cout<<(levels?"LEVEL_FLOW_READER_OK":digits?"DIGIT_FLOW_READER_OK":flow?"FLOW_READER_OK":"OPERATION_READER_OK")<<std::endl;
 }
 
 #include "function_flow_matrix.hpp"
 #include "digit_flow_matrix.hpp"
+#include "level_flow_matrix.hpp"
 } // namespace
 
 int wmain(int argc,wchar_t** argv) {
     if(argc<3) {
-        std::cerr<<"Usage: lgaed_operation_sequence_tests fixtures qaRoot [--flow | --digits] [--reader | "
+        std::cerr<<"Usage: lgaed_operation_sequence_tests fixtures qaRoot [--flow | --digits | --levels] [--reader | "
             "[--manifest manifest.json] [--only pageOrSample] [--contrasts-only]]\n";
         return 2;
     }
@@ -521,9 +528,9 @@ int wmain(int argc,wchar_t** argv) {
         for(int i=3;i<argc;++i){
             const std::wstring_view flag=argv[i];
             if(flag==L"--reader")reader=true;
-            else if(flag==L"--flow"||flag==L"--digits"){
+            else if(flag==L"--flow"||flag==L"--digits"||flag==L"--levels"){
                 require(suite==ProcedureSuite::sequence,"Specify only one procedure suite");
-                suite=flag==L"--flow"?ProcedureSuite::flow:ProcedureSuite::digits;
+                suite=flag==L"--levels"?ProcedureSuite::levels:flag==L"--flow"?ProcedureSuite::flow:ProcedureSuite::digits;
             }
             else if(flag==L"--contrasts-only")contrasts_only=true;
             else if(flag==L"--manifest"&&i+1<argc)manifest=argv[++i];
@@ -537,6 +544,9 @@ int wmain(int argc,wchar_t** argv) {
             INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};
             require(InitCommonControlsEx(&common)!=FALSE,"Failed to initialize controls");
             test_reader(env,directory,suite);
+        } else if(suite==ProcedureSuite::levels) {
+            require(!contrasts_only,"Run level contrasts with --manifest");
+            level_matrix::run(env,directory,manifest,only);
         } else if(suite==ProcedureSuite::digits) {
             require(!contrasts_only,"Run digit contrasts with --manifest");
             digit_matrix::run(env,directory,manifest,only);

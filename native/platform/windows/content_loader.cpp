@@ -6532,6 +6532,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 spec_ref.operations=strings(array(e,"operations"),true);
             }
             const bool digits=curriculum::cpp_digit_flow(spec_ref);
+            const bool levels=curriculum::cpp_level_flow(spec_ref);
             if(digits){
                 allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum","maxCount","forms",
                                 "placement","revision","digitOrder","inputNames"},true);
@@ -6539,12 +6540,20 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 spec_ref.digit_order=text(e,"digitOrder");
                 spec_ref.input_names=strings(array(e,"inputNames"));
             }
+            else if(levels){
+                allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum","maxCount","forms",
+                                "placement","revision","floor","ceiling","preserve"},true);
+                for(const auto* k:{"floor","ceiling","preserve"})(void)original.member(raw,k);
+                spec_ref.preserve=text(e,"preserve");
+                if(spec_ref.preserve!="none")spec_ref.template_source=owner->initial_code;
+            }
             else if(flow)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum","maxCount","forms","placement","revision"},true);
             else if(operations)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum"},true);
             else allowed_keys(e,{"kind","signatures","cases","argumentSources","guardedOperations"});
             const auto signatures=array(e,"signatures");
             const auto raw_signatures=original.elements(original.member(raw,"signatures"));
-            require((operations||signatures.Size()>0)&&signatures.Size()<=(flow?3u:spec_ref.kind=="compositionUsage"?4u:2u)&&raw_signatures.size()==signatures.Size(),"Reference checks require a bounded signature list.");
+            const auto signature_limit=levels||spec_ref.kind=="compositionUsage"?4u:flow?3u:2u;
+            require((operations||signatures.Size()>0)&&signatures.Size()<=signature_limit&&raw_signatures.size()==signatures.Size(),"Reference checks require a bounded signature list.");
             std::size_t signature_index=0;
             for(const auto& signature:signatures) {
                 const auto s=signature.GetObject();const auto rs=raw_signatures.at(signature_index++);
@@ -6566,6 +6575,10 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 spec_ref.placement=text(e,"placement");
                 spec_ref.revision=bounded_integer(e.GetNamedValue(L"revision"),1,1000000);
                 spec_ref.max_count=bounded_integer(e.GetNamedValue(L"maxCount"),0,32);
+                if(levels){
+                    spec_ref.floor=bounded_integer(e.GetNamedValue(L"floor"),-100,100);
+                    spec_ref.ceiling=bounded_integer(e.GetNamedValue(L"ceiling"),-100,100);
+                }
             }
             if(operations||flow){
                 spec_ref.minimum=bounded_integer(e.GetNamedValue(L"minimum"),-1000000,1000000);
@@ -6590,7 +6603,9 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             std::size_t index=0;
             for(const auto& value:cases) {
                 const auto q=value.GetObject();const auto raw_case=raw_cases.at(index++);
-                if(flow)
+                if(levels)
+                    allowed_keys(q,{"standardInput","expectedOutputs","mode","values","functionIndex","forcedValue"});
+                else if(flow)
                     allowed_keys(q,{"standardInput","expectedOutputs","mode","values","limit","functionIndex","forcedValue","selection"});
                 else if(operations)
                     allowed_keys(q,{"standardInput","expectedOutputs","mode","values","forcedValue","initialDestination"});
@@ -6609,7 +6624,8 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                         witness.expected_areas.push_back(std::to_string(bounded_integer(number,-1000000,1000000)));
                     const bool forced=witness.mode=="forceResult";
                     const bool force_digit=digits&&(witness.mode=="forceFirst"||witness.mode=="forceSecond"||witness.mode=="forceMark");
-                    require(q.HasKey(L"functionIndex")==forced&&q.HasKey(L"forcedValue")==(forced||force_digit||witness.mode=="forceOriginalSize")&&
+                    const bool force_element=levels&&witness.mode=="forceElement";
+                    require(q.HasKey(L"functionIndex")==forced&&q.HasKey(L"forcedValue")==(forced||force_digit||force_element||witness.mode=="forceOriginalSize")&&
                             q.HasKey(L"selection")==(witness.mode=="forceSelection"),"Wrong function perturbation fields.");
                     if(q.HasKey(L"limit")){
                         (void)original.member(raw_case,"limit");
@@ -6617,7 +6633,7 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                     }
                     if(forced){
                         (void)original.member(raw_case,"functionIndex");
-                        witness.function_index=static_cast<std::size_t>(bounded_integer(q.GetNamedValue(L"functionIndex"),0,2));
+                        witness.function_index=static_cast<std::size_t>(bounded_integer(q.GetNamedValue(L"functionIndex"),0,levels?3:2));
                     }
                     if(q.HasKey(L"forcedValue")){
                         (void)original.member(raw_case,"forcedValue");

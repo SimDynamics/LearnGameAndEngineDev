@@ -3823,7 +3823,7 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
                 const auto driver=curriculum::make_cpp_function_flow_probe(request.source_utf8,ref,test,*functions,nonce);
                 if(!driver)return {};
                 add(*driver,&test);
-                if(ref.max_count) {
+                if(ref.max_count&&!curriculum::cpp_level_flow(ref)) {
                     auto native=curriculum::make_cpp_function_flow_probe(request.source_utf8,ref,test,*functions,nonce,false);
                     if(native && *native!=*driver)plan.back().native_int_driver=std::move(native);
                 }
@@ -3928,7 +3928,8 @@ std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
             return "Utiliza los dos retornos guardados de "+plan.names.front()+" para calcular el resultado que muestras.";
         if(plan.witness_mode=="forceMark")
             return "Muestra el valor de la referencia modificada por "+plan.names.front()+" después de las dos llamadas.";
-        if(plan.witness_mode=="forceResult")return "Utiliza el valor que devuelve "+plan.names.at(plan.forced_index)+" en la salida.";
+        if(plan.witness_mode=="forceElement")return "Guarda en cada posición el resultado que devuelve la función para ese elemento y úsalo en la salida.";
+        if(plan.witness_mode=="forceResult")return "Utiliza el resultado que devuelve "+plan.names.at(plan.forced_index)+" en la salida.";
         if(plan.witness_mode=="forceSelection")return "Usa el vector que devuelve "+plan.names.at(1)+" para la cantidad, la suma y la lista.";
         if(plan.witness_mode=="forceOriginalSize")return "Muestra la cantidad de elementos del vector original mediante su tamaño.";
         return "Revisa los argumentos de las funciones, sus tipos de retorno y los valores que llegan al informe.";

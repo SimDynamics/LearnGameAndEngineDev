@@ -8,7 +8,8 @@ namespace lgaed::curriculum::cpp_vector_origin {
 // and the isolated signature/behavior test both use the real std::vector<int>.
 // A receipt belongs to a return event, never to an allocation or to the
 // numerical contents of the vector. Copies of elements retain their position.
-inline constexpr std::string_view integer_observer = R"CPP(
+inline std::string make_integer_observer(std::string_view extra_members={}) {
+    std::string result=R"CPP(
 using Id = ::std::size_t;
 // Carry the receipt through private int locals, parameters and return values.
 // A second value follows the same arithmetic with this position incremented
@@ -19,7 +20,9 @@ struct Element {
     int alternate{};
     constexpr Element() = default;
     constexpr Element(int n) : value(n) {}
-    constexpr operator int() const { return value; }
+)CPP";
+    result+=extra_members;
+    result+=R"CPP(    constexpr operator int() const { return value; }
     inline static void (*on_read)(::std::istream&, Element&)=nullptr;
     friend ::std::istream& operator>>(::std::istream& input, Element& e) {
         e.origin=0;
@@ -77,6 +80,9 @@ struct Element {
 };
 
 )CPP";
+    return result;
+}
+inline const std::string integer_observer=make_integer_observer();
 inline constexpr std::string_view observer = R"CPP(
 // Iterators carry the empty range's identity too. An empty vector copied
 // using begin/end otherwise has no elements on which to carry the receipt.

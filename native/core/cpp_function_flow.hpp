@@ -4,6 +4,7 @@
 #include "core/cpp_read_reference_usage_check.hpp"
 #include "core/cpp_vector_origin.hpp"
 #include "core/cpp_digit_flow.hpp"
+#include "core/cpp_level_flow.hpp"
 
 namespace lgaed::curriculum {
 namespace cpp_function_flow_detail {
@@ -235,6 +236,8 @@ inline std::optional<std::string> make_cpp_function_flow_probe(std::string_view 
         source.find(nonce) != source.npos || std::ranges::find(spec.cases, witness) == spec.cases.end())
         return {};
     const std::string ns = "lgaed_flow_" + std::string(nonce);
+    if (cpp_level_flow(spec))
+        return cpp_level_flow_detail::probe(source, spec, witness, matches, ns, marker(nonce));
     if (cpp_digit_flow(spec))
         return cpp_digit_flow_detail::probe(source, spec, witness, matches, ns, marker(nonce));
     const auto observed = instrument(source, spec, matches, ns, track_integers);
@@ -359,6 +362,7 @@ inline bool cpp_function_flow_confirmed(const std::vector<CppFlowSites>& phases)
 inline std::string cpp_function_flow_feedback(std::string_view trace, std::string_view nonce,
         const std::vector<std::string>& names) {
     auto event = cpp_function_flow_event(trace, nonce);
+    if (event.starts_with("LEVEL_")) return cpp_level_flow_detail::feedback(event);
     const auto name = [&](std::size_t i) { return i < names.size() ? names[i] : std::string("la función"); };
     const auto position = event.ends_with(":1") ? 1u :
         event.ends_with(":0") ? 0u : event.ends_with("MAXIMUM") && names.size() > 1 ? 1u : 0u;
