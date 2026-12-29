@@ -138,6 +138,7 @@ de hasta 64 caracteres, una `revision` entera positiva, `preserve` y
 | `prohibitUsingNamespace: true` | Campo del plan con candidatos a `localUsing`. Prohíbe las directivas `using namespace` en las unidades compiladas. |
 | `constexpr: true` | Se exige el especificador en la definición. |
 | `loop: true` | Se exige la presencia de `for` o `while` en la función. |
+| `assertionPlacement: "afterDefinitionBeforeMain"` | Exige las aserciones a nivel global entre la definición y `main`, en esa misma unidad. Sin esta opción se permite otra ubicación. |
 | `assertions` | Comprobaciones explícitas con `static_assert`, cada una con `arguments` y `returns`. |
 | `constantCalls` | Inicialización `constexpr` en `main` con la llamada especificada. Se contrasta el efecto de cambiar la constante en una copia privada de `main`. |
 
@@ -150,7 +151,9 @@ que cambien también los argumentos o la ruta de llamadas. Se mantienen los
 límites de ejecución y se exige una salida distinta de las admitidas en ese
 control. El contraste suma uno al entero o invierte el booleano.
 Para las comprobaciones constantes usa llamadas directas con enteros decimales
-y comparaciones de igualdad. El evaluador también somete el valor al compilador.
+y una comparación por aserción. Se admiten agrupaciones con paréntesis,
+igualdades invertidas y un mensaje opcional. El evaluador también somete el
+valor al compilador.
 Esto no mide instrucciones de máquina ni exige que el optimizador deje una
 llamada física en el ejecutable. Un bucle presente puede no participar en el
 cálculo. Exige por separado las operaciones observables que correspondan.
@@ -204,9 +207,139 @@ resultados contrafactuales distintos de los casos públicos.
   Si una función recursiva escribe, el campo de su llamada externa observa
   lo que escribe esa invocación. La salida global incluye también a los hijos.
 * `literal`, por ejemplo `{"from":7,"to":-1}`, sustituye el dato en una copia
-  de `main` para observar el rechazo de un programa con entrada fija. Requiere
-  una única aparición del literal decimal no negativo en `main`. No permite
-  deducir qué dato cambiar si existen varias apariciones.
+  de `main` para observar la respuesta de un programa con entrada fija.
+  Sin argumentos marcados requiere una única aparición del literal decimal
+  no negativo en `main`. Con `mutableArguments` en llamadas de `main` sigue
+  los nombres usados como argumentos hacia sus inicializaciones, incluidas
+  copias y referencias locales sencillas. Otro literal en una comparación o
+  declaración ajena no se cambia. Si hay varios orígenes posibles se pide
+  revisar el dato. El ensayo debe seguir comprobando los argumentos y la
+  respuesta tras la sustitución.
+
+## Cómo comprobar de dónde procede un resultado
+
+Declara la exigencia en la llamada concreta de `cases[].calls[]`. Así se
+puede pedir una acumulación en un caso y admitir cero vueltas en otro. En
+este ejemplo la función triplica un factor en tres etapas. Para distinguir
+el cálculo de una asignación repetida del valor final, se modifica la
+primera actualización. Las dos multiplicaciones restantes deben amplificar
+el cambio de una unidad hasta nueve.
+
+```json
+{
+  "caller": "main", "function": "escala", "arguments": [3],
+  "mutableArguments": [0], "returns": 27,
+  "effects": [
+    {"source": "loopUpdate", "target": "return", "minHits": 3,
+     "occurrence": "first", "responseDelta": 9}
+  ]
+}
+```
+
+| Campo de la llamada | Observación exigida |
+| --- | --- |
+| `mutableArguments` | Índices desde cero de argumentos escalares. El compilador debe ver una expresión lvalue modificable antes de convertirla al parámetro. Una referencia a una variable es válida. Un temporal o una constante no lo son. |
+| `loopGroup` | Identificador local al caso. Las llamadas marcadas comparten llamador y ejecución de un mismo bucle, en vueltas distintas y sucesivas en el orden observado. Se admiten vueltas intermedias sin llamada. Una sola marca exige estar dentro del bucle. |
+| `effects` | Entre una y ocho observaciones. Cada una exige una consecuencia del origen en el destino. Los efectos sin agrupar son obligatorios. |
+
+Cada efecto selecciona un `source` y un `target`. Usa `"return"` para un
+retorno `int` o `bool` comprobado con `returns`, o un índice numérico para
+comprobar un argumento `intRef` cuyo valor final se declare en `after`.
+
+| Origen | Cambio en una repetición privada |
+| --- | --- |
+| `loopUpdate` | Añadir uno al valor entero recién actualizado en el bucle o invertir el booleano. Se observan asignaciones directas, operaciones compuestas, incrementos, decrementos y cambios por `intRef` de auxiliares declarados en el plan. |
+| `iteration` | Salir del bucle justo antes de ejecutar la vuelta seleccionada. |
+| `branch` | Invertir el resultado de una condición de `if` en tiempo de ejecución. |
+
+* `minHits` vale 1 por defecto y admite hasta 4096. Cuenta ejecuciones de
+  un mismo punto en la invocación observada. Para un auxiliar por referencia
+  el punto se identifica por función y posición del parámetro que cambió.
+* `occurrence` selecciona `first` o `last` (por defecto). Para un acumulador
+  interesa especialmente la primera escritura que debe sobrevivir a las
+  siguientes. Tras el cambio se compara el destino con su valor de control,
+  antes de aplicar un eventual `replace` al retorno de esa llamada.
+* Sin `responseDelta` basta cualquier diferencia. En `loopUpdate` se puede
+  exigir una diferencia final exacta, entera y distinta de cero. Determina
+  si esa respuesta es común a las implementaciones admisibles antes de
+  exigirla. Una transformación algebraicamente equivalente puede responder
+  de otra forma a una intervención intermedia.
+* Si dos o más efectos comparten una etiqueta `anyOf` dentro de la misma
+  llamada, debe cumplirse al menos uno del grupo. Cada grupo es obligatorio.
+  Por ejemplo, se puede permitir una decisión o una vuelta efectiva junto
+  con otra obligación independiente.
+
+```json
+[
+  {"source":"branch", "target":"return", "anyOf":"metodo"},
+  {"source":"iteration", "target":"return", "anyOf":"metodo"}
+]
+```
+
+Combina esta observación con `replace` y su control para seguir el retorno
+hasta la salida. Para exigir un recorrido marca las llamadas con un mismo
+`loopGroup`. Si solo importa el resultado, utiliza `outputOnly`.
+El [ejemplo de autoría](../scripts/curriculum/procedure_examples/flow/after.json)
+y sus [programas de contraste](../scripts/curriculum/procedure_examples/flow/samples.json)
+incluyen un proyecto de varias unidades, variantes sin cada obligación y
+una actualización delegada a otra función. Se ejecutan con
+`native.procedure_flow` o indicando la carpeta `flow` al mismo ejecutable.
+
+Para aislar la práctica de saldo con bono, usa `--only block_0013_0000`
+en esa carpeta. En sus once programas se cambia el nombre de la función,
+se pasa una copia o una referencia, se traslada el cálculo a la cláusula
+de avance y se repite el literal en otra comparación. El caso de cero
+días solo pide la llamada con su resultado. Para dos y cuatro días se
+exige que intervengan la decisión, el recorrido y la primera actualización.
+El informe se comprueba de nuevo al sustituir únicamente el retorno.
+Estas variantes se añaden en los datos de prueba sin construir otra
+versión del evaluador.
+
+### Qué evidencia aporta la ejecución
+
+La presencia de una instrucción, los valores en los extremos de una llamada
+y una salida correcta son hechos independientes. Ese era el motivo por el
+que un bucle descartado podía satisfacer una actividad. Ahora una ejecución
+de control registra los puntos alcanzados. Cada repetición altera un punto
+de una sola invocación. Las llamadas posteriores pueden cambiar de ruta.
+Se exige volver a superar el control sin cambios. El original se compila y
+se evalúa por separado. Ninguna variación se guarda en el borrador.
+
+* La posición y las agrupaciones se comprueban sobre símbolos equilibrados.
+  MSVC resuelve tipos, categorías de expresión, firmas y evaluación constante
+  con el mismo perfil C++23 que la práctica. El camino constante conserva el
+  cuerpo original. Las variaciones de flujo corresponden al camino dinámico.
+* Un AST completo daría más precisión sobre nombres, sobrecargas y alias.
+  Un grafo de control y las dependencias estáticas permitirían descartar
+  rutas imposibles y acotar posibles productores. Ambos requerirían mantener
+  otro frente de compilación compatible con las cabeceras, opciones y
+  extensiones del proyecto. Por sí solos dejan abiertas las dependencias
+  que dependen de la entrada. Se eligió combinar análisis estructural acotado,
+  comprobación del compilador y repetición instrumentada. La configuración
+  se expresa por invocación y destino, sin identificar ejercicios ni fórmulas.
+* Un efecto acredita **sensibilidad en los casos probados**. No demuestra
+  necesidad para todas las entradas, identidad de un algoritmo ni equivalencia
+  entre programas. Dos efectos pueden tener testigos distintos. Una condición
+  decorativa que no afecta el destino falla. Dos métodos indistinguibles bajo
+  todas las intervenciones elegidas pueden recibir el mismo veredicto.
+* Se admiten cuerpos simples o con llaves en `for`, `while` y `do while`.
+  El análisis de nombres y copias es local. Expresiones con alias complejos,
+  efectos ocultos en llamadas sin contrato, operadores sobrecargados, lambdas,
+  declaraciones en condiciones, selección por `switch` o por `?:` y escrituras
+  en miembros o subíndices pueden quedar fuera de la observación. Un contador
+  de inducción usado por la condición del `for` se excluye de las variaciones
+  de su cláusula de avance. El valor máximo del entero no se incrementa.
+* Elige entradas que admitan también las variaciones. Alterar una condición
+  que protege un acceso o una división puede producir una ejecución inválida.
+  Una prueba interrumpida o sin testigo no acredita el procedimiento. Antes
+  de activar un ejercicio, comprueba una referencia y soluciones alternativas
+  en QA. La previsualización detecta incompatibilidades en los datos y avisa
+  sobre el alcance de las observaciones. No puede certificar por adelantado
+  el código que escribirá un estudiante.
+
+El [inventario de progresión](CPP_PROCEDURE_PROGRESSION.md) distingue las
+combinaciones de estas operaciones de capacidades futuras que requerirían
+evidencia adicional.
 
 ## Cómo observar un proyecto entre archivos
 
@@ -308,8 +441,12 @@ o incompatibles, un nombre obligatorio sin evidencia y una observación no
 declarada impiden aceptar la configuración. Las obligaciones por nombre
 describen **el plan en conjunto**. Si se desea exigir por separado una
 capacidad para dos firmas, se pueden declarar dos planes o revisar todos los
-ensayos que la aplican. Una llamada omitida del conjunto de datos no se
-reconstruye desde la consigna.
+ensayos que la aplican. Para las nuevas observaciones de flujo se añade
+automáticamente una marca `flow_…` por plan con las posiciones, rutas y
+opciones. Permite detectar incluso la pérdida parcial de una obligación
+repetida frente a la declaración existente. No sustituye al sello del
+progreso. Una llamada omitida al diseñar los datos no se reconstruye desde
+la consigna.
 
 Un plan nuevo comienza en 1. Para modificar uno existente mantén su `id` y
 aumenta `revision` en uno. Se conservan las comprobaciones previas de otros
@@ -336,7 +473,9 @@ Los límites acotan el coste de las pruebas privadas.
   ejecutó ni cómo se resolvió un alias. La captura
   atribuye escrituras de `std::cout` según la función observada activa.
 * Cada ejecución privada admite hasta 16 384 entradas a funciones observadas
-  y 128 niveles de llamada. Un mismo programa de prueba ejecuta varios casos.
+  y 128 niveles de llamada. Hay un límite de 262 144 entradas instrumentadas
+  de cuerpo o avance por ejecución y 2048 intervenciones por caso.
+  Un mismo programa de prueba ejecuta varios casos.
   Evita depender del reinicio de estado global o estático entre casos.
 * Los argumentos se comprueban por su valor en los casos declarados.
   Una variable intermedia o una expresión distinta con el mismo valor

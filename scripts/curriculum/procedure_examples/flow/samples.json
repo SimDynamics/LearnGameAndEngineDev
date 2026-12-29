@@ -1,0 +1,273 @@
+{
+  "escala": {
+    "activity": "block_0000_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_equivalente": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    int i{etapas};\n    while (i-- > 0) {\n        factor = 3 * factor;\n    }\n    const int copia{factor};\n    return copia;\n}\nstatic_assert((27) == ((escala(3))), \"escala\");\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_global": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert(((27) == (::escala((3)))), \"factor\");\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_en_funcion": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nvoid otra() { static_assert((escala(3)) == 27); }\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_cuenta_en_lugar_de_producto": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1}; int pasos{};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3; ++pasos;\n    }\n    return pasos * pasos * pasos;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "permitir_cualquier_delta": {
+    "activity": "block_0001_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1}; int pasos{};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3; ++pasos;\n    }\n    return pasos * pasos * pasos;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_sobrescrita": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor = 27;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_una_vez": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < 1; ++i) {\n        factor *= 27;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_literal": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(3);\n}\n",
+    "hint": "variable modificable"
+  },
+  "escala_descarta_retorno": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    escala(pasos); std::cout << 27;\n}\n"
+  },
+  "escala_descartado": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return 3 * 3 * 3;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n",
+    "hint": "actualizaciones del acumulador"
+  },
+  "permitir_descartado": {
+    "activity": "block_0002_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return 3 * 3 * 3;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_constante": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    const int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "permitir_constante": {
+    "activity": "block_0003_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    const int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "escala_interior": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nint main() {\n    static_assert((escala(3)) == 27);\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n",
+    "hint": "después de definir escala"
+  },
+  "permitir_interior": {
+    "activity": "block_0004_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nint main() {\n    static_assert((escala(3)) == 27);\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "bateria": {
+    "activity": "block_0005_0000",
+    "kind": "referencia",
+    "files": {}
+  },
+  "bateria_invertida": {
+    "activity": "block_0005_0000",
+    "kind": "valida",
+    "files": {
+      "carga.cpp": "#include \"bateria.h\"\nvoid ajustar(int& carga, int aporte) {\n    if (aporte <= 0) {\n        carga -= 1;\n    } else {\n        carga += aporte;\n    }\n}\n"
+    }
+  },
+  "bateria_alias": {
+    "activity": "block_0005_0000",
+    "kind": "valida",
+    "files": {
+      "main.cpp": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        int& alias = carga;\n        ajustar(alias, aporte);\n    }\n    std::cout << medir(carga);\n}\n"
+    }
+  },
+  "bateria_copia": {
+    "activity": "block_0005_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    int copia = carga; std::cout << medir(copia);\n}\n"
+    }
+  },
+  "bateria_misma_vuelta": {
+    "activity": "block_0005_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3}) {\n        ajustar(carga, aporte);\n        aporte = -4;\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n"
+    }
+  },
+  "bateria_condicion_ajena": {
+    "activity": "block_0005_0000",
+    "kind": "procedimiento",
+    "files": {
+      "carga.cpp": "#include \"bateria.h\"\nvoid ajustar(int& carga, int aporte) {\n    int extra{};\n    if (aporte > 0) {\n        extra += aporte;\n    }\n    carga += (aporte > 0) ? aporte : -1;\n}\n"
+    },
+    "hint": "decisión dentro de ajustar"
+  },
+  "bateria_sin_recorrido": {
+    "activity": "block_0005_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    int aporte{3};\n    ajustar(carga, aporte);\n    aporte = -4;\n    ajustar(carga, aporte);\n    std::cout << medir(carga);\n}\n"
+    },
+    "hint": "vueltas del mismo bucle"
+  },
+  "permitir_condicion_ajena": {
+    "activity": "block_0006_0000",
+    "kind": "referencia",
+    "files": {
+      "carga.cpp": "#include \"bateria.h\"\nvoid ajustar(int& carga, int aporte) {\n    int extra{};\n    if (aporte > 0) {\n        extra += aporte;\n    }\n    carga += (aporte > 0) ? aporte : -1;\n}\n"
+    }
+  },
+  "permitir_sin_recorrido": {
+    "activity": "block_0007_0000",
+    "kind": "referencia",
+    "files": {
+      "main.cpp": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    int aporte{3};\n    ajustar(carga, aporte);\n    aporte = -4;\n    ajustar(carga, aporte);\n    std::cout << medir(carga);\n}\n"
+    }
+  },
+  "marca": {
+    "activity": "block_0008_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nbool impar(int n) {\n    bool marca{false};\n    for (int k{}; k < n; ++k) {\n        marca = !marca;\n    }\n    return marca;\n}\nint main() { std::cout << impar(7); }\n"
+  },
+  "marca_sin_llaves": {
+    "activity": "block_0008_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nbool impar(int n) {\n    bool marca{false};\n    for (int k{}; k < n; ++k) marca = !marca;\n    return marca;\n}\nint main() { std::cout << impar(7); }\n"
+  },
+  "marca_sin_efecto": {
+    "activity": "block_0008_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nbool impar(int n) {\n    bool marca{false};\n    for (int k{}; k < n; ++k) {\n        marca = !marca;\n    }\n    return n % 2 != 0;\n}\nint main() { std::cout << impar(7); }\n"
+  },
+  "permitir_marca_sin_efecto": {
+    "activity": "block_0009_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nbool impar(int n) {\n    bool marca{false};\n    for (int k{}; k < n; ++k) {\n        marca = !marca;\n    }\n    return n % 2 != 0;\n}\nint main() { std::cout << impar(7); }\n"
+  },
+  "solo_resultado_directo": {
+    "activity": "block_0010_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nint main() { std::cout << 27; }\n"
+  },
+  "solo_resultado_procedimiento": {
+    "activity": "block_0010_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+  },
+  "solo_resultado_incorrecto": {
+    "activity": "block_0010_0000",
+    "kind": "salida",
+    "source": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(2);\n}\n"
+  },
+  "bono_decision": {
+    "activity": "block_0011_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nint avanzar(int turnos, int& puntos) {\n    for (int i{}; i < turnos; ++i) {\n        puntos += 2;\n    }\n    if (turnos == 3) return 1;\n    return 0;\n}\nint main() {\n    int puntos{4};\n    int bono{avanzar(3, puntos)};\n    std::cout << puntos << \":\" << bono;\n}\n"
+  },
+  "bono_recorrido": {
+    "activity": "block_0011_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nint avanzar(int turnos, int& puntos) {\n    int vistos{};\n    for (int i{}; i < turnos; ++i) {\n        puntos += 2;\n        ++vistos;\n    }\n    return vistos / 3;\n}\nint main() {\n    int puntos{4};\n    int bono{avanzar(3, puntos)};\n    std::cout << puntos << \":\" << bono;\n}\n"
+  },
+  "bono_ninguna_alternativa": {
+    "activity": "block_0011_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nint avanzar(int turnos, int& puntos) {\n    for (int i{}; i < turnos; ++i) {\n        puntos += 2;\n    }\n    return turnos / 3;\n}\nint main() {\n    int puntos{4};\n    int bono{avanzar(3, puntos)};\n    std::cout << puntos << \":\" << bono;\n}\n"
+  },
+  "bono_sin_actualizacion": {
+    "activity": "block_0011_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nint avanzar(int turnos, int& puntos) {\n    puntos += turnos * 2;\n    if (turnos == 3) return 1;\n    return 0;\n}\nint main() {\n    int puntos{4};\n    int bono{avanzar(3, puntos)};\n    std::cout << puntos << \":\" << bono;\n}\n"
+  },
+  "delegada": {
+    "activity": "block_0012_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nvoid incorporar(int& saldo, int aporte) {\n    saldo = 2 * saldo + aporte;\n}\nint cierre(int etapas) {\n    int saldo{1};\n    for (int i{1}; i <= etapas; ++i) {\n        incorporar(saldo, i);\n    }\n    return saldo;\n}\nint main() {\n    std::cout << cierre(3);\n}\n"
+  },
+  "delegada_descarta": {
+    "activity": "block_0012_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nvoid incorporar(int& saldo, int aporte) {\n    saldo = 2 * saldo + aporte;\n}\nint cierre(int etapas) {\n    int saldo{1};\n    for (int i{1}; i <= etapas; ++i) {\n        incorporar(saldo, i);\n    }\n    return (2 * (2 * (2 * 1 + 1) + 2) + 3);\n}\nint main() {\n    std::cout << cierre(3);\n}\n"
+  },
+  "delegada_alias": {
+    "activity": "block_0012_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nvoid incorporar(int& saldo, int aporte) {\n    saldo = 2 * saldo + aporte;\n}\nint cierre(int etapas) {\n    int saldo{1};\n    for (int i{1}; i <= etapas; ++i) {\n        int& cuenta = saldo;\n        incorporar(cuenta, i);\n    }\n    const int valor = saldo;\n    return valor;\n}\nint main() {\n    std::cout << cierre(3);\n}\n"
+  },
+  "saldo_base": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    std::cout << saldo(tramo);\n}\n",
+    "kind": "referencia"
+  },
+  "saldo_copia": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int entrada{2}; int tramo{entrada}; int otro{2}; (void)otro;\n    std::cout << saldo(tramo);\n}\n",
+    "kind": "valida"
+  },
+  "saldo_alias": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint calcular(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int entrada{2}; int& tramo=entrada;\n    std::cout << calcular(tramo);\n}\n",
+    "kind": "valida"
+  },
+  "saldo_comparacion": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    int valor=saldo(tramo); if(tramo==2) std::cout<<valor; else std::cout<<valor;\n}\n",
+    "kind": "valida"
+  },
+  "saldo_avance": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; puntos=2*puntos+1, ++d) {}\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    std::cout << saldo(tramo);\n}\n",
+    "kind": "valida"
+  },
+  "saldo_descenso": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    int d=dias; while(d-- > 0) {puntos *= 2; ++puntos;}\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    std::cout << saldo(tramo);\n}\n",
+    "kind": "valida"
+  },
+  "saldo_literal": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    std::cout << saldo(2);\n}\n",
+    "kind": "procedimiento"
+  },
+  "saldo_temporal": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    std::cout << saldo(tramo+0);\n}\n",
+    "kind": "procedimiento"
+  },
+  "saldo_sin_bono_condicional": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=0; puntos+=3*(dias>0);\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    std::cout << saldo(tramo);\n}\n",
+    "kind": "procedimiento"
+  },
+  "saldo_acumulacion_descartada": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    puntos=(3<<dias)-1; if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    std::cout << saldo(tramo);\n}\n",
+    "kind": "procedimiento"
+  },
+  "saldo_informe_fijo": {
+    "activity": "block_0013_0000",
+    "source": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    (void)saldo(tramo); std::cout << (tramo == 2 ? 14 : tramo == 4 ? 50 : 2);\n}\n",
+    "kind": "procedimiento"
+  }
+}

@@ -1,5 +1,5 @@
 #pragma once
-#include "core/cpp_plan_source.hpp"
+#include "core/cpp_plan_flow.hpp"
 #include "core/cpp_plan_observer.hpp"
 
 namespace lgaed::curriculum::cpp_plan {
@@ -54,6 +54,7 @@ inline std::optional<CppProjectFiles> probe(const CppProjectFiles& files,const C
 #include <cstdio>
 #include <cstdlib>
 #include <iostream>
+#include <limits>
 #include <map>
 #include <sstream>
 #include <type_traits>
@@ -75,7 +76,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
         auto& assertions=suffix[path];
         const auto id=std::to_string(ids.size());
         ids.emplace(f.name,id);
-        std::string params,args,post,addresses,vectors;
+        std::string params,args,post,addresses,vectors,mutable_refs;
         for(std::size_t i=0;i<site.parameters.size();++i){
             if(i){params+=",";args+=",";post+=",";addresses+=",";vectors+=",";}
             const auto& type=f.parameters[i];
@@ -83,6 +84,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
             params+=type_of(type);
             args+=type=="constIntVectorRef"?"0":name;
             addresses+=type=="intRef"||type=="constIntRef"?"&"+name:"nullptr";
+            if(type=="intRef")mutable_refs+="{"+std::to_string(i)+",&"+name+"},";
             vectors+=type=="constIntVectorRef"?"&"+name:"nullptr";
             post+=type=="intRef"?name:nonce+"_args["+std::to_string(i)+"]";
         }
@@ -93,29 +95,33 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
             assertions+="static_assert(::"+f.name+"("+arguments(test.arguments)+")=="+std::to_string(test.returns)+");\n";
         }
         const auto first=unit.t[site.brace].begin,last=unit.t[site.last].end;
-        const auto body=std::string(contents(path).substr(first,last-first));
+        FlowSites sites(unit,site,ns);
+        if(!sites.collect(plan))return fail("No se pudo delimitar el recorrido de "+site.name+". Revisa las condiciones y el cuerpo del bucle.");
+        const auto body=sites.rewrite(contents(path),first,last);
+        if(body.empty())return fail("No se pudo observar el cálculo dentro de "+site.name+".");
         const auto frame=nonce+"_frame",value=nonce+"_value";
         std::string wrapper="{\n";
-        if(site.constant)wrapper+="if(::std::is_constant_evaluated())"+body+"\n";
+        if(site.constant)wrapper+="if(::std::is_constant_evaluated())"+std::string(contents(path).substr(first,last-first))+"\n";
         wrapper+="const "+scope+"Args "+nonce+"_args{"+args+"};\n";
         wrapper+=scope+"Frame "+frame+"{"+id+","+scope+"active};\n"+scope+"enter("+frame+","+nonce+"_args,{"+addresses+"},{"+vectors+"});\n";
         const bool is_void=f.return_type=="void";
         if(!is_void)wrapper+="const auto "+value+"=";
         wrapper+="[&]()->"+(site.result=="auto"?"auto":result)+body+"();\n";
         if(!is_void)wrapper+="return ";
-        wrapper+=scope+"leave("+frame+",{"+post+"},"+(is_void?"0":value)+");\n}";
+        wrapper+=scope+"leave("+frame+",{"+post+"},"+(is_void?"0":value)+",{"+mutable_refs+"});\n}";
         edits[path].push_back({first,last,std::move(wrapper)});
     }
     // Rename only the entry definition. Replicas always have the same scope,
     // even for functions declared before and defined after the original main.
     const auto start=t[entry.start].begin,end=t[entry.last].end;
+    FlowSites main_sites(client_unit,entry,ns);
+    if(!main_sites.collect(plan))return fail("No se pudo delimitar el recorrido de main. Revisa el cuerpo del bucle.");
     std::string clients;
     const auto client=[&](const std::string& label,std::optional<Edit> change){
         std::vector<Edit> changes{{t[entry.open-1].begin,t[entry.open-1].end,nonce+"_"+label},
                                 {t[entry.last].begin,t[entry.last].begin,"\nreturn 0;\n"}};
         if(change)changes.push_back(*change);
-        for(auto& e:changes){e.first-=start;e.end-=start;}
-        clients+=apply_edits(source.substr(start,end-start),std::move(changes))+"\n";
+        clients+=main_sites.rewrite(source,start,end,std::move(changes))+"\n";
         return "&::"+nonce+"_"+label;
     };
     const auto normal=client("ordinary",{});
@@ -124,12 +130,9 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     std::map<std::pair<int,int>,std::string> variants;
     for(const auto& c:plan.cases)if(c.literal&&!variants.contains(*c.literal)){
         const auto [from,to]=*c.literal;
-        std::optional<Edit> change;
-        for(auto j=entry.brace+1;j<entry.last;++j)if(t[j].value=="number:"+std::to_string(from)){
-            if(change)return fail("Identifica el dato fijo de main con un único literal para comprobar la validación previa.");
-            change=Edit{t[j].begin,t[j].end,"("+std::to_string(to)+")"};
-        }
-        if(!change)return fail("Conserva en main el dato inicial solicitado para comprobar la validación previa.");
+        std::string issue;
+        const auto change=main_sites.literal(from,to,issue);
+        if(!change)return fail(std::move(issue));
         variants.emplace(*c.literal,client("variant"+std::to_string(variants.size()),change));
     }
     edits[main_path].push_back({start,end,std::move(clients)});
@@ -173,6 +176,14 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
             driver+="},{";
             for(const auto& [index,values]:call.vectors)
                 driver+="{"+std::to_string(index)+",{"+arguments(values)+"}},";
+            driver+="},{"+arguments(call.mutable_arguments)+"},"+
+                (call.loop_group.empty()?"nullptr":quote(call.loop_group))+",{";
+            for(const auto& e:call.effects){
+                const std::string tag=e.source=="loopUpdate"?"Update":e.source=="branch"?"Branch":"Iteration";
+                driver+="{"+tag+","+std::to_string(e.target)+","+std::to_string(e.min_hits)+","+
+                    (e.first?"true":"false")+","+std::to_string(e.response_delta)+","+
+                    (e.any_of.empty()?"nullptr":quote(e.any_of))+"},";
+            }
             driver+="}},";
         }
         driver+="},"+std::string(c.ordered?"true":"false")+","+writes(c.main_writes)+","+
@@ -204,6 +215,13 @@ inline std::string hint(std::string_view event,const std::vector<std::string>& n
         event=event.substr(0,slash);
     }
     const auto subject=index&&index<=names.size()?names[index-1]:std::string("la función");
+    if(event=="VARIABLE")return "Pasa a "+subject+" la variable modificable solicitada. Revisa si usaste un literal, una constante o una expresión temporal.";
+    if(event=="TRAVERSAL")return "Realiza las llamadas a "+subject+" en las vueltas del mismo bucle. Revisa dónde se ejecuta cada llamada.";
+    if(event=="ACCUMULATOR")return "Revisa qué valor devuelve "+subject+". El resultado debe proceder de las actualizaciones del acumulador dentro del bucle.";
+    if(event=="UPDATE")return "Revisa cómo las actualizaciones del bucle de "+subject+" modifican el argumento por referencia.";
+    if(event=="ITERATION")return "Revisa si las vueltas del bucle de "+subject+" contribuyen al resultado solicitado.";
+    if(event=="BRANCH")return "Comprueba que la decisión dentro de "+subject+" intervenga en el resultado solicitado.";
+    if(event=="ALTERNATIVE")return "Revisa cómo obtiene "+subject+" el resultado. Debe intervenir al menos uno de los procedimientos admitidos.";
     if(event=="BOUND")return "Revisa la condición de parada y evita repetir llamadas sin avanzar.";
     if(event=="GUARD")return "Valida los datos antes de llamar a "+subject+". Omite esa llamada cuando se rechaza la entrada.";
     if(event=="ARGS"||event=="DOMAIN")return "Comprueba los valores que pasas a "+subject+" y su dominio antes de llamar.";

@@ -6388,7 +6388,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     for (const auto& value : list(object,"functions",12,0)) {
         const auto f = value.GetObject();
         allowed_keys(f, {"name","returnType","parameters","preserve","constexpr","loop","assertions","constantCalls",
-                         "file","localUsing","matchBySignature"});
+                         "file","localUsing","matchBySignature","assertionPlacement"});
         auto& fn = plan.functions.emplace_back();
         fn.name = text(f,"name");
         fn.return_type = text(f,"returnType");
@@ -6396,6 +6396,11 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
         fn.preserve = flag(f,"preserve");
         fn.is_constexpr = flag(f,"constexpr");
         fn.loop = flag(f,"loop");
+        if (f.HasKey(L"assertionPlacement")) {
+            require(text(f,"assertionPlacement") == "afterDefinitionBeforeMain",
+                "Unsupported procedure assertion placement.");
+            fn.assertion_placement = true;
+        }
         fn.local_using = flag(f,"localUsing");
         fn.match_by_signature = flag(f,"matchBySignature");
         if (f.HasKey(L"file")) {
@@ -6455,7 +6460,8 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
         }
         for (const auto& item : list(record,"calls",128,0)) {
             const auto event = item.GetObject();
-            allowed_keys(event, {"function","caller","arguments","returns","after","writes","replace","bindings"});
+            allowed_keys(event, {"function","caller","arguments","returns","after","writes","replace","bindings",
+                                 "mutableArguments","loopGroup","effects"});
             auto& call = c.calls.emplace_back();
             call.function = text(event,"function");
             call.caller = text(event,"caller");
@@ -6492,6 +6498,39 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
             };
             outcome("returns",call.returns,call.text_returns);
             outcome("replace",call.replace,call.text_replace);
+            if (event.HasKey(L"mutableArguments"))
+                call.mutable_arguments = arguments(list(event,"mutableArguments",4));
+            if (event.HasKey(L"loopGroup")) {
+                call.loop_group = text(event,"loopGroup");
+                require(!call.loop_group.empty(), "An empty loop group cannot identify a traversal.");
+            }
+            if (event.HasKey(L"effects")) for (const auto& item_effect : list(event,"effects",8)) {
+                const auto spec = item_effect.GetObject();
+                allowed_keys(spec, {"source","target","minHits","occurrence","responseDelta","anyOf"});
+                auto& effect = call.effects.emplace_back();
+                effect.source = text(spec,"source");
+                const auto target = spec.GetNamedValue(L"target");
+                if (target.ValueType() == JsonValueType::String) {
+                    require(utf8(target.GetString()) == "return", "Unsupported procedure effect target.");
+                } else {
+                    effect.target = number(target);
+                    require(effect.target >= 0, "A procedure effect requires a nonnegative reference index.");
+                }
+                if (spec.HasKey(L"minHits")) effect.min_hits = number(spec.GetNamedValue(L"minHits"));
+                if (spec.HasKey(L"anyOf")) {
+                    effect.any_of = text(spec,"anyOf");
+                    require(!effect.any_of.empty(), "An effect alternative requires a nonempty group name.");
+                }
+                if (spec.HasKey(L"responseDelta")) {
+                    effect.response_delta = number(spec.GetNamedValue(L"responseDelta"));
+                    require(effect.response_delta != 0, "An effect requires a nonzero response delta.");
+                }
+                if (spec.HasKey(L"occurrence")) {
+                    const auto occurrence = text(spec,"occurrence");
+                    require(occurrence == "first" || occurrence == "last", "Unsupported procedure occurrence.");
+                    effect.first = occurrence == "first";
+                }
+            }
         }
     }
     require(cpp_reference_check_valid(result), "Invalid procedure plan or insufficient evidence.");

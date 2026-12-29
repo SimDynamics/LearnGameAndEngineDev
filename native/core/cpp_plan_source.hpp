@@ -138,50 +138,139 @@ inline std::string apply_edits(std::string_view source,std::vector<Edit> edits){
     return result;
 }
 
-// A source requirement and a successful constant evaluation are separate
-// facts. Locate the expression first, then also require it in the compiler.
+// Compare a complete operand, never a substring of a compound assertion.
+// Only parentheses enclosing the entire current range are transparent.
+// The compiler separately evaluates every requested call in the probe.
+struct ConstantExpression {
+    const Tokens& t;
+    std::size_t first,end;
+
+    ConstantExpression grouped()const{
+        auto a=first,b=end;
+        while(a<b&&t[a].value=="op:("&&matching(t,a,b,"op:(","op:)")==b-1){
+            ++a;--b;
+        }
+        return {t,a,b};
+    }
+    std::size_t separator(std::string_view token)const{
+        for(auto i=first;i<end;++i){
+            if(t[i].value==token)return i;
+            if(t[i].value=="op:(")i=matching(t,i,end,"op:(","op:)");
+        }
+        return end;
+    }
+    bool literal(int expected,bool boolean)const{
+        const auto part=grouped();
+        if(part.first==part.end)return false;
+        const auto& head=t[part.first].value;
+        if(boolean&&part.first+1==part.end&&head==(expected?"id:true":"id:false"))return true;
+        const bool negative=head=="op:-";
+        const auto number=ConstantExpression{t,part.first+(negative||head=="op:+"),part.end}.grouped();
+        const auto value=static_cast<long long>(expected);
+        return number.first+1==number.end&&
+            t[number.first].value=="number:"+std::to_string(negative?-value:value);
+    }
+    // A local callable or function pointer can shadow an unqualified name.
+    // Never infer identity from the value it returns. Skip completed scopes.
+    bool shadowed(std::size_t at)const{
+        std::size_t depth=0;
+        for(auto j=at;j>1;){
+            const auto& token=t[--j].value;
+            if(token=="op:}"||token=="op:%>"){++depth;continue;}
+            if((token=="op:{"||token=="op:<%")&&depth){--depth;continue;}
+            if(depth||token!=t[at].value||t[j-1].value=="op:::")continue;
+            const auto& before=t[j-1].value;
+            const auto& after=t[j+1].value;
+            if(after=="op:="||after=="op:{"||
+               (after=="op:)"&&j+2<t.size()&&t[j+2].value=="op:("&&
+                (before=="op:*"||before=="op:&"||before=="id:const")))
+                return true;
+        }
+        return false;
+    }
+    bool call(const CppPlanFunction& fn,const CppPlanValue& val)const{
+        const auto expr=grouped();
+        if(expr.first==expr.end||t[expr.end-1].value!="op:)")return false;
+        auto i=expr.first;
+        if(t[i].value=="op:(")i=matching(t,i,expr.end,"op:(","op:)")+1;
+        else while(i<expr.end&&(identifier(t[i].value)||t[i].value=="op:::"))++i;
+        if(i>=expr.end||t[i].value!="op:("||
+           matching(t,i,expr.end,"op:(","op:)")!=expr.end-1)return false;
+        const auto callee=ConstantExpression{t,expr.first,i}.grouped();
+        std::string name;
+        for(auto j=callee.first;j<callee.end;++j){
+            if(j==callee.first&&t[j].value=="op:::")continue;
+            const bool component=(callee.end-j)%2==1;
+            if(component?!identifier(t[j].value):t[j].value!="op:::")return false;
+            name+=t[j].value.substr(3);
+        }
+        if(name!=fn.name||fn.parameters.size()!=val.arguments.size())return false;
+        if(callee.end-callee.first==1&&shadowed(callee.first))return false;
+        ++i;
+        const auto close=expr.end-1;
+        for(std::size_t k=0;k<val.arguments.size();++k){
+            if(k){
+                if(i==close||t[i].value!="op:,")return false;
+                ++i;
+            }
+            const auto stop=ConstantExpression{t,i,close}.separator("op:,");
+            if(!ConstantExpression{t,i,stop}.literal(val.arguments[k],fn.parameters[k]=="boolValue"))
+                return false;
+            i=stop;
+        }
+        return i==close;
+    }
+    bool assertion(const CppPlanFunction& fn,const CppPlanValue& val)const{
+        // A top-level comma introduces the optional diagnostic string.
+        const auto condition=ConstantExpression{t,first,separator("op:,")}.grouped();
+        const auto eq=condition.separator("op:==");
+        const bool boolean=fn.return_type=="bool";
+        if(eq<condition.end){
+            const ConstantExpression left{t,condition.first,eq},right{t,eq+1,condition.end};
+            return (left.call(fn,val)&&right.literal(val.returns,boolean))||
+                   (right.call(fn,val)&&left.literal(val.returns,boolean));
+        }
+        if(!boolean||condition.first==condition.end)return false;
+        if(val.returns)return condition.call(fn,val);
+        const auto& op=t[condition.first].value;
+        return (op=="op:!"||op=="id:not")&&
+            ConstantExpression{t,condition.first+1,condition.end}.call(fn,val);
+    }
+};
+
+inline bool has_assertion(const Unit& unit,const CppPlanFunction& fn,const CppPlanValue& val){
+    const auto& t=unit.t;
+    const auto definition=fn.assertion_placement?unit.find(fn.name):nullptr;
+    const auto entry=fn.assertion_placement?unit.find("main"):nullptr;
+    if(fn.assertion_placement&&(!definition||!entry))return false;
+    std::size_t depth=0;
+    for(std::size_t i=0;i+1<t.size();++i){
+        const auto& token=t[i].value;
+        if(token=="op:{"||token=="op:<%")++depth;
+        if((token=="op:}"||token=="op:%>")&&depth)--depth;
+        if(token!="id:static_assert"||t[i+1].value!="op:(")continue;
+        if(fn.assertion_placement&&(depth||i<=definition->last||i>=entry->start))continue;
+        const auto close=matching(t,i+1,t.size(),"op:(","op:)");
+        if(close<t.size()&&ConstantExpression{t,i+2,close}.assertion(fn,val))return true;
+    }
+    return false;
+}
+
 inline std::optional<Edit> constant_site(const Unit& u,const Site& main,
-        const CppPlanFunction& fn,const CppPlanValue& val,bool assertion){
+        const CppPlanFunction& fn,const CppPlanValue& val){
     const auto& t=u.t;
-    const auto call=fn.name+"("+arguments(val.arguments)+")";
-    const auto expected=std::to_string(val.returns);
-    const auto end=assertion?t.size():main.last;
-    for(std::size_t i=assertion?0:main.brace+1;i+1<end;++i){
-        if(t[i].value!=(assertion?"id:static_assert":"id:constexpr"))continue;
-        auto j=i+1;
-        if(assertion){
-            if(t[j].value!="op:(")continue;
-            const auto close=matching(t,j,end,"op:(","op:)");
-            if(close>=end)continue;
-            std::string expr;
-            std::size_t depth=0,limit=j+1;
-            for(;limit<close;++limit){
-                if(t[limit].value=="op:,"&&!depth)break;
-                if(t[limit].value=="op:(")++depth;
-                if(t[limit].value=="op:)"&&depth)--depth;
-            }
-            ++j;
-            while(j<limit&&t[j].value=="op:("&&matching(t,j,limit,"op:(","op:)")==limit-1){
-                ++j;--limit;
-            }
-            for(;j<limit;++j){
-                expr+=t[j].value.substr(t[j].value.find(':')+1);
-            }
-            if(expr==call+"=="+expected||expr==expected+"=="+call)return Edit{};
-            if(fn.return_type=="bool"){
-                const std::string b=val.returns?"true":"false";
-                if(expr==call+"=="+b||expr==b+"=="+call||expr==(val.returns?call:"!"+call))return Edit{};
-            }
-        }else{
-            for(;j<end&&t[j].value!="op:;";++j){
-                if(j==i+1||!(t[j-1].value=="op:="||t[j-1].value=="op:{"||t[j-1].value=="op:("))continue;
-                std::string expr;
-                for(auto k=j;k<end&&expr.size()<call.size();++k){
-                    expr+=t[k].value.substr(t[k].value.find(':')+1);
-                    if(expr==call)return Edit{t[j].begin,t[k].end,
-                        fn.return_type=="bool"?"(!"+call+")":"("+call+"+1)"};
-                }
-            }
+    for(auto i=main.brace+1;i+1<main.last;++i){
+        if(t[i].value!="id:constexpr")continue;
+        for(auto j=i+2;j<main.last&&t[j].value!="op:;";++j){
+            if(!(t[j-1].value=="op:="||t[j-1].value=="op:{"||t[j-1].value=="op:("))continue;
+            auto open=j;
+            if(t[open].value=="op:(")open=matching(t,open,main.last,"op:(","op:)")+1;
+            else while(open<main.last&&(identifier(t[open].value)||t[open].value=="op:::"))++open;
+            if(open==j||open>=main.last||t[open].value!="op:(")continue;
+            const auto close=matching(t,open,main.last,"op:(","op:)");
+            if(close==main.last||!ConstantExpression{t,j,close+1}.call(fn,val))continue;
+            const auto call=fn.name+"("+arguments(val.arguments)+")";
+            return Edit{t[j].begin,t[close].end,fn.return_type=="bool"?"(!"+call+")":"("+call+"+1)"};
         }
     }
     return {};
@@ -374,11 +463,13 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
                 return reject("Incluye el bucle solicitado dentro de "+fn.name+".");
         }
         for(const auto& assertion:fn.assertions)if(std::ranges::none_of(program.units,[&](const auto& file){
-            return constant_site(file.second,*entry,fn,assertion,true).has_value();
+            return has_assertion(file.second,fn,assertion);
         }))
-            return reject("Comprueba las llamadas a "+fn.name+" con los static_assert solicitados.");
+            return reject("Comprueba las llamadas a "+fn.name+" con los static_assert solicitados."+
+                (fn.assertion_placement?" Colócalos en el ámbito global del mismo archivo, después de definir "+
+                 fn.name+" y antes de definir main.":""));
         for(const auto& value:fn.constant_calls){
-            auto edit=constant_site(client,*entry,fn,value,false);
+            auto edit=constant_site(client,*entry,fn,value);
             if(!edit)return reject("Inicializa el objeto constexpr de main con la llamada solicitada a "+fn.name+".");
             constants.push_back(*edit);
         }

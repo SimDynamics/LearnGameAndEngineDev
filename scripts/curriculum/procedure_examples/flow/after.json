@@ -1,0 +1,2803 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_flujo",
+  "title": "Efectos de operaciones y recorridos",
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "27"
+                ],
+                "explanation": "Tres etapas triplican un factor que empieza en uno."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "27"
+                ],
+                "explanation": "Tres etapas triplican un factor que empieza en uno."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1}; int pasos{};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3; ++pasos;\n    }\n    return pasos * pasos * pasos;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "27"
+                ],
+                "explanation": "Tres etapas triplican un factor que empieza en uno."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return 3 * 3 * 3;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "27"
+                ],
+                "explanation": "Tres etapas triplican un factor que empieza en uno."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    const int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "27"
+                ],
+                "explanation": "Tres etapas triplican un factor que empieza en uno."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nint main() {\n    static_assert((escala(3)) == 27);\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "14"
+                ],
+                "explanation": "La batería suma los aportes positivos y descuenta una unidad por cada aporte no positivo. El medidor devuelve el doble de la carga."
+              }
+            ]
+          },
+          "sourceFiles": [
+            "carga.cpp",
+            "lector.cpp",
+            "main.cpp"
+          ],
+          "projectFiles": [
+            {
+              "path": "bateria.h",
+              "initialCode": "#pragma once\nvoid ajustar(int& carga, int aporte);\nint medir(const int& carga);\n"
+            },
+            {
+              "path": "carga.cpp",
+              "initialCode": "#include \"bateria.h\"\nvoid ajustar(int& carga, int aporte) {\n    if (aporte > 0) {\n        carga += aporte;\n    } else {\n        carga -= 1;\n    }\n}\n"
+            },
+            {
+              "path": "lector.cpp",
+              "initialCode": "#include \"bateria.h\"\nint medir(const int& carga) { return carga * 2; }\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "14"
+                ],
+                "explanation": "La batería suma los aportes positivos y descuenta una unidad por cada aporte no positivo. El medidor devuelve el doble de la carga."
+              }
+            ]
+          },
+          "sourceFiles": [
+            "carga.cpp",
+            "lector.cpp",
+            "main.cpp"
+          ],
+          "projectFiles": [
+            {
+              "path": "bateria.h",
+              "initialCode": "#pragma once\nvoid ajustar(int& carga, int aporte);\nint medir(const int& carga);\n"
+            },
+            {
+              "path": "carga.cpp",
+              "initialCode": "#include \"bateria.h\"\nvoid ajustar(int& carga, int aporte) {\n    if (aporte > 0) {\n        carga += aporte;\n    } else {\n        carga -= 1;\n    }\n}\n"
+            },
+            {
+              "path": "lector.cpp",
+              "initialCode": "#include \"bateria.h\"\nint medir(const int& carga) { return carga * 2; }\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "14"
+                ],
+                "explanation": "La batería suma los aportes positivos y descuenta una unidad por cada aporte no positivo. El medidor devuelve el doble de la carga."
+              }
+            ]
+          },
+          "sourceFiles": [
+            "carga.cpp",
+            "lector.cpp",
+            "main.cpp"
+          ],
+          "projectFiles": [
+            {
+              "path": "bateria.h",
+              "initialCode": "#pragma once\nvoid ajustar(int& carga, int aporte);\nint medir(const int& carga);\n"
+            },
+            {
+              "path": "carga.cpp",
+              "initialCode": "#include \"bateria.h\"\nvoid ajustar(int& carga, int aporte) {\n    if (aporte > 0) {\n        carga += aporte;\n    } else {\n        carga -= 1;\n    }\n}\n"
+            },
+            {
+              "path": "lector.cpp",
+              "initialCode": "#include \"bateria.h\"\nint medir(const int& carga) { return carga * 2; }\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include \"bateria.h\"\n#include <iostream>\nint main() {\n    int carga{5};\n    for (int aporte : {3, -4}) {\n        ajustar(carga, aporte);\n    }\n    std::cout << medir(carga);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "1"
+                ],
+                "explanation": "La marca cambia de estado un número impar de veces."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nbool impar(int n) {\n    bool marca{false};\n    for (int k{}; k < n; ++k) {\n        marca = !marca;\n    }\n    return marca;\n}\nint main() { std::cout << impar(7); }\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "1"
+                ],
+                "explanation": "La marca cambia de estado un número impar de veces."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nbool impar(int n) {\n    bool marca{false};\n    for (int k{}; k < n; ++k) {\n        marca = !marca;\n    }\n    return marca;\n}\nint main() { std::cout << impar(7); }\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "27"
+                ],
+                "explanation": "El único requisito es escribir veintisiete."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int escala(int etapas) {\n    int factor{1};\n    for (int i{}; i < etapas; ++i) {\n        factor *= 3;\n    }\n    return factor;\n}\nstatic_assert((escala(3)) == 27);\nint main() {\n    int pasos{3};\n    std::cout << escala(pasos);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "10:1"
+                ],
+                "explanation": "Cada vuelta aporta dos puntos. Al completar tres turnos se obtiene un bono. Puede proceder de una decisión o del recorrido."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nint avanzar(int turnos, int& puntos) {\n    for (int i{}; i < turnos; ++i) {\n        puntos += 2;\n    }\n    if (turnos == 3) return 1;\n    return 0;\n}\nint main() {\n    int puntos{4};\n    int bono{avanzar(3, puntos)};\n    std::cout << puntos << \":\" << bono;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "19"
+                ],
+                "explanation": "En cada etapa la función auxiliar duplica el saldo y añade el aporte. El cierre devuelve el saldo acumulado."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nvoid incorporar(int& saldo, int aporte) {\n    saldo = 2 * saldo + aporte;\n}\nint cierre(int etapas) {\n    int saldo{1};\n    for (int i{1}; i <= etapas; ++i) {\n        incorporar(saldo, i);\n    }\n    return saldo;\n}\nint main() {\n    std::cout << cierre(3);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "14"
+                ],
+                "explanation": "El saldo pasa de 2 a 5 y luego a 11. El bono final añade tres puntos."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nint saldo(int dias) {\n    int puntos{2};\n    for (int d=0; d<dias; ++d) puntos = 2*puntos+1;\n    if (dias>0) puntos+=3;\n    return puntos;\n}\nint main() {\n    int tramo{2};\n    std::cout << saldo(tramo);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Fin de la prueba."
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "blocks": [
+        "block_0001_0001"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "blocks": [
+        "block_0002_0001"
+      ]
+    },
+    {
+      "activity": "block_0003_0000",
+      "blocks": [
+        "block_0003_0001"
+      ]
+    },
+    {
+      "activity": "block_0004_0000",
+      "blocks": [
+        "block_0004_0001"
+      ]
+    },
+    {
+      "activity": "block_0005_0000",
+      "blocks": [
+        "block_0005_0001"
+      ]
+    },
+    {
+      "activity": "block_0006_0000",
+      "blocks": [
+        "block_0006_0001"
+      ]
+    },
+    {
+      "activity": "block_0007_0000",
+      "blocks": [
+        "block_0007_0001"
+      ]
+    },
+    {
+      "activity": "block_0008_0000",
+      "blocks": [
+        "block_0008_0001"
+      ]
+    },
+    {
+      "activity": "block_0009_0000",
+      "blocks": [
+        "block_0009_0001"
+      ]
+    },
+    {
+      "activity": "block_0010_0000",
+      "blocks": [
+        "block_0010_0001"
+      ]
+    },
+    {
+      "activity": "block_0011_0000",
+      "blocks": [
+        "block_0011_0001"
+      ]
+    },
+    {
+      "activity": "block_0012_0000",
+      "blocks": [
+        "block_0012_0001"
+      ]
+    },
+    {
+      "activity": "block_0013_0000",
+      "blocks": [
+        "block_0013_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "etapas",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "escala",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "constexpr": true,
+              "assertions": [
+                {
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27
+                }
+              ],
+              "assertionPlacement": "afterDefinitionBeforeMain"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "27"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first",
+                      "responseDelta": 9
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "11"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first",
+                      "responseDelta": 9
+                    }
+                  ],
+                  "replace": 11
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "influencia",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "escala",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "constexpr": true,
+              "assertions": [
+                {
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27
+                }
+              ],
+              "assertionPlacement": "afterDefinitionBeforeMain"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "27"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "11"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first"
+                    }
+                  ],
+                  "replace": 11
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "libre_descartado",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "escala",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "constexpr": true,
+              "assertions": [
+                {
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27
+                }
+              ],
+              "assertionPlacement": "afterDefinitionBeforeMain"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "27"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "mutableArguments": [
+                    0
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "11"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "replace": 11
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0003_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "libre_constante",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "escala",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "constexpr": true,
+              "assertions": [
+                {
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27
+                }
+              ],
+              "assertionPlacement": "afterDefinitionBeforeMain"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "27"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first",
+                      "responseDelta": 9
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "11"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first",
+                      "responseDelta": 9
+                    }
+                  ],
+                  "replace": 11
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0004_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "libre_interior",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "escala",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "constexpr": true,
+              "assertions": [
+                {
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27
+                }
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "27"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first",
+                      "responseDelta": 9
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "11"
+              ],
+              "calls": [
+                {
+                  "function": "escala",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 27,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first",
+                      "responseDelta": 9
+                    }
+                  ],
+                  "replace": 11
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0005_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "bateria",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "ajustar",
+              "file": "carga.cpp",
+              "returnType": "void",
+              "parameters": [
+                "intRef",
+                "intValue"
+              ]
+            },
+            {
+              "name": "medir",
+              "file": "lector.cpp",
+              "returnType": "int",
+              "parameters": [
+                "constIntRef"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "14"
+              ],
+              "calls": [
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    3
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    8,
+                    3
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": 0
+                    }
+                  ],
+                  "loopGroup": "ciclo"
+                },
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    8,
+                    -4
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    7,
+                    -4
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": 0
+                    }
+                  ],
+                  "loopGroup": "ciclo"
+                },
+                {
+                  "function": "medir",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "bindings": [
+                    "bateria"
+                  ],
+                  "returns": 14
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "9"
+              ],
+              "calls": [
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    3
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    8,
+                    3
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": 0
+                    }
+                  ],
+                  "loopGroup": "ciclo"
+                },
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    8,
+                    -4
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    7,
+                    -4
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": 0
+                    }
+                  ],
+                  "loopGroup": "ciclo"
+                },
+                {
+                  "function": "medir",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "bindings": [
+                    "bateria"
+                  ],
+                  "returns": 14,
+                  "replace": 9
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0006_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "decisionLibre",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "ajustar",
+              "file": "carga.cpp",
+              "returnType": "void",
+              "parameters": [
+                "intRef",
+                "intValue"
+              ]
+            },
+            {
+              "name": "medir",
+              "file": "lector.cpp",
+              "returnType": "int",
+              "parameters": [
+                "constIntRef"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "14"
+              ],
+              "calls": [
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    3
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    8,
+                    3
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "loopGroup": "ciclo"
+                },
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    8,
+                    -4
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    7,
+                    -4
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "loopGroup": "ciclo"
+                },
+                {
+                  "function": "medir",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "bindings": [
+                    "bateria"
+                  ],
+                  "returns": 14
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "9"
+              ],
+              "calls": [
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    3
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    8,
+                    3
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "loopGroup": "ciclo"
+                },
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    8,
+                    -4
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    7,
+                    -4
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "loopGroup": "ciclo"
+                },
+                {
+                  "function": "medir",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "bindings": [
+                    "bateria"
+                  ],
+                  "returns": 14,
+                  "replace": 9
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0007_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "recorridoLibre",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "ajustar",
+              "file": "carga.cpp",
+              "returnType": "void",
+              "parameters": [
+                "intRef",
+                "intValue"
+              ]
+            },
+            {
+              "name": "medir",
+              "file": "lector.cpp",
+              "returnType": "int",
+              "parameters": [
+                "constIntRef"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "14"
+              ],
+              "calls": [
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    3
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    8,
+                    3
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": 0
+                    }
+                  ]
+                },
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    8,
+                    -4
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    7,
+                    -4
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": 0
+                    }
+                  ]
+                },
+                {
+                  "function": "medir",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "bindings": [
+                    "bateria"
+                  ],
+                  "returns": 14
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "9"
+              ],
+              "calls": [
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    5,
+                    3
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    8,
+                    3
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": 0
+                    }
+                  ]
+                },
+                {
+                  "function": "ajustar",
+                  "caller": "main",
+                  "arguments": [
+                    8,
+                    -4
+                  ],
+                  "bindings": [
+                    "bateria",
+                    ""
+                  ],
+                  "after": [
+                    7,
+                    -4
+                  ],
+                  "mutableArguments": [
+                    1
+                  ],
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": 0
+                    }
+                  ]
+                },
+                {
+                  "function": "medir",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "bindings": [
+                    "bateria"
+                  ],
+                  "returns": 14,
+                  "replace": 9
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0008_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "marca",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "impar",
+              "returnType": "bool",
+              "parameters": [
+                "intValue"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "1"
+              ],
+              "calls": [
+                {
+                  "function": "impar",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 1,
+                  "effects": [
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "minHits": 7
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0009_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "marcaLibre",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "impar",
+              "returnType": "bool",
+              "parameters": [
+                "intValue"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "1"
+              ],
+              "calls": [
+                {
+                  "function": "impar",
+                  "caller": "main",
+                  "arguments": [
+                    7
+                  ],
+                  "returns": 1
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0011_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "turnos",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "avanzar",
+              "parameters": [
+                "intValue",
+                "intRef"
+              ],
+              "returnType": "int"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "10:1"
+              ],
+              "calls": [
+                {
+                  "function": "avanzar",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    4
+                  ],
+                  "after": [
+                    3,
+                    10
+                  ],
+                  "returns": 1,
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": "return",
+                      "anyOf": "bono"
+                    },
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "anyOf": "bono"
+                    },
+                    {
+                      "source": "loopUpdate",
+                      "target": 1,
+                      "minHits": 3,
+                      "responseDelta": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "10:5"
+              ],
+              "calls": [
+                {
+                  "function": "avanzar",
+                  "caller": "main",
+                  "arguments": [
+                    3,
+                    4
+                  ],
+                  "after": [
+                    3,
+                    10
+                  ],
+                  "returns": 1,
+                  "effects": [
+                    {
+                      "source": "branch",
+                      "target": "return",
+                      "anyOf": "bono"
+                    },
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "anyOf": "bono"
+                    },
+                    {
+                      "source": "loopUpdate",
+                      "target": 1,
+                      "minHits": 3,
+                      "responseDelta": 1
+                    }
+                  ],
+                  "replace": 5
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0012_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "delegada",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "cierre",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int"
+            },
+            {
+              "name": "incorporar",
+              "parameters": [
+                "intRef",
+                "intValue"
+              ],
+              "returnType": "void"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "19"
+              ],
+              "calls": [
+                {
+                  "function": "cierre",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 19,
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first",
+                      "responseDelta": 4
+                    }
+                  ]
+                },
+                {
+                  "function": "incorporar",
+                  "caller": "cierre",
+                  "arguments": [
+                    1,
+                    1
+                  ],
+                  "after": [
+                    3,
+                    1
+                  ],
+                  "bindings": [
+                    "saldo",
+                    ""
+                  ],
+                  "loopGroup": "aportes",
+                  "mutableArguments": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "function": "incorporar",
+                  "caller": "cierre",
+                  "arguments": [
+                    3,
+                    2
+                  ],
+                  "after": [
+                    8,
+                    2
+                  ],
+                  "bindings": [
+                    "saldo",
+                    ""
+                  ],
+                  "loopGroup": "aportes",
+                  "mutableArguments": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "function": "incorporar",
+                  "caller": "cierre",
+                  "arguments": [
+                    8,
+                    3
+                  ],
+                  "after": [
+                    19,
+                    3
+                  ],
+                  "bindings": [
+                    "saldo",
+                    ""
+                  ],
+                  "loopGroup": "aportes",
+                  "mutableArguments": [
+                    0,
+                    1
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "23"
+              ],
+              "calls": [
+                {
+                  "function": "cierre",
+                  "caller": "main",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 19,
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 3,
+                      "occurrence": "first",
+                      "responseDelta": 4
+                    }
+                  ],
+                  "replace": 23
+                },
+                {
+                  "function": "incorporar",
+                  "caller": "cierre",
+                  "arguments": [
+                    1,
+                    1
+                  ],
+                  "after": [
+                    3,
+                    1
+                  ],
+                  "bindings": [
+                    "saldo",
+                    ""
+                  ],
+                  "loopGroup": "aportes",
+                  "mutableArguments": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "function": "incorporar",
+                  "caller": "cierre",
+                  "arguments": [
+                    3,
+                    2
+                  ],
+                  "after": [
+                    8,
+                    2
+                  ],
+                  "bindings": [
+                    "saldo",
+                    ""
+                  ],
+                  "loopGroup": "aportes",
+                  "mutableArguments": [
+                    0,
+                    1
+                  ]
+                },
+                {
+                  "function": "incorporar",
+                  "caller": "cierre",
+                  "arguments": [
+                    8,
+                    3
+                  ],
+                  "after": [
+                    19,
+                    3
+                  ],
+                  "bindings": [
+                    "saldo",
+                    ""
+                  ],
+                  "loopGroup": "aportes",
+                  "mutableArguments": [
+                    0,
+                    1
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0013_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "id": "saldoConBono",
+          "kind": "procedure",
+          "preserve": "none",
+          "revision": 1,
+          "functions": [
+            {
+              "name": "saldo",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int",
+              "matchBySignature": true
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "calls": [
+                {
+                  "function": "saldo",
+                  "caller": "main",
+                  "arguments": [
+                    2
+                  ],
+                  "returns": 14,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 2,
+                      "occurrence": "first",
+                      "responseDelta": 2
+                    },
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "minHits": 2
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ]
+                }
+              ],
+              "outputs": [
+                "14"
+              ]
+            },
+            {
+              "standardInput": "",
+              "calls": [
+                {
+                  "function": "saldo",
+                  "caller": "main",
+                  "arguments": [
+                    2
+                  ],
+                  "returns": 14,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 2,
+                      "occurrence": "first",
+                      "responseDelta": 2
+                    },
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "minHits": 2
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ],
+                  "replace": 73
+                }
+              ],
+              "outputs": [
+                "73"
+              ]
+            },
+            {
+              "standardInput": "",
+              "calls": [
+                {
+                  "function": "saldo",
+                  "caller": "main",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 2,
+                  "mutableArguments": [
+                    0
+                  ]
+                }
+              ],
+              "outputs": [
+                "2"
+              ],
+              "literal": {
+                "from": 2,
+                "to": 0
+              }
+            },
+            {
+              "standardInput": "",
+              "calls": [
+                {
+                  "function": "saldo",
+                  "caller": "main",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 2,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "replace": 73
+                }
+              ],
+              "outputs": [
+                "73"
+              ],
+              "literal": {
+                "from": 2,
+                "to": 0
+              }
+            },
+            {
+              "standardInput": "",
+              "calls": [
+                {
+                  "function": "saldo",
+                  "caller": "main",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 50,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 4,
+                      "occurrence": "first",
+                      "responseDelta": 8
+                    },
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "minHits": 4
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ]
+                }
+              ],
+              "outputs": [
+                "50"
+              ],
+              "literal": {
+                "from": 2,
+                "to": 4
+              }
+            },
+            {
+              "standardInput": "",
+              "calls": [
+                {
+                  "function": "saldo",
+                  "caller": "main",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 50,
+                  "mutableArguments": [
+                    0
+                  ],
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return",
+                      "minHits": 4,
+                      "occurrence": "first",
+                      "responseDelta": 8
+                    },
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "minHits": 4
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ],
+                  "replace": 73
+                }
+              ],
+              "outputs": [
+                "73"
+              ],
+              "literal": {
+                "from": 2,
+                "to": 4
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:etapas",
+        "procedure:etapas:assertionPlacement",
+        "procedure:etapas:assertions",
+        "procedure:etapas:calls",
+        "procedure:etapas:constexpr",
+        "procedure:etapas:effects",
+        "procedure:etapas:flow_13348364098203363324",
+        "procedure:etapas:loopUpdate",
+        "procedure:etapas:mutableArguments",
+        "procedure:etapas:replace",
+        "procedure:etapas:responseDelta",
+        "procedure:etapas:returns"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:influencia",
+        "procedure:influencia:assertionPlacement",
+        "procedure:influencia:assertions",
+        "procedure:influencia:calls",
+        "procedure:influencia:constexpr",
+        "procedure:influencia:effects",
+        "procedure:influencia:flow_937286408321824988",
+        "procedure:influencia:loopUpdate",
+        "procedure:influencia:mutableArguments",
+        "procedure:influencia:replace",
+        "procedure:influencia:returns"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:libre_descartado",
+        "procedure:libre_descartado:assertionPlacement",
+        "procedure:libre_descartado:assertions",
+        "procedure:libre_descartado:calls",
+        "procedure:libre_descartado:constexpr",
+        "procedure:libre_descartado:flow_2201716890760993452",
+        "procedure:libre_descartado:mutableArguments",
+        "procedure:libre_descartado:replace",
+        "procedure:libre_descartado:returns"
+      ]
+    },
+    {
+      "activity": "block_0003_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:libre_constante",
+        "procedure:libre_constante:assertionPlacement",
+        "procedure:libre_constante:assertions",
+        "procedure:libre_constante:calls",
+        "procedure:libre_constante:constexpr",
+        "procedure:libre_constante:effects",
+        "procedure:libre_constante:flow_9777556031790171676",
+        "procedure:libre_constante:loopUpdate",
+        "procedure:libre_constante:replace",
+        "procedure:libre_constante:responseDelta",
+        "procedure:libre_constante:returns"
+      ]
+    },
+    {
+      "activity": "block_0004_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:libre_interior",
+        "procedure:libre_interior:assertions",
+        "procedure:libre_interior:calls",
+        "procedure:libre_interior:constexpr",
+        "procedure:libre_interior:effects",
+        "procedure:libre_interior:flow_17981344347486509426",
+        "procedure:libre_interior:loopUpdate",
+        "procedure:libre_interior:mutableArguments",
+        "procedure:libre_interior:replace",
+        "procedure:libre_interior:responseDelta",
+        "procedure:libre_interior:returns"
+      ]
+    },
+    {
+      "activity": "block_0005_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:bateria",
+        "procedure:bateria:after",
+        "procedure:bateria:bindings",
+        "procedure:bateria:branch",
+        "procedure:bateria:calls",
+        "procedure:bateria:effects",
+        "procedure:bateria:file",
+        "procedure:bateria:flow_7567941273901473721",
+        "procedure:bateria:loopGroup",
+        "procedure:bateria:mutableArguments",
+        "procedure:bateria:ordered",
+        "procedure:bateria:replace",
+        "procedure:bateria:returns"
+      ]
+    },
+    {
+      "activity": "block_0006_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:decisionLibre",
+        "procedure:decisionLibre:after",
+        "procedure:decisionLibre:bindings",
+        "procedure:decisionLibre:calls",
+        "procedure:decisionLibre:file",
+        "procedure:decisionLibre:flow_1411214896295813069",
+        "procedure:decisionLibre:loopGroup",
+        "procedure:decisionLibre:mutableArguments",
+        "procedure:decisionLibre:ordered",
+        "procedure:decisionLibre:replace",
+        "procedure:decisionLibre:returns"
+      ]
+    },
+    {
+      "activity": "block_0007_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:recorridoLibre",
+        "procedure:recorridoLibre:after",
+        "procedure:recorridoLibre:bindings",
+        "procedure:recorridoLibre:branch",
+        "procedure:recorridoLibre:calls",
+        "procedure:recorridoLibre:effects",
+        "procedure:recorridoLibre:file",
+        "procedure:recorridoLibre:flow_14113678082272201267",
+        "procedure:recorridoLibre:mutableArguments",
+        "procedure:recorridoLibre:ordered",
+        "procedure:recorridoLibre:replace",
+        "procedure:recorridoLibre:returns"
+      ]
+    },
+    {
+      "activity": "block_0008_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:marca",
+        "procedure:marca:calls",
+        "procedure:marca:effects",
+        "procedure:marca:flow_9281762813244833512",
+        "procedure:marca:iteration",
+        "procedure:marca:returns"
+      ]
+    },
+    {
+      "activity": "block_0009_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:marcaLibre",
+        "procedure:marcaLibre:calls",
+        "procedure:marcaLibre:returns"
+      ]
+    },
+    {
+      "activity": "block_0010_0000",
+      "requires": [
+        "outputOnly"
+      ]
+    },
+    {
+      "activity": "block_0011_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:turnos",
+        "procedure:turnos:after",
+        "procedure:turnos:anyOf",
+        "procedure:turnos:branch",
+        "procedure:turnos:calls",
+        "procedure:turnos:effects",
+        "procedure:turnos:flow_1589524524524756046",
+        "procedure:turnos:iteration",
+        "procedure:turnos:loopUpdate",
+        "procedure:turnos:replace",
+        "procedure:turnos:responseDelta",
+        "procedure:turnos:returns"
+      ]
+    },
+    {
+      "activity": "block_0012_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:delegada",
+        "procedure:delegada:after",
+        "procedure:delegada:bindings",
+        "procedure:delegada:calls",
+        "procedure:delegada:effects",
+        "procedure:delegada:flow_3774943341045917299",
+        "procedure:delegada:loopGroup",
+        "procedure:delegada:loopUpdate",
+        "procedure:delegada:mutableArguments",
+        "procedure:delegada:ordered",
+        "procedure:delegada:replace",
+        "procedure:delegada:responseDelta",
+        "procedure:delegada:returns"
+      ]
+    },
+    {
+      "activity": "block_0013_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:saldoConBono",
+        "procedure:saldoConBono:branch",
+        "procedure:saldoConBono:calls",
+        "procedure:saldoConBono:effects",
+        "procedure:saldoConBono:flow_6547463081705496670",
+        "procedure:saldoConBono:iteration",
+        "procedure:saldoConBono:literal",
+        "procedure:saldoConBono:loopUpdate",
+        "procedure:saldoConBono:matchBySignature",
+        "procedure:saldoConBono:mutableArguments",
+        "procedure:saldoConBono:replace",
+        "procedure:saldoConBono:responseDelta",
+        "procedure:saldoConBono:returns"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "9d999601af61288becf3fa7bdb0292268fd58bab84a6cab53ce3491fee19043d"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "a0f424a39eafc4fb4a7309d87e97c6418ef110711d0c7e3314e65221c57310d3"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+          },
+          {
+            "id": "block_0002_0001",
+            "sha256": "784016b14d8bb06038212e3c2c52d17f19b75c540d5583b39af9fe69e2cc30f5"
+          }
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {
+            "id": "block_0003_0000",
+            "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+          },
+          {
+            "id": "block_0003_0001",
+            "sha256": "2d9cb9746da52d625dd0ec89fb8a3b90bc28fcc06b2dab1518102f02c335090e"
+          }
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          {
+            "id": "block_0004_0000",
+            "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+          },
+          {
+            "id": "block_0004_0001",
+            "sha256": "1fe878a7e41db8d198cfbc58b22d5e29863af26aa46b6e61e6342b289ca2d624"
+          }
+        ]
+      },
+      {
+        "id": "page_0005",
+        "blocks": [
+          {
+            "id": "block_0005_0000",
+            "sha256": "d3d54f986814682580965aad63441b6e45e48b151ea7b41bb8a1ca2ac3f19e7a"
+          },
+          {
+            "id": "block_0005_0001",
+            "sha256": "c208beb011e9db2aeeec614f3219f3014c34b4f6662dbe560cddac9f8abfe0c4"
+          }
+        ]
+      },
+      {
+        "id": "page_0006",
+        "blocks": [
+          {
+            "id": "block_0006_0000",
+            "sha256": "d3d54f986814682580965aad63441b6e45e48b151ea7b41bb8a1ca2ac3f19e7a"
+          },
+          {
+            "id": "block_0006_0001",
+            "sha256": "c208beb011e9db2aeeec614f3219f3014c34b4f6662dbe560cddac9f8abfe0c4"
+          }
+        ]
+      },
+      {
+        "id": "page_0007",
+        "blocks": [
+          {
+            "id": "block_0007_0000",
+            "sha256": "d3d54f986814682580965aad63441b6e45e48b151ea7b41bb8a1ca2ac3f19e7a"
+          },
+          {
+            "id": "block_0007_0001",
+            "sha256": "c208beb011e9db2aeeec614f3219f3014c34b4f6662dbe560cddac9f8abfe0c4"
+          }
+        ]
+      },
+      {
+        "id": "page_0008",
+        "blocks": [
+          {
+            "id": "block_0008_0000",
+            "sha256": "849df2bf7d351fc9be6cd1859b7ae875e27d97822862d9b7c4c3e3c781f81168"
+          },
+          {
+            "id": "block_0008_0001",
+            "sha256": "fd8ad95a5678a1fcc5f67130a4e634250098959becbfed977cfa72f972d1e1b7"
+          }
+        ]
+      },
+      {
+        "id": "page_0009",
+        "blocks": [
+          {
+            "id": "block_0009_0000",
+            "sha256": "849df2bf7d351fc9be6cd1859b7ae875e27d97822862d9b7c4c3e3c781f81168"
+          },
+          {
+            "id": "block_0009_0001",
+            "sha256": "fd8ad95a5678a1fcc5f67130a4e634250098959becbfed977cfa72f972d1e1b7"
+          }
+        ]
+      },
+      {
+        "id": "page_0010",
+        "blocks": [
+          {
+            "id": "block_0010_0000",
+            "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+          },
+          {
+            "id": "block_0010_0001",
+            "sha256": "9d999601af61288becf3fa7bdb0292268fd58bab84a6cab53ce3491fee19043d"
+          }
+        ]
+      },
+      {
+        "id": "page_0011",
+        "blocks": [
+          {
+            "id": "block_0011_0000",
+            "sha256": "9e6b384b338bae0dd179766a3c2143e3142c6b04e7aeb86072612baeeb142401"
+          },
+          {
+            "id": "block_0011_0001",
+            "sha256": "9d8f9e77f9cbc2ff6dcaa04e54da107088066b09f101f3327ba831ce620230ff"
+          }
+        ]
+      },
+      {
+        "id": "page_0012",
+        "blocks": [
+          {
+            "id": "block_0012_0000",
+            "sha256": "502f0d46a587cc7edcc2e4c01b29e04b8d950baeb6fcd58cb4195f57ec37c05f"
+          },
+          {
+            "id": "block_0012_0001",
+            "sha256": "6747d591bbdba59d0d446b55612827734efef853b290eee11f84a53854edb38a"
+          }
+        ]
+      },
+      {
+        "id": "page_0013",
+        "blocks": [
+          {
+            "id": "block_0013_0000",
+            "sha256": "2374d1bd39642ebf5893b30c9b7911f3265810b9d4c6191e6f228c4c4791ef22"
+          },
+          {
+            "id": "block_0013_0001",
+            "sha256": "fd89a8a7cff1cbec6198726b04ec006080d30dcfd2f4ddb7c5387b94c7a98adb"
+          }
+        ]
+      },
+      {
+        "id": "page_0014",
+        "blocks": [
+          {
+            "id": "block_0014_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000",
+          "block_0002_0001"
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          "block_0003_0000",
+          "block_0003_0001"
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          "block_0004_0000",
+          "block_0004_0001"
+        ]
+      },
+      {
+        "id": "page_0005",
+        "blocks": [
+          "block_0005_0000",
+          "block_0005_0001"
+        ]
+      },
+      {
+        "id": "page_0006",
+        "blocks": [
+          "block_0006_0000",
+          "block_0006_0001"
+        ]
+      },
+      {
+        "id": "page_0007",
+        "blocks": [
+          "block_0007_0000",
+          "block_0007_0001"
+        ]
+      },
+      {
+        "id": "page_0008",
+        "blocks": [
+          "block_0008_0000",
+          "block_0008_0001"
+        ]
+      },
+      {
+        "id": "page_0009",
+        "blocks": [
+          "block_0009_0000",
+          "block_0009_0001"
+        ]
+      },
+      {
+        "id": "page_0010",
+        "blocks": [
+          "block_0010_0000",
+          "block_0010_0001"
+        ]
+      },
+      {
+        "id": "page_0011",
+        "blocks": [
+          "block_0011_0000",
+          "block_0011_0001"
+        ]
+      },
+      {
+        "id": "page_0012",
+        "blocks": [
+          "block_0012_0000",
+          "block_0012_0001"
+        ]
+      },
+      {
+        "id": "page_0013",
+        "blocks": [
+          "block_0013_0000",
+          "block_0013_0001"
+        ]
+      },
+      {
+        "id": "page_0014",
+        "blocks": [
+          "block_0014_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "2990a44b58dc839a1d345beeaa70f291e6983189dc7e1913d5701ccbbb6cbaff",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "9d999601af61288becf3fa7bdb0292268fd58bab84a6cab53ce3491fee19043d"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "a0f424a39eafc4fb4a7309d87e97c6418ef110711d0c7e3314e65221c57310d3"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+              },
+              {
+                "id": "block_0002_0001",
+                "sha256": "784016b14d8bb06038212e3c2c52d17f19b75c540d5583b39af9fe69e2cc30f5"
+              }
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {
+                "id": "block_0003_0000",
+                "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+              },
+              {
+                "id": "block_0003_0001",
+                "sha256": "2d9cb9746da52d625dd0ec89fb8a3b90bc28fcc06b2dab1518102f02c335090e"
+              }
+            ]
+          },
+          {
+            "id": "page_0004",
+            "blocks": [
+              {
+                "id": "block_0004_0000",
+                "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+              },
+              {
+                "id": "block_0004_0001",
+                "sha256": "1fe878a7e41db8d198cfbc58b22d5e29863af26aa46b6e61e6342b289ca2d624"
+              }
+            ]
+          },
+          {
+            "id": "page_0005",
+            "blocks": [
+              {
+                "id": "block_0005_0000",
+                "sha256": "d3d54f986814682580965aad63441b6e45e48b151ea7b41bb8a1ca2ac3f19e7a"
+              },
+              {
+                "id": "block_0005_0001",
+                "sha256": "c208beb011e9db2aeeec614f3219f3014c34b4f6662dbe560cddac9f8abfe0c4"
+              }
+            ]
+          },
+          {
+            "id": "page_0006",
+            "blocks": [
+              {
+                "id": "block_0006_0000",
+                "sha256": "d3d54f986814682580965aad63441b6e45e48b151ea7b41bb8a1ca2ac3f19e7a"
+              },
+              {
+                "id": "block_0006_0001",
+                "sha256": "c208beb011e9db2aeeec614f3219f3014c34b4f6662dbe560cddac9f8abfe0c4"
+              }
+            ]
+          },
+          {
+            "id": "page_0007",
+            "blocks": [
+              {
+                "id": "block_0007_0000",
+                "sha256": "d3d54f986814682580965aad63441b6e45e48b151ea7b41bb8a1ca2ac3f19e7a"
+              },
+              {
+                "id": "block_0007_0001",
+                "sha256": "c208beb011e9db2aeeec614f3219f3014c34b4f6662dbe560cddac9f8abfe0c4"
+              }
+            ]
+          },
+          {
+            "id": "page_0008",
+            "blocks": [
+              {
+                "id": "block_0008_0000",
+                "sha256": "849df2bf7d351fc9be6cd1859b7ae875e27d97822862d9b7c4c3e3c781f81168"
+              },
+              {
+                "id": "block_0008_0001",
+                "sha256": "fd8ad95a5678a1fcc5f67130a4e634250098959becbfed977cfa72f972d1e1b7"
+              }
+            ]
+          },
+          {
+            "id": "page_0009",
+            "blocks": [
+              {
+                "id": "block_0009_0000",
+                "sha256": "849df2bf7d351fc9be6cd1859b7ae875e27d97822862d9b7c4c3e3c781f81168"
+              },
+              {
+                "id": "block_0009_0001",
+                "sha256": "fd8ad95a5678a1fcc5f67130a4e634250098959becbfed977cfa72f972d1e1b7"
+              }
+            ]
+          },
+          {
+            "id": "page_0010",
+            "blocks": [
+              {
+                "id": "block_0010_0000",
+                "sha256": "1d2cbce0dcc482c187265deb6ba072eceb3885e20ef57c53d9d643963a3eef42"
+              },
+              {
+                "id": "block_0010_0001",
+                "sha256": "9d999601af61288becf3fa7bdb0292268fd58bab84a6cab53ce3491fee19043d"
+              }
+            ]
+          },
+          {
+            "id": "page_0011",
+            "blocks": [
+              {
+                "id": "block_0011_0000",
+                "sha256": "9e6b384b338bae0dd179766a3c2143e3142c6b04e7aeb86072612baeeb142401"
+              },
+              {
+                "id": "block_0011_0001",
+                "sha256": "9d8f9e77f9cbc2ff6dcaa04e54da107088066b09f101f3327ba831ce620230ff"
+              }
+            ]
+          },
+          {
+            "id": "page_0012",
+            "blocks": [
+              {
+                "id": "block_0012_0000",
+                "sha256": "502f0d46a587cc7edcc2e4c01b29e04b8d950baeb6fcd58cb4195f57ec37c05f"
+              },
+              {
+                "id": "block_0012_0001",
+                "sha256": "6747d591bbdba59d0d446b55612827734efef853b290eee11f84a53854edb38a"
+              }
+            ]
+          },
+          {
+            "id": "page_0013",
+            "blocks": [
+              {
+                "id": "block_0013_0000",
+                "sha256": "2374d1bd39642ebf5893b30c9b7911f3265810b9d4c6191e6f228c4c4791ef22"
+              },
+              {
+                "id": "block_0013_0001",
+                "sha256": "fd89a8a7cff1cbec6198726b04ec006080d30dcfd2f4ddb7c5387b94c7a98adb"
+              }
+            ]
+          },
+          {
+            "id": "page_0014",
+            "blocks": [
+              {
+                "id": "block_0014_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

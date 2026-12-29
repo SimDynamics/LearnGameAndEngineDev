@@ -66,7 +66,7 @@ def _signatures(spec, evidence):
     for fn in spec["functions"]:
         _fields(fn, "functions", ("name", "returnType", "parameters"),
                 ("preserve", "constexpr", "loop", "assertions", "constantCalls", "file", "localUsing",
-                 "matchBySignature"))
+                 "matchBySignature", "assertionPlacement"))
         name, params = fn["name"], fn["parameters"]
         _require(type(name) is str and len(name) <= 128 and name not in functions and
                  all(_identifier(part) and part != "main" for part in name.split("::")),
@@ -82,6 +82,10 @@ def _signatures(spec, evidence):
             evidence.add("file")
         if "localUsing" in fn:
             _require("::" in name, "localUsing requiere un nombre calificado")
+        if "assertionPlacement" in fn:
+            _require(fn["assertionPlacement"] == "afterDefinitionBeforeMain" and "assertions" in fn,
+                     f"{name}.assertionPlacement exige afterDefinitionBeforeMain y assertions")
+            evidence.add("assertionPlacement")
         for flag in ("preserve", "constexpr", "loop", "localUsing", "matchBySignature"):
             if flag in fn:
                 _require(fn[flag] is True, f"{name}.{flag} requiere true")
@@ -148,6 +152,61 @@ def _relations(spec, functions, evidence):
     return domains
 
 
+def _flow(call, fn, loop_callers, evidence):
+    name, params = fn["name"], fn["parameters"]
+    if "loopGroup" in call:
+        group = call["loopGroup"]
+        _require(_identifier(group) and loop_callers.setdefault(group, call["caller"]) == call["caller"],
+                 f"{name}.loopGroup requiere un identificador y un mismo caller para todo el recorrido")
+        evidence.add("loopGroup")
+    if "mutableArguments" in call:
+        indices = call["mutableArguments"]
+        _list(indices, "mutableArguments", 4)
+        _require(all(type(i) is int and 0 <= i < len(params) and params[i] != "constIntVectorRef"
+                     for i in indices) and len(set(indices)) == len(indices),
+                 f"{name}.mutableArguments requiere índices distintos de argumentos escalares desde cero")
+        evidence.add("mutableArguments")
+    if "effects" not in call:
+        return
+    _list(call["effects"], "effects", 8)
+    evidence.add("effects")
+    seen = set()
+    alternatives = Counter()
+    for effect in call["effects"]:
+        _fields(effect, "effects", ("source", "target"), ("minHits", "occurrence", "responseDelta", "anyOf"))
+        if "anyOf" in effect:
+            _require(_identifier(effect["anyOf"]), f"{name}.effects.anyOf requiere un identificador de grupo")
+            alternatives[effect["anyOf"]] += 1
+            evidence.add("anyOf")
+        source, target = effect["source"], effect["target"]
+        _require(source in ("loopUpdate", "iteration", "branch"),
+                 f"{name}.effects sin evidencia para la operación {source}")
+        if target == "return":
+            _require("returns" in call and fn["returnType"] in ("int", "bool"),
+                     f"{name}.effects necesita returns de tipo int o bool para observar el retorno")
+        else:
+            _require(type(target) is int and 0 <= target < len(params) and params[target] == "intRef"
+                     and "after" in call,
+                     f"{name}.effects necesita return o un índice intRef con after")
+        hits, when = effect.get("minHits", 1), effect.get("occurrence", "last")
+        _require(type(hits) is int and 1 <= hits <= 4096 and when in ("first", "last"),
+                 f"{name}.effects requiere minHits entero de 1 a 4096 y occurrence first o last")
+        delta = effect.get("responseDelta", 0)
+        if "responseDelta" in effect:
+            _require(source == "loopUpdate" and _integer(delta) and delta != 0,
+                     f"{name}.effects requiere loopUpdate y un entero no nulo para responseDelta")
+            if target == "return" and fn["returnType"] == "bool":
+                _require(delta == (-1 if call["returns"] else 1),
+                         f"{name}.effects requiere un responseDelta que invierta el retorno bool")
+            evidence.add("responseDelta")
+        key = source, target, hits, when, delta, effect.get("anyOf")
+        _require(key not in seen, f"{name}.effects incluye una observación repetida")
+        seen.add(key)
+        evidence.add(source)
+    for group, count in alternatives.items():
+        _require(count >= 2, f"{name}.effects.anyOf exige dos alternativas o más por llamada para {group}")
+
+
 def _calls(case, functions, relations, evidence):
     calls = case["calls"]
     _list(calls, "calls", 128, 0)
@@ -159,10 +218,11 @@ def _calls(case, functions, relations, evidence):
         evidence.add("ordered")
     seen = {"main"}
     uses = Counter()
+    loop_callers = {}
     events, changed = [], []
     for call in calls:
         _fields(call, "calls", ("function", "caller", "arguments"),
-                ("returns", "after", "writes", "replace", "bindings"))
+                ("returns", "after", "writes", "replace", "bindings", "loopGroup", "mutableArguments", "effects"))
         name, caller = call["function"], call["caller"]
         _require(type(name) is str and name in functions and type(caller) is str and
                  (caller == "main" or caller in functions) and
@@ -204,6 +264,7 @@ def _calls(case, functions, relations, evidence):
             evidence.add("returns")
             if fn["returnType"] == "string":
                 evidence.add("textReturns")
+        _flow(call, fn, loop_callers, evidence)
         if "replace" in call:
             _require("returns" in call and _return_value(call["replace"], fn["returnType"]) and
                      call["replace"] != call["returns"],
@@ -282,8 +343,40 @@ def features(spec):
     return evidence
 
 
+def _flow_coverage(spec):
+    """Bind repeated obligations to their positions, as in cpp_flow_coverage."""
+    fields = []
+    for i, fn in enumerate(spec["functions"]):
+        if "assertionPlacement" in fn:
+            fields.extend(("assertionPlacement", i, fn["name"], fn["assertionPlacement"]))
+            for assertion in fn["assertions"]:
+                fields.extend(("assert", *assertion["arguments"], assertion["returns"]))
+    for i, case in enumerate(spec.get("cases", [])):
+        for j, call in enumerate(case["calls"]):
+            if not any(key in call for key in ("loopGroup", "mutableArguments", "effects")):
+                continue
+            fields.extend(("call", i, j, call["caller"], call["function"], call.get("loopGroup", ""),
+                           *call.get("mutableArguments", [])))
+            for effect in call.get("effects", []):
+                target = -1 if effect["target"] == "return" else effect["target"]
+                fields.extend((effect["source"], target, effect.get("minHits", 1),
+                               effect.get("occurrence", "last"), effect.get("responseDelta", 0)))
+                if "anyOf" in effect:
+                    fields.extend(("anyOf", effect["anyOf"]))
+    if not fields:
+        return None
+    # One bounded consistency marker per plan, independent of JSON formatting.
+    checksum = 14695981039346656037
+    for byte in ("/".join(map(str, fields)) + "/").encode("ascii"):
+        checksum = ((checksum ^ byte) * 1099511628211) & 0xffffffffffffffff
+    return f"flow_{checksum}"
+
+
 def obligations(spec):
     features_present = features(spec)
+    coverage = _flow_coverage(spec)
+    if coverage:
+        features_present.add(coverage)
     prefix = "procedure:" + spec["id"]
     return [prefix, *(prefix + ":" + name for name in sorted(features_present))]
 
@@ -433,13 +526,20 @@ def preview(document, expected=None):
                 lines.append(f"  Contrato anterior · {ref['kind']}")
                 continue
             lines.append(f"  Plan {ref['id']} · revisión {ref['revision']} · conservación {ref['preserve']}")
+            effects = [(call["function"], effect)
+                       for case in ref.get("cases", []) for call in case["calls"]
+                       for effect in call.get("effects", [])]
+            loop_effects = {name for name, e in effects if e["source"] in ("iteration", "loopUpdate")}
             for fn in ref["functions"]:
                 syntax = ", ".join(key for key in ("preserve", "constexpr", "loop", "assertions", "constantCalls",
-                                                    "localUsing", "matchBySignature")
+                                                    "localUsing", "matchBySignature", "assertionPlacement")
                                    if key in fn)
                 params = ", ".join(fn["parameters"])
                 file = f" en {fn['file']}" if "file" in fn else ""
                 lines.append(f"  Fuente y compilación · {fn['returnType']} {fn['name']}({params}){file} {syntax}".rstrip())
+                if fn.get("loop") and fn["name"] not in loop_effects:
+                    lines.append(f"  Aviso · loop en {fn['name']} comprueba solo la presencia de un bucle. "
+                                 "Para exigir que influya en el resultado, añade effects con iteration o loopUpdate.")
                 if fn.get("matchBySignature"):
                     space = fn["name"].rpartition("::")[0] or "global"
                     lines.append(f"  Rol {fn['name']} · nombre local libre en el espacio {space}, firma única")
@@ -450,11 +550,35 @@ def preview(document, expected=None):
                 lines.append(f"  Aislamiento de {rel['function']} · filas {len(rows)}, bases {bases}, "
                              f"contrastes del retorno interno {changes}")
             if "cases" in ref:
+                if effects:
+                    lines.append("  Aviso · Los efectos requieren una solución de referencia instrumentable. "
+                                 "Ejecuta la referencia y las alternativas válidas con el lector antes de publicar. "
+                                 "La validación del JSON por sí sola no demuestra estas dependencias.")
+                if any("anyOf" in effect for _, effect in effects):
+                    lines.append("  En cada llamada basta una alternativa por grupo anyOf. "
+                                 "Todos los efectos sin grupo son obligatorios.")
                 cases = ref["cases"]
                 changes = sum("replace" in call for case in cases for call in case["calls"])
                 counts = [len(c["calls"]) for c in cases]
                 lines.append(f"  Ejecución · casos {len(cases)}, llamadas por caso {min(counts)}–{max(counts)}, "
                              f"contrastes del retorno {changes}")
+                checks = Counter()
+                for case in cases:
+                    for call in case["calls"]:
+                        route = f"{call['caller']} → {call['function']}"
+                        if "mutableArguments" in call:
+                            checks[f"{route} · argumentos modificables {call['mutableArguments']}"] += 1
+                        if "loopGroup" in call:
+                            checks[f"{route} · recorrido {call['loopGroup']}"] += 1
+                        for effect in call.get("effects", []):
+                            target = effect["target"]
+                            end = "retorno" if target == "return" else f"referencia {target}"
+                            delta = f" · variación {effect['responseDelta']:+}" if "responseDelta" in effect else ""
+                            group = f" · anyOf {effect['anyOf']}" if "anyOf" in effect else ""
+                            checks[f"{route} · {effect['source']} → {end} · {effect.get('occurrence', 'last')} "
+                                   f"· mínimo {effect.get('minHits', 1)}{delta}{group}"] += 1
+                for label, count in checks.items():
+                    lines.append(f"  {label} · observaciones {count}")
         if names:
             lines.append("  Obligaciones · " + ", ".join(names))
     for owner, names in expected.items():

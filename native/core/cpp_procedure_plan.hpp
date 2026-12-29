@@ -2,6 +2,7 @@
 
 #include "cpp_procedure_contract.hpp"
 #include "cpp_project.hpp"
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <utility>
@@ -22,6 +23,7 @@ struct CppPlanFunction {
     std::vector<CppPlanValue> assertions, constant_calls;
     std::string file;
     bool local_using = false, match_by_signature = false;
+    bool assertion_placement = false;
     bool operator==(const CppPlanFunction&) const = default;
 };
 struct CppPlanRow {
@@ -36,6 +38,17 @@ struct CppPlanRelation {
     std::vector<CppPlanRow> rows;
     bool operator==(const CppPlanRelation&) const = default;
 };
+struct CppPlanEffect {
+    std::string source;
+    // A negative sentinel represents the return. Nonnegative indices
+    // select a mutable reference in the post-call observation.
+    int target = -1;
+    int min_hits = 1;
+    bool first = false;
+    int response_delta = 0;
+    std::string any_of;
+    bool operator==(const CppPlanEffect&) const = default;
+};
 struct CppPlanCall {
     std::string function, caller;
     std::vector<int> arguments;
@@ -46,6 +59,9 @@ struct CppPlanCall {
     std::optional<std::string> text_returns, text_replace;
     std::vector<std::string> bindings;
     std::map<std::size_t, std::vector<int>> vectors;
+    std::vector<int> mutable_arguments;
+    std::string loop_group;
+    std::vector<CppPlanEffect> effects;
     bool operator==(const CppPlanCall&) const = default;
 };
 struct CppPlanCase {
@@ -70,6 +86,47 @@ struct CppProcedurePlan {
     bool operator==(const CppProcedurePlan&) const = default;
 };
 
+// A feature name alone cannot detect deletion of the second of two
+// obligations of the same kind. Include their positions, routes and
+// normalized options in one compact coverage marker (see procedure.py).
+// FNV-1a is a consistency check, not an authenticity or progress seal.
+inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
+    std::uint64_t hash = 14695981039346656037ULL;
+    bool present = false;
+    const auto field = [&](std::string_view value) {
+        present = true;
+        // Every field is a validated ASCII identifier, an enum or a number.
+        for (const unsigned char c : value) hash = (hash ^ c) * 1099511628211ULL;
+        hash = (hash ^ '/') * 1099511628211ULL;
+    };
+    const auto number = [&](auto n) { field(std::to_string(n)); };
+    for (std::size_t i = 0; i < plan.functions.size(); ++i) {
+        const auto& fn = plan.functions[i];
+        if (!fn.assertion_placement) continue;
+        field("assertionPlacement"); number(i); field(fn.name); field("afterDefinitionBeforeMain");
+        for (const auto& assertion : fn.assertions) {
+            field("assert");
+            for (int value : assertion.arguments) number(value);
+            number(assertion.returns);
+        }
+    }
+    for (std::size_t i = 0; i < plan.cases.size(); ++i) {
+        const auto& calls = plan.cases[i].calls;
+        for (std::size_t j = 0; j < calls.size(); ++j) {
+            const auto& call = calls[j];
+            if (call.mutable_arguments.empty() && call.loop_group.empty() && call.effects.empty()) continue;
+            field("call"); number(i); number(j); field(call.caller); field(call.function); field(call.loop_group);
+            for (int index : call.mutable_arguments) number(index);
+            for (const auto& effect : call.effects) {
+                field(effect.source); number(effect.target); number(effect.min_hits);
+                field(effect.first ? "first" : "last"); number(effect.response_delta);
+                if (!effect.any_of.empty()) { field("anyOf"); field(effect.any_of); }
+            }
+        }
+    }
+    return present ? "flow_" + std::to_string(hash) : "";
+}
+
 // The declaration of required evidence lives outside the executable plan.
 // Removing a condition from the plan must not convert that condition into
 // a successful console-only check.
@@ -77,6 +134,7 @@ inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan,
     const auto id = "procedure:" + plan.id;
     std::set<std::string> result{id};
     const auto add = [&](std::string_view field) { result.insert(id + ":" + std::string(field)); };
+    if (const auto coverage = cpp_flow_coverage(plan); !coverage.empty()) add(coverage);
     if (preserve != "none") add(preserve);
     if (plan.prohibit_using_namespace) add("prohibitUsingNamespace");
     for (const auto& f : plan.functions) {
@@ -86,6 +144,7 @@ inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan,
         if (f.preserve) add("preserve");
         if (f.is_constexpr) add("constexpr");
         if (f.loop) add("loop");
+        if (f.assertion_placement) add("assertionPlacement");
         if (!f.assertions.empty()) add("assertions");
         if (!f.constant_calls.empty()) add("constantCalls");
     }
@@ -110,6 +169,14 @@ inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan,
             if (!call.bindings.empty()) add("bindings");
             if (call.writes) add("writes");
             if (!call.after.empty()) add("after");
+            if (!call.mutable_arguments.empty()) add("mutableArguments");
+            if (!call.loop_group.empty()) add("loopGroup");
+            if (!call.effects.empty()) add("effects");
+            for (const auto& effect : call.effects) {
+                add(effect.source);
+                if (effect.response_delta) add("responseDelta");
+                if (!effect.any_of.empty()) add("anyOf");
+            }
         }
     }
     return result;
@@ -189,6 +256,37 @@ inline std::string normalize(std::string_view text) {
 inline bool replaced(const CppPlanCase& c) {
     return std::ranges::any_of(c.calls, [](const auto& call) { return call.replace || call.text_replace; });
 }
+inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
+                       std::map<std::string, std::string>& loop_callers) {
+    if (!call.loop_group.empty() &&
+        (!cpp_procedure_identifier(call.loop_group) ||
+         loop_callers.emplace(call.loop_group, call.caller).first->second != call.caller)) return false;
+    std::set<int> indices;
+    for (int index : call.mutable_arguments) {
+        if (index < 0 || static_cast<std::size_t>(index) >= fn.parameters.size() ||
+            fn.parameters[index] == "constIntVectorRef" || !indices.insert(index).second) return false;
+    }
+    if (call.effects.size() > 8) return false;
+    std::map<std::string, int> alternatives;
+    for (auto it = call.effects.begin(); it != call.effects.end(); ++it) {
+        const auto& effect = *it;
+        if (!effect.any_of.empty()) {
+            if (!cpp_procedure_identifier(effect.any_of)) return false;
+            ++alternatives[effect.any_of];
+        }
+        if ((effect.source != "loopUpdate" && effect.source != "iteration" && effect.source != "branch") ||
+            effect.min_hits < 1 || effect.min_hits > 4096 ||
+            (effect.response_delta && (effect.source != "loopUpdate" || !bounded(effect.response_delta))) ||
+            std::find(call.effects.begin(), it, effect) != it) return false;
+        if (effect.target == -1) {
+            if (!call.returns || (fn.return_type != "int" && fn.return_type != "bool")) return false;
+            if (fn.return_type == "bool" && effect.response_delta &&
+                effect.response_delta != (*call.returns ? -1 : 1)) return false;
+        } else if (effect.target < 0 || static_cast<std::size_t>(effect.target) >= fn.parameters.size() ||
+                   fn.parameters[effect.target] != "intRef" || call.after.empty()) return false;
+    }
+    return std::ranges::all_of(alternatives, [](const auto& item) { return item.second >= 2; });
+}
 } // namespace cpp_plan_detail
 
 inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preserve,
@@ -209,6 +307,7 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
         if (!name_valid(f.name) || !names.insert(f.name).second ||
             (!f.file.empty() && !selected.contains(f.file)) ||
             (f.local_using && !f.name.contains("::")) ||
+            (f.assertion_placement && f.assertions.empty()) ||
             (f.return_type != "int" && f.return_type != "void" && f.return_type != "bool" &&
              f.return_type != "string") ||
             f.parameters.size() > 4 || !values_valid(f, f.assertions) || !values_valid(f, f.constant_calls))
@@ -249,10 +348,12 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
         for (const auto& o : c.outputs) if (!text_valid(o) || !outputs.insert(normalize(o)).second) return false;
         std::set<std::string> reached{"main"};
         std::map<std::string, std::size_t> binding_uses;
+        std::map<std::string, std::string> loop_callers;
         const CppPlanCall* change = nullptr;
         for (const auto& call : c.calls) {
             const auto f = fn(call.function);
             if (f == plan.functions.end() || !arguments_valid(*f, call.arguments) ||
+                !flow_valid(call, *f, loop_callers) ||
                 (call.caller == call.function && relations.contains(call.function)) ||
                 (c.ordered && !reached.contains(call.caller)) || (call.writes && !text_valid(*call.writes)) ||
                 (call.returns && (f->return_type == "void" || f->return_type == "string" ||
@@ -344,7 +445,13 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
     // Keep the existing frame byte-for-byte for scalar single-source plans.
     // Project selection, preserved files and all additional observations are
     // part of the new seal. A student's submitted files are sealed separately.
-    const bool extended = !plan.source_files.empty() || plan.prohibit_using_namespace ||
+    const bool flow = std::ranges::any_of(plan.functions, &CppPlanFunction::assertion_placement) ||
+        std::ranges::any_of(plan.cases, [](const auto& c) {
+            return std::ranges::any_of(c.calls, [](const auto& call) {
+                return !call.mutable_arguments.empty() || !call.loop_group.empty() || !call.effects.empty();
+            });
+        });
+    const bool extended = flow || !plan.source_files.empty() || plan.prohibit_using_namespace ||
         std::ranges::any_of(plan.functions, [](const auto& f) { return f.local_using || f.match_by_signature || !f.file.empty(); }) ||
         std::ranges::any_of(plan.cases, [](const auto& c) {
             return std::ranges::any_of(c.calls, [](const auto& call) {
@@ -352,7 +459,7 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
             });
         });
     if (extended) {
-        frame = "procedure-v2/";
+        frame = flow ? "procedure-v3/" : "procedure-v2/";
         number(plan.prohibit_using_namespace);
         number(plan.source_files.size());
         for (const auto& path : plan.source_files) text(path);
@@ -366,6 +473,7 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
         for (const auto& p : f.parameters) text(p);
         number(f.preserve); number(f.is_constexpr); number(f.loop);
         if (extended) { text(f.file); number(f.local_using); number(f.match_by_signature); }
+        if (flow) number(f.assertion_placement);
         for (const auto* group : {&f.assertions, &f.constant_calls}) {
             number(group->size());
             for (const auto& v : *group) { args(v.arguments); number(v.returns); }
@@ -397,6 +505,14 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
                 for (const auto& binding : call.bindings) text(binding);
                 number(call.vectors.size());
                 for (const auto& [index, values] : call.vectors) { number(index); args(values); }
+            }
+            if (flow) {
+                args(call.mutable_arguments); text(call.loop_group);
+                number(call.effects.size());
+                for (const auto& e : call.effects) {
+                    text(e.source); number(e.target); number(e.min_hits); number(e.first); number(e.response_delta);
+                    if (!e.any_of.empty()) { text("anyOf"); text(e.any_of); }
+                }
             }
         }
     }

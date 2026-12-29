@@ -124,6 +124,146 @@ class ProcedureTest(unittest.TestCase):
             with self.subTest(mutation=mutation), self.assertRaises(state.LayoutError):
                 state._validate_compiler_input_checks(broken)
 
+    def test_effects_have_observable_endpoints_and_declared_evidence(self):
+        spec = plan()
+        spec["functions"][0]["parameters"][1] = "intRef"
+        spec["functions"][1].update(constexpr=True, assertionPlacement="afterDefinitionBeforeMain",
+                                    assertions=[{"arguments": [2], "returns": 6}])
+        outer, inner = spec["cases"][0]["calls"]
+        outer.update(mutableArguments=[1], after=[2, 5], effects=[
+            {"source": "branch", "target": 1},
+            {"source": "loopUpdate", "target": "return", "minHits": 2, "occurrence": "first", "responseDelta": -2}])
+        inner.update(loopGroup="facturas", effects=[{"source": "iteration", "target": "return"}])
+        doc = procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        facts = doc["compilerProcedureRequirements"][0]["requires"]
+        preview = procedure.preview(doc)
+        self.assertIn("branch → referencia 1", preview)
+        self.assertIn("loopUpdate → retorno · first · mínimo 2 · variación -2", preview)
+        for feature in ("effects", "iteration", "branch", "loopUpdate", "mutableArguments",
+                        "loopGroup", "assertionPlacement", "responseDelta"):
+            evidence = "procedure:precio:" + feature
+            self.assertIn(evidence, facts)
+            broken = deepcopy(doc)
+            broken["compilerProcedureRequirements"][0]["requires"].remove(evidence)
+            with self.subTest(feature=feature), self.assertRaises(state.LayoutError):
+                state._validate_compiler_input_checks(broken)
+        outer.update(loopGroup="facturas")
+        with self.assertRaisesRegex(ValueError, "caller"):
+            procedure.features(spec)
+
+    def test_each_flow_obligation_survives_even_when_its_category_is_repeated(self):
+        spec = plan()
+        self.assertFalse(any(":flow_" in item for item in procedure.obligations(spec)))
+        for call in spec["cases"][0]["calls"]:
+            call.update(mutableArguments=[0], loopGroup=call["function"].split("::")[0], effects=[
+                {"source": "loopUpdate", "target": "return", "minHits": 2, "responseDelta": 1}])
+        doc = procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        self.assertEqual(1, sum(":flow_" in item for item in procedure.obligations(spec)))
+        current = deepcopy(spec)
+        current["cases"][0]["calls"][1]["effects"][0]["occurrence"] = "last"
+        self.assertEqual(procedure.obligations(spec), procedure.obligations(current))
+        for mutate in (lambda call: call.pop("mutableArguments"),
+                       lambda call: call.pop("effects"),
+                       lambda call: call.pop("loopGroup"),
+                       lambda call: call.update(loopGroup="otra"),
+                       lambda call: call["effects"][0].pop("minHits"),
+                       lambda call: call["effects"][0].pop("responseDelta"),
+                       lambda call: call["effects"][0].update(occurrence="first")):
+            broken = deepcopy(doc)
+            altered = broken["compilerInputChecks"][0]["referenceChecks"][0]
+            mutate(altered["cases"][0]["calls"][1])
+            self.assertEqual(procedure.features(spec), procedure.features(altered))
+            with self.subTest(mutate=mutate), self.assertRaises(state.LayoutError):
+                state._validate_compiler_input_checks(broken)
+        newer = deepcopy(spec)
+        newer["cases"][0]["calls"][1].pop("effects")
+        newer["revision"] += 1
+        updated = procedure.configure(doc, {FIRST: newer})
+        self.assertEqual(1, sum(":flow_" in item for item in updated["compilerProcedureRequirements"][0]["requires"]))
+
+    def test_alternative_groups_are_checked_within_each_call(self):
+        spec = plan()
+        first, second = spec["cases"][0]["calls"]
+        for fn in spec["functions"]:
+            fn["loop"] = True
+        a = {"source": "iteration", "target": "return", "anyOf": "recorrido"}
+        b = {"source": "loopUpdate", "target": "return", "anyOf": "recorrido"}
+        first.update(effects=[a, b, {"source": "branch", "target": "return"}])
+        doc = procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        self.assertIn("procedure:precio:anyOf", doc["compilerProcedureRequirements"][0]["requires"])
+        preview = procedure.preview(doc)
+        self.assertIn("solución de referencia instrumentable", preview)
+        self.assertIn("anyOf recorrido", preview)
+        self.assertIn("loop en tasas::importe comprueba solo la presencia", preview)
+        self.assertNotIn("loop en ventas::importe comprueba solo la presencia", preview)
+        broken = deepcopy(doc)
+        changed = broken["compilerInputChecks"][0]["referenceChecks"][0]["cases"][0]["calls"][0]
+        for item in changed["effects"][:2]:
+            item["anyOf"] = "otro"
+        with self.assertRaises(state.LayoutError):
+            state._validate_compiler_input_checks(broken)
+        first["effects"] = [a]
+        second["effects"] = [b]
+        with self.assertRaisesRegex(ValueError, "dos alternativas"):
+            procedure.features(spec)
+        first["effects"] = [a, b]
+        for group in (None, False, "", "__reservado", "sin espacios"):
+            second["effects"] = [dict(a, anyOf=group), dict(b, anyOf=group)]
+            with self.subTest(group=group), self.assertRaisesRegex(ValueError, "anyOf"):
+                procedure.features(spec)
+        second["effects"] = [a, dict(b, source="desconocida")]
+        with self.assertRaisesRegex(ValueError, "sin evidencia"):
+            procedure.features(spec)
+
+    def test_unobservable_flow_constraints_rejected_at_authoring(self):
+        effect = {"source": "iteration", "target": "return"}
+        for changes in (
+            {"effects": []}, {"effects": [effect] * 9},
+            {"effects": [effect, dict(effect, occurrence="last", minHits=1)]},
+            {"effects": [dict(effect, source="unseen")]},
+            {"effects": [dict(effect, extra=True)]},
+            {"effects": [dict(effect, responseDelta=1)]},
+            {"effects": [dict(effect, source="loopUpdate", responseDelta=0)]},
+            {"effects": [dict(effect, source="loopUpdate", responseDelta=1000001)]},
+            {"effects": [dict(effect, source="loopUpdate", responseDelta=True)]},
+            {"effects": [dict(effect, occurrence="any")]},
+            {"effects": [dict(effect, target=0)]},
+            {"effects": [dict(effect, target=-1)]},
+            {"effects": [dict(effect, target=True)]},
+            {"effects": [dict(effect, minHits=True)]},
+            {"effects": [dict(effect, minHits=0)]},
+            {"effects": [dict(effect, minHits=4097)]},
+            {"mutableArguments": []}, {"mutableArguments": [False]},
+            {"mutableArguments": [1, 1]}, {"mutableArguments": [2]}, {"mutableArguments": [-1]},
+            {"loopGroup": ""}, {"loopGroup": 1}):
+            spec = plan()
+            spec["cases"][0]["calls"][0].update(changes)
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                procedure.features(spec)
+        spec = plan()
+        spec["functions"][0].update(assertionPlacement="afterDefinitionBeforeMain")
+        with self.assertRaisesRegex(ValueError, "assertions"):
+            procedure.features(spec)
+        spec = plan()
+        call = spec["cases"][0]["calls"][0]
+        call["effects"] = [effect]
+        call.pop("returns")
+        with self.assertRaisesRegex(ValueError, "returns"):
+            procedure.features(spec)
+        spec["functions"][0]["parameters"][0] = "intRef"
+        call["effects"] = [dict(effect, target=0)]
+        with self.assertRaisesRegex(ValueError, "after"):
+            procedure.features(spec)
+        spec = plan()
+        spec["cases"] = spec["cases"][:1]
+        spec["functions"][0]["returnType"] = "bool"
+        update = dict(effect, source="loopUpdate", responseDelta=1)
+        spec["cases"][0]["calls"][0].update(returns=1, effects=[update])
+        with self.assertRaisesRegex(ValueError, "bool"):
+            procedure.features(spec)
+        update["responseDelta"] = -1
+        self.assertIn("responseDelta", procedure.features(spec))
+
     def test_finite_domain_is_total_and_acyclic(self):
         self.assertEqual(procedure.features(recursive()), {"slots", "relations", "children", "delta"})
         for mutation in (
@@ -323,7 +463,8 @@ class ProcedureTest(unittest.TestCase):
 
     def test_shared_native_examples(self):
         examples = Path(__file__).resolve().with_name("procedure_examples")
-        for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects"):
+        for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects",
+                       examples / "flow"):
             lesson = state.load(folder / "after.json")
             samples = state.load(folder / "samples.json")
             with self.subTest(directory=folder.name):
@@ -331,6 +472,9 @@ class ProcedureTest(unittest.TestCase):
                 procedure.require_classification(None, lesson)
                 self.assertEqual(set(procedure.editors(lesson)),
                                  {row["activity"] for row in samples.values() if row["kind"] == "referencia"})
+                for invalid in (folder / "invalid").glob("*.json"):
+                    with self.subTest(rejected=invalid.name), self.assertRaises(ValueError):
+                        state.validate(state.load(invalid))
         plans = state.load(examples / "counts.json")
         self.assertEqual(len(plans), 10)
         for spec in plans.values():

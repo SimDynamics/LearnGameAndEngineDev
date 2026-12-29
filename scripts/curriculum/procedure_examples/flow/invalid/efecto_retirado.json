@@ -1,0 +1,144 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_cobertura",
+  "title": "Efectos de operaciones y recorridos",
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "int main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "6"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "serie",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "doble",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "calls": [
+                {
+                  "function": "doble",
+                  "caller": "main",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 2,
+                  "effects": [
+                    {
+                      "source": "loopUpdate",
+                      "target": "return"
+                    }
+                  ]
+                },
+                {
+                  "function": "doble",
+                  "caller": "main",
+                  "arguments": [
+                    2
+                  ],
+                  "returns": 4
+                }
+              ],
+              "outputs": [
+                "6"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:serie",
+        "procedure:serie:calls",
+        "procedure:serie:effects",
+        "procedure:serie:flow_1525954668821093810",
+        "procedure:serie:loopUpdate",
+        "procedure:serie:ordered",
+        "procedure:serie:returns"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "f75450d9acf298c097e1788f85fd310cd0ae3552c2583055b66b01c88bbea91b"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "434aa9c5571fe4bb42ff7bae42b702ba8a0d680dfcddb2732c10ea246ab5524a",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "f75450d9acf298c097e1788f85fd310cd0ae3552c2583055b66b01c88bbea91b"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}
