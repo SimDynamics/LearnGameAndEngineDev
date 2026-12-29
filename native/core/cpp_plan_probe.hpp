@@ -4,6 +4,7 @@
 #include "core/cpp_plan_client_observer.hpp"
 #include "core/cpp_plan_vector_observer.hpp"
 #include "core/cpp_plan_vector_watch.hpp"
+#include "core/cpp_plan_function_cases.hpp"
 
 namespace lgaed::curriculum::cpp_plan {
 
@@ -201,8 +202,12 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     }
     if(cpp_plan_using_in_calls(plan))for(const auto& f:plan.functions)if(f.local_using)
         driver+="import_options.push_back("+ids.at(f.name)+");\n";
-    for(const auto& total:plan.local_totals)
-        driver+="requested_totals.emplace_back("+ids.at(total.function)+","+std::to_string(total.output_field)+");\n";
+    std::map<std::string,std::size_t> distinct_groups{{"",0}};
+    for(const auto& total:plan.local_totals){
+        const auto group=distinct_groups.emplace(total.distinct_group,distinct_groups.size()).first->second;
+        driver+="requested_totals.push_back({"+ids.at(total.function)+","+std::to_string(total.output_field)+","+
+            std::to_string(group)+"});\n";
+    }
     if(!plan.local_totals.empty()){
         const auto inside=[&](unsigned pos){return start<=pos&&pos<end;};
         if(std::ranges::any_of(client_facts->unsupported_writes,inside)||
@@ -281,6 +286,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
         driver+="}\n";
     }
     if(!contrasts.empty())driver+="for(bool changed:used)if(!changed)fail(\"CONSTANT\");\n";
+    append_function_cases(plan,program,ns,ids,suffix,forwards,driver);
     driver+="finish_vectors();::std::cout.rdbuf(saved);\n::std::fprintf(stderr,\"\\n%sOK\\n\",prefix);\n}\n}\n"
         "int main(){"+scope+"verify();}\n";
     suffix[main_path]+="\nnamespace "+ns+" {"+forwards+"}\n"+driver;
@@ -338,6 +344,17 @@ inline std::string hint(std::string_view event,const std::vector<std::string>& n
     if(event=="VECTOR_ORDER")return "Cambió el orden de la colección original entregada a "+subject+". Si necesitas reordenar los elementos, trabaja con una copia.";
     if(event=="VECTOR_VALUES")return "Cambiaron los valores de la colección original entregada a "+subject+". Revisa las escrituras, también a través de referencias.";
     if(event=="LOCAL_TOTAL")return "El total de "+subject+" se acumula en un objeto global o estático. Usa un acumulador local de main, también puede estar en un bloque anidado.";
+    constexpr std::string_view shared="SHARED_TOTAL_";
+    if(event.starts_with(shared)){
+        std::size_t other=0;
+        const auto end=event.data()+event.size();
+        const auto parsed=std::from_chars(event.data()+shared.size(),end,other);
+        if(parsed.ec==std::errc{}&&parsed.ptr==end&&other&&other<=names.size()&&index&&index<=names.size())
+            return "Los totales de "+names[other-1]+" y "+subject+" se acumularon en el mismo objeto. Usa un acumulador local distinto para cada total.";
+    }
+    if(event=="FUNCTION_ACCEPTED")return "Al probar "+subject+" por separado, aceptó una entrada que debía rechazar. Revisa los límites y comprueba todos los elementos exigidos.";
+    if(event=="FUNCTION_REJECTED")return "Al probar "+subject+" por separado, rechazó una entrada válida. Revisa qué valores y casos límite se admiten.";
+    if(event=="FUNCTION_RESULT")return "Al probar "+subject+" por separado, el valor devuelto no coincide con el solicitado. Revisa el cálculo de la función.";
     if(event=="TOTAL_USE")return "Revisa que el total impreso proceda de acumular localmente cada retorno de "+subject+" en el campo solicitado.";
     if(recognized)*recognized=false;
     return "No se pudo completar la observación del procedimiento.";

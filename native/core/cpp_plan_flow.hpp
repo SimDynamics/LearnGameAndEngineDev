@@ -246,6 +246,17 @@ public:
         };
         // Execute the def-use transfer only on the path taken by this client.
         // A write in an untaken else cannot replace a value in the taken arm.
+        if(totals){
+            for(const auto& [at,objects]:unit.lifetimes){
+                if(at<=t[fn.brace].begin||at>=t[fn.last].begin)continue;
+                before[at]+=scope+"begin_locals("+ids(objects)+");";
+            }
+            for(const auto& clear:unit.clears){
+                if(clear.first<t[fn.brace].begin||clear.last>t[fn.last].end)continue;
+                before[clear.first]+="("+scope+"clear_value("+std::to_string(clear.object)+"),(";
+                after[clear.last]="))"+after[clear.last];
+            }
+        }
         for(const auto& edge:unit.transfers){
             if(edge.first<t[fn.brace].begin||edge.last>t[fn.last].end)continue;
             if(edge.compound&&!totals)continue;

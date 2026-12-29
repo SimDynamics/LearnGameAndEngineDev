@@ -22,7 +22,7 @@ struct String { const void* data; unsigned flags; };
 struct Type { int kind; void* data[2]; };
 using Visitor=unsigned(*)(Cursor,Cursor,void*);
 enum Kind : unsigned { Var=9, Param=10, Ref=101, Call=103, Unary=112, Binary=114,
-    StringLiteral=109, Compound=115, Conditional=116, Return=214, Macro=502 };
+    StringLiteral=109, Compound=115, Conditional=116, InitList=119, Return=214, Macro=502 };
 #define LGAED_ANALYZER(version,bytes,hash) \
     constexpr auto root="C:\\LGAED-Dep\\Clang\\" version "\\"; \
     constexpr auto digest=hash; constexpr auto binary_size=bytes;
@@ -193,7 +193,7 @@ struct Tree {
                     auto target=n.children.back();
                     while(nodes[target].children.size()==1&&
                           (nodes[target].cursor.kind==100||nodes[target].cursor.kind==111||
-                           nodes[target].cursor.kind==119))target=nodes[target].children.front();
+                           nodes[target].cursor.kind==InitList))target=nodes[target].children.front();
                     if(nodes[target].cursor.kind==Ref&&nodes[target].id)
                         result.aliases[n.id]=result.underlying(nodes[target].id);
                     else if(nodes[target].cursor.kind==Call)
@@ -221,6 +221,7 @@ struct Tree {
                     const auto type=api.getCanonicalType(api.getCursorType(decl.cursor)).kind;
                     if(type==103||type==104)continue;
                     if(api.Cursor_hasVarDeclGlobalStorage(decl.cursor)!=0)continue;
+                    if(type>=8&&type<=20)result.lifetimes[stmt.first].push_back(decl.id);
                     if(source[stmt.last-1]==';'){
                         const auto name=api.spelling(decl.cursor);
                         if(!name.empty())result.vector_owners[stmt.last].push_back(name);
@@ -279,6 +280,14 @@ struct Tree {
         }
         return ids;
     }
+    // An initializer-list is not an expression that can be passed to a
+    // function template. Instrument its scalar operand in place, preserving
+    // braces, conversions and evaluation order in the submitted program.
+    unsigned scalar_operand(unsigned index)const{
+        while(nodes[index].cursor.kind==InitList&&nodes[index].children.size()==1)
+            index=nodes[index].children.front();
+        return index;
+    }
     void extract(std::string_view source){
         resolve_sites(source);
         std::set<unsigned> initialized;
@@ -296,8 +305,7 @@ struct Tree {
                     constant_copies.insert(n.id);
                 if(type>=8&&type<=20&&init.first<init.last&&init.last<=source.size()&&
                    n.first<init.first&&!constant_copies.contains(n.id)){
-                    auto rhs=n.children.back();
-                    if(source[init.first]=='{'&&init.children.size()==1)rhs=init.children.front();
+                    const auto rhs=scalar_operand(n.children.back());
                     // The implicit range-for initializer points at the
                     // colon token. It is not a written C++ expression.
                     if(nodes[rhs].first<source.size()&&source[nodes[rhs].first]!='{'&&
@@ -353,9 +361,11 @@ struct Tree {
             const bool readable=initialized.contains(lhs.id)||(kind==Binary&&reads(reads,n.children.back()));
             result.stores.emplace(lhs.first,SemanticUnit::Write{lhs.id,readable});
             if((kind==Binary||kind==Compound)&&n.children.size()==2){
-                const auto rhs=n.children.back();
+                const auto rhs=scalar_operand(n.children.back());
                 const auto& v=nodes[rhs];
-                if(v.first<v.last&&v.last<=source.size()&&source[v.first]!='{'){
+                if(kind==Binary&&v.cursor.kind==InitList&&v.children.empty()){
+                    result.clears.push_back({n.first,n.last,result.underlying(lhs.id)});
+                }else if(v.first<v.last&&v.last<=source.size()&&source[v.first]!='{'){
                     auto dependencies=inputs(rhs,false);
                     if(kind==Compound)dependencies.insert(result.underlying(lhs.id));
                     result.transfers.push_back({v.first,v.last,result.underlying(lhs.id),std::move(dependencies),kind==Compound});

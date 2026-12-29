@@ -1,0 +1,353 @@
+{
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_inventario",
+  "title": "Movimientos de inventario",
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = {altas + entrada(x)};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n",
+          "initialStandardInput": "-3 5",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "-3 5",
+                "outputs": [
+                  "5 3"
+                ],
+                "explanation": "Cinco entradas y tres salidas."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = {altas + entrada(x)};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Acumula por separado las entradas y salidas en dos objetos locales. Implementa además el predicado para detectar si hay registros sin alterar la colección."
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "catalogVersion": 4,
+          "revision": 1,
+          "id": "inventario",
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "hay",
+              "parameters": [
+                "constIntVectorRef"
+              ],
+              "returnType": "bool",
+              "preserveVectors": [
+                0
+              ],
+              "functionCases": [
+                {
+                  "arguments": [
+                    []
+                  ],
+                  "returns": 0
+                },
+                {
+                  "arguments": [
+                    [
+                      0
+                    ]
+                  ],
+                  "returns": 1
+                }
+              ]
+            },
+            {
+              "name": "entrada",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int"
+            },
+            {
+              "name": "salida",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int"
+            }
+          ],
+          "localTotals": [
+            {
+              "function": "entrada",
+              "outputField": 0,
+              "distinctGroup": "movimientos"
+            },
+            {
+              "function": "salida",
+              "outputField": 1,
+              "distinctGroup": "movimientos"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "-3 5",
+              "outputs": [
+                "5 3"
+              ],
+              "ordered": false,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "entrada",
+                  "arguments": [
+                    -3
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "salida",
+                  "arguments": [
+                    -3
+                  ],
+                  "returns": 3,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "entrada",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 5,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "salida",
+                  "arguments": [
+                    5
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ]
+            },
+            {
+              "standardInput": "-1 -1",
+              "outputs": [
+                "0 2"
+              ],
+              "ordered": false,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "entrada",
+                  "arguments": [
+                    -1
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "salida",
+                  "arguments": [
+                    -1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "entrada",
+                  "arguments": [
+                    -1
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "salida",
+                  "arguments": [
+                    -1
+                  ],
+                  "returns": 1,
+                  "writes": ""
+                }
+              ]
+            },
+            {
+              "standardInput": "0 0",
+              "outputs": [
+                "0 0"
+              ],
+              "ordered": false,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "entrada",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "salida",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "entrada",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                },
+                {
+                  "caller": "main",
+                  "function": "salida",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0,
+                  "writes": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:inventario",
+        "procedure:inventario:calls",
+        "procedure:inventario:distinctGroup",
+        "procedure:inventario:flow_12510316520229496966",
+        "procedure:inventario:functionCases",
+        "procedure:inventario:localTotals",
+        "procedure:inventario:preserveVectors",
+        "procedure:inventario:returns",
+        "procedure:inventario:writes"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "36c4b6899e05f013e72ceadc9d11d51c0674399360c4c3bcafa1472cebb6ff54"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "5f291c2887df9a42b507d6f92fc70547c2ca940ed5bf82d80364525d52c78332"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "938c9ec4ae2307a3f7f2bb41b28f9a32c5cca832614fc7940dc97f5df7e50056",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "36c4b6899e05f013e72ceadc9d11d51c0674399360c4c3bcafa1472cebb6ff54"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "5f291c2887df9a42b507d6f92fc70547c2ca940ed5bf82d80364525d52c78332"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

@@ -43,3 +43,5 @@ LGAED_CAP("outputField", 2, "semantic", "affine analyzer", "Procedencia y valor 
 LGAED_CAP("callForms", 3, "semantic", "analyzer", "Funciones llamadas por nombre corto o calificado por llamador y ejecución")
 LGAED_CAP("preserveVectors", 3, "execution", "analyzer", "Conservación de los vectores observados por posición de argumento")
 LGAED_CAP("localTotals", 3, "execution", "analyzer", "Acumulación local en main de retornos efectivos y su campo numérico de salida")
+LGAED_CAP("distinctGroup", 4, "semantic", "analyzer", "Identidad distinta de los acumuladores locales de cada pareja activa")
+LGAED_CAP("functionCases", 4, "execution", "", "Retornos de la función ante argumentos propios, independientemente de main")

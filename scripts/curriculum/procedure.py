@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from collections import Counter, defaultdict
 from copy import deepcopy
+from itertools import combinations
 from pathlib import Path
 import re
 import sys
@@ -75,7 +76,7 @@ def _signatures(spec, evidence):
     for fn in spec["functions"]:
         _fields(fn, "functions", ("name", "returnType", "parameters"),
                 ("preserve", "constexpr", "loop", "assertions", "constantCalls", "file", "localUsing",
-                 "matchBySignature", "assertionPlacement", "preserveVectors"))
+                 "matchBySignature", "assertionPlacement", "preserveVectors", "functionCases"))
         name, params = fn["name"], fn["parameters"]
         _require(type(name) is str and len(name) <= 128 and name not in functions and
                  all(_identifier(part) and part != "main" for part in name.split("::")),
@@ -388,14 +389,52 @@ def _cases(spec, functions, relations, evidence):
                  "Cada replace exige la llamada original sin cambios con la misma entrada y otra salida")
 
 
+def _function_cases(spec, fn, relations, evidence):
+    """Isolated return checks do not create or consume a main trace."""
+    if "functionCases" not in fn:
+        return
+    name = fn["name"]
+    label = f"{name}.functionCases"
+    _list(fn["functionCases"], label, 64)
+    _require(fn["returnType"] in ("bool", "int") and "intRef" not in fn["parameters"],
+             f"{label} requiere un retorno int o bool y parámetros de lectura")
+    evidence.add("functionCases")
+    expected = {}
+    for i, row in enumerate(fn["functionCases"]):
+        path = f"{label}[{i}]"
+        _fields(row, path, ("arguments", "returns"))
+        try:
+            args = _arguments(row["arguments"], fn)
+        except ValueError as exc:
+            raise ValueError(f"{path} · {exc}") from exc
+        value = row["returns"]
+        _require(_integer(value, fn["returnType"]), f"{path}.returns incompatible con {fn['returnType']}")
+        _require(args not in expected, f"{path} repite los argumentos de otro ensayo")
+        expected[args] = value
+        _require(name not in relations or relations[name].get(args) == value,
+                 f"{path} contradice el dominio o retorno de relations")
+        for key in ("assertions", "constantCalls"):
+            for other in fn.get(key, []):
+                _require(tuple(other["arguments"]) != args or other["returns"] == value,
+                         f"{path} contradice el retorno de {key}")
+    for i, case in enumerate(spec.get("cases", [])):
+        changed = any("replace" in c for c in case["calls"])
+        for j, call in enumerate(case["calls"]):
+            if call["function"] != name or "returns" not in call or (changed and "replace" not in call):
+                continue
+            args = _arguments(call["arguments"], fn)
+            _require(expected.get(args, call["returns"]) == call["returns"],
+                     f"cases[{i}] · calls[{j}] contradice el retorno de {label} para los mismos argumentos")
+
+
 def _call_obligations(spec, functions, evidence):
     """Resolve plan-wide obligations against the calls in each execution."""
     cases = spec.get("cases", [])
     if "preserveVectors" in evidence:
         called = {call["function"] for case in cases for call in case["calls"]}
         for name, fn in functions.items():
-            _require("preserveVectors" not in fn or name in called,
-                     f"{name}.preserveVectors necesita un caso con una llamada a {name}")
+            _require("preserveVectors" not in fn or name in called or "functionCases" in fn,
+                     f"{name}.preserveVectors necesita una llamada a {name} en cases o en sus propios functionCases")
     if "callForms" in spec:
         evidence.add("callForms")
         _list(spec["callForms"], "callForms", 64)
@@ -429,9 +468,10 @@ def _call_obligations(spec, functions, evidence):
         evidence.add("localTotals")
         _list(spec["localTotals"], "localTotals", 64)
         seen = set()
+        distinct = defaultdict(set)
         for i, total in enumerate(spec["localTotals"]):
             path = f"localTotals[{i}]"
-            _fields(total, path, ("function", "outputField"))
+            _fields(total, path, ("function", "outputField"), ("distinctGroup",))
             name, field = total["function"], total["outputField"]
             _require(type(name) is str and name in functions and functions[name]["returnType"] == "int",
                      f"{path}.function requiere una función del plan con retorno int")
@@ -439,6 +479,23 @@ def _call_obligations(spec, functions, evidence):
                      f"{path}.outputField requiere un índice entero entre 0 y 2047")
             _require((name, field) not in seen, f"{path} repite el productor y el campo")
             seen.add((name, field))
+            if "distinctGroup" in total:
+                group = total["distinctGroup"]
+                _require(_identifier(group), f"{path}.distinctGroup requiere un identificador")
+                _require(name not in distinct[group], f"{path}.distinctGroup {group} repite el productor {name}")
+                distinct[group].add(name)
+                evidence.add("distinctGroup")
+        if distinct:
+            active = defaultdict(set)
+            for i, case in enumerate(cases):
+                for call in case["calls"]:
+                    if call["caller"] == "main":
+                        active[call["function"]].add(i)
+            for group, names in distinct.items():
+                _require(len(names) >= 2, f"distinctGroup {group} necesita al menos dos productores distintos")
+                for a, b in combinations(sorted(names), 2):
+                    _require(not active[a].isdisjoint(active[b]),
+                             f"distinctGroup {group} necesita un caso donde main llame tanto a {a} como a {b}")
 
 
 def _output_fields(spec, evidence):
@@ -517,6 +574,8 @@ def features(spec):
     relations = _relations(spec, functions, evidence)
     if "cases" in spec:
         _cases(spec, functions, relations, evidence)
+    for fn in functions.values():
+        _function_cases(spec, fn, relations, evidence)
     _call_obligations(spec, functions, evidence)
     if "constantCalls" in evidence or "localTotals" in evidence:
         _output_fields(spec, evidence)
@@ -539,7 +598,20 @@ def _flow_coverage(spec):
                        group["short"], group["qualified"]))
     for total in spec.get("localTotals", []):
         fields.extend(("localTotals", total["function"], total["outputField"]))
+        if "distinctGroup" in total:
+            fields.extend(("distinctGroup", total["distinctGroup"]))
     for i, fn in enumerate(spec["functions"]):
+        if "functionCases" in fn:
+            fields.extend(("functionCases", i, fn["name"], len(fn["functionCases"])))
+            for item in fn["functionCases"]:
+                args = item["arguments"]
+                vectors = [(index, arg) for index, arg in enumerate(args) if type(arg) is list]
+                fields.append(len(args))
+                fields.extend(0 if type(arg) is list else arg for arg in args)
+                fields.append(len(vectors))
+                for index, values in vectors:
+                    fields.extend((index, len(values), *values))
+                fields.append(item["returns"])
         if "preserveVectors" in fn:
             fields.extend(("preserveVectors", i, fn["name"], len(fn["preserveVectors"]), *fn["preserveVectors"]))
         for item in fn.get("constantCalls", []):
@@ -769,6 +841,8 @@ def preview(document, expected=None):
                 lines.append(f"  Fuente y compilación · {fn['returnType']} {fn['name']}({params}){file} {syntax}".rstrip())
                 if "preserveVectors" in fn:
                     lines.append(f"  {fn['name']} · preserveVectors · índices {fn['preserveVectors']}")
+                if "functionCases" in fn:
+                    lines.append(f"  {fn['name']} · functionCases · ensayos aislados {len(fn['functionCases'])}")
                 for item in fn.get("constantCalls", []):
                     if "outputField" in item:
                         lines.append(f"  {fn['name']} · outputField {item['outputField']} · "
@@ -784,7 +858,8 @@ def preview(document, expected=None):
                 lines.append(f"  callForms · {group['caller']} → {', '.join(group['functions'])} · "
                              f"short {group['short']} · qualified {group['qualified']}")
             for total in ref.get("localTotals", []):
-                lines.append(f"  localTotals · main · suma de {total['function']} → outputField {total['outputField']}")
+                group = f" · distinctGroup {total['distinctGroup']}" if "distinctGroup" in total else ""
+                lines.append(f"  localTotals · main · suma de {total['function']} → outputField {total['outputField']}{group}")
             for rel in ref.get("relations", []):
                 rows = rel["rows"]
                 bases = sum("children" not in row for row in rows)

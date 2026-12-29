@@ -70,7 +70,7 @@ inline Trial* trial=nullptr;
 inline ::std::map<Text,const int*> identities;
 inline Frame* active=nullptr;
 inline const Row* root=nullptr;
-inline bool changing=false, altered=false, varying_constant=false;
+inline bool changing=false, altered=false, varying_constant=false, isolating=false;
 inline int budget=0, depth=0;
 inline Text transcript, outside;
 inline ::std::map<::std::size_t,Args> emitters;
@@ -87,12 +87,12 @@ inline Args origins(const Args& operands){
     result.erase(::std::unique(result.begin(),result.end()),result.end());
     return result;
 }
-inline void classify(Args&,int,bool);
+inline void classify(Args&,int,int,bool);
 inline void reset_client();
 inline void check_client(const Trial&);
 template<class T> decltype(auto) transfer(int destination,Args operands,int storage,T&& value){
     auto inputs=origins(operands);
-    if(storage)classify(inputs,storage,::std::find(operands.begin(),operands.end(),destination)!=operands.end());
+    if(storage)classify(inputs,destination,storage,::std::find(operands.begin(),operands.end(),destination)!=operands.end());
     dependencies[destination]=::std::move(inputs);
     return static_cast<T&&>(value);
 }
@@ -288,6 +288,7 @@ struct Capture final : ::std::streambuf {
     int_type overflow(int_type c) override {
         check_vectors();
         if(traits_type::eq_int_type(c,traits_type::eof()))return traits_type::not_eof(c);
+        if(isolating)return c;
         if(transcript.size()>=65536)fail("OUTPUT");
         transcript+=traits_type::to_char_type(c);
         (active?active->output:outside)+=traits_type::to_char_type(c);
@@ -308,7 +309,7 @@ inline void enter(Frame& frame,const Args& args,
     // bound the execution, maintain the stack and capture the whole output.
     const auto arguments=categories;
     categories=0;
-    if(varying_constant||(replay&&replay->changed)){active=&frame;return;}
+    if(isolating||varying_constant||(replay&&replay->changed)){active=&frame;return;}
     bool constrained=false;
     for(const auto& row:rows)if(row.fn==fn){
         constrained=true;
@@ -356,6 +357,7 @@ template<class T> T leave(Frame& frame,const Args& after,T value,
     if(active!=&frame)fail("ORDER",fn);
     active=frame.parent;
     --depth;
+    if(isolating)return value;
     if(replay&&replay->changed){
         if(auto c=frame.call;c&&replay->call==c){
             replay->returned=true;

@@ -1,7 +1,7 @@
 # Autoría y prueba de procedimientos C++ en Windows
 
 Para diseñar un editor con cambios reales de estado o campos de salida
-consulta la [guía del catálogo 3](CPP_PROCEDURE_CATALOG.md). Incluye un
+consulta la [guía del catálogo 4](CPP_PROCEDURE_CATALOG.md). Incluye un
 mapa completo, plantillas de datos y la comprobación previa de dependencias.
 El [diseño del evaluador](CPP_PROCEDURE_EVIDENCE.md) explica las garantías,
 las decisiones técnicas y los límites de la observación.
@@ -144,6 +144,8 @@ de hasta 64 caracteres, una `revision` entera positiva, `preserve` y
 | `callForms` | En el plan, agrupa por llamador las funciones que deben invocarse por nombre corto o calificado. Elige los recuentos. |
 | `preserveVectors` | En cada firma, enumera desde cero las posiciones de los vectores que deben conservar longitud, orden y valores a partir de la llamada. |
 | `localTotals` | En el plan, asocia cada productor de enteros con el campo impreso que debe sumar sus retornos mediante objetos locales de `main`. |
+| `localTotals[].distinctGroup` | Dos o más productores con el mismo grupo deben acumular en objetos distintos. Se admiten referencias y copias para imprimir. Sin grupo se permite reutilizar el objeto. |
+| `functions[].functionCases` | Ensaya con argumentos privados una función de retorno `bool` o `int`, incluso si el cliente nunca le pasa esos valores. Se puede combinar con `preserveVectors`. |
 | `prohibitUsingNamespace: true` | Campo del plan con candidatos a `localUsing`. Prohíbe las directivas `using namespace` en las unidades compiladas. |
 | `constexpr: true` | Se exige el especificador en la definición. |
 | `loop: true` | Se exige la presencia de `for` o `while` en la función. |
@@ -586,8 +588,9 @@ identifican ejemplos de autoría y no condicionan al evaluador.
 | --- | --- |
 | U6L16, 3 editores | La traza y las marcas permiten separar las escrituras de cada llamada, la omisión y el retorno interior. No prueban cómo se llamaban dos variables locales ni dónde ocupan memoria. |
 | U6L17, 4 editores | Firma, bucle, aserciones, constante, cálculo en ejecución, conservación y once llamadas. La presencia de un comentario de precondición y la identidad de la variable local de entrada no se deducen de los valores. |
-| U6L18, 3 editores | [namespaces](../scripts/curriculum/procedure_examples/namespaces) conserva el contrato histórico. La [configuración del catálogo 3](CPP_PROCEDURE_CATALOG.md#aplicación-a-los-dos-editores-de-pedidos) amplía solo los dos editores libres. El editor de observación conserva sus reglas. |
+| U6L18, 3 editores | [namespaces](../scripts/curriculum/procedure_examples/namespaces) conserva el contrato histórico. La [revisión de los editores libres](CPP_PROCEDURE_CATALOG.md#actualizar-los-dos-editores-de-pedidos-a-la-revisión-3) añade las dos obligaciones del catálogo 4. El editor de observación conserva sus reglas. |
 | Composición en el cliente | [Balance de sensores](../scripts/curriculum/procedure_examples/client) combina conservación, totales con signo y control de entradas. [Carrera por tramos](../scripts/curriculum/procedure_examples/client_project) combina formas de llamada, tres campos de salida, identidad y cambios por referencia entre cuatro unidades. |
+| Objetos y pruebas de función | [Movimientos de inventario](../scripts/curriculum/procedure_examples/identities) exige dos acumuladores, admite compartir una variable intermedia y ensaya por separado una función que el cliente nunca llama. |
 | U6L19, 14 editores | En [projects](../scripts/curriculum/procedure_examples/projects), el cliente de la serie utiliza retornos de texto y de entero. Otra actividad acepta el mismo informe por salida. Se conservan siete editores de salida y siete diagnósticos históricos. |
 | U6L20, 10 editores | En el proyecto del estante se contrastan la guarda, la omisión con datos inválidos y las dos rutas de cálculo, desde el cliente y desde la descripción. Se conservan ocho editores de salida y dos diagnósticos históricos. |
 | U7L1, 2 editores | La misma firma y los mismos contrastes de uso sirven para ambas tarifas. Cambian los casos y las respuestas esperadas. |

@@ -1,0 +1,200 @@
+{
+  "block_0000_0000": {
+    "kind": "procedure",
+    "catalogVersion": 4,
+    "revision": 1,
+    "id": "inventario",
+    "preserve": "none",
+    "functions": [
+      {
+        "name": "hay",
+        "parameters": [
+          "constIntVectorRef"
+        ],
+        "returnType": "bool",
+        "preserveVectors": [
+          0
+        ],
+        "functionCases": [
+          {
+            "arguments": [
+              []
+            ],
+            "returns": 0
+          },
+          {
+            "arguments": [
+              [
+                0
+              ]
+            ],
+            "returns": 1
+          }
+        ]
+      },
+      {
+        "name": "entrada",
+        "parameters": [
+          "intValue"
+        ],
+        "returnType": "int"
+      },
+      {
+        "name": "salida",
+        "parameters": [
+          "intValue"
+        ],
+        "returnType": "int"
+      }
+    ],
+    "localTotals": [
+      {
+        "function": "entrada",
+        "outputField": 0,
+        "distinctGroup": "movimientos"
+      },
+      {
+        "function": "salida",
+        "outputField": 1,
+        "distinctGroup": "movimientos"
+      }
+    ],
+    "cases": [
+      {
+        "standardInput": "-3 5",
+        "outputs": [
+          "5 3"
+        ],
+        "ordered": false,
+        "calls": [
+          {
+            "caller": "main",
+            "function": "entrada",
+            "arguments": [
+              -3
+            ],
+            "returns": 0,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "salida",
+            "arguments": [
+              -3
+            ],
+            "returns": 3,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "entrada",
+            "arguments": [
+              5
+            ],
+            "returns": 5,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "salida",
+            "arguments": [
+              5
+            ],
+            "returns": 0,
+            "writes": ""
+          }
+        ]
+      },
+      {
+        "standardInput": "-1 -1",
+        "outputs": [
+          "0 2"
+        ],
+        "ordered": false,
+        "calls": [
+          {
+            "caller": "main",
+            "function": "entrada",
+            "arguments": [
+              -1
+            ],
+            "returns": 0,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "salida",
+            "arguments": [
+              -1
+            ],
+            "returns": 1,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "entrada",
+            "arguments": [
+              -1
+            ],
+            "returns": 0,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "salida",
+            "arguments": [
+              -1
+            ],
+            "returns": 1,
+            "writes": ""
+          }
+        ]
+      },
+      {
+        "standardInput": "0 0",
+        "outputs": [
+          "0 0"
+        ],
+        "ordered": false,
+        "calls": [
+          {
+            "caller": "main",
+            "function": "entrada",
+            "arguments": [
+              0
+            ],
+            "returns": 0,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "salida",
+            "arguments": [
+              0
+            ],
+            "returns": 0,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "entrada",
+            "arguments": [
+              0
+            ],
+            "returns": 0,
+            "writes": ""
+          },
+          {
+            "caller": "main",
+            "function": "salida",
+            "arguments": [
+              0
+            ],
+            "returns": 0,
+            "writes": ""
+          }
+        ]
+      }
+    ]
+  }
+}

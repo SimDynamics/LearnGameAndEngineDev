@@ -16,7 +16,7 @@ inline bool watches_vectors(const CppProcedurePlan& plan){
 inline std::string watch_vectors(const CppPlanFunction& fn,const Site& site,
                                  const std::string& scope,const std::string& id){
     if(fn.preserve_vectors.empty())return {};
-    std::string code="if(!"+scope+"replay&&!"+scope+"varying_constant&&!"+scope+"root){\n";
+    std::string code="if(!"+scope+"isolating&&!"+scope+"replay&&!"+scope+"varying_constant&&!"+scope+"root){\n";
     for(const auto index:fn.preserve_vectors){
         const auto& argument=site.parameters.at(static_cast<std::size_t>(index)).name;
         code+=scope+"preserve_vector("+argument+","+id+");\n";

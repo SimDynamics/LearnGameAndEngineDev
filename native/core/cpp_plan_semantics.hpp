@@ -31,6 +31,11 @@ struct SemanticUnit {
     std::set<unsigned> automatic;
     std::set<unsigned> nonlocal;
     std::set<unsigned> opaque_bindings;
+    // Executing the same local declaration again begins another lifetime.
+    // An empty list assignment clears the value, never the object identity.
+    std::map<unsigned,std::vector<unsigned>> lifetimes;
+    struct Clear {unsigned first,last,object;};
+    std::vector<Clear> clears;
     std::map<unsigned,std::vector<std::string>> vector_owners;
     std::map<unsigned,unsigned> aliases;
     unsigned underlying(unsigned id) const {

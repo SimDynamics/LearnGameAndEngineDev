@@ -1,0 +1,52 @@
+{
+  "base": {
+    "activity": "block_0000_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = {altas + entrada(x)};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "intermedio_unico": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{}, parte{};\n    for (int x : {a,b}) {\n        parte = altas + entrada(x);\n        altas = parte;\n        parte = bajas + salida(x);\n        bajas = parte;\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "alias_distintos": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int a1{}, a2{}; int& altas{a1}; int& bajas = a2;\n    for (int x : {a,b}) {\n        altas = {altas + entrada(x)};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "dos_vidas": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int fase : {0,1}) {\n        int total{};\n        for (int x : {a,b}) {\n            if (fase) total += salida(x);\n            else total += entrada(x);\n        }\n        if (fase) bajas = total;\n        else altas = total;\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "misma_variable": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int total{};\n    for (int x : {a,b}) {\n        const int parte{total + entrada(x)};\n        total = parte;\n    }\n    int altas{total};\n    total = {};\n    for (int x : {a,b}) {\n        const int otra{total + salida(x)};\n        total = otra;\n    }\n    int bajas{total};\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "alias_del_mismo": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int total{};\n    int& primero{total};\n    int& segundo{total};\n    for (int x : {a,b}) primero += entrada(x);\n    int altas{primero};\n    segundo = {0};\n    for (int x : {a,b}) segundo += salida(x);\n    int bajas{segundo};\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "descartado": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = {(entrada(x), altas + (x > 0 ? x : 0))};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "vacio": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return true; }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = {altas + entrada(x)};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "no_vacio": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return false; }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = {altas + entrada(x)};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "muta_vector": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { bool ok = !serie.empty(); const_cast<std::vector<int>&>(serie).clear(); return ok; }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = {altas + entrada(x)};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  }
+}

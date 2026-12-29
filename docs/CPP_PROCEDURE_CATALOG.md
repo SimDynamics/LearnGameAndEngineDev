@@ -16,7 +16,8 @@ python -B scripts/curriculum/procedure.py --catalog
 
 Elige `catalogVersion` por plan. Al omitirla se conserva el catálogo 1.
 La versión 2 incorpora `accumulation` y `outputField`. La versión 3 añade
-`callForms`, `preserveVectors` y `localTotals`. La versión del catálogo
+`callForms`, `preserveVectors` y `localTotals`. La versión 4 añade
+`distinctGroup` y `functions[].functionCases`. La versión del catálogo
 determina qué capacidades admite el plan. Por separado, `revision` identifica
 la modificación de ese objetivo en el editor. Los planes existentes conservan
 su versión y sus requisitos hasta que se revisen explícitamente.
@@ -274,6 +275,128 @@ demostrar la necesidad matemática de cada operación en todas las entradas.
 La coincidencia numérica de la tabla
 solo permite validar los datos de autoría. La comprobación de variables,
 llamadas y salida se realiza sobre el programa ejecutado.
+
+## Versión 4. Identidad de los acumuladores y pruebas directas
+
+Las dos opciones se pueden activar por separado. Con `distinctGroup` se
+compara la identidad de los objetos que acumulan los totales. Con
+`functions[].functionCases` se ensaya el retorno de una función con datos
+que el programa principal podría no suministrarle.
+
+### Exigir objetos distintos
+
+Asigna el mismo `distinctGroup` a las entradas de `localTotals` que deban
+usar acumuladores distintos. El grupo necesita un identificador de hasta
+64 caracteres, como `recipientes`, y al menos dos productores diferentes.
+Cada productor aparece una sola vez dentro de su grupo. Para cada pareja
+hace falta al menos un caso en que `main` llame a ambos. Se pueden usar
+casos diferentes para parejas diferentes. El evaluador compara únicamente
+los productores activos en cada ejecución.
+
+Dos referencias al mismo objeto comparten su identidad. Guardar el primer
+resultado en una copia y reiniciar su acumulador para producir el segundo
+incumple el requisito. En cambio, se admiten dos recorridos, alias de dos
+objetos distintos y copias de los totales para imprimir. Si la consigna
+permite reutilizar un objeto, omite `distinctGroup` en esos totales. Mantén
+`localTotals` cuando deban seguir siendo locales y contribuir a la salida.
+
+### Probar la función con argumentos propios
+
+Cada fila de `functions[].functionCases` especifica `arguments` y `returns`.
+La llamada se realiza junto a la definición resuelta, también cuando se usa
+`matchBySignature` o la definición pertenece a otro archivo compilado.
+Este campo se añade a la firma del plan. El antiguo campo homónimo de
+`compilerInputChecks[]` conserva su formato y finalidad.
+
+- Se admiten entre 1 y 64 filas distintas por función. Los parámetros pueden
+  ser `intValue`, `boolValue`, `constIntRef` y `constIntVectorRef`. Los retornos
+  admitidos son `int` y `bool`. Escribe los booleanos como 0 o 1 y los enteros
+  entre −1 000 000 y 1 000 000.
+- Un vector admite de 0 a 256 enteros. `"arguments":[[]]` entrega un vector
+  vacío. `"arguments":[]` corresponde a una función sin parámetros.
+- El retorno debe coincidir con los resultados exigidos para esos mismos
+  argumentos en las aserciones, las llamadas constantes y los controles
+  sin sustitución. Si la función tiene `relations`, cada ensayo debe
+  pertenecer al dominio declarado y coincidir con su fila. En una prueba
+  con `replace`, se conserva el retorno original de la llamada intervenida.
+  Sus llamadores pueden reaccionar a la sustitución.
+- La llamada aislada no satisface ninguna llamada exigida a `main`.
+  Puedes omitir `cases` si el único objetivo de procedimiento es comprobar
+  retornos. Para comprobar también cómo se usan, conserva las trazas y
+  los contrastes. Por ejemplo, forzar una respuesta falsa pone a prueba
+  la reacción de `main`. Entregar un vector inválido pone a prueba la
+  función que decide si debe aceptarse.
+- Para comprobar también la conservación de los vectores en esos ensayos,
+  añade `preserveVectors` a la misma firma. Cada ensayo recibe sus propios
+  vectores y el observador comprueba los argumentos designados incluso si
+  `main` nunca llama a esa función. Puedes omitir `cases` en este supuesto.
+  Las pruebas de otra función no cubren esta obligación. Si exiges también
+  una llamada desde el programa del estudiante, declárala en `cases[].calls`.
+- Estas pruebas preparan argumentos propios y no suministran datos por
+  entrada estándar. Evita funciones cuyo resultado dependa de estado
+  global acumulado por ejecuciones anteriores. Los resultados solo
+  acreditan las entradas ensayadas. `functionCases` por sí solo no requiere
+  el analizador de Clang. `preserveVectors` y `distinctGroup` sí lo requieren.
+
+### Actualizar los dos editores de pedidos a la revisión 3
+
+En los planes completos de la revisión 2, conserva las firmas, los
+`callForms`, las trazas y los contrastes. Sustituye la revisión, la versión
+del catálogo y los totales por los siguientes campos.
+
+```json
+{
+  "revision": 3,
+  "catalogVersion": 4,
+  "localTotals": [
+    {"function":"Estuches::necesarios","outputField":0,"distinctGroup":"recipientes"},
+    {"function":"Cajas::necesarios","outputField":1,"distinctGroup":"recipientes"}
+  ]
+}
+```
+
+En ambos planes, usa la siguiente firma para el rol de validación. El
+fragmento es para el **mapa de autoría**. Los dos `$each` producen 34 ensayos
+directos. Diez esperan aceptación y veinticuatro esperan rechazo. Los casos
+incluyen las longitudes límite y los errores en posiciones diferentes.
+
+```json
+{
+  "name": "Pedido::datosValidos",
+  "parameters": ["constIntVectorRef"],
+  "returnType": "bool",
+  "matchBySignature": true,
+  "preserveVectors": [0],
+  "functionCases": [
+    {
+      "$each": "v",
+      "in": [
+        [], [0], [20], [1,5,8], [5,14], [5,16,0,20], [5,16,0,20,7],
+        [0,0,0,0,0,0], [20,20,20,20,20,20], [0,20,11,3,20,0]
+      ],
+      "emit": {"arguments":[{"$ref":"v"}],"returns":1}
+    },
+    {
+      "$each": "v",
+      "in": [
+        [0,0,0,0,0,0,0], [20,20,20,20,20,20,20], [2,3,4,5,6,7,8], [1,1,1,1,1,1,1,1],
+        [-1], [21], [-1,12,16], [9,-1,16], [9,12,-1],
+        [-1,20,11,3,20,0], [0,-1,11,3,20,0], [0,20,-1,3,20,0],
+        [0,20,11,-1,20,0], [0,20,11,3,-1,0], [0,20,11,3,20,-1],
+        [21,12,16], [9,21,16], [9,12,21],
+        [21,20,11,3,20,0], [0,21,11,3,20,0], [0,20,21,3,20,0],
+        [0,20,11,21,20,0], [0,20,11,3,21,0], [0,20,11,3,20,21]
+      ],
+      "emit": {"arguments":[{"$ref":"v"}],"returns":0}
+    }
+  ]
+}
+```
+
+Antes de generar la lección, verifica con `--preflight` que aparezcan
+`functionCases · ensayos aislados 34` y los dos `distinctGroup recipientes`
+en cada editor revisado. Los 8 y 33 casos de las trazas se mantienen.
+El editor de observación de la página 10 conserva su revisión.
 
 ## Componer mapas sin código adicional
 

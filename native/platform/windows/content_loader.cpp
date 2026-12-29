@@ -6372,6 +6372,27 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
         for (const auto& item : values) result.push_back(number(item));
         return result;
     };
+    // Keep scalar slots aligned for both trace calls and isolated trials.
+    // A vector always occupies a map entry, even when empty.
+    const auto read_args = [&](CppPlanCall& call, const JsonArray& fields, bool after = false) {
+        auto& scalars = after ? call.after : call.arguments;
+        for (const auto& arg : fields) {
+            const auto index = scalars.size();
+            if (arg.ValueType() == JsonValueType::Array) {
+                const auto elements = arg.GetArray();
+                require(elements.Size() <= 256, "Procedure vector exceeds its size limit.");
+                std::vector<int> values;
+                for (const auto& element : elements) values.push_back(number(element));
+                if (after) require(call.vectors.contains(index) && call.vectors.at(index) == values,
+                    "A const vector argument must remain unchanged.");
+                else call.vectors.emplace(index,std::move(values));
+                scalars.push_back(0);
+            } else {
+                require(!after || !call.vectors.contains(index), "Missing vector in after.");
+                scalars.push_back(number(arg));
+            }
+        }
+    };
     const auto flag = [](const JsonObject& o, std::string_view field) {
         if (!o.HasKey(key(field))) return false;
         require(o.GetNamedBoolean(key(field)), "An optional source requirement must be true.");
@@ -6400,7 +6421,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     for (const auto& value : list(object,"functions",12,0)) {
         const auto f = value.GetObject();
         allowed_keys(f, {"name","returnType","parameters","preserve","constexpr","loop","assertions","constantCalls",
-                         "file","localUsing","matchBySignature","assertionPlacement","preserveVectors"});
+                         "file","localUsing","matchBySignature","assertionPlacement","preserveVectors","functionCases"});
         auto& fn = plan.functions.emplace_back();
         fn.name = text(f,"name");
         fn.return_type = text(f,"returnType");
@@ -6417,6 +6438,13 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
         fn.match_by_signature = flag(f,"matchBySignature");
         if (f.HasKey(L"preserveVectors"))
             fn.preserve_vectors = arguments(list(f,"preserveVectors",4));
+        if (f.HasKey(L"functionCases")) for (const auto& item : list(f,"functionCases",64)) {
+            const auto row = item.GetObject();
+            allowed_keys(row, {"arguments","returns"}, true);
+            auto& trial = fn.function_cases.emplace_back();
+            read_args(trial, list(row,"arguments",4,0));
+            trial.returns = number(row.GetNamedValue(L"returns"));
+        }
         if (f.HasKey(L"file")) {
             fn.file = text(f,"file");
             require(!fn.file.empty() && std::ranges::find(plan.source_files,fn.file) != plan.source_files.end(),
@@ -6457,10 +6485,14 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     }
     if (object.HasKey(L"localTotals")) for (const auto& value : list(object,"localTotals",64)) {
         const auto record = value.GetObject();
-        allowed_keys(record, {"function","outputField"}, true);
+        allowed_keys(record, {"function","outputField","distinctGroup"});
         auto& total = plan.local_totals.emplace_back();
         total.function = text(record,"function");
         total.output_field = number(record.GetNamedValue(L"outputField"));
+        if (record.HasKey(L"distinctGroup")) {
+            total.distinct_group = text(record,"distinctGroup");
+            require(!total.distinct_group.empty(), "A distinct group needs a nonempty identifier.");
+        }
     }
     if (object.HasKey(L"relations")) for (const auto& value : list(object,"relations",12)) {
         const auto r = value.GetObject();
@@ -6504,29 +6536,8 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
             auto& call = c.calls.emplace_back();
             call.function = text(event,"function");
             call.caller = text(event,"caller");
-            // The typed plan keeps values positionally aligned. A vector
-            // occupies an explicit map entry, including an empty vector.
-            const auto read_args = [&](const JsonArray& fields, bool after) {
-                auto& scalars = after ? call.after : call.arguments;
-                for (const auto& arg : fields) {
-                    const auto index = scalars.size();
-                    if (arg.ValueType() == JsonValueType::Array) {
-                        const auto elements = arg.GetArray();
-                        require(elements.Size() <= 256, "Procedure vector exceeds its size limit.");
-                        std::vector<int> values;
-                        for (const auto& element : elements) values.push_back(number(element));
-                        if (after) require(call.vectors.contains(index) && call.vectors.at(index) == values,
-                            "A const vector argument must remain unchanged.");
-                        else call.vectors.emplace(index,std::move(values));
-                        scalars.push_back(0);
-                    } else {
-                        require(!after || !call.vectors.contains(index), "Missing vector in after.");
-                        scalars.push_back(number(arg));
-                    }
-                }
-            };
-            read_args(list(event,"arguments",4,0),false);
-            if (event.HasKey(L"after")) read_args(list(event,"after",4),true);
+            read_args(call, list(event,"arguments",4,0));
+            if (event.HasKey(L"after")) read_args(call, list(event,"after",4),true);
             if (event.HasKey(L"bindings")) call.bindings = strings(list(event,"bindings",4));
             if (event.HasKey(L"writes")) call.writes = text(event,"writes");
             const auto outcome = [&](std::string_view field, auto& numeric, auto& string_value) {

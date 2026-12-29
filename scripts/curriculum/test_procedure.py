@@ -238,6 +238,130 @@ class ProcedureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "localTotals.*desde main"):
             procedure.features(nested)
 
+    def test_function_cases_without_main_or_analyzer(self):
+        fn = dict(name="sensor::leer", parameters=["constIntVectorRef", "intValue", "boolValue", "constIntRef"],
+                  returnType="int", matchBySignature=True, functionCases=[
+                      dict(arguments=[[], 0, 1, -1], returns=-1),
+                      dict(arguments=[[4, 4], 0, 1, -1], returns=7)])
+        spec = dict(kind="procedure", catalogVersion=4, id="carga", revision=1, preserve="none", functions=[fn])
+        lesson = procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        self.assertEqual({"matchBySignature", "functionCases"}, procedure.features(spec))
+        self.assertIn("functionCases · ensayos aislados 2", procedure.preview(lesson))
+        with patch.object(procedure.catalog, "analyzer_available", return_value=False):
+            procedure.preflight(lesson)
+        for version in (1, 2, 3):
+            with self.assertRaisesRegex(ValueError, "catalogVersion 4"):
+                procedure.features(dict(spec, catalogVersion=version))
+        fn.update(parameters=[], returnType="bool", functionCases=[dict(arguments=[], returns=0)])
+        self.assertIn("functionCases", procedure.features(spec))
+
+    def test_preservation_can_use_its_own_isolated_arguments(self):
+        fn = dict(name="sensor::comparar", parameters=["constIntVectorRef", "constIntVectorRef"],
+                  returnType="bool", preserveVectors=[0, 1], functionCases=[
+                      dict(arguments=[[], []], returns=1), dict(arguments=[[3, 3], [3]], returns=0)])
+        spec = dict(kind="procedure", catalogVersion=4, id="par", revision=1, preserve="none", functions=[fn])
+        self.assertEqual(procedure.features(spec), {"functionCases", "preserveVectors"})
+        lesson = procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        self.assertEqual(lesson, procedure.configure(lesson, {FIRST: spec}))
+        with patch.object(procedure.catalog, "analyzer_available", return_value=False):
+            with self.assertRaisesRegex(ValueError, FIRST + " · par · preserveVectors"):
+                procedure.preflight(lesson)
+        with self.assertRaisesRegex(ValueError, "catalogVersion 4"):
+            procedure.features(dict(spec, catalogVersion=3))
+        with self.assertRaisesRegex(ValueError, "functionCases"):
+            procedure.features(dict(spec, functions=[dict(fn, functionCases=[])]))
+        other = dict(fn, name="otra")
+        del other["preserveVectors"]
+        spec["functions"].append(other)
+        del fn["functionCases"]
+        with self.assertRaisesRegex(ValueError, "sensor::comparar.preserveVectors"):
+            procedure.features(spec)
+
+    def test_isolated_arguments_and_results_must_be_supported(self):
+        good = dict(arguments=[[3, 3]], returns=1)
+        fn = dict(name="comprobar", parameters=["constIntVectorRef"], returnType="bool", functionCases=[good])
+        spec = dict(kind="procedure", catalogVersion=4, id="comprobar", revision=1, preserve="none")
+        for change in (dict(parameters=["intRef"]), dict(returnType="string"), dict(returnType="void"),
+                       dict(functionCases=[]), dict(functionCases=[good, dict(good, returns=0)]),
+                       dict(functionCases=[dict(arguments=[[k]], returns=1) for k in range(65)]),
+                       *(dict(functionCases=[dict(good, **invalid)]) for invalid in (
+                           dict(returns=True), dict(returns=-1), dict(returns=2), dict(arguments=[]),
+                           dict(arguments=[3]), dict(arguments=[[1, True]]), dict(arguments=[[1_000_001]]),
+                           dict(arguments=[[1] * 257]), dict(after=[[3, 3]]), dict(replace=0)))):
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "functionCases"):
+                procedure.features(dict(spec, functions=[dict(fn, **change)]))
+        fn.update(parameters=["boolValue"], functionCases=[dict(arguments=[2], returns=1)])
+        with self.assertRaisesRegex(ValueError, "functionCases"):
+            procedure.features(dict(spec, functions=[fn]))
+
+    def test_isolated_returns_must_agree_with_existing_evidence(self):
+        spec = dict(recursive(), catalogVersion=4)
+        fn = spec["functions"][0]
+        fn["functionCases"] = [dict(arguments=[2], returns=6)]
+        self.assertIn("functionCases", procedure.features(spec))
+        for wrong in (dict(arguments=[3], returns=6), dict(arguments=[2], returns=5)):
+            fn["functionCases"] = [wrong]
+            with self.assertRaisesRegex(ValueError, "relations"):
+                procedure.features(spec)
+        spec = dict(plan(), catalogVersion=4)
+        fn, sub = spec["functions"]
+        fn["functionCases"] = [dict(arguments=[2, 3], returns=8)]
+        sub.update(constexpr=True, functionCases=[dict(arguments=[2], returns=6)])
+        # Replacing the nested result alters its caller's return only in the contrast.
+        self.assertIn("functionCases", procedure.features(spec))
+        for key in ("constantCalls", "assertions"):
+            sub[key] = [dict(arguments=[2], returns=7)]
+            with self.assertRaisesRegex(ValueError, key):
+                procedure.features(spec)
+            del sub[key]
+        sub["functionCases"][0]["returns"] = 9
+        with self.assertRaisesRegex(ValueError, r"cases\[0\].*functionCases"):
+            procedure.features(spec)
+
+    def test_distinct_groups_require_joint_cases_for_every_pair(self):
+        names = ["medir", "pesar", "contar"]
+        def pair(i, j):
+            values = [0, 0, 0]
+            values[i] = values[j] = 1
+            return dict(standardInput=f"{i} {j}", outputs=["|".join(map(str, values))],
+                        calls=[dict(caller="main", function=names[k], arguments=[], returns=1) for k in (i, j)])
+        spec = dict(kind="procedure", catalogVersion=4, id="grupo", revision=1, preserve="none",
+                    functions=[dict(name=n, parameters=[], returnType="int") for n in names],
+                    cases=[pair(0, 1), pair(1, 2), pair(0, 2)],
+                    localTotals=[dict(function=n, outputField=i, distinctGroup="datos") for i,n in enumerate(names)])
+        self.assertIn("distinctGroup", procedure.features(spec))
+        with self.assertRaisesRegex(ValueError, "catalogVersion 4"):
+            procedure.features(dict(spec, catalogVersion=3))
+        with self.assertRaisesRegex(ValueError, "distinctGroup.*caso"):
+            procedure.features(dict(spec, cases=spec["cases"][:2]))
+        totals = spec["localTotals"]
+        for bad in (None, "", 5, True, "__grupo", "dos grupos", "otro"):
+            with self.subTest(group=bad), self.assertRaisesRegex(ValueError, "distinctGroup"):
+                procedure.features(dict(spec, localTotals=[dict(totals[0], distinctGroup=bad), *totals[1:]]))
+        with self.assertRaisesRegex(ValueError, "distinctGroup.*repite"):
+            procedure.features(dict(spec, localTotals=[*totals, dict(totals[0], outputField=3)]))
+
+    def test_version_four_coverage_and_v3_transition(self):
+        previous = procedure.configure(source(), {FIRST: measured(), SECOND: "outputOnly"}, new=True)
+        spec = dict(measured(), catalogVersion=4, revision=2)
+        for total in spec["localTotals"]:
+            total["distinctGroup"] = "mediciones"
+        spec["functions"][0]["functionCases"] = [
+            dict(arguments=[[], 1, [4, 4]], returns=1), dict(arguments=[[0], 1, []], returns=0)]
+        current = procedure.configure(previous, {FIRST: spec})
+        self.assertEqual(current["pages"], previous["pages"])
+        self.assertIn("distinctGroup mediciones", procedure.preview(current))
+        for mutation in (lambda r: r["functions"][0]["functionCases"].pop(),
+                         lambda r: r["functions"][0]["functionCases"][1].update(returns=1),
+                         lambda r: r["functions"][0]["functionCases"][1].update(arguments=[[], 1, [0]]),
+                         lambda r: [t.update(distinctGroup="otro") for t in r["localTotals"]]):
+            broken = deepcopy(current)
+            role = broken["compilerInputChecks"][0]["referenceChecks"][0]
+            mutation(role)
+            self.assertNotEqual(procedure.obligations(spec), procedure.obligations(role))
+            with self.assertRaises(state.LayoutError):
+                state._validate_compiler_input_checks(broken)
+
     def test_expansion_is_bounded_typed_and_lexically_scoped(self):
         expand = procedure.catalog.expand
         table = [{"$each": "row", "in": [{"id": 3}, {"id": 7}], "emit": {
@@ -761,7 +885,7 @@ class ProcedureTest(unittest.TestCase):
         examples = Path(__file__).resolve().with_name("procedure_examples")
         for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects",
                        examples / "flow", examples / "turns", examples / "hybrid",
-                       examples / "client", examples / "client_project"):
+                       examples / "client", examples / "client_project", examples / "identities"):
             lesson = state.load(folder / "after.json")
             samples = state.load(folder / "samples.json")
             with self.subTest(directory=folder.name):

@@ -146,6 +146,39 @@ valores repetidos, ceros y ramas distintas cuando el dominio lo permita.
 Los resultados no se extrapolan a entradas sin ensayar, temporales sin
 propietario, destrucciones manuales, hilos ni alias arbitrarios.
 
+## Identidad de las sumas y dominio de una función
+
+El catálogo 4 permite separar dos preguntas que la salida final deja abiertas.
+
+* **Dónde se acumuló cada total.** Para una lista de inicialización escalar
+  se instrumenta la expresión dentro de las llaves. MSVC conserva la decisión
+  sobre conversiones. Una asignación de lista vacía reinicia el valor y
+  mantiene la identidad del objeto. Cada ejecución de una declaración local
+  entera directa de un bloque recibe una identidad de vida. Las referencias
+  directas comparten esa identidad. Las copias conservan el origen de la suma.
+  Si un cálculo pasa por una temporal, se compara el conjunto de retornos
+  antes y después de la escritura. Una semilla identifica el valor inicial
+  antes de la primera contribución. Así se distingue compartir una temporal
+  de reiniciar el mismo acumulador. El grupo se comprueba entre productores
+  observados juntos en cada ejecución. La autoría exige cobertura por parejas.
+* **Qué acepta la función.** El programa privado invoca la definición resuelta
+  mediante un adaptador en su unidad de traducción. Cada fila recibe argumentos
+  propios y una entrada estándar vacía. Las llamadas se ejecutan después de
+  las trazas del cliente. No satisfacen llamadas pendientes de esas trazas.
+  Si se pidió conservar un vector, su guarda también se activa en el adaptador.
+  Esta separación reinicia el observador. El estado global y las variables
+  estáticas del programa pueden persistir dentro del mismo proceso privado.
+  Utiliza estas filas para funciones cuyo resultado dependa de sus argumentos.
+
+En declaraciones fuera de los bloques observados, por ejemplo en una
+cabecera de bucle, la identidad disponible puede limitarse a la declaración.
+Una coincidencia de contribuciones es evidencia experimental de dependencia.
+Los retornos iguales, las cancelaciones algebraicas o los alias indirectos
+pueden ocultar diferencias. Combina estos requisitos con sustituciones
+individuales y casos de control. Los ensayos directos prueban los valores
+declarados. Para exigir que el cliente use el resultado hacen falta sus
+propias trazas. La falta de evidencia queda pendiente sin gastar un intento.
+
 ## Fronteras de la evidencia y ampliaciones
 
 - Una traza finita, una trayectoria y una respuesta a perturbaciones prueban
