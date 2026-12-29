@@ -1,4 +1,4 @@
-"""Build the U6L12 return and selection exercises in an isolated QA directory."""
+"""Build function-flow QA revisions, defaulting to the return and selection exercises."""
 import argparse
 from copy import deepcopy
 import hashlib
@@ -143,20 +143,20 @@ def revise(before, draft):
     return result
 
 
-def configure(before):
+def configure(before, author_lesson=author):
     """Create a validated revision, or keep an already integrated one intact."""
     draft = deepcopy(before)
-    author(draft)
+    author_lesson(draft)
     if draft == before:
         state.validate(before)
         return draft
     return revise(before, draft)
 
 
-def pair(source=LESSON):
+def pair(source=LESSON, author_lesson=author):
     raw = source.read_bytes()
     before = state.parse_json(raw.decode("utf-8-sig"))
-    after = configure(before)
+    after = configure(before, author_lesson)
     if before == after:
         # After integration use the real predecessor for the migration test.
         history = before["stateLayout"].get("publicationHistory", [])
@@ -180,28 +180,32 @@ def entry(document, page, key="compilerInputChecks"):
     return next(check for check in document[key] if check["activity"] == OWNERS[page][0])
 
 
-def reader_fixture(document):
-    owner, reference = OWNERS["13"]
+def reader_fixture(document, *, exercise=OWNERS["13"], suffix="prueba_seleccion", title="Selección y suma"):
+    owner, reference = exercise
     blocks = state._blocks(document)
     identity = "block_0000_0000"
+
+    def remap(field):
+        original = next(item for item in document[field] if item["activity"] == owner)
+        return [dict(original, activity=identity)]
+
     return course_edition.prepare_edition_lesson({
-        "id": document["id"].rsplit("__", 1)[0] + "__prueba_seleccion",
-        "title": "Selección y suma",
+        "id": document["id"].rsplit("__", 1)[0] + "__" + suffix,
+        "title": title,
         "pages": [{"blocks": [blocks[owner], blocks[reference]]},
                   {"blocks": [{"type": "paragraph", "text": "Fin de la comprobación."}]}],
         "compilerPuzzlesRequired": True,
         "referenceAfter": [{"activity": identity, "blocks": ["block_0000_0001"]}],
-        "compilerInputChecks": [dict(entry(document, "13"), activity=identity)],
-        "compilerProcedureRequirements": [
-            dict(entry(document, "13", "compilerProcedureRequirements"), activity=identity)],
+        "compilerInputChecks": remap("compilerInputChecks"),
+        "compilerProcedureRequirements": remap("compilerProcedureRequirements"),
     }, document["courseEdition"])
 
 
-def edited_fixture(document):
+def edited_fixture(document, question="¿Cuántas sillas quedan libres?"):
     draft = deepcopy(document)
     identity = "block_0000_0001"
     paragraph = state._blocks(draft)[identity]
-    paragraph["text"] += " ¿Cuántas sillas quedan libres?"
+    paragraph["text"] += " " + question
     for field in draft.get("textSemantics", {}).get("fields", []):
         if field["block"] == identity and field["path"] == "/text":
             field["sourceSha256"] = hashlib.sha256(paragraph["text"].encode()).hexdigest()

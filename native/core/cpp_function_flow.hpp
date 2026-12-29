@@ -3,6 +3,7 @@
 #include "core/cpp_reference_contract.hpp"
 #include "core/cpp_read_reference_usage_check.hpp"
 #include "core/cpp_vector_origin.hpp"
+#include "core/cpp_digit_flow.hpp"
 
 namespace lgaed::curriculum {
 namespace cpp_function_flow_detail {
@@ -234,6 +235,8 @@ inline std::optional<std::string> make_cpp_function_flow_probe(std::string_view 
         source.find(nonce) != source.npos || std::ranges::find(spec.cases, witness) == spec.cases.end())
         return {};
     const std::string ns = "lgaed_flow_" + std::string(nonce);
+    if (cpp_digit_flow(spec))
+        return cpp_digit_flow_detail::probe(source, spec, witness, matches, ns, marker(nonce));
     const auto observed = instrument(source, spec, matches, ns, track_integers);
     if (!observed) return {};
     const auto index = [&](std::string_view role) {
@@ -262,7 +265,10 @@ inline std::optional<std::string> make_cpp_function_flow_probe(std::string_view 
 namespace )CPP" + ns + R"CPP( {
 enum Mode { ordinary, forceResult, forceSelection, forceRejected, forceOriginalSize };
 )CPP";
-    if (spec.max_count) driver += cpp_vector_origin::observer;
+    if (spec.max_count) {
+        driver += cpp_vector_origin::integer_observer;
+        driver += cpp_vector_origin::observer;
+    }
     else driver += "using Values = ::std::vector<int>;\n";
     driver += "inline constexpr auto prefix = \"" + marker(nonce) + "\";\n"
         "inline constexpr Mode mode = " + witness.mode + ";\n"
@@ -357,6 +363,24 @@ inline std::string cpp_function_flow_feedback(std::string_view trace, std::strin
     const auto position = event.ends_with(":1") ? 1u :
         event.ends_with(":0") ? 0u : event.ends_with("MAXIMUM") && names.size() > 1 ? 1u : 0u;
     if (event.ends_with(":0") || event.ends_with(":1")) event.resize(event.size() - 2);
+    if (event=="DIGIT_INPUT")
+        return "Conserva el orden de lectura del programa inicial. Revisa el orden de las declaraciones que llaman a "+name(0)+".";
+    if (event=="DIGIT_ORDER")
+        return "Revisa en qué orden llegan los dos dígitos a "+name(0)+". Comprueba cuál corresponde a cada entrada.";
+    if (event=="DIGIT_REFERENCE")
+        return "Pasa a "+name(0)+" el mismo entero por referencia en las dos llamadas. Debe empezar en cero y conservar el cambio anterior.";
+    if (event=="DIGIT_WRITE")
+        return "Revisa cómo "+name(0)+" modifica el entero por referencia. Conserva los dígitos previos al incorporar el nuevo.";
+    if (event=="DIGIT_RETURN")
+        return "Distingue el dígito que devuelve "+name(0)+" del entero que cambia por referencia.";
+    if (event=="DIGIT_SAVED" || event=="DIGIT_OPERANDS")
+        return "Guarda los dos retornos de "+name(0)+" por separado y usa esos valores como argumentos de "+name(1)+".";
+    if (event=="DIGIT_POSITION")
+        return "Revisa las posiciones de los argumentos de "+name(1)+". Distingue el orden de los datos del orden de registro.";
+    if (event=="DIGIT_OPERATION")
+        return "Llama a "+name(1)+" después de guardar los dos retornos de "+name(0)+" y usa el resultado en la salida.";
+    if (event=="DIGIT_VALUE")
+        return "Revisa lo que devuelve "+name(1)+" con distintos pares de enteros, incluso cuando son iguales.";
     if (event == "NO_MEAN" || event == "NO_MAXIMUM")
         return "Llama a " + name(position) + " con los dos enteros originales y usa el valor que devuelve.";
     if (event == "MEAN")

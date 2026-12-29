@@ -6527,7 +6527,19 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
             curriculum::CppReferenceCheck spec_ref;spec_ref.kind=text(e,"kind");
             const bool operations=spec_ref.kind=="operationSequence";
             const bool flow=spec_ref.kind=="functionFlow";
-            if(flow)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum","maxCount","forms","placement","revision"},true);
+            if(operations||flow){
+                for(const auto* k:{"operations","minimum","maximum"})(void)original.member(raw,k);
+                spec_ref.operations=strings(array(e,"operations"),true);
+            }
+            const bool digits=curriculum::cpp_digit_flow(spec_ref);
+            if(digits){
+                allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum","maxCount","forms",
+                                "placement","revision","digitOrder","inputNames"},true);
+                for(const auto* k:{"digitOrder","inputNames"})(void)original.member(raw,k);
+                spec_ref.digit_order=text(e,"digitOrder");
+                spec_ref.input_names=strings(array(e,"inputNames"));
+            }
+            else if(flow)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum","maxCount","forms","placement","revision"},true);
             else if(operations)allowed_keys(e,{"kind","signatures","cases","operations","minimum","maximum"},true);
             else allowed_keys(e,{"kind","signatures","cases","argumentSources","guardedOperations"});
             const auto signatures=array(e,"signatures");
@@ -6556,8 +6568,6 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                 spec_ref.max_count=bounded_integer(e.GetNamedValue(L"maxCount"),0,32);
             }
             if(operations||flow){
-                for(const auto* k:{"operations","minimum","maximum"})(void)original.member(raw,k);
-                spec_ref.operations=strings(array(e,"operations"),true);
                 spec_ref.minimum=bounded_integer(e.GetNamedValue(L"minimum"),-1000000,1000000);
                 spec_ref.maximum=bounded_integer(e.GetNamedValue(L"maximum"),-1000000,1000000);
             }
@@ -6598,7 +6608,8 @@ void read_compiler_input_checks(const JsonObject& root,Lesson& lesson) {
                     for(const auto& number:array(q,"values"))
                         witness.expected_areas.push_back(std::to_string(bounded_integer(number,-1000000,1000000)));
                     const bool forced=witness.mode=="forceResult";
-                    require(q.HasKey(L"functionIndex")==forced&&q.HasKey(L"forcedValue")==(forced||witness.mode=="forceOriginalSize")&&
+                    const bool force_digit=digits&&(witness.mode=="forceFirst"||witness.mode=="forceSecond"||witness.mode=="forceMark");
+                    require(q.HasKey(L"functionIndex")==forced&&q.HasKey(L"forcedValue")==(forced||force_digit||witness.mode=="forceOriginalSize")&&
                             q.HasKey(L"selection")==(witness.mode=="forceSelection"),"Wrong function perturbation fields.");
                     if(q.HasKey(L"limit")){
                         (void)original.member(raw_case,"limit");

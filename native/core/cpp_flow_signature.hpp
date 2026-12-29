@@ -2,6 +2,7 @@
 
 #include "core/cpp_read_reference_usage_check.hpp"
 #include "core/cpp_reference_contract.hpp"
+#include "core/cpp_digit_flow.hpp"
 
 namespace lgaed::curriculum {
 namespace cpp_flow_signature_detail {
@@ -20,17 +21,19 @@ inline bool written_type(Views type,std::string_view expected) {
 
 // Examine the whole declarator. A call in an initializer, a comment, or a
 // local declaration in a body cannot provide a global forward declaration.
-inline bool auto_prefix(const Tokens& tokens,std::size_t start,std::size_t name) {
+inline Views return_prefix(const Tokens& tokens,std::size_t start,std::size_t name) {
     while(start<name){
         const auto& value=tokens[start].value;
         if(value=="id:inline"||value=="id:static"||value=="id:constexpr"||value=="id:extern")++start;
         else if(value=="op:[")start=matching(tokens,start,name,"op:[","op:]")+1;
         else break;
     }
-    return start+1==name&&tokens[start].value=="id:auto";
+    return start<name ? views(tokens,start,name) : Views{};
 }
 
 inline std::string parameters_hint(const CppFunctionSignatureRequirement& sig) {
+    if(sig.parameters.front()=="intRef")
+        return sig.name+" debe recibir primero el entero que modifica por referencia y después el dígito por valor.";
     if(sig.parameters.front()=="intValue")
         return sig.name+" debe recibir dos enteros por valor.";
     return sig.name+" debe recibir el vector de enteros por referencia constante"+
@@ -174,7 +177,13 @@ inline std::optional<std::vector<CppFunctionSignatureMatch>> cpp_flow_signatures
                 if(suffix<end&&t[suffix].value=="op:(")suffix=matching(t,suffix,end,"op:(","op:)")+1;
             }
             const bool arrow=suffix<end&&t[suffix].value=="op:->";
-            if(!auto_prefix(t,begin,pos-1)||(trailing?
+            const auto prefix=return_prefix(t,begin,pos-1);
+            const bool automatic=exact(prefix,{"id:auto"});
+            if(spec.forms[k]=="explicit"){
+                if(!(automatic&&arrow&&written_type(views(t,suffix+1,end),req.return_type))&&
+                   !(written_type(prefix,req.return_type)&&suffix==end))
+                    return fail("Declara el retorno de "+req.name+" como "+type_name(req.return_type)+".");
+            }else if(!automatic||(trailing?
                 !arrow||!written_type(views(t,suffix+1,end),req.return_type):suffix!=end)){
                 return fail(req.name+(trailing?" debe declarar su tipo de retorno con auto y -> "+
                     type_name(req.return_type)+".":" debe deducir el tipo "+type_name(req.return_type)+
@@ -198,6 +207,7 @@ inline std::optional<std::vector<CppFunctionSignatureMatch>> cpp_flow_signatures
             return fail("Declara "+req.name+" antes de main y coloca su definición después de main.");
         matches.push_back(std::move(*definition));
     }
+    if(cpp_digit_flow(spec)&&!cpp_digit_flow_detail::declarations(t,*entry,spec,feedback))return {};
     if(feedback)feedback->clear();
     return matches;
 }
@@ -216,7 +226,11 @@ inline std::optional<std::string> make_cpp_flow_independent_probe(
     driver.append(source.substr(entry->body_close+1));
     driver+="\n#include <cstdio>\n#include <type_traits>\n#include <vector>\nnamespace "+ns+" {\n"
         "constexpr int low="+std::to_string(spec.minimum)+", high="+std::to_string(spec.maximum)+";\n";
-    if(spec.operations.front()=="validateRange"){
+    if(cpp_digit_flow(spec)){
+        driver+=cpp_digit_flow_detail::isolated;
+        driver+="const char* test(){return digits(::"+matches[0].name+",::"+matches[1].name+","+
+            (spec.operations[1]=="add"?"true":"false")+");}\n";
+    }else if(spec.operations.front()=="validateRange"){
         driver+="constexpr unsigned count="+std::to_string(spec.max_count)+";\n";
         driver+=cpp_flow_signature_detail::vector_driver;
         driver+="const char* test(){return vectors(::"+matches[0].name+",::"+matches[1].name+",::"+matches[2].name+");}\n";

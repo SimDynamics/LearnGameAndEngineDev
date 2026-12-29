@@ -222,7 +222,7 @@ void missing_evidence(const Lesson& lesson,const Block& editor,const CppRunReque
         !record_compiler_puzzle_case(data,lesson,editor,req,incomplete,"QA")&&
         !compiler_puzzle_completed(data,lesson,editor),"Incomplete evidence earned credit");
 }
-void run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& metadata,const Lesson& edited,
+std::string run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& metadata,const Lesson& edited,
         const state::StateData& initial,const Owner& owner,const Sample& sample,std::uint64_t sequence,
         state::StateData* accumulated=nullptr) {
     const bool solution=sample.kind=="referencia"||sample.name.ends_with("_reference");
@@ -241,6 +241,10 @@ void run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& 
     const auto output=evaluate_cpp_output_check(*editor.output_check,proof,req.revision);
     const bool public_match=output.verdict==OutputVerdict::correct;
     const auto& feedback=public_match?proof.input_check_feedback:output.feedback;
+    if(editor.input_check&&std::ranges::any_of(editor.input_check->reference_checks,cpp_digit_flow))
+        require(std::ranges::all_of(result.input_reference_evidence,[](const auto& item) {
+            return item.compilation.succeeded();
+        }),"A private compiler error masked the digit check");
     require(output.verdict!=OutputVerdict::unavailable,"Missing public verdict");
     require(public_match||sample.kind=="salida","Expected a matching public answer, got "+result.execution.stdout_bytes);
     require((public_match&&(!editor.input_check||proof.input_check_correct))==correct,"Unexpected verdict "+feedback);
@@ -278,6 +282,7 @@ void run_sample(const WindowsEnvironment& env,const Lesson& after,const Lesson& 
     if(solution&&!editor.required_procedures.empty())missing_evidence(after,editor,req,result,initial);
     if(accumulated)*accumulated=std::move(data);
     std::cout<<sample.name<<" "<<(correct?"approved":"rejected")<<" "<<(correct?"":feedback)<<std::endl;
+    return feedback;
 }
 void legacy_case(const WindowsEnvironment& env,const Lesson& before,const Lesson& after,
         const Owner& owner,const Sample& sample) {
@@ -385,6 +390,7 @@ void pump() {
     while(PeekMessageW(&message,nullptr,0,0,PM_REMOVE))
         if(message.message!=WM_QUIT){TranslateMessage(&message);DispatchMessageW(&message);}
 }
+enum class ProcedureSuite { sequence, flow, digits };
 struct HiddenReader {
     const WindowsEnvironment& env;
     const Lesson& model;
@@ -435,9 +441,12 @@ struct HiddenReader {
         }
         require(IsWindowEnabled(button)&&!IsWindowVisible(host),"Reader compile did not finish in isolation");
     }
-    std::string verify(bool passed,const std::string& source,const std::string& input,bool flow) const {
+    std::string verify(bool passed,const std::string& source,const std::string& input,ProcedureSuite suite) const {
         const auto specific=[&](const std::string& text){
-            return passed||(flow?(text.contains("total")&&text.contains("vacía")):text.contains("destino"));
+            if(passed)return true;
+            if(suite==ProcedureSuite::digits)return text.contains("retornos");
+            if(suite==ProcedureSuite::flow)return text.contains("total")&&text.contains("vacía");
+            return text.contains("destino");
         };
         require(flush_lesson_view(view),"Cannot persist reader state");
         const auto data=read_lesson_state(view);
@@ -460,19 +469,25 @@ std::string omit_empty_sum(std::string program) {
     replace_one(program,"<< total(elegidos)","<< (elegidos.empty() ? 0 : total(elegidos))");
     return program;
 }
-void test_reader(const WindowsEnvironment& env,const fs::path& dir,bool flow) {
+void test_reader(const WindowsEnvironment& env,const fs::path& dir,ProcedureSuite suite) {
     const auto lesson=parse_lesson_json(read_text(dir/"reader.json"),"es");
     require(lesson.pages.size()==2&&lesson.pages.front().blocks.size()==2,"Expected focused two-page reader");
     HiddenReader reader(env,lesson);reader.reopen();
     require(!reader.find(1101)&&!reader.find(1105)&&!lesson_page_state(reader.view).can_next,
         "Visible reference or open page before first attempt");
     const auto input=edit_text(reader.control(1015));
+    const bool flow=suite==ProcedureSuite::flow,digits=suite==ProcedureSuite::digits;
     if(flow)require(input=="0 4","Reader did not open the required empty selection");
-    const auto source=flow?cpp_input_normalize_newlines(read_text(dir/"p13_referencia.cpp")):reference(dir,7);
+    if(digits)require(input=="2 7","Expected both original digit inputs");
+    const auto source=digits?cpp_input_normalize_newlines(read_text(dir/"p8_referencia.cpp")):
+        flow?cpp_input_normalize_newlines(read_text(dir/"p13_referencia.cpp")):reference(dir,7);
+    auto invalid=source;
+    if(digits)replace_one(invalid,"sumar(deIzquierda, deDerecha)","sumar(izquierda, derecha)");
+    else invalid=flow?omit_empty_sum(source):hidden_mutation(source);
     for(bool correct:{false,true}) {
-        const auto program=correct?source:(flow?omit_empty_sum(source):hidden_mutation(source));
+        const auto& program=correct?source:invalid;
         reader.compile(program);
-        const auto feedback=reader.verify(correct,program,input,flow);
+        const auto feedback=reader.verify(correct,program,input,suite);
         const auto balance=[](HWND view){
             const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::system_clock::now().time_since_epoch()).count();
@@ -480,18 +495,19 @@ void test_reader(const WindowsEnvironment& env,const fs::path& dir,bool flow) {
         };
         const auto attempts_before=balance(reader.view);
         reader.reopen();
-        require(reader.verify(correct,program,input,flow)==feedback&&balance(reader.view)==attempts_before,
+        require(reader.verify(correct,program,input,suite)==feedback&&balance(reader.view)==attempts_before,
             "Reopening altered feedback or attempts");
     }
-    std::cout<<(flow?"FLOW_READER_OK":"OPERATION_READER_OK")<<std::endl;
+    std::cout<<(digits?"DIGIT_FLOW_READER_OK":flow?"FLOW_READER_OK":"OPERATION_READER_OK")<<std::endl;
 }
 
 #include "function_flow_matrix.hpp"
+#include "digit_flow_matrix.hpp"
 } // namespace
 
 int wmain(int argc,wchar_t** argv) {
     if(argc<3) {
-        std::cerr<<"Usage: lgaed_operation_sequence_tests fixtures qaRoot [--flow] [--reader | "
+        std::cerr<<"Usage: lgaed_operation_sequence_tests fixtures qaRoot [--flow | --digits] [--reader | "
             "[--manifest manifest.json] [--only pageOrSample] [--contrasts-only]]\n";
         return 2;
     }
@@ -500,11 +516,15 @@ int wmain(int argc,wchar_t** argv) {
     try {
         fs::path manifest;
         std::string only;
-        bool reader=false,contrasts_only=false,flow=false;
+        bool reader=false,contrasts_only=false;
+        auto suite=ProcedureSuite::sequence;
         for(int i=3;i<argc;++i){
             const std::wstring_view flag=argv[i];
             if(flag==L"--reader")reader=true;
-            else if(flag==L"--flow")flow=true;
+            else if(flag==L"--flow"||flag==L"--digits"){
+                require(suite==ProcedureSuite::sequence,"Specify only one procedure suite");
+                suite=flag==L"--flow"?ProcedureSuite::flow:ProcedureSuite::digits;
+            }
             else if(flag==L"--contrasts-only")contrasts_only=true;
             else if(flag==L"--manifest"&&i+1<argc)manifest=argv[++i];
             else if(flag==L"--only"&&i+1<argc)only=winrt::to_string(argv[++i]);
@@ -516,8 +536,11 @@ int wmain(int argc,wchar_t** argv) {
             require(manifest.empty()&&only.empty()&&!contrasts_only,"Run --reader separately");
             INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};
             require(InitCommonControlsEx(&common)!=FALSE,"Failed to initialize controls");
-            test_reader(env,directory,flow);
-        } else if(flow) {
+            test_reader(env,directory,suite);
+        } else if(suite==ProcedureSuite::digits) {
+            require(!contrasts_only,"Run digit contrasts with --manifest");
+            digit_matrix::run(env,directory,manifest,only);
+        } else if(suite==ProcedureSuite::flow) {
             require(!contrasts_only,"A flow manifest already includes its reference programs");
             run_flow_matrix(env,directory,manifest,only);
         } else run_matrix(env,directory,manifest,only,contrasts_only);

@@ -2497,6 +2497,18 @@ if(BUILD_TESTING)
         "${flow_fixture}" "${operation_qa}/flow-reader" --flow --reader)
     set_tests_properties(native.function_flow native.function_flow_reader PROPERTIES
         FIXTURES_REQUIRED function_flow_data RUN_SERIAL TRUE TIMEOUT 2400)
+    set(digit_fixture "${operation_qa}/digit-flow")
+    add_test(NAME native.digit_flow_authoring COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_digit_flow.py")
+    add_test(NAME native.digit_flow_fixture COMMAND "${Python3_EXECUTABLE}" -B
+        "${CMAKE_SOURCE_DIR}/scripts/curriculum/digit_flow_fixture_source.py" "${digit_fixture}")
+    set_tests_properties(native.digit_flow_fixture PROPERTIES FIXTURES_SETUP digit_flow_data)
+    add_test(NAME native.digit_flow COMMAND lgaed_operation_sequence_tests
+        "${digit_fixture}" "${operation_qa}/digit-matrix" --digits)
+    add_test(NAME native.digit_flow_reader COMMAND lgaed_operation_sequence_tests
+        "${digit_fixture}" "${operation_qa}/digit-reader" --digits --reader)
+    set_tests_properties(native.digit_flow native.digit_flow_reader PROPERTIES
+        FIXTURES_REQUIRED digit_flow_data RUN_SERIAL TRUE TIMEOUT 2400)
     set(_diagnostic_qa_dir "${CMAKE_CURRENT_BINARY_DIR}/test-fixtures/edition-diagnostics")
     set(_diagnostic_authoring "${CMAKE_SOURCE_DIR}/scripts/curriculum/test_project_diagnostic_publication.py")
     add_test(NAME native.project_diagnostic_authoring COMMAND "${Python3_EXECUTABLE}" -B "${_diagnostic_authoring}")

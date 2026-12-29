@@ -3924,6 +3924,10 @@ std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
     if(plan.kind=="functionFlow"){
         if(plan.independent)return "Revisa lo que devuelve cada función también con argumentos diferentes del ejemplo.";
         if(plan.witness_mode=="forceRejected")return "Comprueba el resultado de "+plan.names.front()+" antes de continuar.";
+        if(plan.witness_mode=="forceFirst"||plan.witness_mode=="forceSecond")
+            return "Utiliza los dos retornos guardados de "+plan.names.front()+" para calcular el resultado que muestras.";
+        if(plan.witness_mode=="forceMark")
+            return "Muestra el valor de la referencia modificada por "+plan.names.front()+" después de las dos llamadas.";
         if(plan.witness_mode=="forceResult")return "Utiliza el valor que devuelve "+plan.names.at(plan.forced_index)+" en la salida.";
         if(plan.witness_mode=="forceSelection")return "Usa el vector que devuelve "+plan.names.at(1)+" para la cantidad, la suma y la lista.";
         if(plan.witness_mode=="forceOriginalSize")return "Muestra la cantidad de elementos del vector original mediante su tamaño.";

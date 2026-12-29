@@ -5156,6 +5156,8 @@ editor. Los nombres locales y los de los parámetros los elige el estudiante.
 | --- | --- | --- |
 | `mean` | Dos `int` por valor | `double` con la media, incluidas las mitades negativas |
 | `maximum` | Dos `int` por valor | `int` con el mayor |
+| `appendDigit` | `int&` y un `int` por valor | Devuelve el dígito y actualiza el entero a diez veces su valor anterior más el dígito |
+| `add` o `subtract` | Dos `int` por valor | Devuelve la suma o la diferencia del primero menos el segundo |
 | `validateRange` | `const std::vector<int>&`, `int` | `bool` que valida la cantidad, los elementos y el límite, incluso con el vector vacío |
 | `filterGreater` | Los mismos parámetros | `std::vector<int>` por valor con los elementos estrictamente mayores, en orden y con sus repeticiones |
 | `sum` | `const std::vector<int>&` | `int` con la suma del vector devuelto, también si está vacío |
@@ -5207,6 +5209,79 @@ solo resultado. La nueva salida debe distinguirse de todas las originales.
 | `forceRejected` | Se simula el rechazo de datos válidos y se exige la salida de rechazo sin filtrar ni sumar. |
 | `forceSelection` | Se sustituye la selección por `selection`, una lista de 1 a 32 enteros de 0 a 10 000 cuya longitud cambia. La cantidad, la lista y la suma deben corresponder a la sustitución. |
 | `forceOriginalSize` | Se sustituye la medida del original por `forcedValue`, de 0 a 1000 y diferente del tamaño real. |
+
+#### Dos llamadas ordenadas sobre una referencia
+
+Combina `appendDigit` con `add` o `subtract`, en ese orden. Ambas funciones
+usan `explicit` (retorno `int` o `auto ... -> int`) y se definen antes de
+`main`. El intervalo inclusivo de dígitos está entre 0 y 9. El ensayo
+aislado comprueba cada dígito con varias marcas iniciales y la operación
+con todos los pares del intervalo, aun cuando el editor use literales.
+
+En `values` escribe siempre los datos de izquierda a derecha. Con entrada,
+incluye pares distintos e iguales y conserva ese orden en `standardInput`.
+Sin entrada, incluye un par distinto y pide literales en las dos llamadas.
+`digit_order` indica cuál se registra primero. Para una reparación se puede
+pasar `input_names=("izquierda", "derecha")` para conservar los destinos
+originales de lectura cuando esos nombres aparecen en las extracciones.
+El valor predeterminado deja los nombres a elección del estudiante.
+
+La marca empieza en cero. Cada llamada debe guardar su retorno en una
+declaración separada de `main` y modificar el mismo objeto. Se rastrean
+las lecturas, los dos retornos y sus copias de enteros, incluso cuando
+los dígitos coinciden. La suma admite invertir los argumentos. La resta
+recibe el retorno izquierdo y después el derecho, sea cual sea el orden
+de registro. Se comprueba la dependencia de la salida con cuatro cambios
+independientes sobre casos públicos.
+
+| Modo | Cambio privado | Índice de función |
+| --- | --- | --- |
+| `forceFirst` | Sustituye solo el primer retorno por un tercer dígito. La marca conserva los datos originales. | 0, implícito |
+| `forceSecond` | Sustituye solo el segundo retorno por un tercer dígito. | 0, implícito |
+| `forceMark` | Cambia la marca final después de la segunda llamada. | 0, implícito |
+| `forceResult` | Cambia solo el retorno de la operación aritmética. | 1, explícito |
+
+Los dos últimos admiten un entero de 0 a 999 diferente del valor sustituido.
+El siguiente ejemplo usa un editor con dos casos públicos y salida exacta.
+El primer dígito registrado es el derecho. Por eso sustituir el primer
+retorno cambia el sustraendo, mientras que la marca sigue siendo `72`.
+
+```python
+import function_flow
+
+pair = dict(mode="ordinary", standardInput="2 7", values=[2, 7], expectedOutputs=["-5:72"])
+equal = dict(mode="ordinary", standardInput="4 4", values=[4, 4], expectedOutputs=["0:44"])
+function_flow.attach(
+    draft, owner,
+    [("anotar", "appendDigit", "explicit"), ("diferencia", "subtract", "explicit")],
+    [pair, equal,
+     dict(pair, mode="forceFirst", forcedValue=3, expectedOutputs=["-1:72"]),
+     dict(pair, mode="forceSecond", forcedValue=4, expectedOutputs=["-3:72"]),
+     dict(pair, mode="forceMark", forcedValue=54, expectedOutputs=["-5:54"]),
+     dict(pair, mode="forceResult", functionIndex=1, forcedValue=13, expectedOutputs=["13:72"])],
+    minimum=1, maximum=9, digit_order="rightFirst",
+)
+```
+
+El [generador de U6L13](../scripts/curriculum/digit_flow_fixture_source.py)
+aplica los contratos a las páginas 6, 7, 8, 9 y 13 de una copia. Conserva
+las dos salidas del experimento de la página 3. Para inspeccionar la
+propuesta, compara `before.json` con `after.json` en la carpeta indicada.
+La autoría puede aplicar `digit_flow_fixture_source.configure(before)`
+a su propio borrador. El motor exige las operaciones declaradas en
+`compilerProcedureRequirements`, los ensayos y las evidencias de ejecución.
+
+```powershell
+python -B scripts/curriculum/digit_flow_fixture_source.py C:\LGAED-QA\ejemplo-registro
+```
+
+La comprobación observa llamadas directas y extracciones de enteros por
+`cin`. Las llamadas indirectas, las conversiones a otros tipos y algunos
+usos de plantillas pueden perder la trazabilidad. Un cambio completo de
+nombres que conserva las mismas lecturas puede ser indistinguible de
+una reescritura válida. Las sustituciones prueban la dependencia en los
+ensayos configurados. Dos programas que producen las mismas observaciones
+en todos ellos pueden recibir el mismo dictamen.
 
 #### Procedencia de una selección
 

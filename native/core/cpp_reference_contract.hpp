@@ -28,6 +28,8 @@ struct CppReferenceCheck {
     std::vector<std::string> forms;
     std::string placement;
     int max_count=0,revision=0;
+    std::string digit_order;
+    std::vector<std::string> input_names;
     bool operator==(const CppReferenceCheck&) const = default;
 };
 inline bool cpp_reference_case_text(std::string_view s) {
@@ -157,11 +159,34 @@ inline bool cpp_operation_contract_valid(const CppReferenceCheck& spec) {
     }
     return observed==required;
 }
-// One contract can bind independent scalar functions or a guarded vector
-// pipeline. Roles describe the observations, not names in the student's code.
+inline bool cpp_digit_flow(const CppReferenceCheck& spec) {
+    return spec.kind=="functionFlow"&&spec.operations.size()==2&&spec.operations[0]=="appendDigit"&&
+        (spec.operations[1]=="add"||spec.operations[1]=="subtract");
+}
+// Values always describe the original operands. Only the side effect and
+// the order of the two recorded returns follow digit_order.
+inline bool cpp_digit_witness_valid(const CppReferenceCheck& spec,const CppReferenceCase& c,int left,int right) {
+    if(!c.expected_calls.empty()||c.function_index!=(c.mode=="forceResult"?1u:0u)||
+       c.forced_value<0||c.forced_value>999)return false;
+    if(!c.standard_input.empty()){
+        constexpr std::string_view spaces=" \t\n\r\f\v";
+        const std::string_view input=c.standard_input;
+        const auto a=input.find_first_not_of(spaces);
+        if(a==input.npos||input[a]!='0'+left)return false;
+        const auto b=input.find_first_not_of(spaces,a+1);
+        if(b==input.npos||b==a+1||input[b]!='0'+right||input.find_first_not_of(spaces,b+1)!=input.npos)return false;
+    }
+    if(c.mode=="ordinary")return c.forced_value==0;
+    if(c.mode=="forceFirst"||c.mode=="forceSecond")
+        return c.forced_value<=9&&c.forced_value!=left&&c.forced_value!=right;
+    if(c.mode=="forceMark")return c.forced_value!=(spec.digit_order=="leftFirst"?10*left+right:10*right+left);
+    return c.mode=="forceResult"&&c.forced_value!=(spec.operations[1]=="add"?left+right:left-right);
+}
+// Roles describe the observations, not names in the student's code.
 inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
     const auto& ops=spec.operations;
     const bool pipeline=ops==std::vector<std::string>{"validateRange","filterGreater","sum"};
+    const bool digits=cpp_digit_flow(spec);
     if(spec.kind!="functionFlow"||spec.revision<1||spec.revision>1000000||
        ops.empty()||ops.size()>3||spec.signatures.size()!=ops.size()||spec.forms.size()!=ops.size()||
        (spec.placement!="beforeMain"&&spec.placement!="prototypeBeforeMain")||
@@ -171,10 +196,25 @@ inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
        spec.cases.empty()||spec.cases.size()>12)return false;
     std::set<std::string> roles,names;
     std::set<std::pair<std::string,std::size_t>> mandatory;
+    const bool reads_digits=digits&&!spec.cases.front().standard_input.empty();
+    if(digits){
+        if(spec.minimum<0||spec.maximum>9||spec.placement!="beforeMain"||
+           (spec.digit_order!="leftFirst"&&spec.digit_order!="rightFirst")||
+           (!spec.input_names.empty()&&(!reads_digits||spec.input_names.size()!=2)))return false;
+        for(const auto& name:spec.input_names)
+            if(!cpp_procedure_identifier(name)||name=="main"||!names.insert(name).second)return false;
+        mandatory={{"forceFirst",0},{"forceSecond",0},{"forceMark",0},{"forceResult",1}};
+    }else if(!spec.digit_order.empty()||!spec.input_names.empty())return false;
     for(std::size_t i=0;i<ops.size();++i){
         const auto& fn=spec.signatures[i];
         if(!roles.insert(ops[i]).second||!cpp_procedure_identifier(fn.name)||fn.name=="main"||
-           !names.insert(fn.name).second||(!pipeline&&ops[i]!="mean"&&ops[i]!="maximum")||
+           !names.insert(fn.name).second)return false;
+        if(digits){
+            if(spec.forms[i]!="explicit"||fn.return_type!="int"||
+               fn.parameters!=std::vector<std::string>{i==0?"intRef":"intValue","intValue"})return false;
+            continue;
+        }
+        if((!pipeline&&ops[i]!="mean"&&ops[i]!="maximum")||
            (spec.forms[i]!="trailing"&&(spec.forms[i]!="deduced"||spec.placement!="beforeMain")))return false;
         const auto type=ops[i]=="mean"?"double":ops[i]=="validateRange"?"bool":ops[i]=="filterGreater"?"intVector":"int";
         std::vector<std::string> args{pipeline?"constIntVectorRef":"intValue"};
@@ -188,7 +228,7 @@ inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
         mandatory.emplace("forceOriginalSize",0);
     }
     std::set<std::tuple<std::string,std::string,std::size_t>> seen;
-    bool ordinary=false;
+    bool ordinary=false,equal_digits=false,distinct_digits=false;
     for(const auto& c:spec.cases){
         if(!cpp_reference_case_text(c.standard_input)||c.expected_outputs.empty()||c.expected_outputs.size()>4||
            !seen.emplace(c.standard_input,c.mode,c.function_index).second||c.initial_destination.has_value()!=pipeline||
@@ -214,6 +254,15 @@ inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
             }))return false;
             mandatory.erase({c.mode,c.function_index});
         }
+        if(digits){
+            if(c.standard_input.empty()!=spec.cases.front().standard_input.empty()||
+               !cpp_digit_witness_valid(spec,c,values[0],values[1]))return false;
+            if(c.mode=="ordinary"){
+                equal_digits|=values[0]==values[1];
+                distinct_digits|=values[0]!=values[1];
+            }
+            continue;
+        }
         if(c.mode=="forceResult"){
             if((pipeline&&c.function_index!=2)||c.forced_value < -1000000||c.forced_value>1000000)return false;
             double expected=0;
@@ -232,11 +281,12 @@ inline bool cpp_flow_contract_valid(const CppReferenceCheck& spec) {
         }else if(!c.expected_calls.empty()||
             (c.mode!="ordinary"&&c.mode!="forceResult"&&!(pipeline&&(c.mode=="forceRejected"||c.mode=="forceOriginalSize"))))return false;
     }
-    return ordinary&&mandatory.empty();
+    return ordinary&&mandatory.empty()&&(!digits||(distinct_digits&&(!reads_digits||equal_digits)));
 }
 inline bool cpp_reference_check_valid(const CppReferenceCheck& spec) {
     if(spec.kind=="functionFlow")return cpp_flow_contract_valid(spec);
-    if(!spec.forms.empty()||!spec.placement.empty()||spec.max_count||spec.revision)return false;
+    if(!spec.forms.empty()||!spec.placement.empty()||spec.max_count||spec.revision||
+       !spec.digit_order.empty()||!spec.input_names.empty())return false;
     if(spec.kind=="operationSequence")return cpp_operation_contract_valid(spec);
     if(!spec.operations.empty()||spec.minimum||spec.maximum)return false;
     if(cpp_numeric_reference_kind(spec.kind))return cpp_numeric_contract_valid(spec);

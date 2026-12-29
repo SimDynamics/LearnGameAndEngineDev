@@ -132,6 +132,10 @@ inline std::string cpp_input_extended_frame(const CppInputCheck& check) {
             if(ref.kind=="functionFlow"){
                 frame+="flow-v1/"+field(std::to_string(ref.revision))+field(ref.placement)+field(std::to_string(ref.max_count));
                 for(const auto& form:ref.forms)frame+=field(form);
+                if(cpp_digit_flow(ref)){
+                    frame+="digits-v1/"+field(ref.digit_order)+field(std::to_string(ref.input_names.size()));
+                    for(const auto& name:ref.input_names)frame+=field(name);
+                }
             }
             if(ref.kind=="operationSequence"||ref.kind=="functionFlow") {
                 frame+="operations-v1/"+field(std::to_string(ref.minimum))+field(std::to_string(ref.maximum));

@@ -8,7 +8,7 @@ namespace lgaed::curriculum::cpp_vector_origin {
 // and the isolated signature/behavior test both use the real std::vector<int>.
 // A receipt belongs to a return event, never to an allocation or to the
 // numerical contents of the vector. Copies of elements retain their position.
-inline constexpr std::string_view observer = R"CPP(
+inline constexpr std::string_view integer_observer = R"CPP(
 using Id = ::std::size_t;
 // Carry the receipt through private int locals, parameters and return values.
 // A second value follows the same arithmetic with this position incremented
@@ -20,9 +20,11 @@ struct Element {
     constexpr Element() = default;
     constexpr Element(int n) : value(n) {}
     constexpr operator int() const { return value; }
+    inline static void (*on_read)(::std::istream&, Element&)=nullptr;
     friend ::std::istream& operator>>(::std::istream& input, Element& e) {
         e.origin=0;
-        return input >> e.value;
+        if ((input >> e.value) && on_read) on_read(input,e);
+        return input;
     }
     template<class Operation>
     static constexpr Element calculate(Element a, Element b, Operation op, bool divide=false) {
@@ -74,6 +76,8 @@ struct Element {
     constexpr Element operator--(int) { auto old=*this; --*this; return old; }
 };
 
+)CPP";
+inline constexpr std::string_view observer = R"CPP(
 // Iterators carry the empty range's identity too. An empty vector copied
 // using begin/end otherwise has no elements on which to carry the receipt.
 inline void visit_empty(Id receipt);
@@ -233,7 +237,7 @@ template<class I> auto copy(Cursor<I> a, Cursor<I> b, ::std::back_insert_iterato
 // Rewrite type tokens only. This also covers aliases, helper parameters,
 // temporaries and the trailing return types of the generated wrappers.
 inline std::optional<std::string> instrument(std::string_view source, const std::string& scope,
-        const std::vector<CppFunctionSignatureMatch>& functions, bool track_integers) {
+        const std::vector<CppFunctionSignatureMatch>& functions, bool track_integers, bool track_vectors=true) {
     using namespace cpp_function_signature_detail;
     auto tokens=cpp_expression_repair_detail::tokens(source);
     if (!tokens) return {};
@@ -271,7 +275,12 @@ inline std::optional<std::string> instrument(std::string_view source, const std:
             const auto after=last+1<t.size() ? std::string_view(t[last+1].value) : std::string_view{};
             const bool type_query=i>=2 && (t[i-2].value=="id:sizeof" ||
                 t[i-2].value=="id:alignof" || t[i-2].value=="id:numeric_limits");
-            if (i>=keep_int_until && !type_query && !modifier(before) && !modifier(after) && after!="id:main") {
+            // A leading return type occurs before the function name has
+            // established keep_int_until. Preserve that part of the ABI too.
+            const bool declared_return=!depth && identifier(after) &&
+                std::ranges::any_of(functions,[&](const auto& fn){return after.substr(3)==fn.name;});
+            if (i>=keep_int_until && !type_query && !modifier(before) && !modifier(after) &&
+                    after!="id:main" && !declared_return) {
                 result+=source.substr(pos,t[i].begin-pos);
                 result+=" "+scope+"Element ";
                 pos=t[last].end;
@@ -279,7 +288,7 @@ inline std::optional<std::string> instrument(std::string_view source, const std:
             i=last;
             continue;
         }
-        if (i+3>=t.size()) continue;
+        if (!track_vectors || i+3>=t.size()) continue;
         if (t[i].value=="id:std" && t[i+1].value=="op:::" && t[i+2].value=="id:copy" &&
                 t[i+3].value=="op:(") {
             const auto first=i && t[i-1].value=="op:::" ? i-1 : i;
