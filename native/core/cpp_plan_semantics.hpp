@@ -22,15 +22,33 @@ struct SemanticUnit {
         std::set<unsigned> inputs;
         bool compound=false;
     };
+    struct Parameter {unsigned id; bool reference, writable;};
+    struct Definition {
+        std::string symbol;
+        unsigned first,last; // compound statement, including both braces
+        std::vector<Parameter> parameters;
+        bool scalar;
+    };
+    struct Argument {
+        unsigned object; // direct lvalue, zero for an expression
+        std::set<unsigned> inputs;
+    };
     struct Invocation {
         unsigned first,last,object,callee;
         std::string name;
         bool qualified,imported;
+        std::string symbol; // Clang USR, shared across translation units
+        std::vector<Argument> arguments;
     };
     std::vector<Invocation> invocations;
+    std::vector<Definition> definitions;
+    std::map<unsigned,std::set<unsigned>> call_inputs;
+    std::vector<Insertion> returned_values;
+    std::vector<Insertion> indirect_calls;
     std::set<unsigned> automatic;
     std::set<unsigned> nonlocal;
     std::set<unsigned> opaque_bindings;
+    std::set<unsigned> constant_calls;
     // Executing the same local declaration again begins another lifetime.
     // An empty list assignment clears the value, never the object identity.
     std::map<unsigned,std::vector<unsigned>> lifetimes;

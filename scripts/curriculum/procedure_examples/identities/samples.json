@@ -48,5 +48,85 @@
     "activity": "block_0000_0000",
     "kind": "procedimiento",
     "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { bool ok = !serie.empty(); const_cast<std::vector<int>&>(serie).clear(); return ok; }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = {altas + entrada(x)};\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_directa": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid sumar(int& total, int aporte) { total += aporte; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        sumar(altas, entrada(x));\n        sumar(bajas, salida(x));\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_delegada": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid incluir(const int& dato, int& destino) { destino = destino + dato; }\nvoid sumar(int& total, int aporte) { incluir(aporte, total); }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        sumar(altas, entrada(x));\n        sumar(bajas, salida(x));\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_intercaladas": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid registrar(const int& resta, int& altas, int suma, int& bajas) {\n    altas += suma;\n    bajas += resta;\n}\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        registrar(salida(x), altas, entrada(x), bajas);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_alias_y_temporales": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid anotar(const int& valor, int& cuenta) {\n    int& destino = cuenta;\n    destino += valor;\n}\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    int& entradas = altas;\n    for (int x : {a,b}) {\n        const int cantidad = entrada(x);\n        anotar(cantidad, entradas);\n        anotar(salida(x), bajas);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_y_valor": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid sumar(int& total, int aporte) { total += aporte; }\nint incorporar(int previo, int dato) { return previo + dato; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        sumar(altas, entrada(x));\n        bajas = incorporar(bajas, salida(x));\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_iguales_aporte": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid anotar(int& total, int aporte, int copia) {\n    (void)copia;\n    total += aporte;\n}\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        const int copia = x > 0 ? x : 0;\n        anotar(altas, entrada(x), copia);\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_iguales_copia": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid anotar(int& total, int aporte, int copia) {\n    (void)copia;\n    total += aporte;\n}\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        const int copia = x > 0 ? x : 0;\n        anotar(altas, copia, entrada(x));\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_solo_valor": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid sumar(int total, int aporte) { total += aporte; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        sumar(altas, entrada(x));\n        altas += x > 0 ? x : 0;\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_descartada": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid sumar(int& total, int aporte) { total += aporte; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{}, otra{};\n    for (int x : {a,b}) {\n        sumar(otra, entrada(x));\n        sumar(altas, x > 0 ? x : 0);\n        sumar(bajas, salida(x));\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_objeto_compartido": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid sumar(int& total, int aporte) { total += aporte; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int total{};\n    int& primera = total;\n    int& segunda = total;\n    for (int x : {a,b}) sumar(primera, entrada(x));\n    const int altas = primera;\n    segunda = 0;\n    for (int x : {a,b}) sumar(segunda, salida(x));\n    const int bajas = segunda;\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_global": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint altas{};\nvoid sumar(int& total, int aporte) { total += aporte; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    altas = 0;\n    int bajas{};\n    for (int x : {a,b}) {\n        sumar(altas, entrada(x));\n        sumar(bajas, salida(x));\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_mismo_aporte_dos_veces": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid sumar(int& total, int aporte) { total += aporte; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    sumar(altas, entrada(a));\n    sumar(altas, entrada(b));\n    const int primero = salida(a);\n    const int segundo = salida(b);\n    sumar(bajas, primero);\n    if (a == b) sumar(bajas, primero);\n    else sumar(bajas, segundo);\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_ternario_aporte": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint acumular(int previo, bool elegir, int aporte, int copia) {\n    return previo + (elegir?aporte:copia);\n}\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = acumular(altas, true, entrada(x), x>0?x:0);\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_ternario_copia": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nint acumular(int previo, bool elegir, int aporte, int copia) {\n    return previo + (elegir?aporte:copia);\n}\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        altas = acumular(altas, false, entrada(x), x>0?x:0);\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_constexpr": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nconstexpr int cero() { return 0; }\nvoid sumar(int& total, int aporte) { total += aporte; }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        constexpr int z=cero();\n        sumar(altas, entrada(x) + z);\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
+  },
+  "ref_productor_interno": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n#include <vector>\nbool hay(const std::vector<int>& serie) { return !serie.empty(); }\nint entrada(int x) { return x > 0 ? x : 0; }\nint salida(int x) { return x < 0 ? -x : 0; }\nvoid incluir(int& total, int x) { total += entrada(x); }\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int altas{}, bajas{};\n    for (int x : {a,b}) {\n        incluir(altas, x);\n        bajas += salida(x);\n    }\n    std::cout << altas << ' ' << bajas;\n}\n"
   }
 }

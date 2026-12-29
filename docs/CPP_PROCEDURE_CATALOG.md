@@ -257,7 +257,7 @@ observable, la comprobación queda pendiente.
 Cada entrada de `localTotals` indica una función de retorno `int` y el índice
 del entero impreso, de 0 a 2047 según la numeración de `outputField`.
 Se admiten hasta 64 parejas distintas. El productor necesita al menos una
-llamada directa desde `main`. En cada caso se suman sus retornos efectivos
+llamada del cliente `main`. En cada caso se suman sus retornos efectivos
 desde ese llamador, incluidos ceros, negativos y repeticiones. Declara
 `returns` en todas esas llamadas. Cuando una lleva `replace`, cuenta el valor
 sustituido. Por ejemplo, si dos aportes valen 4 y el contraste sustituye
@@ -275,6 +275,34 @@ demostrar la necesidad matemática de cada operación en todas las entradas.
 La coincidencia numérica de la tabla
 solo permite validar los datos de autoría. La comprobación de variables,
 llamadas y salida se realiza sobre el programa ejecutado.
+
+#### Delegar la suma
+
+Declara en `localTotals` el productor y el campo que recibe el total.
+Si el estudiante elige cómo sumar, deja sus auxiliares fuera de `functions`.
+Por ejemplo, para la primera columna del
+[inventario](../scripts/curriculum/procedure_examples/identities/map.json),
+estas tres formas pueden cumplir el mismo contrato.
+
+```cpp
+altas += entrada(x);                    // suma directa
+incorporar(altas, entrada(x));          // void incorporar(int& t, int v) { t += v; }
+altas = actualizado(entrada(x), altas); // int actualizado(int v, int t) { return t + v; }
+```
+
+Elige una forma en cada solución. Mantén en la traza la llamada a
+`entrada` con `caller` igual a `main`. Las funciones auxiliares libres
+pueden encadenarse, recibir referencias en distintas posiciones y tener
+definiciones en otros archivos fuente del proyecto. El cliente también
+puede obtener el aporte dentro del auxiliar. Si se exige una forma de
+llamada o un `using` en `main`, se sigue comprobando en ese ámbito.
+
+Una copia modificada y descartada no actualiza el total. Para probarlo,
+incluye un ejemplo que pase dos enteros iguales al auxiliar y use solo el
+recalculado. Añade otro que use el retorno exigido. En los
+[programas de inventario](../scripts/curriculum/procedure_examples/identities/samples.json)
+puedes comparar `ref_ternario_aporte` y `ref_ternario_copia`. Utiliza
+`distinctGroup` si varios campos necesitan acumuladores separados.
 
 ## Versión 4. Identidad de los acumuladores y pruebas directas
 

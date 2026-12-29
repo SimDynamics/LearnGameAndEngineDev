@@ -179,6 +179,33 @@ individuales y casos de control. Los ensayos directos prueban los valores
 declarados. Para exigir que el cliente use el resultado hacen falta sus
 propias trazas. La falta de evidencia queda pendiente sin gastar un intento.
 
+### Cómo se sigue una suma delegada
+
+Cuando se pide `localTotals`, Clang relaciona las llamadas libres directas
+con las definiciones alcanzables desde el cliente mediante su identidad
+semántica (USR). Esto distingue sobrecargas y enlaza declaraciones y
+definiciones de distintas unidades. El programa privado compilado con MSVC
+evalúa los argumentos originales una sola vez. En la entrada de cada auxiliar
+asocia cada referencia directa con el objeto del llamador y reserva espacio
+independiente para las copias y temporales de esa invocación.
+
+La escritura por referencia actualiza el historial del objeto original.
+Los valores devueltos conservan los orígenes de la expresión ejecutada.
+Un argumento ignorado, el brazo no tomado de `?:` o el operando omitido por
+cortocircuito no aportan su origen al resultado. Después de salir del
+auxiliar siguen disponibles las escrituras del llamador y el retorno.
+`distinctGroup` compara los objetos que acumularon las contribuciones, incluso
+cuando el mismo parámetro formal recibió objetos diferentes en varias llamadas.
+
+El seguimiento cubre auxiliares libres con cuerpo en los archivos fuente
+analizados y retorno entero o `void`. Las llamadas por puntero, escrituras
+indirectas, alias calculados y cuerpos ausentes de esas unidades pueden
+impedir identificar el destino. Cuando falta esa evidencia el resultado
+queda pendiente, sin crédito ni penalización. Un descarte observado en una
+ruta analizable sí permite indicar el productor cuyo aporte falta. Las
+sustituciones siguen siendo importantes para distinguir cálculos que
+mencionan un valor y luego lo cancelan.
+
 ## Fronteras de la evidencia y ampliaciones
 
 - Una traza finita, una trayectoria y una respuesta a perturbaciones prueban

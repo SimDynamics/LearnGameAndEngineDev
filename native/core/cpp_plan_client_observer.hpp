@@ -17,7 +17,7 @@ inline ::std::vector<FormGroup> requested_forms;
 struct Total {int fn,field,group;};
 inline ::std::vector<Total> requested_totals;
 inline Args import_options;
-inline bool opaque_path=false;
+inline bool opaque_client=false,opaque_path=false;
 inline ::std::map<::std::pair<int,int>,Forms> spellings;
 inline ::std::map<int,Args> tickets;
 // Keep immutable paths. Copying a partial sum and later reusing the
@@ -29,7 +29,10 @@ inline ::std::map<int,int> lifetimes;
 inline ::std::map<int,int> seeds;
 inline int lifetime=0,seed=0;
 
+inline void reset_helpers();
 inline void reset_client(){
+    reset_helpers();
+    opaque_path=opaque_client;
     spellings.clear();tickets.clear();paths.clear();lifetimes.clear();seeds.clear();lifetime=seed=0;
 }
 // A seed marks a value before its first contribution. Its own category

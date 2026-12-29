@@ -83,6 +83,12 @@ struct Api {
     CX_API(unsigned,visitChildren,Cursor,Visitor,void*);
     CX_API(Cursor,getTranslationUnitCursor,void*);
     CX_API(Cursor,getCursorReferenced,Cursor);
+    CX_API(String,getCursorUSR,Cursor);
+    CX_API(Type,getPointeeType,Type);
+    CX_API(Type,getCursorResultType,Cursor);
+    CX_API(unsigned,isConstQualifiedType,Type);
+    CX_API(int,Cursor_getNumArguments,Cursor);
+    CX_API(int,Location_isInSystemHeader,Location);
     CX_API(Cursor,getCursorSemanticParent,Cursor);
     CX_API(int,Cursor_hasVarDeclGlobalStorage,Cursor);
     CX_API(unsigned,getNumOverloadedDecls,Cursor);
@@ -111,6 +117,8 @@ struct Api {
             CX_BIND(getDiagnosticSeverity);CX_BIND(disposeDiagnostic);CX_BIND(visitChildren);
             CX_BIND(getTranslationUnitCursor);CX_BIND(getCursorReferenced);CX_BIND(getCursorType);
             CX_BIND(getCursorSemanticParent);CX_BIND(getCanonicalType);
+            CX_BIND(getCursorUSR);CX_BIND(getPointeeType);CX_BIND(getCursorResultType);
+            CX_BIND(isConstQualifiedType);CX_BIND(Cursor_getNumArguments);CX_BIND(Location_isInSystemHeader);
             CX_BIND(Cursor_hasVarDeclGlobalStorage);CX_BIND(getNumOverloadedDecls);CX_BIND(getOverloadedDecl);
             CX_BIND(getCursorExtent);CX_BIND(getCursorLocation);CX_BIND(getRangeStart);
             CX_BIND(getCursorUnaryOperatorKind);CX_BIND(getCursorBinaryOperatorKind);
@@ -123,11 +131,12 @@ struct Api {
     unsigned offset(Location loc)const{
         unsigned value=0;getExpansionLocation(loc,nullptr,nullptr,nullptr,&value);return value;
     }
-    std::string spelling(Cursor cur)const{
-        const auto name=getCursorSpelling(cur);
+    std::string string_value(String name)const{
         const auto ptr=getCString(name);
         std::string out=ptr?ptr:"";disposeString(name);return out;
     }
+    std::string spelling(Cursor cur)const{return string_value(getCursorSpelling(cur));}
+    std::string symbol(Cursor cur)const{return string_value(getCursorUSR(cur));}
 };
 struct Node {
     Cursor cursor;
@@ -175,13 +184,40 @@ struct Tree {
         }
         return name;
     }
+    // A declaration in a header and a definition in another unit share
+    // the same USR. Names alone cannot disambiguate overloads.
+    void definition(const Node& n){
+        SemanticUnit::Definition fn{api.symbol(n.cursor),0,0,{},false};
+        const auto type=api.getCanonicalType(api.getCursorResultType(n.cursor)).kind;
+        if(fn.symbol.empty()||type<2||type>20)return; // void or integral
+        fn.scalar=type!=2;
+        for(auto child:n.children){
+            const auto& x=nodes[child];
+            if(x.cursor.kind==202){fn.first=x.first;fn.last=x.last;}
+            if(x.cursor.kind!=Param)continue;
+            auto t=api.getCanonicalType(api.getCursorType(x.cursor));
+            const bool reference=t.kind==103;
+            if(reference)t=api.getPointeeType(t);
+            fn.parameters.push_back({x.id,reference,reference&&!api.isConstQualifiedType(t)});
+        }
+        if(fn.last>fn.first)result.definitions.push_back(std::move(fn));
+    }
+    unsigned argument_object(unsigned index)const{
+        while(nodes[index].children.size()==1&&(nodes[index].cursor.kind==100||
+              nodes[index].cursor.kind==111||nodes[index].cursor.kind==InitList))
+            index=nodes[index].children.front();
+        const auto& x=nodes[index];
+        return x.cursor.kind==Ref?result.underlying(x.id):0;
+    }
     // Resolve the declaration through Clang. An alias changes the written
     // qualification but leaves the identity of the called function intact.
     void resolve_sites(std::string_view source){
         struct Import {std::string name;unsigned start,end;};
         std::vector<Import> imports;
+        std::map<std::size_t,unsigned> pending;
         for(unsigned i=1;i<nodes.size();++i){
             const auto& n=nodes[i];
+            if(n.cursor.kind==8)definition(n);
             if(n.cursor.kind==Var&&n.id){
                 const auto type=api.getCanonicalType(api.getCursorType(n.cursor)).kind;
                 if(type==103||type==104){
@@ -237,8 +273,14 @@ struct Tree {
                    nodes[callee].children.size()==1)callee=nodes[callee].children.front();
             const auto& ref=nodes[callee];
             if(ref.cursor.kind!=Ref||ref.first>=ref.last||ref.last>source.size())continue;
-            const auto name=qualified(api.getCursorReferenced(ref.cursor));
-            if(name.empty())continue;
+            const auto declaration=api.getCursorReferenced(ref.cursor);
+            const auto name=qualified(declaration);
+            if(name.empty()){
+                if((declaration.kind==Var||declaration.kind==Param)&&
+                   api.getCanonicalType(api.getCursorType(declaration)).kind==101)
+                    result.indirect_calls.push_back({n.first,n.last,{}});
+                continue;
+            }
             // NamespaceRef includes namespace aliases. A leading global
             // qualifier also counts, unlike a separator inside a comment.
             const bool spelled=source.substr(ref.first,2)=="::"||
@@ -246,7 +288,27 @@ struct Tree {
             const bool imported=!spelled&&std::ranges::any_of(imports,[&](const auto& use){
                 return use.start<=n.first&&n.last<=use.end&&use.name==name;
             });
-            result.invocations.push_back({n.first,n.last,result_id(i),ref.first,name,spelled,imported});
+            result.invocations.push_back({n.first,n.last,result_id(i),ref.first,name,spelled,imported,{},{}});
+            if(api.Location_isInSystemHeader(api.getCursorLocation(declaration))||name.starts_with("std::"))continue;
+            auto& call=result.invocations.back();
+            call.symbol=api.symbol(declaration);
+            if(call.symbol.empty())continue;
+            result.call_inputs.try_emplace(call.object);
+            pending.emplace(result.invocations.size()-1,i);
+        }
+        // Collect actuals only after nested invocations have a result ID.
+        for(const auto& [pos,index]:pending){
+            auto& call=result.invocations[pos];
+            const auto& expr=nodes[index];
+            auto& fallback=result.call_inputs.at(call.object);
+            for(std::size_t i=1;i<expr.children.size();++i){
+                const auto arg=expr.children[i];
+                auto sources=inputs(arg,false);
+                fallback.insert(sources.begin(),sources.end());
+                call.arguments.push_back({argument_object(arg),std::move(sources)});
+            }
+            if(api.Cursor_getNumArguments(expr.cursor)!=static_cast<int>(call.arguments.size()))
+                call.symbol.clear();
         }
     }
     Ids inputs(unsigned index,bool expand=true){
@@ -254,11 +316,32 @@ struct Tree {
         Ids ids;
         if(n.cursor.kind==Binary&&n.children.size()==2&&api.getCursorBinaryOperatorKind(n.cursor)==33)
             return inputs(n.children.back(),expand); // built-in comma discards the first value
-        if(!expand&&n.cursor.kind==Call)ids.insert(result_id(index));
+        if(!expand&&n.cursor.kind==Call){
+            const auto id=result_id(index);
+            // The executed return supplies its value. Automatically
+            // including all arguments would revive discarded ones.
+            if(result.call_inputs.contains(id))return {id};
+            ids.insert(id);
+        }
         if(n.cursor.kind==Ref&&n.id){
             ids.insert(result.underlying(n.id));
             if(const auto it=definitions.find(n.id);it!=definitions.end()&&(expand||constant_copies.contains(n.id)))
                 ids.insert(it->second.begin(),it->second.end());
+        }
+        // A short circuit must not import a contribution from the
+        // unexecuted right side, or from a previous evaluation of it.
+        if(!expand&&n.cursor.kind==Binary&&n.children.size()==2){
+            const auto op=api.getCursorBinaryOperatorKind(n.cursor);
+            if(op==20||op==21){ // built-in && and ||
+                const auto choice=0x40000000u+index;
+                if(choices.insert(index).second)for(auto arm:n.children){
+                    const auto& v=nodes[arm];
+                    auto selected=inputs(arm,false);
+                    if(arm==n.children.back())selected.insert(choice);
+                    result.transfers.push_back({v.first,v.last,choice,std::move(selected)});
+                }
+                return {choice};
+            }
         }
         // The condition selects an operand but does not contribute a value.
         // A synthetic node receives only the operands of the executed arm.
@@ -315,11 +398,18 @@ struct Tree {
                 }
                 // Enclosing declaration of each possible constexpr producer.
                 for(auto j=i+1;j<nodes.size()&&nodes[j].first<n.last;++j)
-                    if(nodes[j].cursor.kind==Call)result.initializers[nodes[j].first]=n.id;
+                    if(nodes[j].cursor.kind==Call){
+                        result.initializers[nodes[j].first]=n.id;
+                        if(constant_copies.contains(n.id))result.constant_calls.insert(nodes[j].first);
+                    }
             }
             if(kind==Return&&!n.children.empty()){
                 const auto& operand=nodes[n.children.front()];
                 result.returns.push_back({operand.first,operand.last,inputs(i)});
+                const auto rhs=scalar_operand(n.children.front());
+                const auto& v=nodes[rhs];
+                if(v.cursor.kind!=InitList&&v.first<v.last)
+                    result.returned_values.push_back({v.first,v.last,inputs(rhs,false)});
             }
             if(kind==Call&&n.children.size()>=2&&api.spelling(n.cursor)=="operator<<"){
                 const auto arg=n.children.back();

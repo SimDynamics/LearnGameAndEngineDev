@@ -5,6 +5,8 @@
 #include "core/cpp_plan_vector_observer.hpp"
 #include "core/cpp_plan_vector_watch.hpp"
 #include "core/cpp_plan_function_cases.hpp"
+#include "core/cpp_plan_helpers.hpp"
+#include "core/cpp_plan_helper_observer.hpp"
 
 namespace lgaed::curriculum::cpp_plan {
 
@@ -76,7 +78,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     driver+="}\n";
     // All selected translation units share the same inline observer after
     // the real link. Keep declarations, internal linkage and includes local.
-    const auto prelude=driver;
+    auto prelude=driver;
     std::map<std::string,std::vector<Edit>> edits;
     std::map<std::string,std::string> suffix;
     std::map<std::string,std::string> ids{{"main","0"}};
@@ -156,6 +158,15 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     }
     if(!main_sites.collect(plan,nullptr,client_requested?client_facts.get():nullptr,ids))
         return fail("No se pudo delimitar el recorrido de main. Revisa el cuerpo del bucle.");
+    HelperGraph helpers;
+    if(!plan.local_totals.empty()&&(!helpers.link(files,program,*client_facts,start,end)||
+       !helpers.instrument(files,program,ns,plan,ids,edits)))
+        return fail("No se pudo seguir una escritura entre funciones del programa. Revisa el componente de análisis.");
+    if(client_requested){
+        prelude+="\nnamespace "+ns+" {\n";
+        prelude+=helpers.ids.empty()?std::string_view("inline void reset_helpers(){}\n"):helper_observer;
+        prelude+="}\n";
+    }
     std::vector<CppPlanValue> producers;
     std::vector<unsigned> origins(constants.size());
     for(const auto& f:plan.functions)for(const auto& value:f.constant_calls)producers.push_back(value);
@@ -168,7 +179,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
                 return fail("No se pudo identificar el origen de la constante impresa.");
             origins[i]=it->second;
         }
-        main_sites.fields(*facts,!plan.local_totals.empty());
+        main_sites.fields(*facts,!plan.local_totals.empty(),helpers.ids);
     }
     std::string clients;
     const auto client=[&](const std::string& label,std::optional<Edit> change){
@@ -212,7 +223,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
         const auto inside=[&](unsigned pos){return start<=pos&&pos<end;};
         if(std::ranges::any_of(client_facts->unsupported_writes,inside)||
            std::ranges::any_of(client_facts->opaque_bindings,inside))
-            driver+="opaque_path=true;\n";
+            driver+="opaque_client=true;\n";
     }
     for(const auto& relation:plan.relations){
         const auto id=ids.at(relation.function);

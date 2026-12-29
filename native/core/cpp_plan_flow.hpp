@@ -210,7 +210,7 @@ public:
     // Only an executed expression supplies evidence. Clang resolves its
     // declaration even when several namespace aliases share a short name.
     void client_calls(const SemanticUnit& unit,const CppProcedurePlan& plan,
-                      const std::map<std::string,std::string>& ids){
+                      const std::map<std::string,std::string>& ids,const std::string& binding={}){
         for(const auto& site:unit.invocations){
             if(site.first<t[fn.brace].begin||site.last>t[fn.last].end||!ids.contains(site.name))continue;
             targets[site.callee]=site.name;
@@ -218,7 +218,9 @@ public:
                 return group.caller==fn.name&&std::ranges::find(group.functions,site.name)!=group.functions.end();
             })||(fn.name=="main"&&cpp_plan_using_in_calls(plan)&&std::ranges::any_of(plan.functions,
                 [&](const auto& f){return f.name==site.name&&f.local_using;}));
-            const bool total=fn.name=="main"&&std::ranges::any_of(plan.local_totals,
+            // A helper may consume or obtain a contribution. It cannot
+            // supply the caller's required spelling or local using.
+            const bool total=(fn.name=="main"||!binding.empty())&&std::ranges::any_of(plan.local_totals,
                 [&](const auto& entry){return entry.function==site.name;});
             if(!form&&!total)continue;
             const auto& id=ids.at(site.name);
@@ -229,41 +231,87 @@ public:
                 right="))";
             }
             if(total){
-                left+=scope+"produced("+std::to_string(site.object)+","+id+",(";
+                auto key=std::to_string(site.object);
+                if(!binding.empty())key=binding+".local("+key+")";
+                left+=scope+"produced("+key+","+id+",(";
                 right+="))";
             }
             before[site.first]+=left;
             after[site.last]=right+after[site.last];
         }
     }
+    using Helpers=std::map<std::string,unsigned>;
     // Numeric emitters are identified by overload resolution and associated
     // with the byte position where the operand actually reaches cout.
-    void fields(const SemanticUnit& unit,bool totals=false){
-        const auto ids=[](const auto& inputs){
+    void fields(const SemanticUnit& unit,bool totals=false,const Helpers& helpers={},
+                const std::string& binding={},bool scalar=false,unsigned global_base=0){
+        const auto inside=[&](unsigned a,unsigned b){
+            return a>t[fn.brace].begin&&b<=t[fn.last].begin;
+        };
+        const auto object=[&](unsigned id){
+            if(!id||binding.empty())return std::to_string(id);
+            if(unit.nonlocal.contains(id))return std::to_string(id+global_base);
+            return binding+".local("+std::to_string(id)+")";
+        };
+        const auto storage=[&](unsigned id)->std::string{
+            if(!totals)return "0";
+            if(unit.nonlocal.contains(id))return "2";
+            if(!binding.empty())return binding+".storage("+std::to_string(id)+")";
+            return unit.automatic.contains(id)?"1":"0";
+        };
+        std::set<unsigned> observed;
+        for(const auto& site:unit.invocations)
+            if(inside(site.first,site.last)&&helpers.contains(site.symbol)&&
+               !unit.constant_calls.contains(site.first))observed.insert(site.object);
+        const auto ids=[&](const auto& inputs){
             std::string text;
-            for(auto id:inputs)text+=std::to_string(id)+",";
+            std::set<unsigned> visited;
+            const auto append=[&](auto&& self,unsigned id)->void{
+                if(!visited.insert(id).second)return;
+                text+=object(id)+",";
+                if(observed.contains(id))return;
+                if(const auto it=unit.call_inputs.find(id);it!=unit.call_inputs.end())
+                    for(auto child:it->second)self(self,child);
+            };
+            for(auto id:inputs)append(append,id);
             return "{"+text+"}";
         };
         // Execute the def-use transfer only on the path taken by this client.
         // A write in an untaken else cannot replace a value in the taken arm.
         if(totals){
+            for(const auto& call:unit.invocations){
+                if(!observed.contains(call.object))continue;
+                std::string args;
+                for(const auto& arg:call.arguments)
+                    args+="{"+object(arg.object)+","+storage(arg.object)+","+ids(arg.inputs)+"},";
+                before[call.first]+=scope+"delegate({"+std::to_string(helpers.at(call.symbol))+","+
+                    object(call.object)+",{"+args+"}},[&]() -> decltype(auto) {return (";
+                after[call.last]=");})"+after[call.last];
+            }
+            for(const auto& call:unit.indirect_calls)if(inside(call.first,call.last)){
+                before[call.first]+="("+scope+"opaque_path=true,(";
+                after[call.last]="))"+after[call.last];
+            }
             for(const auto& [at,objects]:unit.lifetimes){
                 if(at<=t[fn.brace].begin||at>=t[fn.last].begin)continue;
                 before[at]+=scope+"begin_locals("+ids(objects)+");";
             }
             for(const auto& clear:unit.clears){
                 if(clear.first<t[fn.brace].begin||clear.last>t[fn.last].end)continue;
-                before[clear.first]+="("+scope+"clear_value("+std::to_string(clear.object)+"),(";
+                before[clear.first]+="("+scope+"clear_value("+object(clear.object)+"),(";
                 after[clear.last]="))"+after[clear.last];
             }
         }
         for(const auto& edge:unit.transfers){
             if(edge.first<t[fn.brace].begin||edge.last>t[fn.last].end)continue;
             if(edge.compound&&!totals)continue;
-            const int storage=!totals?0:unit.automatic.contains(edge.object)?1:unit.nonlocal.contains(edge.object)?2:0;
-            before[edge.first]=scope+"transfer("+std::to_string(edge.object)+","+
-                ids(edge.inputs)+","+std::to_string(storage)+",("+before[edge.first];
+            before[edge.first]=scope+"transfer("+object(edge.object)+","+
+                ids(edge.inputs)+","+storage(edge.object)+",("+before[edge.first];
             after[edge.last]+="))";
+        }
+        if(scalar)for(const auto& value:unit.returned_values)if(inside(value.first,value.last)){
+            before[value.first]=binding+".returned("+ids(value.inputs)+",("+before[value.first];
+            after[value.last]+="))";
         }
         for(const auto& sink:unit.insertions){
             if(sink.first<t[fn.brace].begin||sink.last>t[fn.last].end)continue;
@@ -311,7 +359,9 @@ public:
         };
         std::map<std::size_t,std::string> inserts;
         for(const auto& [pos,s]:after)if(!covered(pos-1))inserts[pos]+=s;
-        for(const auto& [pos,s]:before)if(!covered(pos))inserts[pos]+=s;
+        // Keep generated qualified names separate from the preceding
+        // token, notably the colon in an unspaced conditional expression.
+        for(const auto& [pos,s]:before)if(!covered(pos))inserts[pos]+=" "+s;
         for(const auto& e:replacements)if(!covered(e.first))edits.push_back(e);
         for(auto& e:edits)if(auto i=inserts.find(e.first);i!=inserts.end()){
             e.value=i->second+e.value;
