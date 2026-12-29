@@ -47,8 +47,10 @@ struct CppPlanEffect {
     bool first = false;
     int response_delta = 0;
     std::string any_of;
+    std::vector<std::vector<int>> sequences;
     bool operator==(const CppPlanEffect&) const = default;
 };
+inline constexpr std::size_t cpp_plan_contribution_limit = 16384;
 struct CppPlanCall {
     std::string function, caller;
     std::vector<int> arguments;
@@ -62,6 +64,7 @@ struct CppPlanCall {
     std::vector<int> mutable_arguments;
     std::string loop_group;
     std::vector<CppPlanEffect> effects;
+    bool all_turns = false;
     bool operator==(const CppPlanCall&) const = default;
 };
 struct CppPlanCase {
@@ -117,10 +120,18 @@ inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
             if (call.mutable_arguments.empty() && call.loop_group.empty() && call.effects.empty()) continue;
             field("call"); number(i); number(j); field(call.caller); field(call.function); field(call.loop_group);
             for (int index : call.mutable_arguments) number(index);
+            if (call.all_turns) field("loopCoverage");
             for (const auto& effect : call.effects) {
                 field(effect.source); number(effect.target); number(effect.min_hits);
                 field(effect.first ? "first" : "last"); number(effect.response_delta);
                 if (!effect.any_of.empty()) { field("anyOf"); field(effect.any_of); }
+                if (!effect.sequences.empty()) {
+                    field("sequences"); number(effect.sequences.size());
+                    for (const auto& sequence : effect.sequences) {
+                        number(sequence.size());
+                        for (int delta : sequence) number(delta);
+                    }
+                }
             }
         }
     }
@@ -171,6 +182,7 @@ inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan,
             if (!call.after.empty()) add("after");
             if (!call.mutable_arguments.empty()) add("mutableArguments");
             if (!call.loop_group.empty()) add("loopGroup");
+            if (call.all_turns) add("loopCoverage");
             if (!call.effects.empty()) add("effects");
             for (const auto& effect : call.effects) {
                 add(effect.source);
@@ -256,11 +268,15 @@ inline std::string normalize(std::string_view text) {
 inline bool replaced(const CppPlanCase& c) {
     return std::ranges::any_of(c.calls, [](const auto& call) { return call.replace || call.text_replace; });
 }
+using LoopGroups = std::map<std::string, std::pair<std::string, bool>>;
 inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
-                       std::map<std::string, std::string>& loop_callers) {
-    if (!call.loop_group.empty() &&
-        (!cpp_procedure_identifier(call.loop_group) ||
-         loop_callers.emplace(call.loop_group, call.caller).first->second != call.caller)) return false;
+                       LoopGroups& groups, std::size_t& contributions) {
+    if (call.all_turns && call.loop_group.empty()) return false;
+    if (!call.loop_group.empty()) {
+        const auto group = std::pair{call.caller, call.all_turns};
+        if (!cpp_procedure_identifier(call.loop_group) ||
+            groups.emplace(call.loop_group, group).first->second != group) return false;
+    }
     std::set<int> indices;
     for (int index : call.mutable_arguments) {
         if (index < 0 || static_cast<std::size_t>(index) >= fn.parameters.size() ||
@@ -274,9 +290,20 @@ inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
             if (!cpp_procedure_identifier(effect.any_of)) return false;
             ++alternatives[effect.any_of];
         }
-        if ((effect.source != "loopUpdate" && effect.source != "iteration" && effect.source != "branch") ||
+        const bool per_turn = effect.source == "contributions";
+        if (per_turn) {
+            if (effect.sequences.empty() || effect.sequences.size() > 8 ||
+                effect.min_hits != 1 || effect.first) return false;
+            for (const auto& sequence : effect.sequences) {
+                if (sequence.empty() || sequence.size() > 128 ||
+                    !std::ranges::all_of(sequence, bounded)) return false;
+                contributions += sequence.size();
+                if (contributions > cpp_plan_contribution_limit) return false;
+            }
+        } else if (!effect.sequences.empty()) return false;
+        if ((!per_turn && effect.source != "loopUpdate" && effect.source != "iteration" && effect.source != "branch") ||
             effect.min_hits < 1 || effect.min_hits > 4096 ||
-            (effect.response_delta && (effect.source != "loopUpdate" || !bounded(effect.response_delta))) ||
+            (effect.response_delta && ((!per_turn && effect.source != "loopUpdate") || !bounded(effect.response_delta))) ||
             std::find(call.effects.begin(), it, effect) != it) return false;
         if (effect.target == -1) {
             if (!call.returns || (fn.return_type != "int" && fn.return_type != "bool")) return false;
@@ -337,6 +364,7 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
         const auto f = fn(r.function);
         if (f == plan.functions.end() || !relations.insert(r.function).second || !relation_valid(*f, r)) return false;
     }
+    std::size_t contributions = 0;
     for (const auto& c : plan.cases) {
         if (!text_valid(c.standard_input) || c.calls.size() > 128 || c.outputs.empty() || c.outputs.size() > 4 ||
             (c.main_writes && !text_valid(*c.main_writes))) return false;
@@ -348,12 +376,12 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
         for (const auto& o : c.outputs) if (!text_valid(o) || !outputs.insert(normalize(o)).second) return false;
         std::set<std::string> reached{"main"};
         std::map<std::string, std::size_t> binding_uses;
-        std::map<std::string, std::string> loop_callers;
+        LoopGroups groups;
         const CppPlanCall* change = nullptr;
         for (const auto& call : c.calls) {
             const auto f = fn(call.function);
             if (f == plan.functions.end() || !arguments_valid(*f, call.arguments) ||
-                !flow_valid(call, *f, loop_callers) ||
+                !flow_valid(call, *f, groups, contributions) ||
                 (call.caller == call.function && relations.contains(call.function)) ||
                 (c.ordered && !reached.contains(call.caller)) || (call.writes && !text_valid(*call.writes)) ||
                 (call.returns && (f->return_type == "void" || f->return_type == "string" ||
@@ -508,10 +536,15 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
             }
             if (flow) {
                 args(call.mutable_arguments); text(call.loop_group);
+                if (call.all_turns) text("loopCoverage");
                 number(call.effects.size());
                 for (const auto& e : call.effects) {
                     text(e.source); number(e.target); number(e.min_hits); number(e.first); number(e.response_delta);
                     if (!e.any_of.empty()) { text("anyOf"); text(e.any_of); }
+                    if (!e.sequences.empty()) {
+                        text("sequences"); number(e.sequences.size());
+                        for (const auto& sequence : e.sequences) args(sequence);
+                    }
                 }
             }
         }

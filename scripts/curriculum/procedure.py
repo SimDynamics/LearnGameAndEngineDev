@@ -154,10 +154,15 @@ def _relations(spec, functions, evidence):
 
 def _flow(call, fn, loop_callers, evidence):
     name, params = fn["name"], fn["parameters"]
+    if "loopCoverage" in call:
+        _require("loopGroup" in call and call["loopCoverage"] == "all",
+                 f"{name}.loopCoverage requiere all y un loopGroup")
+        evidence.add("loopCoverage")
     if "loopGroup" in call:
         group = call["loopGroup"]
-        _require(_identifier(group) and loop_callers.setdefault(group, call["caller"]) == call["caller"],
-                 f"{name}.loopGroup requiere un identificador y un mismo caller para todo el recorrido")
+        settings = call["caller"], call.get("loopCoverage")
+        _require(_identifier(group) and loop_callers.setdefault(group, settings) == settings,
+                 f"{name}.loopGroup requiere un identificador y un mismo caller y loopCoverage para todo el recorrido")
         evidence.add("loopGroup")
     if "mutableArguments" in call:
         indices = call["mutableArguments"]
@@ -173,14 +178,26 @@ def _flow(call, fn, loop_callers, evidence):
     seen = set()
     alternatives = Counter()
     for effect in call["effects"]:
-        _fields(effect, "effects", ("source", "target"), ("minHits", "occurrence", "responseDelta", "anyOf"))
+        _fields(effect, "effects", ("source", "target"),
+                ("minHits", "occurrence", "responseDelta", "anyOf", "sequences"))
         if "anyOf" in effect:
             _require(_identifier(effect["anyOf"]), f"{name}.effects.anyOf requiere un identificador de grupo")
             alternatives[effect["anyOf"]] += 1
             evidence.add("anyOf")
         source, target = effect["source"], effect["target"]
-        _require(source in ("loopUpdate", "iteration", "branch"),
+        _require(source in ("loopUpdate", "iteration", "branch", "contributions"),
                  f"{name}.effects sin evidencia para la operación {source}")
+        sequences = effect.get("sequences", [])
+        if source == "contributions":
+            _require("minHits" not in effect and "occurrence" not in effect,
+                     f"{name}.contributions ya comprueba todas las vueltas. Omite minHits y occurrence")
+            _list(sequences, "contributions.sequences", 8)
+            for row in sequences:
+                _list(row, "contributions.sequences[]", 128)
+                _require(all(_integer(value) for value in row),
+                         f"{name}.contributions requiere enteros entre −1 000 000 y 1 000 000 por vuelta")
+        else:
+            _require("sequences" not in effect, f"{name}.sequences solo se admite con contributions")
         if target == "return":
             _require("returns" in call and fn["returnType"] in ("int", "bool"),
                      f"{name}.effects necesita returns de tipo int o bool para observar el retorno")
@@ -193,13 +210,13 @@ def _flow(call, fn, loop_callers, evidence):
                  f"{name}.effects requiere minHits entero de 1 a 4096 y occurrence first o last")
         delta = effect.get("responseDelta", 0)
         if "responseDelta" in effect:
-            _require(source == "loopUpdate" and _integer(delta) and delta != 0,
-                     f"{name}.effects requiere loopUpdate y un entero no nulo para responseDelta")
+            _require(source in ("loopUpdate", "contributions") and _integer(delta) and delta != 0,
+                     f"{name}.effects requiere loopUpdate o contributions y un entero no nulo para responseDelta")
             if target == "return" and fn["returnType"] == "bool":
                 _require(delta == (-1 if call["returns"] else 1),
                          f"{name}.effects requiere un responseDelta que invierta el retorno bool")
             evidence.add("responseDelta")
-        key = source, target, hits, when, delta, effect.get("anyOf")
+        key = source, target, hits, when, delta, effect.get("anyOf"), tuple(map(tuple, sequences))
         _require(key not in seen, f"{name}.effects incluye una observación repetida")
         seen.add(key)
         evidence.add(source)
@@ -222,7 +239,8 @@ def _calls(case, functions, relations, evidence):
     events, changed = [], []
     for call in calls:
         _fields(call, "calls", ("function", "caller", "arguments"),
-                ("returns", "after", "writes", "replace", "bindings", "loopGroup", "mutableArguments", "effects"))
+                ("returns", "after", "writes", "replace", "bindings", "loopGroup", "loopCoverage",
+                 "mutableArguments", "effects"))
         name, caller = call["function"], call["caller"]
         _require(type(name) is str and name in functions and type(caller) is str and
                  (caller == "main" or caller in functions) and
@@ -286,6 +304,7 @@ def _cases(spec, functions, relations, evidence):
     _list(spec["cases"], "cases", 256)
     evidence.add("calls")
     ordinary, changed = defaultdict(list), []
+    contributions = 0
     for case in spec["cases"]:
         _fields(case, "cases", ("standardInput", "outputs", "calls"), ("literal", "ordered", "mainWrites"))
         _require(_text(case["standardInput"]), "standardInput inválido")
@@ -305,6 +324,9 @@ def _cases(spec, functions, relations, evidence):
             literal = literal["from"], literal["to"]
             evidence.add("literal")
         events, replacements = _calls(case, functions, relations, evidence)
+        contributions += sum(len(row) for call in case["calls"] for effect in call.get("effects", [])
+                             for row in effect.get("sequences", []))
+        _require(contributions <= 16384, "El plan admite hasta 16 384 contribuciones en total")
         key = case["standardInput"], literal
         if replacements:
             _require(len(replacements) == 1, "Aísla un único cambio de retorno por contraste")
@@ -357,12 +379,18 @@ def _flow_coverage(spec):
                 continue
             fields.extend(("call", i, j, call["caller"], call["function"], call.get("loopGroup", ""),
                            *call.get("mutableArguments", [])))
+            if "loopCoverage" in call:
+                fields.append("loopCoverage")
             for effect in call.get("effects", []):
                 target = -1 if effect["target"] == "return" else effect["target"]
                 fields.extend((effect["source"], target, effect.get("minHits", 1),
                                effect.get("occurrence", "last"), effect.get("responseDelta", 0)))
                 if "anyOf" in effect:
                     fields.extend(("anyOf", effect["anyOf"]))
+                if "sequences" in effect:
+                    fields.extend(("sequences", len(effect["sequences"])))
+                    for row in effect["sequences"]:
+                        fields.extend((len(row), *row))
     if not fields:
         return None
     # One bounded consistency marker per plan, independent of JSON formatting.
@@ -529,7 +557,8 @@ def preview(document, expected=None):
             effects = [(call["function"], effect)
                        for case in ref.get("cases", []) for call in case["calls"]
                        for effect in call.get("effects", [])]
-            loop_effects = {name for name, e in effects if e["source"] in ("iteration", "loopUpdate")}
+            loop_effects = {name for name, e in effects
+                            if e["source"] in ("iteration", "loopUpdate", "contributions")}
             for fn in ref["functions"]:
                 syntax = ", ".join(key for key in ("preserve", "constexpr", "loop", "assertions", "constantCalls",
                                                     "localUsing", "matchBySignature", "assertionPlacement")
@@ -539,7 +568,8 @@ def preview(document, expected=None):
                 lines.append(f"  Fuente y compilación · {fn['returnType']} {fn['name']}({params}){file} {syntax}".rstrip())
                 if fn.get("loop") and fn["name"] not in loop_effects:
                     lines.append(f"  Aviso · loop en {fn['name']} comprueba solo la presencia de un bucle. "
-                                 "Para exigir que influya en el resultado, añade effects con iteration o loopUpdate.")
+                                 "Para exigir que influya en el resultado, añade effects con iteration, loopUpdate "
+                                 "o contributions.")
                 if fn.get("matchBySignature"):
                     space = fn["name"].rpartition("::")[0] or "global"
                     lines.append(f"  Rol {fn['name']} · nombre local libre en el espacio {space}, firma única")
@@ -557,6 +587,9 @@ def preview(document, expected=None):
                 if any("anyOf" in effect for _, effect in effects):
                     lines.append("  En cada llamada basta una alternativa por grupo anyOf. "
                                  "Todos los efectos sin grupo son obligatorios.")
+                if any(effect["source"] == "contributions" for _, effect in effects):
+                    lines.append("  Cada secuencia declara una contribución al destino por vuelta, en orden. "
+                                 "responseDelta exige además una actualización efectiva en cada vuelta.")
                 cases = ref["cases"]
                 changes = sum("replace" in call for case in cases for call in case["calls"])
                 counts = [len(c["calls"]) for c in cases]
@@ -569,14 +602,19 @@ def preview(document, expected=None):
                         if "mutableArguments" in call:
                             checks[f"{route} · argumentos modificables {call['mutableArguments']}"] += 1
                         if "loopGroup" in call:
-                            checks[f"{route} · recorrido {call['loopGroup']}"] += 1
+                            coverage = ("una llamada por vuelta" if call.get("loopCoverage") == "all"
+                                        else "admite vueltas sin llamada")
+                            checks[f"{route} · recorrido {call['loopGroup']} · {coverage}"] += 1
                         for effect in call.get("effects", []):
                             target = effect["target"]
                             end = "retorno" if target == "return" else f"referencia {target}"
                             delta = f" · variación {effect['responseDelta']:+}" if "responseDelta" in effect else ""
                             group = f" · anyOf {effect['anyOf']}" if "anyOf" in effect else ""
-                            checks[f"{route} · {effect['source']} → {end} · {effect.get('occurrence', 'last')} "
-                                   f"· mínimo {effect.get('minHits', 1)}{delta}{group}"] += 1
+                            if effect["source"] == "contributions":
+                                selection = " o ".join(str(row) for row in effect["sequences"])
+                            else:
+                                selection = f"{effect.get('occurrence', 'last')} · mínimo {effect.get('minHits', 1)}"
+                            checks[f"{route} · {effect['source']} → {end} · {selection}{delta}{group}"] += 1
                 for label, count in checks.items():
                     lines.append(f"  {label} · observaciones {count}")
         if names:

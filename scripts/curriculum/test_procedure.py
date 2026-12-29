@@ -215,6 +215,88 @@ class ProcedureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sin evidencia"):
             procedure.features(spec)
 
+    def test_per_turn_return_reference_and_coverage_are_sealed(self):
+        spec = plan()
+        spec["functions"][0]["parameters"][1] = "intRef"
+        spec["functions"][0]["loop"] = True
+        for case in spec["cases"][:2]:
+            outer = case["calls"][0]
+            outer.update(after=[2, 1], loopGroup="lista", loopCoverage="all", effects=[
+                {"source": "contributions", "target": "return", "sequences": [[3, 5], [5, 3]],
+                 "responseDelta": 1},
+                {"source": "contributions", "target": 1, "sequences": [[-1, -1], [-2]],
+                 "anyOf": "papel"},
+                {"source": "branch", "target": 1, "anyOf": "papel"}])
+        doc = procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        facts = doc["compilerProcedureRequirements"][0]["requires"]
+        for feature in ("contributions", "loopCoverage", "loopGroup", "effects", "responseDelta", "anyOf"):
+            self.assertIn("procedure:precio:" + feature, facts)
+        preview = procedure.preview(doc)
+        self.assertIn("una llamada por vuelta", preview)
+        self.assertIn("contributions → referencia 1 · [-1, -1] o [-2]", preview)
+        self.assertIn("contributions → retorno · [3, 5] o [5, 3]", preview)
+        self.assertNotIn("solo la presencia", preview)
+        for edit in (lambda c: c.pop("loopCoverage"),
+                     lambda c: c["effects"][0]["sequences"].pop(),
+                     lambda c: c["effects"][0].update(sequences=[[3], [5, 5, 3]]),
+                     lambda c: c["effects"][1].update(sequences=[[-2, 0]])):
+            altered = deepcopy(doc)
+            revised = altered["compilerInputChecks"][0]["referenceChecks"][0]
+            edit(revised["cases"][0]["calls"][0])
+            self.assertEqual(procedure.features(revised), procedure.features(spec))
+            with self.subTest(edit=edit), self.assertRaises(state.LayoutError):
+                state._validate_compiler_input_checks(altered)
+        spec["cases"][0]["calls"][0].pop("loopCoverage")
+        relaxed = procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        self.assertIn("admite vueltas sin llamada", procedure.preview(relaxed))
+
+    def test_coverage_requires_an_explicit_consistent_loop_group(self):
+        spec = plan()
+        calls = spec["cases"][0]["calls"]
+        first = calls[0]
+        first.update(loopCoverage="all")
+        with self.assertRaisesRegex(ValueError, "loopGroup"):
+            procedure.features(spec)
+        first.update(loopGroup="lotes")
+        for value in (False, True, None, 1, "", "first", "some"):
+            first.update(loopCoverage=value)
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, "loopCoverage"):
+                procedure.features(spec)
+        first.pop("loopCoverage")
+        second = deepcopy(first)
+        calls.append(second)
+        for strict in (first, second):
+            strict.update(loopCoverage="all")
+            with self.assertRaisesRegex(ValueError, "loopCoverage"):
+                procedure.features(spec)
+            strict.pop("loopCoverage")
+        for call in (first, second):
+            call.update(loopCoverage="all")
+        self.assertIn("loopCoverage", procedure.features(spec))
+
+    def test_per_turn_observations_require_bounded_complete_sequences(self):
+        effect = {"source": "contributions", "target": "return", "sequences": [[1, 2]]}
+        for invalid in (
+            {k: v for k, v in effect.items() if k != "sequences"},
+            dict(effect, occurrence="last"), dict(effect, minHits=1), dict(effect, responseDelta=0),
+            dict(effect, source="iteration"), dict(effect, source="loopUpdate"), dict(effect, source="branch"),
+            *(dict(effect, sequences=rows) for rows in (
+                [], None, "1", [1], [[]], [[False]], [[1.0]], [["1"]], [[1000001]], [[-1000001]],
+                [[1]] * 9, [[1] * 129]))):
+            spec = plan()
+            spec["cases"][0]["calls"][0]["effects"] = [invalid]
+            with self.subTest(effect=invalid), self.assertRaises(ValueError):
+                procedure.features(spec)
+        spec = plan()
+        row = spec["cases"][0]
+        row["calls"][0]["effects"] = [dict(effect, sequences=[[i, -1000000, 1000000] + [0] * 125
+                                                              for i in range(8)])]
+        spec["cases"] = [row] * 16
+        self.assertIn("contributions", procedure.features(spec))
+        spec["cases"].append(row)
+        with self.assertRaisesRegex(ValueError, "16 384"):
+            procedure.features(spec)
+
     def test_unobservable_flow_constraints_rejected_at_authoring(self):
         effect = {"source": "iteration", "target": "return"}
         for changes in (
@@ -464,7 +546,7 @@ class ProcedureTest(unittest.TestCase):
     def test_shared_native_examples(self):
         examples = Path(__file__).resolve().with_name("procedure_examples")
         for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects",
-                       examples / "flow"):
+                       examples / "flow", examples / "turns"):
             lesson = state.load(folder / "after.json")
             samples = state.load(folder / "samples.json")
             with self.subTest(directory=folder.name):

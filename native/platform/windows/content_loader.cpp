@@ -6445,6 +6445,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
             }
         }
     }
+    std::size_t contribution_count = 0;
     if (object.HasKey(L"cases")) for (const auto& value : list(object,"cases",256)) {
         const auto record = value.GetObject();
         allowed_keys(record, {"standardInput","outputs","calls","literal","ordered","mainWrites"});
@@ -6461,7 +6462,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
         for (const auto& item : list(record,"calls",128,0)) {
             const auto event = item.GetObject();
             allowed_keys(event, {"function","caller","arguments","returns","after","writes","replace","bindings",
-                                 "mutableArguments","loopGroup","effects"});
+                                 "mutableArguments","loopGroup","loopCoverage","effects"});
             auto& call = c.calls.emplace_back();
             call.function = text(event,"function");
             call.caller = text(event,"caller");
@@ -6504,11 +6505,31 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
                 call.loop_group = text(event,"loopGroup");
                 require(!call.loop_group.empty(), "An empty loop group cannot identify a traversal.");
             }
+            if (event.HasKey(L"loopCoverage")) {
+                require(text(event,"loopCoverage") == "all" && !call.loop_group.empty(),
+                        "A complete traversal requires loopCoverage all and a loopGroup.");
+                call.all_turns = true;
+            }
             if (event.HasKey(L"effects")) for (const auto& item_effect : list(event,"effects",8)) {
                 const auto spec = item_effect.GetObject();
-                allowed_keys(spec, {"source","target","minHits","occurrence","responseDelta","anyOf"});
+                allowed_keys(spec, {"source","target","minHits","occurrence","responseDelta","anyOf","sequences"});
                 auto& effect = call.effects.emplace_back();
                 effect.source = text(spec,"source");
+                if (effect.source == "contributions") {
+                    require(!spec.HasKey(L"minHits") && !spec.HasKey(L"occurrence"),
+                            "Per-turn contributions already select every iteration.");
+                    for (const auto& alternative : list(spec,"sequences",8)) {
+                        const auto values = alternative.GetArray();
+                        contribution_count += values.Size();
+                        require(values.Size() >= 1 && values.Size() <= 128 &&
+                                contribution_count <= cpp_plan_contribution_limit,
+                                "Invalid number of procedure contributions.");
+                        auto& sequence = effect.sequences.emplace_back();
+                        for (const auto& delta : values) sequence.push_back(number(delta));
+                    }
+                } else {
+                    require(!spec.HasKey(L"sequences"), "Only contributions support sequences.");
+                }
                 const auto target = spec.GetNamedValue(L"target");
                 if (target.ValueType() == JsonValueType::String) {
                     require(utf8(target.GetString()) == "return", "Unsupported procedure effect target.");

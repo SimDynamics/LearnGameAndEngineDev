@@ -61,6 +61,7 @@ inline std::optional<CppProjectFiles> probe(const CppProjectFiles& files,const C
 #include <vector>
 namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\n";
     driver+=observer;
+    driver+=observer_trials;
     driver+="}\n";
     // All selected translation units share the same inline observer after
     // the real link. Keep declarations, internal linkage and includes local.
@@ -177,12 +178,17 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
             for(const auto& [index,values]:call.vectors)
                 driver+="{"+std::to_string(index)+",{"+arguments(values)+"}},";
             driver+="},{"+arguments(call.mutable_arguments)+"},"+
-                (call.loop_group.empty()?"nullptr":quote(call.loop_group))+",{";
+                (call.loop_group.empty()?"nullptr":quote(call.loop_group))+","+
+                (call.all_turns?"true":"false")+",{";
             for(const auto& e:call.effects){
-                const std::string tag=e.source=="loopUpdate"?"Update":e.source=="branch"?"Branch":"Iteration";
+                const std::string tag=e.source=="loopUpdate"?"Update":e.source=="branch"?"Branch":
+                    e.source=="iteration"?"Iteration":e.source=="contributions"?"Contributions":"";
+                if(tag.empty())return fail("Falta una observación compatible con el procedimiento.");
                 driver+="{"+tag+","+std::to_string(e.target)+","+std::to_string(e.min_hits)+","+
                     (e.first?"true":"false")+","+std::to_string(e.response_delta)+","+
-                    (e.any_of.empty()?"nullptr":quote(e.any_of))+"},";
+                    (e.any_of.empty()?"nullptr":quote(e.any_of))+",{";
+                for(const auto& sequence:e.sequences)driver+="{"+arguments(sequence)+"},";
+                driver+="}},";
             }
             driver+="}},";
         }
@@ -217,6 +223,9 @@ inline std::string hint(std::string_view event,const std::vector<std::string>& n
     const auto subject=index&&index<=names.size()?names[index-1]:std::string("la función");
     if(event=="VARIABLE")return "Pasa a "+subject+" la variable modificable solicitada. Revisa si usaste un literal, una constante o una expresión temporal.";
     if(event=="TRAVERSAL")return "Realiza las llamadas a "+subject+" en las vueltas del mismo bucle. Revisa dónde se ejecuta cada llamada.";
+    if(event=="COVERAGE")return "Revisa el recorrido de "+subject+". Debe haber exactamente una llamada por vuelta, desde la primera hasta la última.";
+    if(event=="CONTRIBUTIONS")return "Revisa qué aporta cada vuelta al valor que devuelve "+subject+". Comprueba el valor inicial y cómo se actualiza hasta el retorno.";
+    if(event=="REF_CONTRIBUTIONS")return "Revisa qué aporta cada vuelta al argumento por referencia de "+subject+". Comprueba cómo cambia a lo largo del bucle.";
     if(event=="ACCUMULATOR")return "Revisa qué valor devuelve "+subject+". El resultado debe proceder de las actualizaciones del acumulador dentro del bucle.";
     if(event=="UPDATE")return "Revisa cómo las actualizaciones del bucle de "+subject+" modifican el argumento por referencia.";
     if(event=="ITERATION")return "Revisa si las vueltas del bucle de "+subject+" contribuyen al resultado solicitado.";

@@ -239,7 +239,8 @@ el cambio de una unidad hasta nueve.
 | Campo de la llamada | Observación exigida |
 | --- | --- |
 | `mutableArguments` | Índices desde cero de argumentos escalares. El compilador debe ver una expresión lvalue modificable antes de convertirla al parámetro. Una referencia a una variable es válida. Un temporal o una constante no lo son. |
-| `loopGroup` | Identificador local al caso. Las llamadas marcadas comparten llamador y ejecución de un mismo bucle, en vueltas distintas y sucesivas en el orden observado. Se admiten vueltas intermedias sin llamada. Una sola marca exige estar dentro del bucle. |
+| `loopGroup` | Identificador local al caso. Las llamadas marcadas comparten llamador y ejecución de un mismo bucle, en vueltas distintas de orden creciente. Se admiten vueltas sin llamada. Una sola marca exige estar dentro del bucle. |
+| `loopCoverage: "all"` | Exige exactamente una llamada del grupo en cada vuelta de ese recorrido. Debe aparecer en todas las llamadas del grupo. Omite la clave en todo el grupo cuando se permita filtrar. |
 | `effects` | Entre una y ocho observaciones. Cada una exige una consecuencia del origen en el destino. Los efectos sin agrupar son obligatorios. |
 
 Cada efecto selecciona un `source` y un `target`. Usa `"return"` para un
@@ -249,17 +250,19 @@ comprobar un argumento `intRef` cuyo valor final se declare en `after`.
 | Origen | Cambio en una repetición privada |
 | --- | --- |
 | `loopUpdate` | Añadir uno al valor entero recién actualizado en el bucle o invertir el booleano. Se observan asignaciones directas, operaciones compuestas, incrementos, decrementos y cambios por `intRef` de auxiliares declarados en el plan. |
+| `contributions` | Comparar los cambios sucesivos del destino al dejar ejecutar cada vez una vuelta más. `sequences` enumera las secuencias completas admitidas. |
 | `iteration` | Salir del bucle justo antes de ejecutar la vuelta seleccionada. |
 | `branch` | Invertir el resultado de una condición de `if` en tiempo de ejecución. |
 
-* `minHits` vale 1 por defecto y admite hasta 4096. Cuenta ejecuciones de
+* Salvo para `contributions`, `minHits` vale 1 por defecto y admite hasta 4096. Cuenta ejecuciones de
   un mismo punto en la invocación observada. Para un auxiliar por referencia
   el punto se identifica por función y posición del parámetro que cambió.
 * `occurrence` selecciona `first` o `last` (por defecto). Para un acumulador
   interesa especialmente la primera escritura que debe sobrevivir a las
   siguientes. Tras el cambio se compara el destino con su valor de control,
   antes de aplicar un eventual `replace` al retorno de esa llamada.
-* Sin `responseDelta` basta cualquier diferencia. En `loopUpdate` se puede
+* Sin `responseDelta` basta cualquier diferencia para `loopUpdate`, `branch`
+  e `iteration`. En `loopUpdate` se puede
   exigir una diferencia final exacta, entera y distinta de cero. Determina
   si esa respuesta es común a las implementaciones admisibles antes de
   exigirla. Una transformación algebraicamente equivalente puede responder
@@ -295,6 +298,73 @@ El informe se comprueba de nuevo al sustituir únicamente el retorno.
 Estas variantes se añaden en los datos de prueba sin construir otra
 versión del evaluador.
 
+### Aportes de cada vuelta
+
+Un cambio en una sola escritura puede alterar el resultado incluso si el
+programa ya calculó casi todo antes de empezar. Además, la misma actualización
+lógica puede repartirse entre ramas o realizarse por unidades en un bucle
+interior. Para exigir los aportes concretos, elige `contributions`. Este
+ejemplo acepta dos órdenes para incorporar tres gastos y comprueba además
+la disminución de una reserva recibida en el segundo parámetro.
+
+```json
+{
+  "caller": "main", "function": "preparar", "arguments": [3, 15],
+  "returns": 14, "after": [3, 9],
+  "effects": [
+    {"source": "contributions", "target": "return",
+     "sequences": [[1, 4, 9], [9, 4, 1]], "responseDelta": 1},
+    {"source": "contributions", "target": 1,
+     "sequences": [[-2, -2, -2]], "responseDelta": 1}
+  ]
+}
+```
+
+Para cada destino se busca una ejecución concreta del bucle cuya longitud
+coincida con una secuencia. Se repite el mismo ensayo, deteniendo ese bucle
+justo antes de iniciar cada vuelta. Se conserva el código posterior al bucle.
+Si el valor de retorno con cero, una, dos y tres vueltas es respectivamente
+0, 1, 5 y 14, las diferencias son 1, 4 y 9. Una reserva que pasa de 15 a 13,
+11 y 9 aporta −2 por vuelta. Una operación fija posterior puede desplazar
+todos los valores observados sin cambiar esas diferencias. El destino se lee
+antes de la sustitución de un retorno. Los valores corresponden a la salida
+de la función en cada repetición, no necesariamente a una variable local.
+
+Con `responseDelta` se repite además el recorrido completo para buscar, en
+cada vuelta, una escritura cuyo cambio llegue al destino con la magnitud
+y el signo pedidos. El recorrido debe conservar su longitud. Esto distingue
+un acumulador de una fórmula que recalcula correctamente cada total parcial
+pero descarta lo escrito en las vueltas anteriores. Se registran las
+escrituras ejecutadas dentro de la vuelta, incluidas las de vueltas anidadas
+y la cláusula de avance de un `for`. Pueden proceder de líneas diferentes.
+El valor `1` comprueba que añadir una unidad a la actualización se traduzca
+en una unidad adicional al final, incluso cuando la operación normal resta.
+
+Cada efecto acepta de una a ocho secuencias distintas de 1 a 128 enteros
+con signo. El máximo por plan es de 16 384 valores de secuencia. Se elige
+una secuencia completa, sin mezclar posiciones de alternativas diferentes.
+No se permiten `minHits` ni `occurrence` con este origen. Si un caso permite
+cero vueltas, omite ese efecto para el caso y comprueba el resultado base.
+Una contribución cero representa una vuelta real. Con `responseDelta` se
+exige una escritura observable también en esa vuelta. Elige únicamente
+las condiciones que correspondan a la consigna.
+
+La cobertura del recorrido de llamadas se configura por separado. Por
+ejemplo, dos llamadas con `"loopGroup":"envios"` y `"loopCoverage":"all"`
+requieren dos vueltas del mismo bucle. Se comprueba el número final de
+vueltas además del orden de las llamadas. Se detectan omisiones al principio,
+entre llamadas y después de la última, incluidas las causadas por `continue`.
+Al omitir `loopCoverage`, las dos llamadas pueden ocupar dos vueltas de
+un recorrido más largo. En ambos modos siguen vigentes los argumentos,
+el llamador y la cantidad de llamadas declarados.
+
+Los [contratos de recorridos](../scripts/curriculum/procedure_examples/turns/after.json)
+y sus [soluciones de contraste](../scripts/curriculum/procedure_examples/turns/samples.json)
+incluyen un ejercicio de cuadrados y un proyecto con varias unidades.
+Se ejecutan con `native.procedure_turns` o pasando la carpeta `turns` al
+mismo ejecutable. Antes de publicar, contrasta la referencia y las opciones
+legítimas con cada exigencia activada y desactivada.
+
 ### Qué evidencia aporta la ejecución
 
 La presencia de una instrucción, los valores en los extremos de una llamada
@@ -322,6 +392,11 @@ se evalúa por separado. Ninguna variación se guarda en el borrador.
   entre programas. Dos efectos pueden tener testigos distintos. Una condición
   decorativa que no afecta el destino falla. Dos métodos indistinguibles bajo
   todas las intervenciones elegidas pueden recibir el mismo veredicto.
+  En particular, un aporte por vuelta no identifica el operador aritmético
+  ni prueba que dos destinos distintos usen el mismo objeto o el mismo bucle.
+  El contraste por prefijos requiere que salir anticipadamente sea seguro.
+  Las condiciones con efectos laterales, las salidas tempranas o el estado
+  persistente pueden alterar la interpretación de un prefijo.
 * Se admiten cuerpos simples o con llaves en `for`, `while` y `do while`.
   El análisis de nombres y copias es local. Expresiones con alias complejos,
   efectos ocultos en llamadas sin contrato, operadores sobrecargados, lambdas,
@@ -474,7 +549,10 @@ Los límites acotan el coste de las pruebas privadas.
   atribuye escrituras de `std::cout` según la función observada activa.
 * Cada ejecución privada admite hasta 16 384 entradas a funciones observadas
   y 128 niveles de llamada. Hay un límite de 262 144 entradas instrumentadas
-  de cuerpo o avance por ejecución y 2048 intervenciones por caso.
+  de cuerpo o avance por ejecución, 262 144 escrituras registradas por
+  invocación y 2048 intervenciones por caso. Cuando se solicitan aportes
+  cada prefijo y cada escritura ensayada consume una intervención.
+  Al agotar el presupuesto se interrumpe la comprobación sin acreditar.
   Un mismo programa de prueba ejecuta varios casos.
   Evita depender del reinicio de estado global o estático entre casos.
 * Los argumentos se comprueban por su valor en los casos declarados.

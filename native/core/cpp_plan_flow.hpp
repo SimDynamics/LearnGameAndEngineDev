@@ -106,8 +106,8 @@ public:
         std::map<std::string,std::set<int>> requested;
         for(const auto& trial:plan.cases)for(const auto& c:trial.calls){
             if(c.function==fn.name)for(const auto& e:c.effects){
-                updates|=e.source=="loopUpdate";
-                iterations|=e.source=="iteration";
+                updates|=e.source=="loopUpdate"||(e.source=="contributions"&&e.response_delta);
+                iterations|=e.source=="iteration"||e.source=="contributions";
                 branches|=e.source=="branch";
             }
             if(c.caller==fn.name){
@@ -160,7 +160,7 @@ public:
                     }
                 }
                 std::string enter="{"+scope+"Turn "+name+"_turn{"+name+"};";
-                if(iterations)enter+="if("+scope+"touch("+scope+"Iteration,"+id+"))break;";
+                if(iterations)enter+="if("+scope+"stop_before_body("+id+"))break;";
                 wrap(body,end,enter+" ","}");
                 body_begin=body;
                 inside=std::max(inside,end);

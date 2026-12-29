@@ -1,0 +1,1692 @@
+{
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_aportes_vueltas",
+  "title": "Aportes por vuelta y cobertura de recorridos",
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "3",
+                "outputs": [
+                  "14"
+                ],
+                "explanation": "Los cuadrados de 1, 2 y 3 aportan 1, 4 y 9. Juntos dan 14."
+              }
+            ]
+          },
+          "initialStandardInput": "3"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nint energia(int pasos) {\n    int total{};\n    for (int j{1}; j<=pasos; ++j) {\n        total += j*j;\n    }\n    return total;\n}\nint main() {\n    int n{};\n    std::cin >> n;\n    std::cout << energia(n);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "3",
+                "outputs": [
+                  "14"
+                ],
+                "explanation": "Los cuadrados de 1, 2 y 3 aportan 1, 4 y 9. Juntos dan 14."
+              }
+            ]
+          },
+          "initialStandardInput": "3"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nint energia(int pasos) {\n    int total{};\n    for (int j{1}; j<=pasos; ++j) {\n        total += j*j;\n    }\n    return total;\n}\nint main() {\n    int n{};\n    std::cin >> n;\n    std::cout << energia(n);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "3",
+                "outputs": [
+                  "14"
+                ],
+                "explanation": "Los cuadrados de 1, 2 y 3 aportan 1, 4 y 9. Juntos dan 14."
+              }
+            ]
+          },
+          "initialStandardInput": "3"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nint energia(int pasos) {\n    int total{};\n    for (int j{1}; j<=pasos; ++j) {\n        total += j*j;\n    }\n    return total;\n}\nint main() {\n    int n{};\n    std::cin >> n;\n    std::cout << energia(n);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "3",
+                "outputs": [
+                  "14"
+                ],
+                "explanation": "Los cuadrados de 1, 2 y 3 aportan 1, 4 y 9. Juntos dan 14."
+              }
+            ]
+          },
+          "initialStandardInput": "3"
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nint energia(int pasos) {\n    int total{};\n    for (int j{1}; j<=pasos; ++j) {\n        total += j*j;\n    }\n    return total;\n}\nint main() {\n    int n{};\n    std::cin >> n;\n    std::cout << energia(n);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"envios.h\"\n#include <iostream>\nint main() {\n    int stock{35};\n    const int total{despachar(stock)};\n    std::cout << total << \":\" << stock;\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "24:25"
+                ],
+                "explanation": "Los tres lotes cuestan 2, 8 y 14. Del inventario de 35 unidades se consumen 1, 3 y 6, por lo que quedan 25."
+              }
+            ]
+          },
+          "sourceFiles": [
+            "preparar.cpp",
+            "despachar.cpp",
+            "main.cpp"
+          ],
+          "projectFiles": [
+            {
+              "path": "envios.h",
+              "initialCode": "#pragma once\nint preparar(int cajas, int& stock);\nint despachar(int& stock);\n"
+            },
+            {
+              "path": "preparar.cpp",
+              "initialCode": "#include \"envios.h\"\nint preparar(int cajas, int& stock) {\n    int precio{};\n    for (int i{1}; i<=cajas; ++i) {\n        if (i==1) {\n            precio = 2;\n            --stock;\n        } else {\n            precio += 2*i;\n            stock -= i;\n        }\n    }\n    if (cajas>1) precio+=2;\n    return precio;\n}\n"
+            },
+            {
+              "path": "despachar.cpp",
+              "initialCode": "#include \"envios.h\"\nint despachar(int& stock) {\n    int importe{};\n    for (int lote{1}; lote<=3; ++lote) {\n        importe += preparar(lote, stock);\n    }\n    return importe;\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"envios.h\"\n#include <iostream>\nint main() {\n    int stock{35};\n    const int total{despachar(stock)};\n    std::cout << total << \":\" << stock;\n}\n"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include \"envios.h\"\n#include <iostream>\nint main() {\n    int stock{35};\n    const int total{despachar(stock)};\n    std::cout << total << \":\" << stock;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"envios.h\"\n#include <iostream>\nint main() {\n    int stock{35};\n    const int total{despachar(stock)};\n    std::cout << total << \":\" << stock;\n}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "24:25"
+                ],
+                "explanation": "Los tres lotes cuestan 2, 8 y 14. Del inventario de 35 unidades se consumen 1, 3 y 6, por lo que quedan 25."
+              }
+            ]
+          },
+          "sourceFiles": [
+            "preparar.cpp",
+            "despachar.cpp",
+            "main.cpp"
+          ],
+          "projectFiles": [
+            {
+              "path": "envios.h",
+              "initialCode": "#pragma once\nint preparar(int cajas, int& stock);\nint despachar(int& stock);\n"
+            },
+            {
+              "path": "preparar.cpp",
+              "initialCode": "#include \"envios.h\"\nint preparar(int cajas, int& stock) {\n    int precio{};\n    for (int i{1}; i<=cajas; ++i) {\n        if (i==1) {\n            precio = 2;\n            --stock;\n        } else {\n            precio += 2*i;\n            stock -= i;\n        }\n    }\n    if (cajas>1) precio+=2;\n    return precio;\n}\n"
+            },
+            {
+              "path": "despachar.cpp",
+              "initialCode": "#include \"envios.h\"\nint despachar(int& stock) {\n    int importe{};\n    for (int lote{1}; lote<=3; ++lote) {\n        importe += preparar(lote, stock);\n    }\n    return importe;\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"envios.h\"\n#include <iostream>\nint main() {\n    int stock{35};\n    const int total{despachar(stock)};\n    std::cout << total << \":\" << stock;\n}\n"
+            }
+          ]
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include \"envios.h\"\n#include <iostream>\nint main() {\n    int stock{35};\n    const int total{despachar(stock)};\n    std::cout << total << \":\" << stock;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Fin de la prueba."
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "blocks": [
+        "block_0001_0001"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "blocks": [
+        "block_0002_0001"
+      ]
+    },
+    {
+      "activity": "block_0003_0000",
+      "blocks": [
+        "block_0003_0001"
+      ]
+    },
+    {
+      "activity": "block_0004_0000",
+      "blocks": [
+        "block_0004_0001"
+      ]
+    },
+    {
+      "activity": "block_0005_0000",
+      "blocks": [
+        "block_0005_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "cuadrados",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "energia",
+              "returnType": "int",
+              "parameters": [
+                "intValue"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "3",
+              "outputs": [
+                "14"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 14,
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          1,
+                          4,
+                          9
+                        ],
+                        [
+                          9,
+                          4,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "3",
+              "outputs": [
+                "18"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 14,
+                  "replace": 18,
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          1,
+                          4,
+                          9
+                        ],
+                        [
+                          9,
+                          4,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "0",
+              "outputs": [
+                "0"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0
+                }
+              ]
+            },
+            {
+              "standardInput": "4",
+              "outputs": [
+                "30"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 30,
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          1,
+                          4,
+                          9,
+                          16
+                        ],
+                        [
+                          16,
+                          9,
+                          4,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "cuadrados",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "energia",
+              "returnType": "int",
+              "parameters": [
+                "intValue"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "3",
+              "outputs": [
+                "14"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 14,
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          1,
+                          4,
+                          9
+                        ],
+                        [
+                          9,
+                          4,
+                          1
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "3",
+              "outputs": [
+                "18"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 14,
+                  "replace": 18,
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          1,
+                          4,
+                          9
+                        ],
+                        [
+                          9,
+                          4,
+                          1
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "0",
+              "outputs": [
+                "0"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0
+                }
+              ]
+            },
+            {
+              "standardInput": "4",
+              "outputs": [
+                "30"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 30,
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          1,
+                          4,
+                          9,
+                          16
+                        ],
+                        [
+                          16,
+                          9,
+                          4,
+                          1
+                        ]
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "cuadrados",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "energia",
+              "returnType": "int",
+              "parameters": [
+                "intValue"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "3",
+              "outputs": [
+                "14"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 14,
+                  "effects": [
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "minHits": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "3",
+              "outputs": [
+                "18"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 14,
+                  "replace": 18,
+                  "effects": [
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "minHits": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "0",
+              "outputs": [
+                "0"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 0
+                }
+              ]
+            },
+            {
+              "standardInput": "4",
+              "outputs": [
+                "30"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "energia",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 30,
+                  "effects": [
+                    {
+                      "source": "iteration",
+                      "target": "return",
+                      "minHits": 4
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0004_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "envios",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "despachar",
+              "file": "despachar.cpp",
+              "returnType": "int",
+              "parameters": [
+                "intRef"
+              ]
+            },
+            {
+              "name": "preparar",
+              "file": "preparar.cpp",
+              "returnType": "int",
+              "parameters": [
+                "intValue",
+                "intRef"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "ordered": true,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "despachar",
+                  "arguments": [
+                    35
+                  ],
+                  "after": [
+                    25
+                  ],
+                  "returns": 24,
+                  "bindings": [
+                    "stock"
+                  ]
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    1,
+                    35
+                  ],
+                  "after": [
+                    1,
+                    34
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 2,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1
+                        ]
+                      ],
+                      "responseDelta": 1
+                    }
+                  ],
+                  "loopCoverage": "all"
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    2,
+                    34
+                  ],
+                  "after": [
+                    2,
+                    31
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 8,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2,
+                          4
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1,
+                          -2
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ],
+                  "loopCoverage": "all"
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    3,
+                    31
+                  ],
+                  "after": [
+                    3,
+                    25
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 14,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2,
+                          4,
+                          6
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1,
+                          -2,
+                          -3
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ],
+                  "loopCoverage": "all"
+                }
+              ],
+              "outputs": [
+                "24:25"
+              ]
+            },
+            {
+              "standardInput": "",
+              "ordered": true,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "despachar",
+                  "arguments": [
+                    35
+                  ],
+                  "after": [
+                    25
+                  ],
+                  "returns": 26,
+                  "bindings": [
+                    "stock"
+                  ]
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    1,
+                    35
+                  ],
+                  "after": [
+                    1,
+                    34
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 2,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1
+                        ]
+                      ],
+                      "responseDelta": 1
+                    }
+                  ],
+                  "loopCoverage": "all"
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    2,
+                    34
+                  ],
+                  "after": [
+                    2,
+                    31
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 8,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2,
+                          4
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1,
+                          -2
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ],
+                  "loopCoverage": "all",
+                  "replace": 10
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    3,
+                    31
+                  ],
+                  "after": [
+                    3,
+                    25
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 14,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2,
+                          4,
+                          6
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1,
+                          -2,
+                          -3
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ],
+                  "loopCoverage": "all"
+                }
+              ],
+              "outputs": [
+                "26:25"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0005_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "envios",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "despachar",
+              "file": "despachar.cpp",
+              "returnType": "int",
+              "parameters": [
+                "intRef"
+              ]
+            },
+            {
+              "name": "preparar",
+              "file": "preparar.cpp",
+              "returnType": "int",
+              "parameters": [
+                "intValue",
+                "intRef"
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "ordered": true,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "despachar",
+                  "arguments": [
+                    35
+                  ],
+                  "after": [
+                    25
+                  ],
+                  "returns": 24,
+                  "bindings": [
+                    "stock"
+                  ]
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    1,
+                    35
+                  ],
+                  "after": [
+                    1,
+                    34
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 2,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1
+                        ]
+                      ],
+                      "responseDelta": 1
+                    }
+                  ]
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    2,
+                    34
+                  ],
+                  "after": [
+                    2,
+                    31
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 8,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2,
+                          4
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1,
+                          -2
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ]
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    3,
+                    31
+                  ],
+                  "after": [
+                    3,
+                    25
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 14,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2,
+                          4,
+                          6
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1,
+                          -2,
+                          -3
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ]
+                }
+              ],
+              "outputs": [
+                "24:25"
+              ]
+            },
+            {
+              "standardInput": "",
+              "ordered": true,
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "despachar",
+                  "arguments": [
+                    35
+                  ],
+                  "after": [
+                    25
+                  ],
+                  "returns": 26,
+                  "bindings": [
+                    "stock"
+                  ]
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    1,
+                    35
+                  ],
+                  "after": [
+                    1,
+                    34
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 2,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1
+                        ]
+                      ],
+                      "responseDelta": 1
+                    }
+                  ]
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    2,
+                    34
+                  ],
+                  "after": [
+                    2,
+                    31
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 8,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2,
+                          4
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1,
+                          -2
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ],
+                  "replace": 10
+                },
+                {
+                  "caller": "despachar",
+                  "function": "preparar",
+                  "arguments": [
+                    3,
+                    31
+                  ],
+                  "after": [
+                    3,
+                    25
+                  ],
+                  "bindings": [
+                    "",
+                    "stock"
+                  ],
+                  "returns": 14,
+                  "loopGroup": "lotes",
+                  "effects": [
+                    {
+                      "source": "contributions",
+                      "target": "return",
+                      "sequences": [
+                        [
+                          2,
+                          4,
+                          6
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "contributions",
+                      "target": 1,
+                      "sequences": [
+                        [
+                          -1,
+                          -2,
+                          -3
+                        ]
+                      ],
+                      "responseDelta": 1
+                    },
+                    {
+                      "source": "branch",
+                      "target": "return"
+                    }
+                  ]
+                }
+              ],
+              "outputs": [
+                "26:25"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:cuadrados",
+        "procedure:cuadrados:calls",
+        "procedure:cuadrados:contributions",
+        "procedure:cuadrados:effects",
+        "procedure:cuadrados:flow_11482060170764743303",
+        "procedure:cuadrados:replace",
+        "procedure:cuadrados:responseDelta",
+        "procedure:cuadrados:returns"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:cuadrados",
+        "procedure:cuadrados:calls",
+        "procedure:cuadrados:contributions",
+        "procedure:cuadrados:effects",
+        "procedure:cuadrados:flow_1262046880391669976",
+        "procedure:cuadrados:replace",
+        "procedure:cuadrados:returns"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:cuadrados",
+        "procedure:cuadrados:calls",
+        "procedure:cuadrados:effects",
+        "procedure:cuadrados:flow_15727596327638169241",
+        "procedure:cuadrados:iteration",
+        "procedure:cuadrados:replace",
+        "procedure:cuadrados:returns"
+      ]
+    },
+    {
+      "activity": "block_0003_0000",
+      "requires": [
+        "outputOnly"
+      ]
+    },
+    {
+      "activity": "block_0004_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:envios",
+        "procedure:envios:after",
+        "procedure:envios:bindings",
+        "procedure:envios:branch",
+        "procedure:envios:calls",
+        "procedure:envios:contributions",
+        "procedure:envios:effects",
+        "procedure:envios:file",
+        "procedure:envios:flow_16733954806156971104",
+        "procedure:envios:loopCoverage",
+        "procedure:envios:loopGroup",
+        "procedure:envios:ordered",
+        "procedure:envios:replace",
+        "procedure:envios:responseDelta",
+        "procedure:envios:returns"
+      ]
+    },
+    {
+      "activity": "block_0005_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:envios",
+        "procedure:envios:after",
+        "procedure:envios:bindings",
+        "procedure:envios:branch",
+        "procedure:envios:calls",
+        "procedure:envios:contributions",
+        "procedure:envios:effects",
+        "procedure:envios:file",
+        "procedure:envios:flow_15715958901986786744",
+        "procedure:envios:loopGroup",
+        "procedure:envios:ordered",
+        "procedure:envios:replace",
+        "procedure:envios:responseDelta",
+        "procedure:envios:returns"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "ef24ea588b676721d21d21ea9b946370d86cb69a74de594e07e0dccec152804a"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "89540ac9b3a9651896ee2f6964c3ae1b6c30cbac683d1dbd52516301a2c251fb"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "ef24ea588b676721d21d21ea9b946370d86cb69a74de594e07e0dccec152804a"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "89540ac9b3a9651896ee2f6964c3ae1b6c30cbac683d1dbd52516301a2c251fb"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "ef24ea588b676721d21d21ea9b946370d86cb69a74de594e07e0dccec152804a"
+          },
+          {
+            "id": "block_0002_0001",
+            "sha256": "89540ac9b3a9651896ee2f6964c3ae1b6c30cbac683d1dbd52516301a2c251fb"
+          }
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {
+            "id": "block_0003_0000",
+            "sha256": "ef24ea588b676721d21d21ea9b946370d86cb69a74de594e07e0dccec152804a"
+          },
+          {
+            "id": "block_0003_0001",
+            "sha256": "89540ac9b3a9651896ee2f6964c3ae1b6c30cbac683d1dbd52516301a2c251fb"
+          }
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          {
+            "id": "block_0004_0000",
+            "sha256": "1aece3781f5175d3e3f6a562a383d3d8f6751a99d300208d50cba83374a862eb"
+          },
+          {
+            "id": "block_0004_0001",
+            "sha256": "192fa00b88805ae20022a89245482fe90a21afe602e75441a27c24ed0bc14650"
+          }
+        ]
+      },
+      {
+        "id": "page_0005",
+        "blocks": [
+          {
+            "id": "block_0005_0000",
+            "sha256": "1aece3781f5175d3e3f6a562a383d3d8f6751a99d300208d50cba83374a862eb"
+          },
+          {
+            "id": "block_0005_0001",
+            "sha256": "192fa00b88805ae20022a89245482fe90a21afe602e75441a27c24ed0bc14650"
+          }
+        ]
+      },
+      {
+        "id": "page_0006",
+        "blocks": [
+          {
+            "id": "block_0006_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000",
+          "block_0002_0001"
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          "block_0003_0000",
+          "block_0003_0001"
+        ]
+      },
+      {
+        "id": "page_0004",
+        "blocks": [
+          "block_0004_0000",
+          "block_0004_0001"
+        ]
+      },
+      {
+        "id": "page_0005",
+        "blocks": [
+          "block_0005_0000",
+          "block_0005_0001"
+        ]
+      },
+      {
+        "id": "page_0006",
+        "blocks": [
+          "block_0006_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "231a1a37a3745218ba285c7abbd97f2c86547dda02bb182968306c0cd0052f28",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "ef24ea588b676721d21d21ea9b946370d86cb69a74de594e07e0dccec152804a"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "89540ac9b3a9651896ee2f6964c3ae1b6c30cbac683d1dbd52516301a2c251fb"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "ef24ea588b676721d21d21ea9b946370d86cb69a74de594e07e0dccec152804a"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "89540ac9b3a9651896ee2f6964c3ae1b6c30cbac683d1dbd52516301a2c251fb"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "ef24ea588b676721d21d21ea9b946370d86cb69a74de594e07e0dccec152804a"
+              },
+              {
+                "id": "block_0002_0001",
+                "sha256": "89540ac9b3a9651896ee2f6964c3ae1b6c30cbac683d1dbd52516301a2c251fb"
+              }
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {
+                "id": "block_0003_0000",
+                "sha256": "ef24ea588b676721d21d21ea9b946370d86cb69a74de594e07e0dccec152804a"
+              },
+              {
+                "id": "block_0003_0001",
+                "sha256": "89540ac9b3a9651896ee2f6964c3ae1b6c30cbac683d1dbd52516301a2c251fb"
+              }
+            ]
+          },
+          {
+            "id": "page_0004",
+            "blocks": [
+              {
+                "id": "block_0004_0000",
+                "sha256": "1aece3781f5175d3e3f6a562a383d3d8f6751a99d300208d50cba83374a862eb"
+              },
+              {
+                "id": "block_0004_0001",
+                "sha256": "192fa00b88805ae20022a89245482fe90a21afe602e75441a27c24ed0bc14650"
+              }
+            ]
+          },
+          {
+            "id": "page_0005",
+            "blocks": [
+              {
+                "id": "block_0005_0000",
+                "sha256": "1aece3781f5175d3e3f6a562a383d3d8f6751a99d300208d50cba83374a862eb"
+              },
+              {
+                "id": "block_0005_0001",
+                "sha256": "192fa00b88805ae20022a89245482fe90a21afe602e75441a27c24ed0bc14650"
+              }
+            ]
+          },
+          {
+            "id": "page_0006",
+            "blocks": [
+              {
+                "id": "block_0006_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

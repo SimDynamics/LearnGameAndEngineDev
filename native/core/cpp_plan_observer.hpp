@@ -12,9 +12,14 @@ struct Row {
     ::std::vector<Args> children;
     int delta, response_delta;
 };
-enum Source { Update, Iteration, Branch };
-struct Effect { Source source; int target, minimum; bool first; int delta; const char* alternative; };
+enum Source { Update, Iteration, Branch, Contributions };
+struct Effect {
+    Source source; int target, minimum; bool first; int delta; const char* alternative;
+    ::std::vector<Args> sequences;
+};
 using Point=::std::pair<Source,int>;
+struct Store { int site,occurrence; };
+struct Interval { ::std::size_t first,last; };
 struct Call {
     int fn,caller; Args args;
     bool check_result; int result;
@@ -25,9 +30,15 @@ struct Call {
     ::std::map<::std::size_t,Args> vectors;
     Args variables;
     const char* group;
+    bool all_turns;
     ::std::vector<Effect> effects;
     bool seen=false;
     ::std::map<Point,int> hits;
+    // Store events once per invocation. Nested loops refer to overlapping
+    // ranges in this history, even when each arm uses a different lvalue.
+    bool record_turns=false;
+    ::std::vector<Store> history;
+    ::std::map<int,::std::vector<Interval>> turns;
 };
 struct Trial {
     const char* input;
@@ -79,9 +90,21 @@ template<class F> struct Direct {
 };
 template<class F> constexpr auto direct(F f){return Direct<F>{f};}
 
+// A replay changes exactly one dynamic point in exactly one matched call.
+// Once it diverges, downstream calls need not follow the original trace.
+struct Replay {
+    Call* call; Point point; int remaining,target,delta;
+    bool changed=false,returned=false;
+    long long difference=0;
+    int loop=0,expected_turns=0;
+    bool observes()const{return delta?difference==delta:difference!=0;}
+};
+inline Replay* replay=nullptr;
+
 // Scope belongs to a dynamic invocation of a loop, not just a line of
 // source. A group retains all common enclosing loops still possible.
 inline int serial=0,steps=0;
+inline ::std::map<int,int> lengths;
 struct Loop { int instance=++serial,turn=0; };
 struct Turn;
 inline Turn* current=nullptr;
@@ -91,45 +114,90 @@ struct Turn {
     Turn* previous=current;
     explicit Turn(Loop& l,bool enter=true):loop(l){
         if(++steps>262144)fail("BOUND");
-        if(enter)++loop.turn;
+        if(enter){
+            lengths[loop.instance]=++loop.turn;
+            if(auto c=recording()){
+                const auto start=c->history.size();
+                c->turns[loop.instance].push_back({start,start});
+            }
+        }
         current=this;
     }
-    ~Turn(){current=previous;}
+    Call* recording()const{
+        auto c=owner?owner->call:nullptr;
+        return c&&c->record_turns&&!replay?c:nullptr;
+    }
+    ~Turn(){
+        // A for increment extends the previous interval. Destruction also
+        // handles continue, break and an early return from the loop body.
+        if(auto c=recording()){
+            auto& ranges=c->turns[loop.instance];
+            if(!ranges.empty())ranges.back().last=c->history.size();
+        }
+        current=previous;
+    }
 };
-inline ::std::map<Text,::std::map<int,int>> groups;
+struct Group {
+    ::std::map<int,int> candidates;
+    int count=0,strict_fn=0;
+};
+inline ::std::map<Text,Group> groups;
 inline void observe_group(const Call& call){
     if(!call.group)return;
     auto [it,fresh]=groups.try_emplace(call.group);
-    auto& previous=it->second;
+    auto& group=it->second;
+    auto& previous=group.candidates;
+    ++group.count;
+    if(call.all_turns)group.strict_fn=call.fn;
     ::std::map<int,int> candidates;
     for(auto p=current;p&&p->owner==active;p=p->previous){
         const auto& l=p->loop;
         if(fresh||(previous.count(l.instance)&&previous.at(l.instance)<l.turn))
             candidates.emplace(l.instance,l.turn);
     }
-    if(candidates.empty())fail("TRAVERSAL",call.fn);
+    if(candidates.empty())fail(call.all_turns?"COVERAGE":"TRAVERSAL",call.fn);
     previous.swap(candidates);
 }
-
-// A replay changes exactly one dynamic point in exactly one matched call.
-// Once it diverges, downstream calls need not follow the original trace.
-struct Replay {
-    Call* call; Point point; int remaining,target,delta;
-    bool changed=false,returned=false,different=false;
-    bool observes(long long diff)const{return delta?diff==delta:diff!=0;}
-};
-inline Replay* replay=nullptr;
+inline void check_coverage(){
+    for(const auto& [name,group]:groups)if(group.strict_fn){
+        // Each surviving instance already has strictly increasing turns.
+        // Only its final extent can expose a gap after the last call.
+        if(::std::none_of(group.candidates.begin(),group.candidates.end(),[&](const auto& item){
+            return lengths.at(item.first)==group.count;
+        }))fail("COVERAGE",group.strict_fn);
+    }
+}
 inline bool touch(Source source,int site){
     if(!active||!active->call)return false;
     auto& c=*active->call;
     if(c.effects.empty())return false;
     const Point point{source,site};
-    if(!replay){++c.hits[point];return false;}
+    if(!replay){
+        const int occurrence=++c.hits[point];
+        if(c.record_turns&&source==Update){
+            if(c.history.size()>=262144)fail("BOUND",c.fn);
+            c.history.push_back({site,occurrence});
+        }
+        return false;
+    }
     if(!replay->changed&&replay->call==&c&&point==replay->point&&!--replay->remaining){
         replay->changed=true;
         return true;
     }
     return false;
+}
+inline bool stop_before_body(int site){
+    const auto& loop=current->loop;
+    if(replay&&active&&active->call==replay->call){
+        if(replay->point==Point{Contributions,loop.instance}&&loop.turn==replay->remaining){
+            replay->changed=true;
+            return true;
+        }
+        // A replay of an induction variable must not run into another
+        // iteration beyond the control's domain. Reject this witness.
+        if(replay->loop==loop.instance&&loop.turn>replay->expected_turns)return true;
+    }
+    return touch(Iteration,site);
 }
 inline bool branch(int site,bool condition){
     return touch(Branch,site)?!condition:condition;
@@ -223,10 +291,11 @@ template<class T> T leave(Frame& frame,const Args& after,T value,
             replay->returned=true;
             if(replay->target>=0){
                 const auto i=replay->target;
-                replay->different=replay->observes(static_cast<long long>(after.at(i))-c->after.at(i));
+                replay->difference=static_cast<long long>(after.at(i))-c->after.at(i);
             }else if constexpr(!::std::is_same_v<T,Text>){
-                replay->different=replay->observes(static_cast<long long>(value)-c->result);
+                replay->difference=static_cast<long long>(value)-c->result;
             }
+            if(!c->after.empty())for(auto [i,p]:refs)*p=c->after.at(i);
         }
         // Keep the client's inputs within the authored domain where possible.
         if constexpr(!::std::is_same_v<T,Text>){
@@ -266,7 +335,7 @@ template<class T> T leave(Frame& frame,const Args& after,T value,
 }
 inline void reset(){
     active=nullptr;depth=0;budget=16384;altered=false;
-    current=nullptr;categories=0;serial=steps=0;groups.clear();
+    current=nullptr;categories=0;serial=steps=0;groups.clear();lengths.clear();
     transcript.clear();outside.clear();identities.clear();
     ::std::cin.clear();::std::cout.clear();
 }
@@ -276,7 +345,12 @@ inline bool execute(Trial& x,int (*contrast)()=nullptr){
     trial=&x;
     for(auto& c:x.calls){
         c.seen=false;
-        if(!replay&&!contrast)c.hits.clear();
+        if(!replay&&!contrast){
+            c.hits.clear();c.history.clear();c.turns.clear();
+            c.record_turns=::std::any_of(c.effects.begin(),c.effects.end(),[](const Effect& e){
+                return e.source==Contributions;
+            });
+        }
     }
     ::std::istringstream input(x.input);
     const auto saved=::std::cin.rdbuf(input.rdbuf());
@@ -290,36 +364,87 @@ inline bool execute(Trial& x,int (*contrast)()=nullptr){
     if((status&&!replay)||depth||active||current)fail("INCOMPLETE");
     trial=nullptr;
     varying_constant=false;
-    if(replay)return replay->changed&&replay->returned&&replay->different;
+    if(replay)return replay->changed&&replay->returned&&
+        (!replay->loop||lengths[replay->loop]==replay->expected_turns);
     const bool accepted=::std::find(x.outputs.begin(),x.outputs.end(),transcript)!=x.outputs.end();
     if(contrast)return !accepted;
+    check_coverage();
     for(const auto& c:x.calls)if(!c.seen)fail(c.variables.empty()?"MISSING":"VARIABLE",c.fn);
     if(!accepted||!matches(outside,x.main_writes))fail(altered?"USE":"OUTPUT");
     return true;
 }
+)CPP";
+
+inline constexpr std::string_view observer_trials=R"CPP(
+// Contrast the complete target with the target after each possible prefix
+// of ONE dynamic loop. All unrelated arguments, branches after the loop and
+// incoming reference values stay part of the same invocation.
+struct Experiments {
+    Trial& trial_case;
+    int attempts=0;
+    bool measure(Replay& test){
+        if(++attempts>2048)fail("BOUND",test.call->fn);
+        replay=&test;
+        const bool measured=execute(trial_case);
+        replay=nullptr;
+        return measured;
+    }
+    bool contributions(Call& call,const Effect& e){
+        for(const auto& [instance,ranges]:call.turns){
+            ::std::vector<const Args*> choices;
+            for(const auto& seq:e.sequences)if(seq.size()==ranges.size())choices.push_back(&seq);
+            if(choices.empty())continue;
+            long long next=0; // control minus itself
+            for(int k=static_cast<int>(ranges.size());k>0;--k){
+                Replay cut{&call,{Contributions,instance},k,e.target,0};
+                if(!measure(cut)){choices.clear();break;}
+                const auto change=next-cut.difference;
+                ::std::erase_if(choices,[&](const Args* seq){return (*seq)[k-1]!=change;});
+                if(choices.empty())break;
+                next=cut.difference;
+            }
+            if(choices.empty())continue;
+            if(!e.delta)return true;
+            // Prefix values alone cannot distinguish recomputing every
+            // partial total. Demand a surviving write from *each* turn.
+            bool all=true;
+            for(const auto range:ranges){
+                bool carries=false;
+                for(auto j=range.first;j<range.last;++j){
+                    const auto& store=call.history[j];
+                    Replay change{&call,{Update,store.site},store.occurrence,e.target,e.delta};
+                    change.loop=instance;
+                    change.expected_turns=static_cast<int>(ranges.size());
+                    if(measure(change)&&change.observes()){carries=true;break;}
+                }
+                if(!carries){all=false;break;}
+            }
+            if(all)return true;
+        }
+        return false;
+    }
+    bool witness(Call& c,const Effect& e){
+        if(e.source==Contributions)return contributions(c,e);
+        for(const auto& [point,count]:c.hits){
+            if(point.first!=e.source||count<e.minimum)continue;
+            Replay test{&c,point,e.first?1:count,e.target,e.delta};
+            if(measure(test)&&test.observes())return true;
+        }
+        return false;
+    }
+};
 inline bool run(Trial& x,int (*contrast)()=nullptr){
     const auto result=execute(x,contrast);
     if(contrast)return result;
-    int attempts=0;
-    const auto witness=[&](Call& c,const Effect& e){
-        for(const auto& [point,count]:c.hits){
-            if(point.first!=e.source||count<e.minimum)continue;
-            if(++attempts>2048)fail("BOUND",c.fn);
-            Replay test{&c,point,e.first?1:count,e.target,e.delta};
-            replay=&test;
-            const bool witnessed=execute(x);
-            replay=nullptr;
-            if(witnessed)return true;
-        }
-        return false;
-    };
+    Experiments experiments{x};
     for(auto& c:x.calls){
         ::std::map<Text,bool> groups_met;
         for(const auto& e:c.effects){
             if(e.alternative){
                 auto& met=groups_met[e.alternative];
-                if(!met)met=witness(c,e);
-            }else if(!witness(c,e)){
+                if(!met)met=experiments.witness(c,e);
+            }else if(!experiments.witness(c,e)){
+                if(e.source==Contributions)fail(e.target<0?"CONTRIBUTIONS":"REF_CONTRIBUTIONS",c.fn);
                 fail(e.source==Branch?"BRANCH":e.source==Iteration?"ITERATION":
                      e.target<0?"ACCUMULATOR":"UPDATE",c.fn);
             }
@@ -327,7 +452,7 @@ inline bool run(Trial& x,int (*contrast)()=nullptr){
         for(const auto& group:groups_met)if(!group.second)fail("ALTERNATIVE",c.fn);
     }
     // Also require a stable, unmodified execution after the interventions.
-    if(attempts)execute(x);
+    if(experiments.attempts)execute(x);
     return true;
 }
 template<class F> void isolated(F invoke){
