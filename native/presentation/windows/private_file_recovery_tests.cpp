@@ -156,16 +156,24 @@ struct Fixture {
         check(bytes(path/L"stdin.bin")==input&&bytes(path/L"execution-stdout.bin")=="6","Public artifacts not restored");
         const auto status=edit_text(control(34));
         const auto regions=lesson_reading_regions(view);
-        const bool spoken=std::ranges::any_of(regions,[](const auto& item){
-            return item.source_text.starts_with("Windows mantiene ocupado")&&!item.feedback&&!item.required_compiler&&!item.is_exercise;
+        // Only the multi-file fixture carries a procedure obligation. Check
+        // the complete message in both channels, including its neutral verdict.
+        const auto expected=std::string(lesson.pages[0].blocks[0].project_files.empty()?
+            "":"Evidencia insuficiente. ")+
+            "Windows mantiene ocupado un archivo de la ejecución. Vuelve a ejecutar el programa para completar la comprobación.";
+        const bool spoken=std::ranges::any_of(regions,[&](const auto& item){
+            return item.source_text==expected&&!item.feedback&&!item.required_compiler&&!item.is_exercise;
         });
         if(lock==Lock::persistent){
             check(Clock::now()-locked<5s,"File retry budget exceeded");
-            check(status.starts_with("Windows mantiene ocupado")&&status.find("Vuelve a ejecutar")!=std::string::npos&&
+            check(status==expected&&
                 status==edit_text(control(14))&&spoken,"Missing visible and narrable environment notice");
             check(feedback==feedback_count&&saved()==before,"Environment failure changed academic state or attempts");
             check(edit_text(control(10))==source&&edit_text(control(15))==input,"Retry lost source or stdin");
-        }else check(!spoken&&!status.starts_with("Windows mantiene ocupado"),"Stale busy-file notice");
+        }else check(!spoken&&status.find("Windows mantiene ocupado")==std::string::npos&&
+            std::ranges::none_of(regions,[](const auto& item){
+                return item.source_text.find("Windows mantiene ocupado")!=std::string::npos;
+            }),"Stale busy-file notice");
         return path;
     }
 };

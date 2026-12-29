@@ -1,0 +1,61 @@
+{
+  "$templates": {
+    "puntos": {
+      "source": "accumulation",
+      "target": "return",
+      "grouping": {"$ref": "modo"},
+      "scale": 3,
+      "offset": 2,
+      "responseDelta": 3,
+      "sequences": [
+        {"$each": "limites", "in": [[1, {"$ref": "ultimo"}, 2], [{"$ref": "ultimo"}, 1, -2]],
+         "emit": {"$range": {"$ref": "limites"}}}
+      ]
+    },
+    "tarifa": {
+      "kind": "procedure",
+      "catalogVersion": 2,
+      "id": {"$ref": "objetivo"},
+      "revision": 1,
+      "preserve": "none",
+      "functions": [
+        {
+          "name": "tarifa", "returnType": "int", "parameters": ["intValue"], "constexpr": true,
+          "constantCalls": [
+            {"arguments": [2], "returns": 14, "outputField": 1, "scale": 2, "offset": 1}
+          ]
+        }
+      ],
+      "cases": [
+        {
+          "standardInput": "4", "outputs": ["50|29"],
+          "calls": [{
+            "function": "tarifa", "caller": "main", "arguments": [4], "returns": 50,
+            "effects": [{"$use": "puntos", "with": {"modo": {"$ref": "modo"}, "ultimo": 7}}]
+          }]
+        },
+        {
+          "standardInput": "4", "outputs": ["62|29"],
+          "calls": [{
+            "function": "tarifa", "caller": "main", "arguments": [4], "returns": 50, "replace": 62,
+            "effects": [{"$use": "puntos", "with": {"modo": {"$ref": "modo"}, "ultimo": 7}}]
+          }]
+        },
+        {
+          "standardInput": "3", "outputs": ["29|29"],
+          "calls": [{
+            "function": "tarifa", "caller": "main", "arguments": [3], "returns": 29,
+            "effects": [{"$use": "puntos", "with": {"modo": {"$ref": "modo"}, "ultimo": 5}}]
+          }]
+        },
+        {
+          "standardInput": "0", "outputs": ["2|29"],
+          "calls": [{"function": "tarifa", "caller": "main", "arguments": [0], "returns": 2}]
+        }
+      ]
+    }
+  },
+  "block_0000_0000": {"$use": "tarifa", "with": {"objetivo": "tarifaTerms", "modo": "terms"}},
+  "block_0001_0000": {"$use": "tarifa", "with": {"objetivo": "tarifaTurns", "modo": "turns"}},
+  "block_0002_0000": "outputOnly"
+}

@@ -7,6 +7,7 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import procedure
 import stable_state_layout as state
@@ -49,6 +50,108 @@ def recursive():
 
 
 class ProcedureTest(unittest.TestCase):
+    def test_catalog_template_roundtrip_preserves_hybrid_contracts(self):
+        path = Path(__file__).resolve().with_name("procedure_examples") / "hybrid"
+        lesson = state.load(path / "after.json")
+        mapping = state.load(path / "map.json")
+        self.assertEqual(lesson, procedure.configure(lesson, mapping))
+        raw = {k: v for k, v in lesson.items()
+               if k not in ("stateLayout", "compilerInputChecks", "compilerProcedureRequirements")}
+        updated = procedure.configure(raw, mapping, new=True)
+        self.assertEqual(lesson, updated)
+        self.assertNotIn("$templates", json.dumps(updated))
+        for detail in ("outputField 1", "estado × 3 +2", "terms", "turns", "solo resultado"):
+            self.assertIn(detail, procedure.preview(updated))
+        self.assertIn("v2 · execution · accumulation", procedure.catalog.describe())
+
+    def test_catalog_version_and_per_obligation_coverage(self):
+        original = plan()
+        self.assertEqual(procedure.obligations(original),
+                         procedure.obligations(dict(original, catalogVersion=1)))
+        spec = dict(original, catalogVersion=2)
+        event = spec["cases"][0]["calls"][0]
+        effect = dict(source="accumulation", target="return", sequences=[[1, 3]], grouping="terms",
+                      scale=2, offset=0)
+        event["effects"] = [effect]
+        features = procedure.obligations(spec)
+        self.assertIn("procedure:precio:accumulation", features)
+        for change in (dict(grouping="turns"), dict(scale=1, offset=4), dict(responseDelta=2)):
+            event["effects"] = [dict(effect, **change)]
+            self.assertNotEqual(features, procedure.obligations(spec))
+        for version in (0, 1, 3, "2", True):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "catalogVersion"):
+                procedure.features(dict(spec, catalogVersion=version))
+        for change in (dict(minHits=1), dict(occurrence="first"), dict(grouping="unspecified"),
+                       dict(scale=0), dict(scale=True), dict(offset="2"), dict(source="contributions"),
+                       dict(source="loopUpdate"), dict(sequences=[]), dict(target=1)):
+            event["effects"] = [dict(effect, **change)]
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, r"cases\[0\] · calls\[0\]"):
+                procedure.features(spec)
+        event["effects"] = [dict(effect, anyOf="method"), dict(source="iteration", target="return", anyOf="method")]
+        self.assertIn("anyOf", procedure.features(spec))
+        event["effects"][1]["source"] = "requiresExceptionType"
+        with self.assertRaises(ValueError) as context:
+            procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        for needed in (FIRST, "effects[1]", "sin evidencia", "requiresExceptionType", "--catalog"):
+            self.assertIn(needed, str(context.exception))
+
+    def test_numeric_output_field_requires_control_and_changes_coverage(self):
+        item = dict(arguments=[5], returns=15, outputField=1, scale=-2, offset=4)
+        fn = dict(name="calcular", parameters=["intValue"], returnType="int", constexpr=True)
+        spec = dict(plan(), catalogVersion=2, functions=[fn], cases=[
+            dict(standardInput="", calls=[], outputs=["15|-026", "0 -26"])])
+        fn["constantCalls"] = [item]
+        features = procedure.obligations(spec)
+        self.assertIn("procedure:precio:outputField", features)
+        for change in (dict(outputField=0, scale=1, offset=0), dict(scale=-1, offset=-11)):
+            fn["constantCalls"] = [dict(item, **change)]
+            self.assertNotEqual(features, procedure.obligations(spec))
+        fn["constantCalls"] = [item]
+        inconsistent = dict(spec, cases=[*spec["cases"], dict(standardInput="4", calls=[], outputs=["26"])])
+        with self.assertRaisesRegex(ValueError, r"cases\[1\] .*outputField 1"):
+            procedure.features(inconsistent)
+        fn["constantCalls"].append(dict(arguments=[0], returns=0, outputField=0))
+        disjoint = dict(spec, cases=[dict(standardInput="", calls=[], outputs=["0|26", "15|-26"])])
+        with self.assertRaisesRegex(ValueError, "todos los campos"):
+            procedure.features(disjoint)
+        self.assertIn("outputField", procedure.features(spec))
+        for change in (dict(outputField=2), dict(outputField=True), dict(outputField=-1),
+                       dict(outputField=2048), dict(offset=1), dict(scale=0), dict(scale=1_000_000, returns=7000)):
+            fn["constantCalls"] = [dict(item, **change)]
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                procedure.features(spec)
+        fn["constantCalls"] = [dict(arguments=[5], returns=15, scale=2)]
+        with self.assertRaisesRegex(ValueError, "outputField"):
+            procedure.features(spec)
+        fn["assertions"] = [item]
+        with self.assertRaisesRegex(ValueError, "assertions"):
+            procedure.features(spec)
+
+    def test_expansion_is_bounded_typed_and_lexically_scoped(self):
+        expand = procedure.catalog.expand
+        table = [{"$each": "row", "in": [{"id": 3}, {"id": 7}], "emit": {
+            "$use": "fila", "with": {"x": {"$ref": "row.id"}}}}]
+        templates = {"fila": {"a": {"$ref": "x"}, "b": {"$text": ["#", {"$ref": "x"}]}}}
+        self.assertEqual([{"a": 3, "b": "#3"}, {"a": 7, "b": "#7"}], expand(table, templates))
+        self.assertEqual([2, 1, 0, -1], expand({"$range": [2, -1]}, {}))
+        templates["cycle"] = {"$use": "cycle", "with": {}}
+        for payload in ({"$range": [0, 256]}, {"$range": [1, 5, 0]}, {"$range": [1, 4, 2]},
+                        {"$range": [0, True]}, {"$use": "cycle", "with": {}}, {"$ref": "missing"},
+                        {"$ref": "x", "ignored": 1}, {"$eval": "bad"}, {"$text": [None]}):
+            with self.subTest(payload=payload), self.assertRaises(ValueError):
+                expand(payload, templates)
+
+    def test_preflight_is_local_and_limited_to_active_obligations(self):
+        path = Path(__file__).resolve().with_name("procedure_examples")
+        with patch.object(procedure.catalog, "ANALYZER", path / "missing.dll"):
+            procedure.preflight(state.load(path / "turns" / "after.json"))
+            lesson = state.load(path / "hybrid" / "after.json")
+            self.assertEqual(lesson, procedure.configure(lesson, {}))
+            with self.assertRaises(ValueError) as failure:
+                procedure.preflight(lesson)
+            for needed in (FIRST, SECOND, "tarifaTurns", "outputField", "accumulation", "--preflight"):
+                self.assertIn(needed, str(failure.exception))
+
     def test_classification_is_for_graded_additions_and_objectives_only(self):
         old = source()
         state.course_edition.prepare_edition_lesson(old, old["courseEdition"])  # Historical data.
@@ -546,7 +649,7 @@ class ProcedureTest(unittest.TestCase):
     def test_shared_native_examples(self):
         examples = Path(__file__).resolve().with_name("procedure_examples")
         for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects",
-                       examples / "flow", examples / "turns"):
+                       examples / "flow", examples / "turns", examples / "hybrid"):
             lesson = state.load(folder / "after.json")
             samples = state.load(folder / "samples.json")
             with self.subTest(directory=folder.name):

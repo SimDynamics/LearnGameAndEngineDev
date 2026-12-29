@@ -12,13 +12,20 @@ struct Row {
     ::std::vector<Args> children;
     int delta, response_delta;
 };
-enum Source { Update, Iteration, Branch, Contributions };
+enum Source { Update, Iteration, Branch, Contributions, Accumulation };
 struct Effect {
     Source source; int target, minimum; bool first; int delta; const char* alternative;
     ::std::vector<Args> sequences;
+    bool terms=false;
+    int scale=1,offset=0;
 };
 using Point=::std::pair<Source,int>;
-struct Store { int site,occurrence; };
+struct Store {
+    int site=0,occurrence=0;
+    ::std::uintptr_t address=0;
+    unsigned declaration=0;
+    long long before=0,after=0;
+};
 struct Interval { ::std::size_t first,last; };
 struct Call {
     int fn,caller; Args args;
@@ -39,6 +46,9 @@ struct Call {
     bool record_turns=false;
     ::std::vector<Store> history;
     ::std::map<int,::std::vector<Interval>> turns;
+    ::std::map<int,Store> pending;
+    ::std::map<int,::std::uintptr_t> destinations;
+    Args return_sources;
 };
 struct Trial {
     const char* input;
@@ -63,6 +73,42 @@ inline const Row* root=nullptr;
 inline bool changing=false, altered=false, varying_constant=false;
 inline int budget=0, depth=0;
 inline Text transcript, outside;
+inline ::std::map<::std::size_t,Args> emitters;
+inline ::std::map<::std::size_t,::std::size_t> literals;
+inline ::std::map<int,Args> dependencies;
+inline Args origins(const Args& operands){
+    Args result;
+    for(auto id:operands){
+        const auto it=dependencies.find(id);
+        if(it==dependencies.end())result.push_back(id);
+        else result.insert(result.end(),it->second.begin(),it->second.end());
+    }
+    ::std::sort(result.begin(),result.end());
+    result.erase(::std::unique(result.begin(),result.end()),result.end());
+    return result;
+}
+template<class T> decltype(auto) transfer(int destination,Args operands,T&& value){
+    dependencies[destination]=origins(operands);
+    return static_cast<T&&>(value);
+}
+// The operand may be prepared before the stream to its left. Associate
+// evidence with a byte range only when that operand is actually inserted.
+template<class T> struct Emission {
+    Args inputs;
+    T value;
+    friend ::std::ostream& operator<<(::std::ostream& out,const Emission& item){
+        const auto start=transcript.size();
+        out<<item.value;
+        if(&out==&::std::cout&&transcript.size()>start){
+            if constexpr(::std::is_same_v<T,const char*>)literals[start]=transcript.size()-start;
+            else emitters[start]=item.inputs;
+        }
+        return out;
+    }
+};
+template<class T> Emission<T> emit(Args operands,T value){
+    return {origins(operands),::std::move(value)};
+}
 [[noreturn]] inline void fail(const char* code,int fn=0){
     ::std::fprintf(stderr,"\n%s%s/%d\n",prefix,code,fn);
     ::std::fflush(stderr);
@@ -100,6 +146,9 @@ struct Replay {
     bool observes()const{return delta?difference==delta:difference!=0;}
 };
 inline Replay* replay=nullptr;
+inline void return_path(Args values){
+    if(!replay&&active&&active->call)active->call->return_sources=::std::move(values);
+}
 
 // Scope belongs to a dynamic invocation of a loop, not just a line of
 // source. A group retains all common enclosing loops still possible.
@@ -167,7 +216,17 @@ inline void check_coverage(){
         }))fail("COVERAGE",group.strict_fn);
     }
 }
-inline bool touch(Source source,int site){
+template<class T> void before_store(int site,T& value,unsigned declaration,bool readable){
+    if constexpr(::std::is_integral_v<T> && sizeof(T)<=sizeof(int)){
+        if(!replay&&current&&active&&active->call&&active->call->record_turns){
+            auto& event=active->call->pending[site];
+            event.address=reinterpret_cast<::std::uintptr_t>(&value);
+            event.declaration=declaration;
+            event.before=readable?static_cast<long long>(value):0;
+        }
+    }
+}
+inline bool touch(Source source,int site,long long after=0){
     if(!active||!active->call)return false;
     auto& c=*active->call;
     if(c.effects.empty())return false;
@@ -176,7 +235,9 @@ inline bool touch(Source source,int site){
         const int occurrence=++c.hits[point];
         if(c.record_turns&&source==Update){
             if(c.history.size()>=262144)fail("BOUND",c.fn);
-            c.history.push_back({site,occurrence});
+            auto event=c.pending[site];
+            event.site=site;event.occurrence=occurrence;event.after=after;
+            c.history.push_back(event);
         }
         return false;
     }
@@ -205,7 +266,8 @@ inline bool branch(int site,bool condition){
 template<class T> T& updated(int site,T& value){
     if constexpr(::std::is_integral_v<T>&&!::std::is_const_v<T>){
         if(current&&active&&current->owner==active&&
-           (::std::is_same_v<T,bool>||value!=(::std::numeric_limits<T>::max)())&&touch(Update,site)){
+           touch(Update,site,static_cast<long long>(value))&&
+           (::std::is_same_v<T,bool>||value!=(::std::numeric_limits<T>::max)())){
             if constexpr(::std::is_same_v<T,bool>)value=!value;
             else ++value;
         }
@@ -317,6 +379,7 @@ template<class T> T leave(Frame& frame,const Args& after,T value,
         }
     }
     if(auto c=frame.call){
+        if(!replay)for(auto [i,p]:refs)c->destinations[i]=reinterpret_cast<::std::uintptr_t>(p);
         if(!c->after.empty()&&c->after!=after)fail("STATE",fn);
         if constexpr(::std::is_same_v<T,Text>){
             if(c->text_result&&value!=c->text_result)fail(altered?"USE":"RETURN",fn);
@@ -328,15 +391,19 @@ template<class T> T leave(Frame& frame,const Args& after,T value,
         // The caller can delegate a loop update to a contracted helper.
         // Count only actual changes. Negative sites identify an observed
         // function/parameter independently of its translation unit.
-        for(auto [i,p]:refs)if(c->args.at(i)!=after.at(i))
-            updated(-1-4*fn-i,*p);
+        for(auto [i,p]:refs)if(c->args.at(i)!=after.at(i)){
+            const int site=-1-4*fn-i;
+            if(!replay&&active&&active->call&&active->call->record_turns)
+                active->call->pending[site]={site,0,reinterpret_cast<::std::uintptr_t>(p),0,c->args.at(i),after.at(i)};
+            updated(site,*p);
+        }
     }
     return value;
 }
 inline void reset(){
     active=nullptr;depth=0;budget=16384;altered=false;
     current=nullptr;categories=0;serial=steps=0;groups.clear();lengths.clear();
-    transcript.clear();outside.clear();identities.clear();
+    transcript.clear();outside.clear();identities.clear();emitters.clear();dependencies.clear();literals.clear();
     ::std::cin.clear();::std::cout.clear();
 }
 inline bool execute(Trial& x,int (*contrast)()=nullptr){
@@ -346,9 +413,9 @@ inline bool execute(Trial& x,int (*contrast)()=nullptr){
     for(auto& c:x.calls){
         c.seen=false;
         if(!replay&&!contrast){
-            c.hits.clear();c.history.clear();c.turns.clear();
+            c.hits.clear();c.history.clear();c.turns.clear();c.pending.clear();c.destinations.clear();c.return_sources.clear();
             c.record_turns=::std::any_of(c.effects.begin(),c.effects.end(),[](const Effect& e){
-                return e.source==Contributions;
+                return e.source==Contributions||e.source==Accumulation;
             });
         }
     }
@@ -376,6 +443,40 @@ inline bool execute(Trial& x,int (*contrast)()=nullptr){
 )CPP";
 
 inline constexpr std::string_view observer_trials=R"CPP(
+// Numeric fields are counted in the *emitted* stream. A disappearing
+// line and a guarded literal cannot serve as evidence for a numeric value.
+inline void prove_field(int field,int producer,long long expected){
+    auto digit=[](char c){return '0'<=c&&c<='9';};
+    for(::std::size_t i=0;i<transcript.size();){
+        const auto start=i;
+        const bool sign=transcript[i]=='-'||transcript[i]=='+';
+        if(sign&&i+1<transcript.size()&&digit(transcript[i+1]))++i;
+        if(!digit(transcript[i])){++i;continue;}
+        long long value=0;
+        while(i<transcript.size()&&digit(transcript[i])){
+            if(value<=2147483648LL)value=value*10+(transcript[i]-'0');
+            ++i;
+        }
+        if(field--!=0)continue;
+        if(transcript[start]=='-')value=-value;
+        if(value!=expected)fail("FIELD");
+        const auto it=emitters.find(start);
+        if(it==emitters.end()){
+            // A numeric literal embedded in text has a known, independent
+            // origin. An opaque formatter with no observed operand does not.
+            auto literal=literals.upper_bound(start);
+            if(literal!=literals.begin()){
+                --literal;
+                if(start-literal->first<literal->second)fail("INDIRECT");
+            }
+            fail("UNOBSERVED");
+        }
+        if(::std::find(it->second.begin(),it->second.end(),producer)==it->second.end())
+            fail("INDIRECT");
+        return;
+    }
+    fail("FIELD");
+}
 // Contrast the complete target with the target after each possible prefix
 // of ONE dynamic loop. All unrelated arguments, branches after the loop and
 // incoming reference values stay part of the same invocation.
@@ -423,7 +524,74 @@ struct Experiments {
         }
         return false;
     }
+    // Keep writes, logical terms and loop turns separate. A witness must
+    // refer to one concrete object throughout the same dynamic traversal.
+    bool accumulation(Call& c,const Effect& e){
+        using Size=::std::size_t;
+        const auto target=e.target<0?c.result:c.after.at(e.target);
+        for(const auto& [instance,ranges]:c.turns){
+            if(ranges.empty()||ranges.size()>128)continue;
+            ::std::map<::std::uintptr_t,::std::vector<Size>> objects;
+            for(Size j=ranges.front().first;j<ranges.back().last;++j){
+                const auto address=c.history[j].address;
+                if(address)objects[address].push_back(j);
+            }
+            for(const auto& [address,indices]:objects){
+                const auto& last=c.history[indices.back()];
+                if(last.after*e.scale+e.offset!=target)continue;
+                if(e.target<0&&last.declaration&&::std::find(c.return_sources.begin(),c.return_sources.end(),
+                    static_cast<int>(last.declaration))==c.return_sources.end())continue;
+                const bool direct=e.target>=0&&c.destinations.at(e.target)==address;
+                for(const auto& seq:e.sequences){
+                    if(!e.terms&&ranges.size()!=seq.size())continue;
+                    if(e.terms&&indices.size()<seq.size())continue;
+                    // Partition at real store boundaries. A single write
+                    // may not invent several terms. Split sums and nested
+                    // unit increments can reach a term in several stores.
+                    ::std::vector<Size> ends;
+                    Size pos=0;
+                    long long value=c.history[indices.front()].before;
+                    long long subtotal=0;
+                    bool valid=true;
+                    for(const auto range:ranges){
+                        const auto first=pos;
+                        while(pos<indices.size()&&indices[pos]<range.last){
+                            const auto j=indices[pos++];
+                            const auto& event=c.history[j];
+                            if(j<range.first||value!=event.before){valid=false;break;}
+                            subtotal+=event.after-value;
+                            value=event.after;
+                            if(e.terms&&ends.size()<seq.size()&&subtotal==seq[ends.size()]){
+                                ends.push_back(j);
+                                subtotal=0;
+                            }
+                        }
+                        if(!valid||first==pos||(e.terms&&subtotal!=0)){valid=false;break;}
+                        if(!e.terms){
+                            if(subtotal!=seq[ends.size()]){valid=false;break;}
+                            ends.push_back(indices[pos-1]);subtotal=0;
+                        }
+                    }
+                    if(!valid||ends.size()!=seq.size()||subtotal!=0||pos!=indices.size())continue;
+                    if(!e.delta&&direct)return true;
+                    // Perturb actual versions only to check that the client
+                    // uses them. Never infer the value of a store from a cut.
+                    bool carried=true;
+                    for(Size k=e.delta?0:ends.size()-1;k<ends.size();++k){
+                        const auto& event=c.history[ends[k]];
+                        Replay check{&c,{Update,event.site},event.occurrence,e.target,e.delta};
+                        check.loop=instance;
+                        check.expected_turns=static_cast<int>(ranges.size());
+                        if(!measure(check)||!check.observes()){carried=false;break;}
+                    }
+                    if(carried)return true;
+                }
+            }
+        }
+        return false;
+    }
     bool witness(Call& c,const Effect& e){
+        if(e.source==Accumulation)return accumulation(c,e);
         if(e.source==Contributions)return contributions(c,e);
         for(const auto& [point,count]:c.hits){
             if(point.first!=e.source||count<e.minimum)continue;
@@ -444,6 +612,7 @@ inline bool run(Trial& x,int (*contrast)()=nullptr){
                 auto& met=groups_met[e.alternative];
                 if(!met)met=experiments.witness(c,e);
             }else if(!experiments.witness(c,e)){
+                if(e.source==Accumulation)fail(e.target<0?"ACCUMULATION":"REF_ACCUMULATION",c.fn);
                 if(e.source==Contributions)fail(e.target<0?"CONTRIBUTIONS":"REF_CONTRIBUTIONS",c.fn);
                 fail(e.source==Branch?"BRANCH":e.source==Iteration?"ITERATION":
                      e.target<0?"ACCUMULATOR":"UPDATE",c.fn);

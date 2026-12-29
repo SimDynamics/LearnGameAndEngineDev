@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import sys
 
+import procedure_catalog as catalog
+
 
 def _require(ok, message):
     if not ok:
@@ -60,6 +62,13 @@ def _return_value(value, kind):
     return _text(value) if kind == "string" else kind != "void" and _integer(value, kind)
 
 
+def _affine(item, name):
+    scale, offset = item.get("scale", 1), item.get("offset", 0)
+    _require(_integer(scale) and scale != 0 and _integer(offset),
+             f"{name} requiere scale entero distinto de cero y offset entero")
+    return scale, offset
+
+
 def _signatures(spec, evidence):
     functions = {}
     _list(spec["functions"], "functions", 12, 0 if spec["preserve"] == "program" and "cases" not in spec else 1)
@@ -99,11 +108,25 @@ def _signatures(spec, evidence):
                      f"{name}.{field} requiere constexpr, retorno escalar y argumentos escalares de lectura")
             _list(fn[field], field, 64)
             seen = set()
-            for item in fn[field]:
-                _fields(item, field, ("arguments", "returns"))
+            for index, item in enumerate(fn[field]):
+                path = f"{name}.{field}[{index}]"
+                _fields(item, path, ("arguments", "returns"),
+                        ("outputField", "scale", "offset") if field == "constantCalls" else ())
                 args = _arguments(item["arguments"], fn)
                 _require(args not in seen and _integer(item["returns"], fn["returnType"]),
                          f"{name}.{field} incluye argumentos repetidos o retorno inválido")
+                if "outputField" in item:
+                    _require(fn["returnType"] == "int" and type(item["outputField"]) is int
+                             and 0 <= item["outputField"] < 2048,
+                             f"{path}.outputField necesita un retorno int y un índice entero entre 0 y 2047")
+                    scale, offset = _affine(item, path)
+                    value = item["returns"] * scale + offset
+                    _require(all(-2**31 <= n < 2**31 for n in (value, value + scale)),
+                             f"{path}.outputField necesita resultados int en el control y el contraste")
+                    evidence.add("outputField")
+                else:
+                    _require("scale" not in item and "offset" not in item,
+                             f"{path} requiere outputField para aplicar una transformación")
                 seen.add(args)
         functions[name] = fn
     return functions
@@ -177,27 +200,39 @@ def _flow(call, fn, loop_callers, evidence):
     evidence.add("effects")
     seen = set()
     alternatives = Counter()
-    for effect in call["effects"]:
-        _fields(effect, "effects", ("source", "target"),
-                ("minHits", "occurrence", "responseDelta", "anyOf", "sequences"))
+    for index, effect in enumerate(call["effects"]):
+        path = f"{name}.effects[{index}]"
+        _fields(effect, path, ("source", "target"),
+                ("minHits", "occurrence", "responseDelta", "anyOf", "sequences", "grouping", "scale", "offset"))
         if "anyOf" in effect:
             _require(_identifier(effect["anyOf"]), f"{name}.effects.anyOf requiere un identificador de grupo")
             alternatives[effect["anyOf"]] += 1
             evidence.add("anyOf")
         source, target = effect["source"], effect["target"]
-        _require(source in ("loopUpdate", "iteration", "branch", "contributions"),
-                 f"{name}.effects sin evidencia para la operación {source}")
-        sequences = effect.get("sequences", [])
-        if source == "contributions":
-            _require("minHits" not in effect and "occurrence" not in effect,
-                     f"{name}.contributions ya comprueba todas las vueltas. Omite minHits y occurrence")
-            _list(sequences, "contributions.sequences", 8)
-            for row in sequences:
-                _list(row, "contributions.sequences[]", 128)
-                _require(all(_integer(value) for value in row),
-                         f"{name}.contributions requiere enteros entre −1 000 000 y 1 000 000 por vuelta")
+        cap = catalog.CAPABILITIES.get(source) if type(source) is str else None
+        _require(cap and "effect" in cap.traits,
+                 f"{path} sin evidencia para la operación {source}. Consulta los efectos en --catalog")
+        if "grouping" in cap.traits:
+            _require(effect.get("grouping") in ("turns", "terms"),
+                     f"{path}.{source} requiere grouping. Usa terms para sumandos o turns para vueltas")
+            _require(target != "return" or fn["returnType"] == "int",
+                     f"{path}.{source} requiere un retorno int o un argumento intRef")
         else:
-            _require("sequences" not in effect, f"{name}.sequences solo se admite con contributions")
+            _require("grouping" not in effect, f"{path} no admite grouping. Usa accumulation para agrupar")
+        _require("affine" in cap.traits or ("scale" not in effect and "offset" not in effect),
+                 f"{path} no admite transformaciones. Usa accumulation para observar el valor transformado")
+        scale, offset = _affine(effect, path)
+        sequences = effect.get("sequences", [])
+        if "sequences" in cap.traits:
+            _require("minHits" not in effect and "occurrence" not in effect,
+                     f"{path}.{source} ya comprueba toda la secuencia. Omite minHits y occurrence")
+            _list(sequences, f"{path}.{source}.sequences", 8)
+            for row in sequences:
+                _list(row, f"{path}.{source}.sequences[]", 128)
+                _require(all(_integer(value) for value in row),
+                         f"{path}.{source} requiere enteros entre −1 000 000 y 1 000 000 por elemento")
+        else:
+            _require("sequences" not in effect, f"{path}.{source} no admite sequences")
         if target == "return":
             _require("returns" in call and fn["returnType"] in ("int", "bool"),
                      f"{name}.effects necesita returns de tipo int o bool para observar el retorno")
@@ -210,13 +245,14 @@ def _flow(call, fn, loop_callers, evidence):
                  f"{name}.effects requiere minHits entero de 1 a 4096 y occurrence first o last")
         delta = effect.get("responseDelta", 0)
         if "responseDelta" in effect:
-            _require(source in ("loopUpdate", "contributions") and _integer(delta) and delta != 0,
-                     f"{name}.effects requiere loopUpdate o contributions y un entero no nulo para responseDelta")
+            _require("responseDelta" in cap.traits and _integer(delta) and delta != 0,
+                     f"{path} requiere un efecto con responseDelta y un entero no nulo")
             if target == "return" and fn["returnType"] == "bool":
                 _require(delta == (-1 if call["returns"] else 1),
                          f"{name}.effects requiere un responseDelta que invierta el retorno bool")
             evidence.add("responseDelta")
-        key = source, target, hits, when, delta, effect.get("anyOf"), tuple(map(tuple, sequences))
+        key = (source, target, hits, when, delta, effect.get("anyOf"), tuple(map(tuple, sequences)),
+               effect.get("grouping"), scale, offset)
         _require(key not in seen, f"{name}.effects incluye una observación repetida")
         seen.add(key)
         evidence.add(source)
@@ -237,7 +273,7 @@ def _calls(case, functions, relations, evidence):
     uses = Counter()
     loop_callers = {}
     events, changed = [], []
-    for call in calls:
+    for index, call in enumerate(calls):
         _fields(call, "calls", ("function", "caller", "arguments"),
                 ("returns", "after", "writes", "replace", "bindings", "loopGroup", "loopCoverage",
                  "mutableArguments", "effects"))
@@ -282,7 +318,10 @@ def _calls(case, functions, relations, evidence):
             evidence.add("returns")
             if fn["returnType"] == "string":
                 evidence.add("textReturns")
-        _flow(call, fn, loop_callers, evidence)
+        try:
+            _flow(call, fn, loop_callers, evidence)
+        except ValueError as exc:
+            raise ValueError(f"calls[{index}] · {exc}") from exc
         if "replace" in call:
             _require("returns" in call and _return_value(call["replace"], fn["returnType"]) and
                      call["replace"] != call["returns"],
@@ -305,7 +344,7 @@ def _cases(spec, functions, relations, evidence):
     evidence.add("calls")
     ordinary, changed = defaultdict(list), []
     contributions = 0
-    for case in spec["cases"]:
+    for index, case in enumerate(spec["cases"]):
         _fields(case, "cases", ("standardInput", "outputs", "calls"), ("literal", "ordered", "mainWrites"))
         _require(_text(case["standardInput"]), "standardInput inválido")
         _list(case["outputs"], "outputs", 4)
@@ -323,7 +362,10 @@ def _cases(spec, functions, relations, evidence):
                      "literal requiere una constante no negativa y un reemplazo distinto")
             literal = literal["from"], literal["to"]
             evidence.add("literal")
-        events, replacements = _calls(case, functions, relations, evidence)
+        try:
+            events, replacements = _calls(case, functions, relations, evidence)
+        except ValueError as exc:
+            raise ValueError(f"cases[{index}] · {exc}") from exc
         contributions += sum(len(row) for call in case["calls"] for effect in call.get("effects", [])
                              for row in effect.get("sequences", []))
         _require(contributions <= 16384, "El plan admite hasta 16 384 contribuciones en total")
@@ -342,7 +384,10 @@ def _cases(spec, functions, relations, evidence):
 def features(spec):
     """Validate one plan independently and derive the exact set of observed facts."""
     _fields(spec, "procedure", ("kind", "id", "revision", "preserve", "functions"),
-            ("relations", "cases", "prohibitUsingNamespace"))
+            ("relations", "cases", "prohibitUsingNamespace", "catalogVersion"))
+    version = spec.get("catalogVersion", 1)
+    _require(type(version) is int and 1 <= version <= catalog.VERSION,
+             f"catalogVersion sin soporte. Usa una versión de 1 a {catalog.VERSION}")
     _require(spec["kind"] == "procedure" and _identifier(spec["id"]) and
              _integer(spec["revision"]) and spec["revision"] > 0,
              "Cada procedure requiere id único y revisión entera positiva")
@@ -359,16 +404,52 @@ def features(spec):
     if "cases" in spec:
         _cases(spec, functions, relations, evidence)
     if "constantCalls" in evidence:
-        _require(any("literal" not in case and all("replace" not in c for c in case["calls"])
-                     for case in spec.get("cases", [])),
-                 "constantCalls necesita una ejecución de control sin sustituciones")
+        controls = [(i, case) for i, case in enumerate(spec.get("cases", [])) if "literal" not in case
+                    and all("replace" not in c for c in case["calls"])]
+        _require(controls, "constantCalls necesita una ejecución de control sin sustituciones")
+        if "outputField" in evidence:
+            needed = defaultdict(set)
+            for fn in spec["functions"]:
+                for index, item in enumerate(fn.get("constantCalls", [])):
+                    if "outputField" in item:
+                        expected = item["returns"] * item.get("scale", 1) + item.get("offset", 0)
+                        needed[item["outputField"], expected].add(f"{fn['name']}.constantCalls[{index}]")
+            for case_number, case in controls:
+                best = set(needed)
+                for output in case["outputs"]:
+                    missing = set(needed)
+                    for field, token in enumerate(re.findall(r"[+-]?[0-9]+", output)):
+                        digits = token.lstrip("+-0")
+                        if len(digits) <= 10:
+                            value = int(digits or "0")
+                            missing.discard((field, -value if token.startswith("-") else value))
+                    if len(missing) < len(best):
+                        best = missing
+                if best:
+                    field, expected = min(best)
+                    path = ", ".join(sorted(needed[field, expected]))
+                    raise ValueError(f"cases[{case_number}] · {path} · outputField {field} sin evidencia. "
+                                     f"Declara una salida compatible con todos los campos y el campo {field} "
+                                     f"igual a {expected} o corrige el índice o la transformación.")
+    for fact in sorted(evidence):
+        capability = catalog.CAPABILITIES.get(fact)
+        _require(capability is not None, f"Sin evidencia de {fact}. Consulta --catalog")
+        _require(version >= capability.since,
+                 f"{fact} sin soporte en la versión {version}. Declara catalogVersion {capability.since} "
+                 "y comprueba las dependencias con --preflight")
     return evidence
 
 
 def _flow_coverage(spec):
     """Bind repeated obligations to their positions, as in cpp_flow_coverage."""
     fields = []
+    if spec.get("catalogVersion", 1) != 1:
+        fields.extend(("catalogVersion", spec["catalogVersion"]))
     for i, fn in enumerate(spec["functions"]):
+        for item in fn.get("constantCalls", []):
+            if "outputField" in item:
+                fields.extend(("outputField", i, fn["name"], len(item["arguments"]), *item["arguments"],
+                               item["returns"], item["outputField"], item.get("scale", 1), item.get("offset", 0)))
         if "assertionPlacement" in fn:
             fields.extend(("assertionPlacement", i, fn["name"], fn["assertionPlacement"]))
             for assertion in fn["assertions"]:
@@ -385,6 +466,8 @@ def _flow_coverage(spec):
                 target = -1 if effect["target"] == "return" else effect["target"]
                 fields.extend((effect["source"], target, effect.get("minHits", 1),
                                effect.get("occurrence", "last"), effect.get("responseDelta", 0)))
+                if "grouping" in effect:
+                    fields.extend((effect["grouping"], effect.get("scale", 1), effect.get("offset", 0)))
                 if "anyOf" in effect:
                     fields.extend(("anyOf", effect["anyOf"]))
                 if "sequences" in effect:
@@ -523,6 +606,22 @@ def require_classification(previous, document, require=_require):
             f"({', '.join(missing)}). Declara outputOnly o su procedimiento con evidencias.")
 
 
+def preflight(document):
+    """Check only components required by the declared observations at publication."""
+    needs_analyzer = []
+    for item in document.get("compilerInputChecks", []):
+        for plan in item.get("referenceChecks", []):
+            if plan["kind"] != "procedure":
+                continue
+            required = sorted(name for name in features(plan)
+                              if "analyzer" in catalog.CAPABILITIES[name].traits)
+            if required:
+                needs_analyzer.append(f"{item['activity']} · {plan['id']} · {', '.join(required)}")
+    if needs_analyzer and not catalog.analyzer_available():
+        raise ValueError("Falta el componente de análisis semántico compatible. Verifica la instalación de "
+                         f"{catalog.ANALYZER} y repite --preflight.\n" + "\n".join(needs_analyzer))
+
+
 def preview(document, expected=None):
     """Describe evidence, separately from student results. Group facts with no witness."""
     _require(expected is None or type(expected) is dict, "Se requiere un mapa de evidencias por editor")
@@ -553,12 +652,13 @@ def preview(document, expected=None):
             if ref["kind"] != "procedure":
                 lines.append(f"  Contrato anterior · {ref['kind']}")
                 continue
-            lines.append(f"  Plan {ref['id']} · revisión {ref['revision']} · conservación {ref['preserve']}")
+            lines.append(f"  Plan {ref['id']} · revisión {ref['revision']} · conservación {ref['preserve']} "
+                         f"· catálogo {ref.get('catalogVersion', 1)}")
             effects = [(call["function"], effect)
                        for case in ref.get("cases", []) for call in case["calls"]
                        for effect in call.get("effects", [])]
             loop_effects = {name for name, e in effects
-                            if e["source"] in ("iteration", "loopUpdate", "contributions")}
+                            if e["source"] in ("iteration", "loopUpdate", "contributions", "accumulation")}
             for fn in ref["functions"]:
                 syntax = ", ".join(key for key in ("preserve", "constexpr", "loop", "assertions", "constantCalls",
                                                     "localUsing", "matchBySignature", "assertionPlacement")
@@ -566,6 +666,10 @@ def preview(document, expected=None):
                 params = ", ".join(fn["parameters"])
                 file = f" en {fn['file']}" if "file" in fn else ""
                 lines.append(f"  Fuente y compilación · {fn['returnType']} {fn['name']}({params}){file} {syntax}".rstrip())
+                for item in fn.get("constantCalls", []):
+                    if "outputField" in item:
+                        lines.append(f"  {fn['name']} · outputField {item['outputField']} · "
+                                     f"retorno × {item.get('scale', 1)} {item.get('offset', 0):+}")
                 if fn.get("loop") and fn["name"] not in loop_effects:
                     lines.append(f"  Aviso · loop en {fn['name']} comprueba solo la presencia de un bucle. "
                                  "Para exigir que influya en el resultado, añade effects con iteration, loopUpdate "
@@ -610,8 +714,11 @@ def preview(document, expected=None):
                             end = "retorno" if target == "return" else f"referencia {target}"
                             delta = f" · variación {effect['responseDelta']:+}" if "responseDelta" in effect else ""
                             group = f" · anyOf {effect['anyOf']}" if "anyOf" in effect else ""
-                            if effect["source"] == "contributions":
+                            if "sequences" in effect:
                                 selection = " o ".join(str(row) for row in effect["sequences"])
+                                if "grouping" in effect:
+                                    selection += (f" · {effect['grouping']} · estado × {effect.get('scale', 1)} "
+                                                  f"{effect.get('offset', 0):+}")
                             else:
                                 selection = f"{effect.get('occurrence', 'last')} · mínimo {effect.get('minHits', 1)}"
                             checks[f"{route} · {effect['source']} → {end} · {selection}{delta}{group}"] += 1
@@ -638,7 +745,15 @@ def configure(source, mapping, *, new=False, baseline=None):
     draft = deepcopy(source)
     errors = defaultdict(list)
     blocks = editors(source)
+    templates = mapping.get("$templates", {})
+    _require(type(templates) is dict, "$templates debe ser un mapa de plantillas")
     for owner, value in mapping.items():
+        if owner == "$templates":
+            continue
+        try:
+            value = catalog.expand(value, templates)
+        except ValueError as exc:
+            raise ValueError(f"{owner} · {exc}") from exc
         plans = value if type(value) is list else [value]
         _list(plans, owner, 4)
         _require("outputOnly" not in plans or plans == ["outputOnly"],
@@ -663,7 +778,8 @@ def configure(source, mapping, *, new=False, baseline=None):
             except ValueError as exc:
                 errors[str(exc)].append(owner)
     if errors:
-        raise ValueError("\n".join(f"{message} · {', '.join(owners)}" for message, owners in errors.items()))
+        raise ValueError("\n".join(f"{message} · {', '.join(owners)}" for message, owners in errors.items())
+                         + "\nRevisa la obligación en --catalog y declara una observación compatible.")
     if new:
         _require(baseline is None and "stateLayout" not in source and "courseEdition" in source,
                  "Para --new usa una edición nueva con courseEdition y sin stateLayout ni --baseline")
@@ -689,7 +805,9 @@ def configure(source, mapping, *, new=False, baseline=None):
 def main():
     import stable_state_layout as state
     parser = argparse.ArgumentParser(description="Previsualiza la evaluación de cada editor C++ antes de publicar.")
-    parser.add_argument("source", type=Path, help="Lección fuente")
+    parser.add_argument("source", type=Path, nargs="?", help="Lección fuente")
+    parser.add_argument("--catalog", action="store_true", help="Lista las capacidades, sus versiones y evidencias")
+    parser.add_argument("--preflight", action="store_true", help="Comprueba las dependencias antes de publicar")
     parser.add_argument("map", type=Path, nargs="?", help="Mapa JSON del identificador de cada editor a su plan")
     parser.add_argument("--expect", type=Path, help="Mapa independiente de evidencias exigidas por editor")
     mode = parser.add_mutually_exclusive_group()
@@ -697,10 +815,19 @@ def main():
     mode.add_argument("--new", action="store_true", help="Primera edición con courseEdition sin stateLayout")
     parser.add_argument("--output", type=Path, help="Archivo nuevo para guardar la lección resultante")
     args = parser.parse_args()
+    if args.catalog:
+        if args.source or args.new or args.output or args.baseline or args.expect or args.preflight:
+            parser.error("Usa --catalog de forma independiente.")
+        print(catalog.describe())
+        return 0
+    if not args.source:
+        parser.error("Indica una lección o usa --catalog.")
     try:
         result = configure(state.load(args.source), state.load(args.map) if args.map else {},
                            new=args.new, baseline=state.load(args.baseline) if args.baseline else None)
         print(preview(result, state.load(args.expect) if args.expect else None))
+        if args.preflight or args.output:
+            preflight(result)
         print("Previsualización de autoría. Falta contrastar los programas con el lector nativo.")
         if args.output:
             content = state.exact_math_json.dumps(result, indent=2)

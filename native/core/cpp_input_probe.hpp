@@ -39,6 +39,9 @@ struct CppInputCheck {
     std::optional<std::pair<int,int>> input_limits;
     std::vector<CppProcedureCheck> procedure_checks;
     std::vector<CppReferenceCheck> reference_checks;
+    [[nodiscard]] bool observes_procedures() const {
+        return std::ranges::any_of(reference_checks,[](const auto& check){return check.kind=="procedure";});
+    }
     bool operator==(const CppInputCheck&) const = default;
 };
 

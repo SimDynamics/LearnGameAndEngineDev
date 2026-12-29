@@ -1895,6 +1895,33 @@ std::string compiler_puzzle_review(const state::StateData& data,const curriculum
     }else if((*rules!=review_rules(block)&&*rules!=review_rules(block,true))||*seal!=review_seal(key,*program,*input,*target,*rules,*feedback))return {};
     return *feedback;
 }
+std::string compiler_pending_observation(const state::StateData& data,const curriculum::Lesson& lesson,
+        const curriculum::Block& block,const CppRunRequest& current) {
+    if(!block.output_check||!block.input_check||!block.input_check->observes_procedures()||
+       current.input_check!=block.input_check)return {};
+    const auto key=base(lesson,block)+"pending-observation";
+    const auto saved=state::find(data,"native_windows",key);
+    const auto pair=saved?std::get_if<std::vector<std::string>>(saved):nullptr;
+    if(!pair||pair->size()!=2)return {};
+    const auto& notice=pair->front();
+    if(pair->back()!=review_seal(key,compiler_program_frame(current),current.stdin_utf8,
+        review_target(current),private_review_rules(lesson,block),notice))return {};
+    return notice;
+}
+bool record_compiler_pending_observation(state::StateData& data,const curriculum::Lesson& lesson,
+        const curriculum::Block& block,const CppRunRequest& captured,const curriculum::FreshExecution& execution,
+        std::string_view notice) {
+    if(execution.procedure_verdict!=curriculum::ProcedureVerdict::insufficient||notice.empty()||
+       !block.input_check||!block.input_check->observes_procedures()||block.input_check!=captured.input_check||
+       !block.output_check||!matches_runtime_capture(captured,execution)||
+       evaluate_cpp_output_check(*block.output_check,execution,captured.revision).verdict!=curriculum::OutputVerdict::correct)
+        return false;
+    const auto key=base(lesson,block)+"pending-observation";
+    data.preferences["native_windows"][key]=std::vector<std::string>{
+        std::string(notice),review_seal(key,compiler_program_frame(captured),captured.stdin_utf8,
+            review_target(captured),private_review_rules(lesson,block),notice)};
+    return true;
+}
 bool compiler_input_is_optional(const curriculum::Block& block,const CppRunRequest& request) {
     if(!block.output_check||block.output_check->cases.size()<2||block.compile_check)return false;
     const auto& first=block.output_check->cases.front();
@@ -1973,7 +2000,8 @@ bool compiler_independent_checks_satisfied(const curriculum::Block& block,
         execution.named_rule_battery_correct)))&&
         (!block.local_int_check||execution.local_int_check_correct)&&
         (!block.local_string_check||execution.local_string_check_correct)&&
-        (!block.input_check||execution.input_check_correct)&&
+        (!block.input_check||(execution.input_check_correct&&
+            (!block.input_check->observes_procedures()||execution.procedure_verdict==curriculum::ProcedureVerdict::accredited)))&&
         (!block.local_role_check||execution.local_role_check_correct)&&
         (!block.open_battery_probe||
         execution.open_battery_probe_correct)&&
@@ -1996,6 +2024,7 @@ bool record_compiler_puzzle_review(state::StateData& data,const curriculum::Less
     const auto private_rules=private_review_rules(lesson,block);
     const bool private_rejected=evaluation.verdict==curriculum::OutputVerdict::correct&&
         !private_rules.empty()&&!compiler_independent_checks_satisfied(block,execution);
+    if(private_rejected&&execution.procedure_verdict==curriculum::ProcedureVerdict::insufficient)return false;
     if(evaluation.verdict!=curriculum::OutputVerdict::incorrect&&!private_rejected)return false;
     if(private_rejected&&!compiler_runtime_request_allowed(block,captured))return false;
     // A missing source plan has no private capture fingerprint. It may show a
@@ -3184,6 +3213,8 @@ void invalidate_compiler_puzzle_attempt(state::StateData& data,const curriculum:
     const bool drop_unearned=!stdout_or_diagnostic_completed(data,lesson,block)
         &&state::string_value(data,"native_windows",base(lesson,block)+"program")!=compiler_program_frame(current);
     if(!has_current_review)clear_compiler_puzzle_review(data,lesson,block);
+    if(block.input_check&&block.input_check->observes_procedures())
+        data.preferences["native_windows"].erase(base(lesson,block)+"pending-observation");
     if(drop_unearned) {
         // Editing revokes only an incomplete attempt of this exact objective.
         // Older objectives remain historical data when an authored requirement

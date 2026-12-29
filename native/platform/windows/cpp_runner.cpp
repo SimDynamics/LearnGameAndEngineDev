@@ -3826,7 +3826,76 @@ struct ReferencePrivatePlan {
     std::size_t forced_index=0;
     std::optional<std::string> native_int_driver;
     curriculum::CppProjectFiles files;
+    std::string observation_subject;
 };
+// One outcome per private procedure. A missing observation is never a
+// counterexample. Keep evaluating independent requirements after a gap
+// because a later, authenticated contradiction is still conclusive.
+struct ProcedureObservation {
+    using Verdict=curriculum::ProcedureVerdict;
+    Verdict verdict;
+    std::string reason,feedback;
+};
+// Describe obligations, never private arguments, expected answers or paths.
+// A plan can combine several kinds of evidence in the same execution.
+std::string observation_subject(const curriculum::CppProcedurePlan& plan) {
+    const auto required=curriculum::cpp_plan_requirements(plan,"none");
+    const auto has=[&](const std::string& tag){return required.contains("procedure:"+plan.id+":"+tag);};
+    std::string subject;
+    const auto add=[&](std::string_view text){
+        if(!subject.empty())subject+=" y ";
+        subject+=text;
+    };
+    if(has("accumulation")||has("contributions"))add("cómo se acumulan los valores en el bucle");
+    else if(has("effects"))add("qué operaciones intervienen en el resultado");
+    if(has("outputField"))add("de dónde procede el campo impreso");
+    if(has("loopGroup"))add("en qué vueltas se hacen las llamadas");
+    if(has("bindings")||has("after"))add("qué ocurre con los argumentos por referencia");
+    if(has("relations"))add("cómo se usan las llamadas recursivas");
+    if(subject.empty())add("las llamadas solicitadas y sus resultados");
+    return subject;
+}
+ProcedureObservation pending_observation(std::string reason,const std::string& subject={}) {
+    std::string limitation;
+    if(reason=="BOUND")
+        limitation="La traza alcanzó el límite de observación. El evaluador necesita otra comprobación equivalente.";
+    else if(reason=="UNOBSERVED"||reason=="UNSUPPORTED")
+        limitation="Hace falta ampliar la observación o usar una comprobación equivalente.";
+    else if(reason=="DRIVER")
+        limitation="No se pudo preparar la observación de las operaciones del programa. Reintenta la comprobación en este editor.";
+    else
+        limitation="La observación del procedimiento quedó incompleta. Reintenta la comprobación en este editor.";
+    if(!subject.empty())limitation="No se pudo verificar "+subject+". "+limitation;
+    return {curriculum::ProcedureVerdict::insufficient,std::move(reason),
+            "Evidencia insuficiente. "+limitation+" Se conserva tu trabajo sin descontar un intento."};
+}
+ProcedureObservation observe_procedure(const ReferencePrivatePlan& step,
+        const CppInputProcedureEvidence& proof,bool authenticated) {
+    using enum curriculum::ProcedureVerdict;
+    const auto pending=[&](const std::string& code){return pending_observation(code,step.observation_subject);};
+    if(!authenticated||proof.standard_input!=step.input)return pending("UNVERIFIED");
+    if(!proof.compilation.succeeded())return pending("DRIVER");
+    const auto& run=proof.execution;
+    if(run.status!=CppPhaseStatus::completed)return pending("INCOMPLETE");
+    const auto event=curriculum::cpp_function_flow_event(run.stderr_bytes,step.nonce);
+    if(run.succeeded()&&event=="OK"&&run.stdout_bytes.empty())return {accredited,"OK",{}};
+    // fail() terminates with 86 and a single, nonce-bound code/index record.
+    // An exit code by itself, a crash or a partial trace says nothing about
+    // the learner's compliance with the procedure.
+    const auto slash=event.find('/');
+    if(run.exit_code!=86||slash==event.npos)return pending("INCOMPLETE");
+    std::size_t index=0;
+    const auto end=event.data()+event.size();
+    const auto parsed=std::from_chars(event.data()+slash+1,end,index);
+    if(parsed.ec!=std::errc{}||parsed.ptr!=end||index>step.names.size())return pending("UNVERIFIED");
+    const auto reason=event.substr(0,slash);
+    if(reason=="BOUND"||reason=="INCOMPLETE"||reason=="UNOBSERVED"||reason=="UNSUPPORTED")
+        return pending(reason);
+    bool recognized=false;
+    auto feedback=curriculum::cpp_plan::hint(event,step.names,&recognized);
+    if(!recognized)return pending("UNVERIFIED");
+    return {contradicted,reason,std::move(feedback)};
+}
 std::string reference_parameter_type(std::string_view parameter) {
     if(parameter=="constStringRef")return "const std::string&";
     if(parameter=="constIntVectorRef")return "const std::vector<int>&";
@@ -3838,7 +3907,7 @@ std::string reference_parameter_type(std::string_view parameter) {
     return {};
 }
 std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppRunRequest& request,
-        std::string* feedback=nullptr) {
+        std::string* feedback=nullptr,ProcedureObservation* issue=nullptr) {
     std::vector<ReferencePrivatePlan> plan;
     if(!request.input_check)return plan;
     for(const auto& ref:request.input_check->reference_checks) {
@@ -3846,11 +3915,21 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             curriculum::cpp_input_extended_frame(*request.input_check)).substr(0,24);
         if(ref.kind=="procedure"){
             const bool project=!request.project_files.empty();
+            bool unsupported=false;
             auto instrumented=curriculum::cpp_plan::probe(project?request.project_files:
-                curriculum::CppProjectFiles{{"",request.source_utf8}},ref,nonce,feedback);
-            if(!instrumented)return {};
+                curriculum::CppProjectFiles{{"",request.source_utf8}},ref,nonce,feedback,&unsupported);
+            if(!instrumented) {
+                if(unsupported){
+                    if(issue)*issue=pending_observation("UNSUPPORTED",observation_subject(ref.procedure));
+                    continue;
+                }
+                if(issue&&feedback&&!feedback->empty())
+                    *issue={curriculum::ProcedureVerdict::contradicted,"STRUCTURE",*feedback};
+                return {};
+            }
             ReferencePrivatePlan step;
             step.kind=ref.kind;step.nonce=nonce;
+            step.observation_subject=observation_subject(ref.procedure);
             if(project){
                 step.files=std::move(*instrumented);
                 step.driver=curriculum::cpp_project_frame(step.files,request.source_files,{});
@@ -4039,6 +4118,10 @@ std::string reference_usage_feedback(const ReferencePrivatePlan& plan) {
 }
 curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,const CppRunResult& result) {
     curriculum::FreshExecution fresh;
+    using Verdict=curriculum::ProcedureVerdict;
+    const bool observe=request.input_check&&request.input_check->observes_procedures();
+    // No default success, including stale captures and unauthenticated evidence.
+    if(observe)fresh.procedure_verdict=Verdict::insufficient;
     if(request.input_check&&!request.project_files.empty()&&
        (result.project_fingerprint!=fingerprint(request)||result.input_request_fingerprint!=input_check_fingerprint(request)))
         return fresh;
@@ -4107,6 +4190,7 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
     };
     if(request.input_check) {
         const auto frame=input_check_fingerprint(request);
+        ProcedureObservation observation{};
         fresh.input_request_fingerprint=frame;
         fresh.input_check_feedback=
             "La salida visible coincide, pero no se completaron las comprobaciones "
@@ -4132,6 +4216,9 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                 // stderr has the same permitted meaning as in the public run.
                 if(!curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,probe)) {
                     passed=false;
+                    // An authenticated functional mismatch precludes running
+                    // the procedure. Do not describe it as a missing trace.
+                    if(observe)observation.reason="PRIVATE_OUTPUT";
                     const auto direction=curriculum::cpp_input_limit_direction(*request.input_check,probe.standard_input);
                     if(std::ranges::any_of(request.input_check->reference_checks,[](const auto& ref){return ref.kind=="sqrtReport";}))
                         fresh.input_check_feedback="Comprueba los recuentos con la respuesta y la longitud guardada por calcularLado; no compares directamente el \u00e1rea con 6.25.";
@@ -4148,6 +4235,7 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
             if(passed)for(const auto& function:request.input_check->early_returns) {
                 if(!curriculum::cpp_early_return_check(request.source_utf8,function)) {
                     passed=false;
+                    if(observe)observation={Verdict::contradicted,"EARLY_RETURN",{}};
                     fresh.input_check_feedback="En "+function+
                         ", termina la llamada dentro de la condición antes de escribir el aviso.";
                     break;
@@ -4156,20 +4244,23 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
             if(passed&&!request.input_check->function_cases.empty()) {
                 const auto driver=input_function_driver(request);
                 const auto& proof=result.input_function_evidence;
-                passed=driver&&proof&&proof->source_sha256==source&&
-                    proof->driver_sha256==state::sha256(*driver)&&proof->compilation.succeeded()&&
-                    proof->execution.succeeded()&&proof->execution.stderr_bytes==input_function_marker;
+                const bool bound=driver&&proof&&proof->source_sha256==source&&
+                    proof->driver_sha256==state::sha256(*driver)&&proof->compilation.succeeded();
+                passed=bound&&proof->execution.succeeded()&&proof->execution.stderr_bytes==input_function_marker;
                 if(!passed) {
+                    std::string function;
+                    if(bound&&proof->execution.status==CppPhaseStatus::completed&&proof->execution.exit_code==1){
+                        for(const auto& c:request.input_check->function_cases)
+                            if(proof->execution.stderr_bytes=="LGAED function failed: "+c.function)function=c.function;
+                    }
+                    // A named, completed contrast is a counterexample. A
+                    // missing driver or an inferred name is only a hint.
+                    if(observe&&!function.empty())observation={Verdict::contradicted,"FUNCTION_RESULT",{}};
                     std::string signature_feedback;
-                    if(!request.input_check->reference_checks.empty())(void)input_reference_plan(request,&signature_feedback);
+                    if(function.empty()&&!request.input_check->reference_checks.empty())
+                        (void)input_reference_plan(request,&signature_feedback);
                     if(!signature_feedback.empty())fresh.input_check_feedback=signature_feedback;
                     else {
-                        std::string function;
-                        if(proof&&proof->source_sha256==source&&driver&&proof->driver_sha256==state::sha256(*driver)&&
-                           proof->compilation.succeeded()) {
-                            for(const auto& c:request.input_check->function_cases)
-                                if(proof->execution.stderr_bytes=="LGAED function failed: "+c.function)function=c.function;
-                        }
                         if(function.empty()&&!request.input_check->function_cases.empty()) {
                             const auto& first=request.input_check->function_cases.front().function;
                             if(std::ranges::all_of(request.input_check->function_cases,[&](const auto& c){return c.function==first;}))function=first;
@@ -4221,7 +4312,7 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
             }
             if(passed&&!request.input_check->reference_checks.empty()) {
                 std::string feedback;
-                const auto plan=input_reference_plan(request,&feedback);
+                const auto plan=input_reference_plan(request,&feedback,&observation);
                 std::vector<curriculum::CppFlowSites> flow_phases;
                 bool native_int=false;
                 passed=plan&&!plan->empty()&&result.input_reference_evidence.size()<=plan->size();
@@ -4230,6 +4321,8 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                 for(std::size_t i=0;passed&&i<plan->size();++i) {
                     if(i>=result.input_reference_evidence.size()){
                         passed=false;
+                        if((*plan)[i].kind=="procedure")
+                            observation=pending_observation("INCOMPLETE",(*plan)[i].observation_subject);
                         fresh.input_check_feedback="No se completaron todas las comprobaciones del procedimiento.";
                         break;
                     }
@@ -4244,10 +4337,11 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                             curriculum::CppInputProbe{expected.input,expected.outputs});
                     bool trace=false;
                     std::string guarded_feedback;
-                    if(expected.kind=="procedure"&&authenticated&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
-                        const auto event=curriculum::cpp_function_flow_event(proof.execution.stderr_bytes,expected.nonce);
-                        trace=event=="OK";
-                        if(!trace)guarded_feedback=curriculum::cpp_plan::hint(event,expected.names);
+                    if(expected.kind=="procedure"){
+                        auto outcome=observe_procedure(expected,proof,authenticated);
+                        if(outcome.verdict==Verdict::contradicted)passed=false;
+                        if(outcome.verdict!=Verdict::accredited)observation=std::move(outcome);
+                        continue;
                     }
                     if(expected.kind=="functionFlow"&&authenticated&&proof.standard_input==expected.input&&proof.compilation.succeeded()){
                         guarded_feedback=curriculum::cpp_function_flow_feedback(
@@ -4300,14 +4394,21 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                         else if(expected.independent)trace=curriculum::cpp_reference_sequence_independent_verified(proof.execution.stderr_bytes);
                         else if(expected.kind=="readUsage")trace=curriculum::validate_cpp_read_reference_usage_trace(
                             proof.execution.stderr_bytes,expected.nonce,expected.expected_calls);
-                        else if(expected.kind!="procedure")trace=curriculum::cpp_reference_sequence_verify(expected.sequence,proof.execution.stderr_bytes,expected.input);
+                        else trace=curriculum::cpp_reference_sequence_verify(expected.sequence,proof.execution.stderr_bytes,expected.input);
                     }
                     passed=same&&trace;
                     if(!passed)fresh.input_check_feedback=guarded_feedback.empty()?reference_usage_feedback(expected):guarded_feedback;
                 }
             }
-            fresh.input_check_correct=passed;
-            if(passed)fresh.input_check_feedback.clear();
+            fresh.input_check_correct=passed&&observation.verdict==Verdict::not_applicable;
+            if(fresh.input_check_correct)fresh.input_check_feedback.clear();
+        }
+        if(observe){
+            if(fresh.input_check_correct)observation={Verdict::accredited,"OK",{}};
+            else if(observation.reason.empty())observation=pending_observation("INCOMPLETE");
+            fresh.procedure_verdict=observation.verdict;
+            fresh.procedure_reason=std::move(observation.reason);
+            if(!observation.feedback.empty())fresh.input_check_feedback=std::move(observation.feedback);
         }
     }
     if(request.local_role_check) {
@@ -6105,15 +6206,6 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
             if(p.kind=="procedure"&&!stop.stop_requested())throw std::runtime_error("Private evaluation unavailable");
             return;
         }
-        if(p.kind=="procedure"&&!stop.stop_requested()&&
-           (capture->compilation.status!=CppPhaseStatus::completed||
-            (!p.files.empty()&&!capture->compilation.succeeded())||
-            capture->execution.status==CppPhaseStatus::launch_failed)){
-            // QA can diagnose a compiler or linker failure. The learner
-            // only sees the retry notice, never private source or arguments.
-            result.input_reference_evidence.push_back(std::move(*capture));
-            throw std::runtime_error("Private evaluation tool unavailable");
-        }
         // A proxy can break template deduction in otherwise valid C++.
         // Retry only a compiler rejection of the first witness, never a
         // failed execution or missing provenance. Keep one ABI for the group.
@@ -6126,8 +6218,7 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
         if(first)native_int=false;
         result.input_reference_evidence.push_back(std::move(*capture));
         const auto& evidence=result.input_reference_evidence.back();
-        if(p.kind=="procedure"&&(!evidence.execution.succeeded()||
-           curriculum::cpp_function_flow_event(evidence.execution.stderr_bytes,p.nonce)!="OK"))return;
+        if(p.kind=="procedure"&&observe_procedure(p,evidence,true).verdict==curriculum::ProcedureVerdict::contradicted)return;
         if(p.kind=="functionFlow"&&(!evidence.execution.succeeded()||
            !curriculum::cpp_function_flow_phase(evidence.execution.stderr_bytes,p.nonce)||
            !curriculum::cpp_input_expected_output(evidence.execution.stdout_bytes,{p.input,p.outputs})))return;

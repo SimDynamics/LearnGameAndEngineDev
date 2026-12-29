@@ -659,6 +659,9 @@ struct AnswerEvaluation { bool correct = false; std::string feedback; };
 // A technical failure/stale execution is never an educational answer. An
 // explicitly authored normal nonzero exit can be part of the requested result.
 // No heart ledger is involved.
+// Independent of the public OutputVerdict. Only an authenticated contradiction
+// can consume an attempt. A missing observation remains retryable.
+enum class ProcedureVerdict { not_applicable, accredited, contradicted, insufficient };
 struct FreshExecution {
     std::uint64_t source_revision = 0;
     bool compilation_succeeded = false;
@@ -748,6 +751,8 @@ struct FreshExecution {
     // Missing evidence, launch failures, cancellation and timeouts stay empty.
     // Process completion does not assert a normal return from the private main.
     std::string private_probe_review_fingerprint;
+    ProcedureVerdict procedure_verdict = ProcedureVerdict::not_applicable;
+    std::string procedure_reason;
 };
 enum class OutputVerdict { unavailable, correct, incorrect };
 struct OutputEvaluation {

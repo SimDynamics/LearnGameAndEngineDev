@@ -96,6 +96,12 @@ añaden requisitos automáticos a ningún editor.
 
 ## Criterio para una combinación nueva
 
+Para acumular enteros y comprobar su uso ya existe un
+[ejemplo adaptable](CPP_PROCEDURE_CATALOG.md). La
+[guía de evidencia](CPP_PROCEDURE_EVIDENCE.md) separa estas operaciones
+de las familias que todavía requieren un observador nuevo. Este inventario
+describe objetivos previstos y conserva los recuentos históricos.
+
 1. Declarar por separado las obligaciones de estructura, ejecución, uso y
    resultado. Elegir la granularidad del caso para que no se pierda el estado.
 2. Usar un control que cumpla la consigna y una alternativa equivalente.

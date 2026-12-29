@@ -1,5 +1,6 @@
 #pragma once
 #include "core/cpp_plan_source.hpp"
+#include "core/cpp_plan_semantics.hpp"
 
 namespace lgaed::curriculum::cpp_plan {
 
@@ -43,19 +44,30 @@ class FlowSites {
         tail=right+tail;
     }
     static bool step(std::string_view op){return op=="op:++"||op=="op:--";}
-    void update(std::size_t i){
+    void update(std::size_t i,const SemanticUnit* semantics){
         if(!identifier(t[i].value)||!cpp_expression_repair_detail::identifier(t[i].value.substr(3))||
            at(i-1,"op:.")||at(i-1,"op:->")||at(i-1,"op:::"))return;
         const auto id=std::to_string(i);
         const auto& op=t[i+1].value;
-        const auto start=scope+"updated("+id+",(";
+        std::string head;
+        if(semantics){
+            const auto resolved=semantics->stores.find(static_cast<unsigned>(t[i].begin));
+            if(resolved==semantics->stores.end())return;
+            const auto& decl=resolved->second;
+            // Read the original value only where it is defined. A first
+            // assignment to an uninitialized object is never read early.
+            head=scope+"before_store("+id+","+t[i].value.substr(3)+","+
+                std::to_string(decl.declaration)+","+
+                ((decl.initialized||op!="op:=")?"true":"false")+"),";
+        }
+        const auto start="("+head+scope+"updated("+id+",(";
         if(step(t[i-1].value)){
-            if(!at(i+1,"op:[")&&!at(i+1,"op:.")&&!at(i+1,"op:->"))wrap(i-1,i+1,start,"))");
+            if(!at(i+1,"op:[")&&!at(i+1,"op:.")&&!at(i+1,"op:->"))wrap(i-1,i+1,start,")))");
             return;
         }
         if(step(op)){
             // Postfix yields the previous value. Observe the store separately.
-            wrap(i,i+2,scope+"post("+id+",",")");
+            wrap(i,i+2,"("+head+scope+"post("+id+",","))");
             replacements.push_back({t[i+1].begin,t[i+1].end,op=="op:++"?",true":",false"});
             return;
         }
@@ -68,7 +80,7 @@ class FlowSites {
         for(;end<fn.last;end=next(end)){
             if(at(end,"op:;")||at(end,"op:,")||at(end,"op:)")||at(end,"op:}")||at(end,"op:]"))break;
         }
-        if(end>i+2&&end<fn.last)wrap(i,end,start,"))");
+        if(end>i+2&&end<fn.last)wrap(i,end,start,")))");
     }
     void call_sites(std::size_t i,const std::map<std::string,std::set<int>>& requested){
         if(!identifier(t[i].value)||at(i-1,"op:.")||at(i-1,"op:->"))return;
@@ -101,12 +113,12 @@ class FlowSites {
 public:
     FlowSites(const Unit& u,const Site& f,const std::string& ns)
         :t(u.t),fn(f),scope("::"+ns+"::"),prefix(ns+"_loop"),mate(f.last+1,f.last){}
-    bool collect(const CppProcedurePlan& plan){
+    bool collect(const CppProcedurePlan& plan,const SemanticUnit* semantics=nullptr){
         bool updates=false,iterations=false,groups=false,branches=false;
         std::map<std::string,std::set<int>> requested;
         for(const auto& trial:plan.cases)for(const auto& c:trial.calls){
             if(c.function==fn.name)for(const auto& e:c.effects){
-                updates|=e.source=="loopUpdate"||(e.source=="contributions"&&e.response_delta);
+                updates|=e.source=="loopUpdate"||(e.source=="contributions"&&e.response_delta)||e.source=="accumulation";
                 iterations|=e.source=="iteration"||e.source=="contributions";
                 branches|=e.source=="branch";
             }
@@ -127,6 +139,15 @@ public:
             }
         }
         if(!stack.empty())return false;
+        if(semantics){
+            for(const auto& ret:semantics->returns){
+                if(ret.first<t[fn.brace].begin||ret.last>t[fn.last].end)continue;
+                std::string ids;
+                for(auto id:ret.inputs)ids+=std::to_string(id)+",";
+                before[ret.first]+="("+scope+"return_path({"+ids+"}),(";
+                after[ret.last]="))"+after[ret.last];
+            }
+        }
         std::set<std::size_t> tails,control;
         std::size_t inside=0,increment=0,increment_end=0,body_begin=0;
         for(auto i=fn.brace+1;i<fn.last;++i){
@@ -171,14 +192,37 @@ public:
                 for(auto k=first;k<close;k=next(k))if(at(k,"op:;"))first=k+1;
                 if(first<close)wrap(first,close,scope+"branch("+id+",static_cast<bool>(", "))");
             }
-            if(updates&&!control.contains(i)&&((i>=body_begin&&i<inside)||(i>=increment&&i<increment_end)))update(i);
+            if(updates&&!control.contains(i)&&((i>=body_begin&&i<inside)||(i>=increment&&i<increment_end)))update(i,semantics);
             if(retry_argument)call_sites(i,requested);
         }
         return true;
     }
+    // Only insert numeric emitters identified by overload resolution.
+    // Mark the actual output position together with its value dependencies.
+    void fields(const SemanticUnit& unit){
+        const auto ids=[](const auto& inputs){
+            std::string text;
+            for(auto id:inputs)text+=std::to_string(id)+",";
+            return "{"+text+"}";
+        };
+        // Execute the def-use transfer only on the path taken by this client.
+        // A write in an untaken else cannot replace a value in the taken arm.
+        for(const auto& edge:unit.transfers){
+            if(edge.first<t[fn.brace].begin||edge.last>t[fn.last].end)continue;
+            before[edge.first]=scope+"transfer("+std::to_string(edge.object)+","+
+                ids(edge.inputs)+",("+before[edge.first];
+            after[edge.last]+="))";
+        }
+        for(const auto& sink:unit.insertions){
+            if(sink.first<t[fn.brace].begin||sink.last>t[fn.last].end)continue;
+            before[sink.first]+=scope+"emit("+ids(sink.inputs)+",(";
+            auto& suffix=after[sink.last];
+            suffix="))"+suffix;
+        }
+    }
     // Only vary the producer of an argument. The same number can appear in
     // a guard, a different declaration or a separate constant expression.
-    std::optional<Edit> literal(int from,int to,std::string& issue)const{
+    std::optional<Edit> literal(int from,int to,std::string& issue,bool& ambiguous)const{
         std::optional<Edit> result;
         const auto number="number:"+std::to_string(from);
         std::set<std::string> needed;
@@ -195,6 +239,7 @@ public:
             }
             if(t[j].value!=number)continue;
             if(result){
+                ambiguous=true;
                 issue="No se pudo aislar el dato inicial de main. Revisa qué valor se pasa como argumento.";
                 return {};
             }

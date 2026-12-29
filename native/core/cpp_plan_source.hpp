@@ -379,15 +379,19 @@ inline std::string resolve_roles(Program& program,const CppProcedurePlan& plan){
 }
 
 inline bool check_source(Program& program,const CppProjectFiles& files,const CppReferenceCheck& ref,
-        std::vector<Edit>& constants,std::string* feedback){
+        std::vector<Edit>& constants,std::string* feedback,bool* observation_unavailable=nullptr){
     const auto reject=[&](std::string message){if(feedback)*feedback=std::move(message);return false;};
+    const auto unsupported=[&](std::string message){
+        if(observation_unavailable)*observation_unavailable=true;
+        return reject(std::move(message));
+    };
     const auto& selected=ref.procedure.source_files;
     const auto compiled=[&](const auto& path){
         return selected.empty()?path.empty():std::ranges::find(selected,path)!=selected.end();
     };
     for(const auto& [path,text]:files)if(compiled(path)){
         auto& unit=program.units[path];
-        if(!unit.read(text))return reject("Usa definiciones directas e inclusiones de cabeceras para poder comprobar las llamadas.");
+        if(!unit.read(text))return unsupported("No se pudo analizar la estructura de las funciones.");
     }
     if(auto issue=resolve_roles(program,ref.procedure);!issue.empty())return reject(std::move(issue));
     const auto& plan=program.resolved?*program.resolved:ref.procedure;
@@ -401,7 +405,7 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
     if(!program.locations.contains("main"))return reject("Define main en uno de los archivos que se compilan.");
     const auto& client=program.owner("main");
     const auto entry=client.find("main");
-    if(!entry||!entry->parameters.empty())return reject("Usa una definición de main sin parámetros para comprobar el procedimiento.");
+    if(!entry||!entry->parameters.empty())return unsupported("No se pudo observar esta forma de main.");
     std::map<std::string,Unit> original;
     const auto check_template=[&](const std::string& path,const std::string& text){
         const auto current=std::ranges::find(files,path,&CppProjectFiles::value_type::first);

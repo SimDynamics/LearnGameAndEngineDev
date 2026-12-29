@@ -1,6 +1,7 @@
 #pragma once
 
 #include "cpp_procedure_contract.hpp"
+#include "cpp_plan_catalog.hpp"
 #include "cpp_project.hpp"
 #include <cstdint>
 #include <map>
@@ -14,6 +15,9 @@ namespace lgaed::curriculum {
 struct CppPlanValue {
     std::vector<int> arguments;
     int returns = 0;
+    // A negative sentinel keeps the historical whole-output contrast.
+    int output_field = -1;
+    int scale = 1, offset = 0;
     bool operator==(const CppPlanValue&) const = default;
 };
 struct CppPlanFunction {
@@ -48,6 +52,8 @@ struct CppPlanEffect {
     int response_delta = 0;
     std::string any_of;
     std::vector<std::vector<int>> sequences;
+    std::string grouping;
+    int scale = 1, offset = 0;
     bool operator==(const CppPlanEffect&) const = default;
 };
 inline constexpr std::size_t cpp_plan_contribution_limit = 16384;
@@ -86,6 +92,7 @@ struct CppProcedurePlan {
     CppProjectFiles project_files;
     std::vector<std::string> source_files;
     bool prohibit_using_namespace = false;
+    int catalog_version = 1;
     bool operator==(const CppProcedurePlan&) const = default;
 };
 
@@ -103,8 +110,14 @@ inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
         hash = (hash ^ '/') * 1099511628211ULL;
     };
     const auto number = [&](auto n) { field(std::to_string(n)); };
+    if (plan.catalog_version != 1) { field("catalogVersion"); number(plan.catalog_version); }
     for (std::size_t i = 0; i < plan.functions.size(); ++i) {
         const auto& fn = plan.functions[i];
+        for (const auto& item : fn.constant_calls) if (item.output_field >= 0) {
+            field("outputField"); number(i); field(fn.name); number(item.arguments.size());
+            for (int arg : item.arguments) number(arg);
+            number(item.returns); number(item.output_field); number(item.scale); number(item.offset);
+        }
         if (!fn.assertion_placement) continue;
         field("assertionPlacement"); number(i); field(fn.name); field("afterDefinitionBeforeMain");
         for (const auto& assertion : fn.assertions) {
@@ -124,6 +137,9 @@ inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
             for (const auto& effect : call.effects) {
                 field(effect.source); number(effect.target); number(effect.min_hits);
                 field(effect.first ? "first" : "last"); number(effect.response_delta);
+                if (!effect.grouping.empty()) {
+                    field(effect.grouping); number(effect.scale); number(effect.offset);
+                }
                 if (!effect.any_of.empty()) { field("anyOf"); field(effect.any_of); }
                 if (!effect.sequences.empty()) {
                     field("sequences"); number(effect.sequences.size());
@@ -158,6 +174,8 @@ inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan,
         if (f.assertion_placement) add("assertionPlacement");
         if (!f.assertions.empty()) add("assertions");
         if (!f.constant_calls.empty()) add("constantCalls");
+        if (std::ranges::any_of(f.constant_calls, [](const auto& v) { return v.output_field >= 0; }))
+            add("outputField");
     }
     for (const auto& relation : plan.relations) {
         add("relations");
@@ -224,14 +242,43 @@ inline bool mutable_reference(const CppPlanFunction& f) {
 inline bool vector_parameter(const CppPlanFunction& f) {
     return std::ranges::find(f.parameters, "constIntVectorRef") != f.parameters.end();
 }
-inline bool values_valid(const CppPlanFunction& f, const std::vector<CppPlanValue>& values) {
+inline bool affine_valid(int scale, int offset) {
+    return scale && bounded(scale) && bounded(offset);
+}
+// Signed decimal tokens in console text. Treat arbitrarily long fields as
+// nonmatches, but keep counting them when looking for a later field.
+inline void collect_output_fields(std::string_view text, std::vector<long long>& values, std::size_t width) {
+    const auto digit = [](char ch) { return ch >= '0' && ch <= '9'; };
+    for (std::size_t i = 0; i < text.size() && values.size() < width;) {
+        if (!digit(text[i])) { ++i; continue; }
+        const bool negative = i && text[i-1] == '-';
+        long long value = 0;
+        do {
+            if (value <= 2147483648LL) value = value * 10 + (text[i] - '0');
+            ++i;
+        } while (i < text.size() && digit(text[i]));
+        values.push_back(negative ? -value : value);
+    }
+}
+inline bool values_valid(const CppPlanFunction& f, const std::vector<CppPlanValue>& values,
+                         const CppProcedurePlan& plan, bool calls) {
     if (values.empty()) return true;
     if (!f.is_constexpr || (f.return_type != "int" && f.return_type != "bool") ||
         mutable_reference(f) || vector_parameter(f) || values.size() > 64) return false;
     std::set<std::vector<int>> seen;
-    for (const auto& v : values)
+    for (const auto& v : values) {
         if (!arguments_valid(f, v.arguments) || !scalar(v.returns, f.return_type) ||
             !seen.insert(v.arguments).second) return false;
+        if (v.output_field == -1) {
+            if (v.scale != 1 || v.offset) return false;
+            continue;
+        }
+        if (!calls || !cpp_plan_capability("outputField", plan.catalog_version) ||
+            f.return_type != "int" || v.output_field < 0 || v.output_field >= 2048 ||
+            !affine_valid(v.scale, v.offset)) return false;
+        const auto expected = static_cast<long long>(v.returns) * v.scale + v.offset;
+        if (!std::in_range<int>(expected) || !std::in_range<int>(expected + v.scale)) return false;
+    }
     return true;
 }
 inline bool relation_valid(const CppPlanFunction& f, const CppPlanRelation& relation) {
@@ -270,7 +317,7 @@ inline bool replaced(const CppPlanCase& c) {
 }
 using LoopGroups = std::map<std::string, std::pair<std::string, bool>>;
 inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
-                       LoopGroups& groups, std::size_t& contributions) {
+                       LoopGroups& groups, std::size_t& contributions, int version) {
     if (call.all_turns && call.loop_group.empty()) return false;
     if (!call.loop_group.empty()) {
         const auto group = std::pair{call.caller, call.all_turns};
@@ -290,8 +337,16 @@ inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
             if (!cpp_procedure_identifier(effect.any_of)) return false;
             ++alternatives[effect.any_of];
         }
-        const bool per_turn = effect.source == "contributions";
-        if (per_turn) {
+        const auto cap = cpp_plan_capability(effect.source, version);
+        if (!cap || !cap->has("effect")) return false;
+        if (cap->has("grouping")) {
+            if (effect.grouping != "turns" && effect.grouping != "terms") return false;
+            if (effect.target == -1 && fn.return_type != "int") return false;
+        } else if (!effect.grouping.empty()) return false;
+        if (cap->has("affine")) {
+            if (!affine_valid(effect.scale, effect.offset)) return false;
+        } else if (effect.scale != 1 || effect.offset) return false;
+        if (cap->has("sequences")) {
             if (effect.sequences.empty() || effect.sequences.size() > 8 ||
                 effect.min_hits != 1 || effect.first) return false;
             for (const auto& sequence : effect.sequences) {
@@ -301,9 +356,8 @@ inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
                 if (contributions > cpp_plan_contribution_limit) return false;
             }
         } else if (!effect.sequences.empty()) return false;
-        if ((!per_turn && effect.source != "loopUpdate" && effect.source != "iteration" && effect.source != "branch") ||
-            effect.min_hits < 1 || effect.min_hits > 4096 ||
-            (effect.response_delta && ((!per_turn && effect.source != "loopUpdate") || !bounded(effect.response_delta))) ||
+        if (effect.min_hits < 1 || effect.min_hits > 4096 ||
+            (effect.response_delta && (!cap->has("responseDelta") || !bounded(effect.response_delta))) ||
             std::find(call.effects.begin(), it, effect) != it) return false;
         if (effect.target == -1) {
             if (!call.returns || (fn.return_type != "int" && fn.return_type != "bool")) return false;
@@ -319,7 +373,8 @@ inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
 inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preserve,
                            std::string_view template_source) {
     using namespace cpp_plan_detail;
-    if (!cpp_procedure_identifier(plan.id) ||
+    if (plan.catalog_version < 1 || plan.catalog_version > cpp_plan_catalog_version ||
+        !cpp_procedure_identifier(plan.id) ||
         (preserve != "none" && preserve != "program" && preserve != "slots") ||
         plan.functions.size() > 12 || plan.relations.size() > 12 || plan.cases.size() > 256 ||
         (plan.functions.empty() && (preserve != "program" || !plan.cases.empty()))) return false;
@@ -337,7 +392,8 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
             (f.assertion_placement && f.assertions.empty()) ||
             (f.return_type != "int" && f.return_type != "void" && f.return_type != "bool" &&
              f.return_type != "string") ||
-            f.parameters.size() > 4 || !values_valid(f, f.assertions) || !values_valid(f, f.constant_calls))
+            f.parameters.size() > 4 || !values_valid(f, f.assertions, plan, false) ||
+            !values_valid(f, f.constant_calls, plan, true))
             return false;
         for (const auto& p : f.parameters)
             if (p != "intValue" && p != "boolValue" && p != "intRef" && p != "constIntRef" &&
@@ -381,7 +437,7 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
         for (const auto& call : c.calls) {
             const auto f = fn(call.function);
             if (f == plan.functions.end() || !arguments_valid(*f, call.arguments) ||
-                !flow_valid(call, *f, groups, contributions) ||
+                !flow_valid(call, *f, groups, contributions, plan.catalog_version) ||
                 (call.caller == call.function && relations.contains(call.function)) ||
                 (c.ordered && !reached.contains(call.caller)) || (call.writes && !text_valid(*call.writes)) ||
                 (call.returns && (f->return_type == "void" || f->return_type == "string" ||
@@ -451,6 +507,28 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
                 });
         })) return false;
     }
+    std::vector<std::pair<std::size_t, long long>> fields;
+    std::size_t width = 0;
+    for (const auto& f : plan.functions) for (const auto& v : f.constant_calls) {
+        if (v.output_field < 0) continue;
+        const auto expected = static_cast<long long>(v.returns) * v.scale + v.offset;
+        const auto index = static_cast<std::size_t>(v.output_field);
+        fields.emplace_back(index, expected);
+        width = (std::max)(width, index + 1);
+    }
+    // The probe checks every ordinary control. At least one complete output
+    // per control must be consistent with all declared fields at once.
+    if (!fields.empty()) for (const auto& c : plan.cases) {
+        if (c.literal || replaced(c)) continue;
+        if (!std::ranges::any_of(c.outputs, [&](const auto& out) {
+            std::vector<long long> values;
+            values.reserve(width);
+            collect_output_fields(out, values, width);
+            return std::ranges::all_of(fields, [&](const auto& field) {
+                return field.first < values.size() && values[field.first] == field.second;
+            });
+        })) return false;
+    }
     return true;
 }
 
@@ -473,7 +551,8 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
     // Keep the existing frame byte-for-byte for scalar single-source plans.
     // Project selection, preserved files and all additional observations are
     // part of the new seal. A student's submitted files are sealed separately.
-    const bool flow = std::ranges::any_of(plan.functions, &CppPlanFunction::assertion_placement) ||
+    const bool flow = plan.catalog_version != 1 ||
+        std::ranges::any_of(plan.functions, &CppPlanFunction::assertion_placement) ||
         std::ranges::any_of(plan.cases, [](const auto& c) {
             return std::ranges::any_of(c.calls, [](const auto& call) {
                 return !call.mutable_arguments.empty() || !call.loop_group.empty() || !call.effects.empty();
@@ -487,7 +566,8 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
             });
         });
     if (extended) {
-        frame = flow ? "procedure-v3/" : "procedure-v2/";
+        frame = plan.catalog_version != 1 ? "procedure-v4/" : flow ? "procedure-v3/" : "procedure-v2/";
+        if (plan.catalog_version != 1) number(plan.catalog_version);
         number(plan.prohibit_using_namespace);
         number(plan.source_files.size());
         for (const auto& path : plan.source_files) text(path);
@@ -504,7 +584,10 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
         if (flow) number(f.assertion_placement);
         for (const auto* group : {&f.assertions, &f.constant_calls}) {
             number(group->size());
-            for (const auto& v : *group) { args(v.arguments); number(v.returns); }
+            for (const auto& v : *group) {
+                args(v.arguments); number(v.returns);
+                if (plan.catalog_version != 1) { number(v.output_field); number(v.scale); number(v.offset); }
+            }
         }
     }
     number(plan.relations.size());
@@ -540,6 +623,7 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
                 number(call.effects.size());
                 for (const auto& e : call.effects) {
                     text(e.source); number(e.target); number(e.min_hits); number(e.first); number(e.response_delta);
+                    if (plan.catalog_version != 1) { text(e.grouping); number(e.scale); number(e.offset); }
                     if (!e.any_of.empty()) { text("anyOf"); text(e.any_of); }
                     if (!e.sequences.empty()) {
                         text("sequences"); number(e.sequences.size());

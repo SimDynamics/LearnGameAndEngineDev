@@ -1,5 +1,11 @@
 # Autoría y prueba de procedimientos C++ en Windows
 
+Para diseñar un editor con cambios reales de estado o campos de salida
+consulta la [guía del catálogo 2](CPP_PROCEDURE_CATALOG.md). Incluye un
+mapa completo, plantillas de datos y la comprobación previa de dependencias.
+El [diseño del evaluador](CPP_PROCEDURE_EVIDENCE.md) explica las garantías,
+las decisiones técnicas y los límites de la observación.
+
 ## Qué se evalúa
 
 Para cada editor curricular nuevo o cuyo objetivo cambia, Work declara qué
@@ -251,10 +257,11 @@ comprobar un argumento `intRef` cuyo valor final se declare en `after`.
 | --- | --- |
 | `loopUpdate` | Añadir uno al valor entero recién actualizado en el bucle o invertir el booleano. Se observan asignaciones directas, operaciones compuestas, incrementos, decrementos y cambios por `intRef` de auxiliares declarados en el plan. |
 | `contributions` | Comparar los cambios sucesivos del destino al dejar ejecutar cada vez una vuelta más. `sequences` enumera las secuencias completas admitidas. |
+| `accumulation` | Catálogo 2. Contrastar las escrituras en un mismo objeto durante la ejecución completa. Elige sumandos o vueltas, destino y transformación. |
 | `iteration` | Salir del bucle justo antes de ejecutar la vuelta seleccionada. |
 | `branch` | Invertir el resultado de una condición de `if` en tiempo de ejecución. |
 
-* Salvo para `contributions`, `minHits` vale 1 por defecto y admite hasta 4096. Cuenta ejecuciones de
+* Salvo para `contributions` y `accumulation`, `minHits` vale 1 por defecto y admite hasta 4096. Cuenta ejecuciones de
   un mismo punto en la invocación observada. Para un auxiliar por referencia
   el punto se identifica por función y posición del parámetro que cambió.
 * `occurrence` selecciona `first` o `last` (por defecto). Para un acumulador
@@ -303,8 +310,11 @@ versión del evaluador.
 Un cambio en una sola escritura puede alterar el resultado incluso si el
 programa ya calculó casi todo antes de empezar. Además, la misma actualización
 lógica puede repartirse entre ramas o realizarse por unidades en un bucle
-interior. Para exigir los aportes concretos, elige `contributions`. Este
-ejemplo acepta dos órdenes para incorporar tres gastos y comprueba además
+interior. Para exigir aportes concretos en la ejecución completa, usa
+[`accumulation`](CPP_PROCEDURE_CATALOG.md#Acumulación-y-transformación).
+El ejemplo histórico siguiente usa `contributions` para observar el resultado
+que produciría un prefijo. Solo es apropiado si interrumpir el recorrido
+conserva el significado del cálculo. Acepta dos órdenes y comprueba además
 la disminución de una reserva recibida en el segundo parámetro.
 
 ```json
@@ -379,14 +389,12 @@ se evalúa por separado. Ninguna variación se guarda en el borrador.
   MSVC resuelve tipos, categorías de expresión, firmas y evaluación constante
   con el mismo perfil C++23 que la práctica. El camino constante conserva el
   cuerpo original. Las variaciones de flujo corresponden al camino dinámico.
-* Un AST completo daría más precisión sobre nombres, sobrecargas y alias.
-  Un grafo de control y las dependencias estáticas permitirían descartar
-  rutas imposibles y acotar posibles productores. Ambos requerirían mantener
-  otro frente de compilación compatible con las cabeceras, opciones y
-  extensiones del proyecto. Por sí solos dejan abiertas las dependencias
-  que dependen de la entrada. Se eligió combinar análisis estructural acotado,
-  comprobación del compilador y repetición instrumentada. La configuración
-  se expresa por invocación y destino, sin identificar ejercicios ni fórmulas.
+* Con `accumulation` u `outputField`, libclang resuelve en el árbol de
+  sintaxis las declaraciones, los operadores y sus operandos. La ejecución
+  instrumentada identifica el recorrido, la escritura, la rama ejecutada
+  y el campo emitido. Se vuelve a ejecutar con una variación controlada
+  cuando se exige comprobar el uso. La configuración se expresa por
+  invocación y destino. Se conservan los contratos históricos y su versión.
 * Un efecto acredita **sensibilidad en los casos probados**. No demuestra
   necesidad para todas las entradas, identidad de un algoritmo ni equivalencia
   entre programas. Dos efectos pueden tener testigos distintos. Una condición
@@ -551,7 +559,9 @@ Los límites acotan el coste de las pruebas privadas.
   y 128 niveles de llamada. Hay un límite de 262 144 entradas instrumentadas
   de cuerpo o avance por ejecución, 262 144 escrituras registradas por
   invocación y 2048 intervenciones por caso. Cuando se solicitan aportes
-  cada prefijo y cada escritura ensayada consume una intervención.
+  cada prefijo histórico y cada escritura ensayada consume una intervención.
+  El catálogo 2 admite hasta ocho secuencias de 128 valores por efecto
+  y 16 384 valores por plan.
   Al agotar el presupuesto se interrumpe la comprobación sin acreditar.
   Un mismo programa de prueba ejecuta varios casos.
   Evita depender del reinicio de estado global o estático entre casos.

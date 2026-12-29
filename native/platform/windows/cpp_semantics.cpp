@@ -1,0 +1,333 @@
+#include "core/cpp_plan_semantics.hpp"
+#include "platform/windows/state_store.hpp"
+#include <windows.h>
+#include <bcrypt.h>
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <filesystem>
+#include <mutex>
+#include <type_traits>
+
+namespace lgaed::curriculum::cpp_plan {
+namespace {
+// Narrow, late-bound subset of the public clang-c/Index.h ABI. No Clang
+// headers/libraries in the application build and no global DLL search path.
+namespace cx {
+struct Cursor { unsigned kind; int extra; const void* data[3]; };
+struct Range { const void* data[2]; unsigned begin,end; };
+struct Location { const void* data[2]; unsigned offset; };
+struct File {const char* name; const char* contents; unsigned long size;};
+struct String { const void* data; unsigned flags; };
+struct Type { int kind; void* data[2]; };
+using Visitor=unsigned(*)(Cursor,Cursor,void*);
+enum Kind : unsigned { Var=9, Param=10, Ref=101, Call=103, Unary=112, Binary=114,
+    StringLiteral=109, Compound=115, Conditional=116, Return=214, Macro=502 };
+#define LGAED_ANALYZER(version,bytes,hash) \
+    constexpr auto root="C:\\LGAED-Dep\\Clang\\" version "\\"; \
+    constexpr auto digest=hash; constexpr auto binary_size=bytes;
+#include "core/cpp_plan_analyzer.inc"
+#undef LGAED_ANALYZER
+// Keep a read-only handle through LoadLibraryEx. Verification must not
+// allocate a second copy of the entire compiler library in the reader.
+HMODULE load_verified_library(){
+    struct Resources {
+        HANDLE file=INVALID_HANDLE_VALUE;
+        BCRYPT_ALG_HANDLE algorithm=nullptr;
+        BCRYPT_HASH_HANDLE hash=nullptr;
+        ~Resources(){
+            if(hash)BCryptDestroyHash(hash);
+            if(algorithm)BCryptCloseAlgorithmProvider(algorithm,0);
+            if(file!=INVALID_HANDLE_VALUE)CloseHandle(file);
+        }
+    } r;
+    const auto path=std::filesystem::path(root)/L"libclang.dll";
+    r.file=CreateFileW(path.c_str(),GENERIC_READ,FILE_SHARE_READ,nullptr,
+                       OPEN_EXISTING,FILE_FLAG_SEQUENTIAL_SCAN,nullptr);
+    LARGE_INTEGER size{};
+    if(r.file==INVALID_HANDLE_VALUE||!GetFileSizeEx(r.file,&size)||size.QuadPart!=binary_size||
+       BCryptOpenAlgorithmProvider(&r.algorithm,BCRYPT_SHA256_ALGORITHM,nullptr,0)<0||
+       BCryptCreateHash(r.algorithm,&r.hash,nullptr,0,nullptr,0,0)<0)return nullptr;
+    std::array<UCHAR,32768> chunk;
+    for(auto left=size.QuadPart;left>0;){
+        DWORD count=0;
+        if(!ReadFile(r.file,chunk.data(),static_cast<DWORD>(chunk.size()),&count,nullptr)||
+           !count||count>left||BCryptHashData(r.hash,chunk.data(),count,0)<0)return nullptr;
+        left-=count;
+    }
+    std::array<UCHAR,32> bytes{};
+    if(BCryptFinishHash(r.hash,bytes.data(),static_cast<ULONG>(bytes.size()),0)<0)return nullptr;
+    constexpr char hex[]="0123456789abcdef";
+    std::string actual;
+    for(const auto byte:bytes){actual+=hex[byte>>4];actual+=hex[byte&15];}
+    if(actual!=digest)return nullptr;
+    return LoadLibraryExW(path.c_str(),nullptr,LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_SYSTEM32);
+}
+struct Api {
+    HMODULE dll=nullptr;
+    template<class T> auto bind(const char* name)const {
+        // The function signatures and enums here are pinned to the checked DLL.
+        const auto pointer=GetProcAddress(dll,name);
+        if(!pointer)throw std::runtime_error("libclang API");
+        return std::bit_cast<T*>(pointer);
+    }
+#define CX_API(ret,name,...) decltype(static_cast<ret(*)(__VA_ARGS__)>(nullptr)) name=nullptr
+    CX_API(void*,createIndex,int,int);
+    CX_API(void,disposeIndex,void*);
+    CX_API(void*,parseTranslationUnit,void*,const char*,const char* const*,int,File*,unsigned,unsigned);
+    CX_API(void,disposeTranslationUnit,void*);
+    CX_API(unsigned,getNumDiagnostics,void*);
+    CX_API(void*,getDiagnostic,void*,unsigned);
+    CX_API(unsigned,getDiagnosticSeverity,void*);
+    CX_API(void,disposeDiagnostic,void*);
+    CX_API(unsigned,visitChildren,Cursor,Visitor,void*);
+    CX_API(Cursor,getTranslationUnitCursor,void*);
+    CX_API(Cursor,getCursorReferenced,Cursor);
+    CX_API(Cursor,getCursorSemanticParent,Cursor);
+    CX_API(Type,getCursorType,Cursor);
+    CX_API(unsigned,getCursorUnaryOperatorKind,Cursor);
+    CX_API(unsigned,getCursorBinaryOperatorKind,Cursor);
+    CX_API(Range,getCursorExtent,Cursor);
+    CX_API(Location,getCursorLocation,Cursor);
+    CX_API(Location,getRangeStart,Range);
+    CX_API(Location,getRangeEnd,Range);
+    CX_API(int,Location_isFromMainFile,Location);
+    CX_API(void,getExpansionLocation,Location,void**,unsigned*,unsigned*,unsigned*);
+    CX_API(String,getCursorSpelling,Cursor);
+    CX_API(const char*,getCString,String);
+    CX_API(void,disposeString,String);
+#undef CX_API
+    Api(){
+        dll=load_verified_library();
+        if(!dll)return;
+        try{
+#define CX_BIND(name) name=bind<std::remove_pointer_t<decltype(name)>>("clang_" #name)
+            CX_BIND(createIndex);CX_BIND(disposeIndex);CX_BIND(parseTranslationUnit);
+            CX_BIND(disposeTranslationUnit);CX_BIND(getNumDiagnostics);CX_BIND(getDiagnostic);
+            CX_BIND(getDiagnosticSeverity);CX_BIND(disposeDiagnostic);CX_BIND(visitChildren);
+            CX_BIND(getTranslationUnitCursor);CX_BIND(getCursorReferenced);CX_BIND(getCursorType);
+            CX_BIND(getCursorSemanticParent);
+            CX_BIND(getCursorExtent);CX_BIND(getCursorLocation);CX_BIND(getRangeStart);
+            CX_BIND(getCursorUnaryOperatorKind);CX_BIND(getCursorBinaryOperatorKind);
+            CX_BIND(getRangeEnd);CX_BIND(Location_isFromMainFile);CX_BIND(getExpansionLocation);
+            CX_BIND(getCursorSpelling);CX_BIND(getCString);CX_BIND(disposeString);
+#undef CX_BIND
+        }catch(...){FreeLibrary(dll);dll=nullptr;}
+    }
+    ~Api(){if(dll)FreeLibrary(dll);}
+    unsigned offset(Location loc)const{
+        unsigned value=0;getExpansionLocation(loc,nullptr,nullptr,nullptr,&value);return value;
+    }
+    std::string spelling(Cursor cur)const{
+        const auto name=getCursorSpelling(cur);
+        const auto ptr=getCString(name);
+        std::string out=ptr?ptr:"";disposeString(name);return out;
+    }
+};
+struct Node {
+    Cursor cursor;
+    unsigned first,last,id;
+    std::vector<unsigned> children;
+};
+struct Tree {
+    const Api& api;
+    SemanticUnit& result;
+    std::vector<Node> nodes;
+    struct Visit {Tree& tree; unsigned parent,depth;};
+    static unsigned child(Cursor cur,Cursor,void* data)noexcept{
+        auto& ctx=*static_cast<Visit*>(data);
+        auto& tree=ctx.tree;
+        try {
+            const auto& a=tree.api;
+            const auto loc=a.getCursorLocation(cur);
+            if(!a.Location_isFromMainFile(loc))return 1;
+            if(ctx.depth>=160||tree.nodes.size()>=65536)return 0;
+            const auto range=a.getCursorExtent(cur);
+            const auto first=a.offset(a.getRangeStart(range)),last=a.offset(a.getRangeEnd(range));
+            if(cur.kind==Macro){tree.result.macros.insert(first);return 1;}
+            auto& nodes=tree.nodes;
+            const auto index=static_cast<unsigned>(nodes.size());
+            nodes[ctx.parent].children.push_back(index);
+            const auto decl=cur.kind==Ref?a.getCursorLocation(a.getCursorReferenced(cur)):loc;
+            nodes.push_back({cur,first,last,a.Location_isFromMainFile(decl)?a.offset(decl):0u,{}});
+            Visit sub{tree,index,ctx.depth+1};
+            return a.visitChildren(cur,child,&sub)?0u:1u;
+        } catch(...){return 0;}
+    }
+    // Follow value edges only. A predicate does not produce its branch's
+    // literal. Inserting a literal under an if must not acquire the guard's ID.
+    using Ids=std::set<unsigned>;
+    std::map<unsigned,Ids> definitions;
+    std::set<unsigned> constant_copies,choices;
+    Ids inputs(unsigned index,bool expand=true){
+        const auto& n=nodes[index];
+        Ids ids;
+        if(n.cursor.kind==Ref&&n.id){
+            ids.insert(n.id);
+            if(const auto it=definitions.find(n.id);it!=definitions.end()&&(expand||constant_copies.contains(n.id)))
+                ids.insert(it->second.begin(),it->second.end());
+        }
+        // The condition selects an operand but does not contribute a value.
+        // A synthetic node receives only the operands of the executed arm.
+        if(!expand&&n.cursor.kind==Conditional&&n.children.size()==3){
+            const auto choice=0x40000000u+index;
+            if(choices.insert(index).second){
+                for(auto arm:{n.children[1],n.children[2]}){
+                    const auto& v=nodes[arm];
+                    auto selected=inputs(arm,false);
+                    result.transfers.push_back({v.first,v.last,choice,std::move(selected)});
+                }
+            }
+            return {choice};
+        }
+        for(auto i:n.children){
+            if(n.cursor.kind==Conditional&&i==n.children.front())continue;
+            auto nested=inputs(i,expand);
+            ids.insert(nested.begin(),nested.end());
+        }
+        return ids;
+    }
+    void extract(std::string_view source){
+        std::set<unsigned> initialized;
+        for(unsigned i=1;i<nodes.size();++i){
+            const auto& n=nodes[i];
+            const auto kind=n.cursor.kind;
+            if(kind==Param)initialized.insert(n.id);
+            if(kind==Var&&!n.children.empty()){
+                initialized.insert(n.id);
+                definitions[n.id]=inputs(i);
+                const auto& init=nodes[n.children.back()];
+                const auto type=api.getCursorType(n.cursor).kind;
+                if(n.first<init.first&&init.last<=source.size()&&
+                   source.substr(n.first,init.first-n.first).find("constexpr")!=source.npos)
+                    constant_copies.insert(n.id);
+                if(type>=8&&type<=20&&init.first<init.last&&init.last<=source.size()&&
+                   n.first<init.first&&!constant_copies.contains(n.id)){
+                    auto rhs=n.children.back();
+                    if(source[init.first]=='{'&&init.children.size()==1)rhs=init.children.front();
+                    if(nodes[rhs].first<source.size()&&source[nodes[rhs].first]!='{'&&!definitions[n.id].empty())
+                        result.transfers.push_back({nodes[rhs].first,nodes[rhs].last,n.id,inputs(rhs,false)});
+                }
+                // Enclosing declaration of each possible constexpr producer.
+                for(auto j=i+1;j<nodes.size()&&nodes[j].first<n.last;++j)
+                    if(nodes[j].cursor.kind==Call)result.initializers[nodes[j].first]=n.id;
+            }
+            if(kind==Return&&!n.children.empty()){
+                const auto& operand=nodes[n.children.front()];
+                result.returns.push_back({operand.first,operand.last,inputs(i)});
+            }
+            if(kind==Call&&n.children.size()>=2&&api.spelling(n.cursor)=="operator<<"){
+                const auto arg=n.children.back();
+                const auto& v=nodes[arg];
+                const int type=api.getCursorType(v.cursor).kind;
+                auto operand=arg;
+                while(nodes[operand].cursor.kind==100&&nodes[operand].children.size()==1)
+                    operand=nodes[operand].children.front(); // implicit conversions
+                const auto& expression=nodes[operand];
+                const bool decimal=expression.cursor.kind==Call&&api.spelling(expression.cursor)=="to_string"&&
+                    api.spelling(api.getCursorSemanticParent(api.getCursorReferenced(expression.cursor)))=="std";
+                if(v.first<v.last&&((type>=8&&type<=20)||decimal||expression.cursor.kind==StringLiteral))
+                    result.insertions.push_back({v.first,v.last,inputs(arg,false)});
+            }
+            if((kind!=Unary&&kind!=Binary&&kind!=Compound)||n.children.empty())continue;
+            if(kind==Unary){
+                // CXUnaryOperator_PostInc, PostDec, PreInc and PreDec.
+                const auto opcode=api.getCursorUnaryOperatorKind(n.cursor);
+                if(opcode<1||opcode>4)continue;
+            }
+            // CXBinaryOperator_Assign. Cursor spelling is optional here too.
+            if(kind==Binary&&api.getCursorBinaryOperatorKind(n.cursor)!=22)continue;
+            const auto& lhs=nodes[n.children.front()];
+            if(lhs.cursor.kind!=Ref||!lhs.id){
+                result.unsupported_writes.insert(n.first);continue;
+            }
+            // A direct read of the previous value on the RHS also establishes
+            // that the original assignment requires an initialized object.
+            const auto reads=[&](auto&& self,unsigned k)->bool{
+                const auto& r=nodes[k];
+                if(r.cursor.kind==Ref)return r.id==lhs.id;
+                if(r.cursor.kind==Conditional||r.cursor.kind==Call||r.cursor.kind==Unary)return false;
+                if(r.cursor.kind==Binary&&api.getCursorBinaryOperatorKind(r.cursor)>=20)return false;
+                return std::ranges::any_of(r.children,[&](auto child){return self(self,child);});
+            };
+            const bool readable=initialized.contains(lhs.id)||(kind==Binary&&reads(reads,n.children.back()));
+            result.stores.emplace(lhs.first,SemanticUnit::Write{lhs.id,readable});
+            if(kind==Binary&&n.children.size()==2){
+                const auto rhs=n.children.back();
+                const auto& v=nodes[rhs];
+                if(v.first<v.last&&v.last<=source.size()&&source[v.first]!='{')
+                    result.transfers.push_back({v.first,v.last,lhs.id,inputs(rhs,false)});
+                definitions[lhs.id].merge(inputs(rhs));
+            }
+        }
+    }
+};
+} // namespace cx
+
+bool parse(SemanticUnit& result,const CppProjectFiles& files,const std::string& path){
+    // resolve_unit holds the gate. Do not cache a failed load across retries.
+    static std::unique_ptr<cx::Api> loaded;
+    if(!loaded||!loaded->dll)loaded=std::make_unique<cx::Api>();
+    const auto& api=*loaded;
+    if(!api.dll)return false;
+    std::vector<std::string> names;
+    std::vector<cx::File> sources;
+    names.reserve(files.size());
+    const char* main=nullptr;
+    for(const auto& [file,source]:files){
+        auto name=std::string(cx::root)+(file.empty()?"main.cpp":file);
+        std::replace(name.begin(),name.end(),'/','\\');
+        names.push_back(std::move(name));
+        sources.push_back({names.back().c_str(),source.data(),static_cast<unsigned long>(source.size())});
+        if(file==path)main=sources.back().name;
+    }
+    if(!main)return false;
+    const char* args[]={"-xc++","-std=c++23","-target","x86_64-pc-windows-msvc",
+        "-fms-compatibility-version=19.52","-fno-modules","-fsyntax-only","-ferror-limit=5"};
+    struct Session {
+        const cx::Api& api;
+        void* index;
+        void* tu;
+        ~Session(){if(tu)api.disposeTranslationUnit(tu);if(index)api.disposeIndex(index);}
+    } session{api,api.createIndex(0,0),nullptr};
+    if(!session.index)return false;
+    session.tu=api.parseTranslationUnit(session.index,main,args,static_cast<int>(std::size(args)),
+        sources.data(),static_cast<unsigned>(sources.size()),1u|512u);
+    if(!session.tu)return false;
+    for(unsigned i=0;i<api.getNumDiagnostics(session.tu);++i){
+        const auto diag=api.getDiagnostic(session.tu,i);
+        const auto severity=api.getDiagnosticSeverity(diag);
+        api.disposeDiagnostic(diag);
+        if(severity>=3)return false;
+    }
+    cx::Tree tree{api,result,{},{},{},{}};
+    const auto unit=api.getTranslationUnitCursor(session.tu);
+    tree.nodes.push_back({unit,0,0,0,{}});
+    cx::Tree::Visit visit{tree,0,0};
+    if(api.visitChildren(unit,cx::Tree::child,&visit))return false;
+    tree.extract(std::ranges::find(files,path,&CppProjectFiles::value_type::first)->second);
+    return true;
+}
+} // namespace
+
+std::shared_ptr<const SemanticUnit> resolve_unit(const CppProjectFiles& files,const std::string& path){
+    // Revalidation on the UI thread uses the worker's exact immutable facts.
+    // The tool version, parsing flags and Windows installation are process-local.
+    static std::mutex gate;
+    static std::map<std::string,std::shared_ptr<const SemanticUnit>> cache;
+    std::string identity;
+    const auto part=[&](const std::string& s){identity+=std::to_string(s.size())+":"+s;};
+    part(path);
+    for(const auto& [name,source]:files){part(name);part(source);}
+    auto key=state::sha256(identity);
+    std::lock_guard lock(gate);
+    if(const auto it=cache.find(key);it!=cache.end())return it->second;
+    auto facts=std::make_shared<SemanticUnit>();
+    try {facts->valid=parse(*facts,files,path);}catch(...){return facts;}
+    if(facts->valid){
+        if(cache.size()>=8)cache.erase(cache.begin());
+        cache.emplace(key,facts);
+    }
+    return facts;
+}
+} // namespace lgaed::curriculum::cpp_plan

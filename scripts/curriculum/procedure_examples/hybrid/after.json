@@ -1,0 +1,667 @@
+{
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_tarifas",
+  "title": "Tarifa por puntos y bono de referencia",
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "initialStandardInput": "4",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "4",
+                "outputs": [
+                  "50|29"
+                ],
+                "explanation": "Los cuatro importes aportan dieciséis puntos. La tarifa es cincuenta y el bono vale veintinueve."
+              },
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "2|29"
+                ],
+                "explanation": "Sin horas facturadas se paga la cuota fija de dos. El bono conserva su valor."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "initialStandardInput": "4",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "4",
+                "outputs": [
+                  "50|29"
+                ],
+                "explanation": "Los cuatro importes aportan dieciséis puntos. La tarifa es cincuenta y el bono vale veintinueve."
+              },
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "2|29"
+                ],
+                "explanation": "Sin horas facturadas se paga la cuota fija de dos. El bono conserva su valor."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "initialStandardInput": "4",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "4",
+                "outputs": [
+                  "50|29"
+                ],
+                "explanation": "Los cuatro importes aportan dieciséis puntos. La tarifa es cincuenta y el bono vale veintinueve."
+              },
+              {
+                "standardInput": "0",
+                "outputs": [
+                  "2|29"
+                ],
+                "explanation": "Sin horas facturadas se paga la cuota fija de dos. El bono conserva su valor."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Fin de la prueba."
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "blocks": [
+        "block_0001_0001"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "blocks": [
+        "block_0002_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "catalogVersion": 2,
+          "id": "tarifaTerms",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "tarifa",
+              "returnType": "int",
+              "parameters": [
+                "intValue"
+              ],
+              "constexpr": true,
+              "constantCalls": [
+                {
+                  "arguments": [
+                    2
+                  ],
+                  "returns": 14,
+                  "outputField": 1,
+                  "scale": 2,
+                  "offset": 1
+                }
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "4",
+              "outputs": [
+                "50|29"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "tarifa",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 50,
+                  "effects": [
+                    {
+                      "source": "accumulation",
+                      "grouping": "terms",
+                      "target": "return",
+                      "scale": 3,
+                      "offset": 2,
+                      "sequences": [
+                        [
+                          1,
+                          3,
+                          5,
+                          7
+                        ],
+                        [
+                          7,
+                          5,
+                          3,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "4",
+              "outputs": [
+                "62|29"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "tarifa",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 50,
+                  "effects": [
+                    {
+                      "source": "accumulation",
+                      "grouping": "terms",
+                      "target": "return",
+                      "scale": 3,
+                      "offset": 2,
+                      "sequences": [
+                        [
+                          1,
+                          3,
+                          5,
+                          7
+                        ],
+                        [
+                          7,
+                          5,
+                          3,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 3
+                    }
+                  ],
+                  "replace": 62
+                }
+              ]
+            },
+            {
+              "standardInput": "3",
+              "outputs": [
+                "29|29"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "tarifa",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 29,
+                  "effects": [
+                    {
+                      "source": "accumulation",
+                      "grouping": "terms",
+                      "target": "return",
+                      "scale": 3,
+                      "offset": 2,
+                      "sequences": [
+                        [
+                          1,
+                          3,
+                          5
+                        ],
+                        [
+                          5,
+                          3,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "0",
+              "outputs": [
+                "2|29"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "tarifa",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "catalogVersion": 2,
+          "id": "tarifaTurns",
+          "revision": 1,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "tarifa",
+              "returnType": "int",
+              "parameters": [
+                "intValue"
+              ],
+              "constexpr": true,
+              "constantCalls": [
+                {
+                  "arguments": [
+                    2
+                  ],
+                  "returns": 14,
+                  "outputField": 1,
+                  "scale": 2,
+                  "offset": 1
+                }
+              ]
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "4",
+              "outputs": [
+                "50|29"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "tarifa",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 50,
+                  "effects": [
+                    {
+                      "source": "accumulation",
+                      "grouping": "turns",
+                      "target": "return",
+                      "scale": 3,
+                      "offset": 2,
+                      "sequences": [
+                        [
+                          1,
+                          3,
+                          5,
+                          7
+                        ],
+                        [
+                          7,
+                          5,
+                          3,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "4",
+              "outputs": [
+                "62|29"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "tarifa",
+                  "arguments": [
+                    4
+                  ],
+                  "returns": 50,
+                  "effects": [
+                    {
+                      "source": "accumulation",
+                      "grouping": "turns",
+                      "target": "return",
+                      "scale": 3,
+                      "offset": 2,
+                      "sequences": [
+                        [
+                          1,
+                          3,
+                          5,
+                          7
+                        ],
+                        [
+                          7,
+                          5,
+                          3,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 3
+                    }
+                  ],
+                  "replace": 62
+                }
+              ]
+            },
+            {
+              "standardInput": "3",
+              "outputs": [
+                "29|29"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "tarifa",
+                  "arguments": [
+                    3
+                  ],
+                  "returns": 29,
+                  "effects": [
+                    {
+                      "source": "accumulation",
+                      "grouping": "turns",
+                      "target": "return",
+                      "scale": 3,
+                      "offset": 2,
+                      "sequences": [
+                        [
+                          1,
+                          3,
+                          5
+                        ],
+                        [
+                          5,
+                          3,
+                          1
+                        ]
+                      ],
+                      "responseDelta": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "standardInput": "0",
+              "outputs": [
+                "2|29"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "tarifa",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:tarifaTerms",
+        "procedure:tarifaTerms:accumulation",
+        "procedure:tarifaTerms:calls",
+        "procedure:tarifaTerms:constantCalls",
+        "procedure:tarifaTerms:constexpr",
+        "procedure:tarifaTerms:effects",
+        "procedure:tarifaTerms:flow_14859306130980634265",
+        "procedure:tarifaTerms:outputField",
+        "procedure:tarifaTerms:replace",
+        "procedure:tarifaTerms:responseDelta",
+        "procedure:tarifaTerms:returns"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:tarifaTurns",
+        "procedure:tarifaTurns:accumulation",
+        "procedure:tarifaTurns:calls",
+        "procedure:tarifaTurns:constantCalls",
+        "procedure:tarifaTurns:constexpr",
+        "procedure:tarifaTurns:effects",
+        "procedure:tarifaTurns:flow_1678205997479455002",
+        "procedure:tarifaTurns:outputField",
+        "procedure:tarifaTurns:replace",
+        "procedure:tarifaTurns:responseDelta",
+        "procedure:tarifaTurns:returns"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "requires": [
+        "outputOnly"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "fc0af51306329d8456dd34549bc987b582465253c66343cadae3c6e10627699c"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "bfb30fe860fd3dc6bc141e86b3ed9f36448751527eb5234969bab2222cfda35c"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "fc0af51306329d8456dd34549bc987b582465253c66343cadae3c6e10627699c"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "bfb30fe860fd3dc6bc141e86b3ed9f36448751527eb5234969bab2222cfda35c"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "fc0af51306329d8456dd34549bc987b582465253c66343cadae3c6e10627699c"
+          },
+          {
+            "id": "block_0002_0001",
+            "sha256": "bfb30fe860fd3dc6bc141e86b3ed9f36448751527eb5234969bab2222cfda35c"
+          }
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {
+            "id": "block_0003_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000",
+          "block_0002_0001"
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          "block_0003_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "57b45a59a2830e327bcc1d96e644b9251e56a6b49c2436219767dcd05d1c7926",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "fc0af51306329d8456dd34549bc987b582465253c66343cadae3c6e10627699c"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "bfb30fe860fd3dc6bc141e86b3ed9f36448751527eb5234969bab2222cfda35c"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "fc0af51306329d8456dd34549bc987b582465253c66343cadae3c6e10627699c"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "bfb30fe860fd3dc6bc141e86b3ed9f36448751527eb5234969bab2222cfda35c"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "fc0af51306329d8456dd34549bc987b582465253c66343cadae3c6e10627699c"
+              },
+              {
+                "id": "block_0002_0001",
+                "sha256": "bfb30fe860fd3dc6bc141e86b3ed9f36448751527eb5234969bab2222cfda35c"
+              }
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {
+                "id": "block_0003_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

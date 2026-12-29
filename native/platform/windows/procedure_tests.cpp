@@ -118,7 +118,7 @@ std::vector<Trial> trials(const Options& args,const Lesson& lesson) {
             const auto get=[&](const wchar_t* key){return winrt::to_string(record.GetNamedString(key,L""));};
             const auto name=winrt::to_string(entry.Key()),kind=get(L"kind"),id=get(L"activity");
             require(!name.empty()&&names.insert(name).second,"Duplicate sample "+name);
-            require(kind=="referencia"||kind=="valida"||kind=="procedimiento"||kind=="salida",
+            require(kind=="referencia"||kind=="valida"||kind=="procedimiento"||kind=="salida"||kind=="insuficiente",
                 "Unknown expected verdict "+name);
             const auto& block=block_at(lesson,id);
             require(block.type==BlockType::cpp_compiler&&block.output_check&&!block.output_check->cases.empty(),
@@ -268,8 +268,8 @@ void public_run(const CppRunRequest& request,const CppRunResult& result) {
 }
 
 struct Counts {
-    unsigned references=0,valid=0,procedure=0,visible=0,hidden=0;
-    unsigned total() const {return references+valid+procedure+visible+hidden;}
+    unsigned references=0,valid=0,procedure=0,visible=0,hidden=0,insufficient=0;
+    unsigned total() const {return references+valid+procedure+visible+hidden+insufficient;}
 };
 
 // Reuse the exact public controls and references from an earlier lesson.
@@ -381,6 +381,21 @@ std::string exercise(const WindowsEnvironment& env,const Lesson& lesson,const Le
     // A procedure violation must always carry its own specific guidance.
     const auto feedback=matched?proof.input_check_feedback:output.feedback.empty()?"Incorrecto":output.feedback;
     require(output.verdict!=OutputVerdict::unavailable,"Missing public verdict");
+    if(row.sample.kind=="insuficiente"){
+        require(matched&&proof.procedure_verdict==ProcedureVerdict::insufficient&&
+                !compiler_independent_checks_satisfied(editor,proof)&&!feedback.empty()&&
+                !record_compiler_puzzle_review(data,lesson,editor,req,proof,feedback)&&
+                !record_compiler_puzzle_case(data,lesson,editor,req,proof,"QA")&&
+                !compiler_puzzle_completed(data,lesson,editor),"Expected neutral uncredited observation "+feedback);
+        ++counts.insufficient;
+        return feedback;
+    }
+    if(row.sample.kind=="procedimiento")
+        require(proof.procedure_verdict==ProcedureVerdict::contradicted,
+            "Expected a proved contradiction, got "+proof.procedure_reason+" "+feedback);
+    if(row.approved()&&editor.input_check&&std::ranges::any_of(editor.input_check->reference_checks,
+            [](const auto& ref){return ref.kind=="procedure";}))
+        require(proof.procedure_verdict==ProcedureVerdict::accredited,"Missing positive evidence "+proof.procedure_reason+" "+feedback);
     require((matched&&compiler_independent_checks_satisfied(editor,proof))==row.approved(),
         "Unexpected verdict "+feedback);
     require(matched||row.sample.kind=="salida","Unexpected public mismatch "+result.execution.stdout_bytes);
@@ -548,6 +563,7 @@ void reader_trial(const WindowsEnvironment& env,const Options& args,const Lesson
             std::chrono::system_clock::now().time_since_epoch()).count();
         return attempts::balance(read_lesson_state(view),"programming",now).available;
     };
+    reader.check_incomplete(good->sample.source);
     for(const auto* row:{&*bad,&*good}) {
         auto req=request_for(env,model,editor,row->sample,8700);
         const auto result=run_cpp(req);
@@ -584,6 +600,7 @@ void reader_trial(const WindowsEnvironment& env,const Options& args,const Lesson
         }
         std::cout<<"READER "<<row->sample.name<<" "<<feedback<<std::endl;
     }
+    reader.check_incomplete(good->sample.source);
     std::cout<<"PROCEDURE_READER_OK"<<std::endl;
 }
 
@@ -642,7 +659,7 @@ void run(const Options& args) {
                     ++free_checked;
                 }
             }
-            std::cout<<name<<" "<<(row.approved()?"approved":"rejected")<<" "<<feedback<<std::endl;
+            std::cout<<name<<" "<<(row.approved()?"approved":row.sample.kind=="insuficiente"?"insufficient":"rejected")<<" "<<feedback<<std::endl;
         } catch(const winrt::hresult_error& e) {
             ++failures;std::cerr<<"FAIL "<<name<<" "<<winrt::to_string(e.message())<<std::endl;
         } catch(const std::exception& e) {
@@ -657,7 +674,8 @@ void run(const Options& args) {
     }
     std::cout<<"PROCEDURE_MATRIX_OK shard="<<args.shard<<"/"<<args.parts<<" total="<<counts.total()
              <<" procedure="<<counts.procedure<<" visible="<<counts.visible<<" hidden="<<counts.hidden
-             <<" valid="<<counts.valid<<" references="<<counts.references<<" free="<<free_checked<<std::endl;
+             <<" valid="<<counts.valid<<" references="<<counts.references<<" free="<<free_checked
+             <<" insufficient="<<counts.insufficient<<std::endl;
 }
 } // namespace
 

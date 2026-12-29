@@ -1,0 +1,146 @@
+# Qué demuestra el evaluador de procedimientos C++
+
+Esta guía técnica complementa el [mapa de autoría](CPP_PROCEDURE_CATALOG.md)
+y el [inventario de necesidades](CPP_PROCEDURE_PROGRESSION.md). El mapa elige
+qué debe demostrar el estudiante. Su texto, el identificador de la lección
+y los nombres elegidos para los ejemplos carecen de significado para el motor.
+
+## Elegir la evidencia
+
+| Objetivo | Qué configurar | Qué se comprueba |
+| --- | --- | --- |
+| Resolver un problema con libertad de método | `outputOnly` con casos y variaciones | Los resultados y las propiedades ensayadas |
+| Predecir una ejecución o interpretar una tabla | Un recorrido, una tabla o una plantilla | La interpretación o los huecos que completa el estudiante |
+| Escribir un algoritmo con condiciones sobre su ejecución | `procedure` y los hechos exigidos por llamada | La solución funcional, las entidades seleccionadas y sus efectos observados |
+| Diagnosticar un programa | `compileCheck` | El diagnóstico de compilación o enlace configurado |
+
+Distingue el límite pedagógico del límite técnico. Predecir una suma no
+demuestra que se haya programado el algoritmo. Si solo se pide el resultado,
+reemplazar un recorrido por una fórmula puede ser una mejora perfectamente válida.
+
+## Por qué se separan los hechos
+
+La presencia de un bucle, el número de vueltas y el número de aportes son
+tres hechos distintos. Una función puede acumular el número de vueltas y
+convertirlo al final en una suma. Si se interrumpe tras cada prefijo, esa
+conversión produce exactamente el total parcial esperado. A la inversa, una
+función puede devolver el total desde la última vuelta y tener otro retorno
+para el recorrido vacío. Interrumpirla fuerza un camino ajeno al caso original.
+
+Algo parecido ocurre al imprimir. Al variar un dato, un `if` puede omitir
+toda la línea. Eso acredita dependencia de control. Para atribuir un número
+al dato se exige además una conexión de valores con el operando que realmente
+lo escribe y la respuesta prevista al variar el productor.
+
+## Elección técnica y distribución
+
+MSVC x64 compila y enlaza el programa original y la copia de observación en
+C++23. Clang proporciona información adicional para los dos hechos nuevos.
+Una incompatibilidad de Clang con un programa aceptado por MSVC deja pendiente
+la observación. El programa original conserva su resultado funcional.
+
+| Estrategia | Ventaja | Coste o límite |
+| --- | --- | --- |
+| Análisis de símbolos y ejecución de contraste históricos | Instalación pequeña y compatibilidad con los contratos publicados | Un resultado de contraste no revela por sí solo qué objeto cambió ni qué operando produjo el campo |
+| LibTooling con AST Matchers y grafo estático completo | Control detallado de tipos, sobrecargas, nodos y aristas potenciales | Exige compilar y mantener otra herramienta contra la API C++ de LLVM. Las rutas posibles todavía necesitan evidencia de ejecución |
+| API C de libclang y observador de ejecución | Identidad de declaraciones, operandos y rangos en bytes, combinados con invocaciones, escrituras y destinos reales | Segunda lectura de las unidades relevantes, biblioteca adicional y diferencias posibles entre compiladores |
+
+Se eligió el tercer enfoque tras ensayar el análisis de programas C++23
+con cabeceras de MSVC y proyectos con varias unidades. La
+[API C](https://clang.llvm.org/docs/LibClang.html) expone un subconjunto del
+árbol. La [definición de la interfaz](https://clang.llvm.org/doxygen/Index_8h_source.html)
+es la referencia para los operadores y cursores que usa el adaptador. Al
+actualizar [la biblioteca](https://www.nuget.org/packages/libclang.runtime.win-x64/23.1.5)
+hay que contrastar de nuevo los tipos, las opciones, el ABI, las cabeceras y
+la matriz nativa. Los operandos de una asignación o de un incremento se
+distinguen por clase de operador, aunque su nombre de cursor esté vacío.
+
+La instalación está separada de la app. Comprueba el
+[procedimiento de instalación](CPP_PROCEDURE_CATALOG.md#dependencia-del-analizador-en-windows).
+Los contratos sin esas observaciones no necesitan cargar la DLL. El adaptador
+para Windows carga la versión verificada bajo demanda y usa rutas virtuales
+para las fuentes del proyecto. Cada unidad se analiza con el resto de sus
+archivos en memoria. Se conservan hasta ocho análisis válidos por proceso
+indexados por unidad, nombres y contenido completo del proyecto. El árbol se
+libera tras extraer los hechos. La carga y el análisis fallidos se pueden
+reintentar. La compilación de cada solución y sus contrastes sigue siendo
+necesaria. Cambiar los datos admitidos por el catálogo no recompila la app.
+
+## Del mapa a la decisión
+
+1. [Autoría](../scripts/curriculum/procedure.py) expande datos y valida
+   tipos, límites, destinos, cobertura y alternativas. El catálogo compartido
+   enumera las capacidades y sus versiones. El [lector](../native/platform/windows/content_loader.cpp)
+   vuelve a validar el contrato concreto. Un hecho desconocido, incompatible
+   o sin datos obligatorios impide activar el plan.
+2. El evaluador conserva el control funcional independiente y comprueba las
+   firmas, unidades, regiones editables y requisitos estructurales elegidos.
+   Los nombres de funciones proceden del plan o de la resolución por firma.
+3. El [adaptador](../native/platform/windows/cpp_semantics.cpp) identifica
+   declaraciones por posición, escrituras, posibles productores de un retorno,
+   copias e inserciones numéricas. Una condición selecciona una rama. El
+   literal de esa rama carece de la procedencia del predicado.
+4. La [instrumentación](../native/core/cpp_plan_flow.hpp) combina esos hechos
+   con límites estructurados de bucles y llamadas. El grafo observado cubre
+   las rutas ejecutadas, con invocación, padre, recorrido, vuelta, origen y
+   destino. No se construye un grafo de control completo de C++ arbitrario.
+   Las unidades compiladas comparten el [observador](../native/core/cpp_plan_observer.hpp)
+   y se distinguen las identidades de las referencias entre llamadas.
+5. En el control sin perturbaciones, cada actualización conserva el objeto,
+   la ocurrencia, el valor anterior y el posterior. Los intervalos de las
+   vueltas anidadas comparten historial. Se busca una trayectoria continua
+   hacia el destino. Una secuencia se compara en orden o con otra secuencia
+   admitida. En modo `terms` se agrupan escrituras contiguas hasta completar
+   cada aporte dentro de una vuelta. En `turns` se comprueba el cambio neto
+   de cada vuelta. Para exigir el caso vacío describe el retorno o estado
+   base sin exigir una escritura que nunca debe ejecutarse.
+6. Se comprueba el valor final transformado. Para destinos indirectos se
+   ensaya la sensibilidad al cambio de la última escritura. Con
+   `responseDelta` se exige la variación declarada por cada aporte. El
+   contraste comprueba el uso del estado observado, sin calcular su valor
+   a partir de una ejecución truncada. El campo de salida se comprueba en
+   el control y al variar el productor, con su índice, valor y procedencia.
+7. El [lector](../native/platform/windows/compiler_completion.cpp) separa
+   acreditación, contradicción y evidencia insuficiente. Ante falta de
+   evidencia mantiene el borrador, entradas, saldo y logros compatibles.
+   Muestra y narra la limitación. Permite repetir el caso. Un logro histórico
+   se identifica por separado. Un ensayo opcional no cambia el requisito
+   obligatorio. Antes de publicar contrasta la reapertura con y sin logro.
+
+## Fronteras de la evidencia y ampliaciones
+
+- Una traza finita, una trayectoria y una respuesta a perturbaciones prueban
+  lo observado en esos ensayos. No prueban equivalencia algebraica universal,
+  intención, necesidad en todas las entradas ni ausencia de rutas alternativas.
+  Programas indistinguibles para esas observaciones pueden recibir el mismo
+  veredicto. Incluye entradas y casos adversarios suficientes para el objetivo.
+- Los acumuladores comprobados son enteros. Un solo almacenamiento que fusiona
+  varios sumandos no revela cuántos se calcularon. Para contar aportes con
+  `terms` deben distinguirse fronteras de escritura. El emparejamiento usa la
+  primera frontera que completa cada aporte. Para cancelaciones, particiones
+  ambiguas o efectos laterales prueba todas las alternativas antes de exigirlas.
+- El análisis de retornos sigue declaraciones y copias locales posibles,
+  selecciona el retorno ejecutado y lo contrasta dinámicamente. No proporciona
+  análisis general de alias o de equivalencia entre iteradores, contenedores,
+  llamadas opacas o memoria compartida. Evita macros, escrituras indirectas
+  y redefiniciones de operadores ajenas al modelo. La procedencia de salida
+  se circunscribe a inserciones enteras y conversiones decimales directas
+  observables en el cliente. Se registra la posición en el momento de la
+  inserción, pues el operando puede prepararse antes de que termine de
+  imprimirse el campo anterior. Un texto literal con cifras tiene origen
+  independiente. Un formateador sin observación queda pendiente. Formatos
+  con relleno, bases distintas de diez o campos concatenados pueden ocultar
+  el punto de emisión.
+- Los límites de ejecución protegen el coste de cada caso. Si se agotan,
+  falta una dependencia o falla la copia instrumentada, revisa el diagnóstico
+  y repite la comprobación. No conviertas una limitación en una sanción ni
+  relajes el requisito para obtener el acierto.
+- En algoritmos y estructuras, reutiliza llamadas, orden y cambios de estado
+  para las transiciones observables. Una identidad de nodo tras realojamientos
+  o una cota de complejidad exigiría evidencia adicional. Para simulaciones
+  y motores, los pasos de tiempo y estados enteros discretos pueden
+  ensayarse hoy. Residuos con tolerancias, estabilidad temporal, trazas de
+  GPU y sincronización concurrente requieren observadores especializados.
+  Define cada hecho nuevo una vez, con dominio, límites, veredictos y
+  contrastes. Mantén las combinaciones y los nombres de cada ejercicio en
+  datos. El catálogo actual no ofrece un intérprete general de C++ ni de GPU.

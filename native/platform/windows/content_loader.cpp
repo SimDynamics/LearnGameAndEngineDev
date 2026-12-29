@@ -6353,7 +6353,8 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
                                      const OriginalJson& original, OriginalJson::Slice raw) {
     (void)original.ordered_frame(raw); // duplicate keys, including inside a row
     require_integer_json_numbers(original.text(raw));
-    allowed_keys(object, {"kind","id","revision","preserve","functions","relations","cases","prohibitUsingNamespace"});
+    allowed_keys(object, {"kind","id","revision","preserve","functions","relations","cases","prohibitUsingNamespace",
+                          "catalogVersion"});
     const auto list = [](const JsonObject& o, std::string_view field, unsigned high, unsigned low = 1) {
         const auto values = array(o,field);
         require(values.Size() >= low && values.Size() <= high, "Invalid procedure array length.");
@@ -6382,6 +6383,17 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     result.preserve = text(object,"preserve");
     auto& plan = result.procedure;
     plan.id = text(object,"id");
+    if (object.HasKey(L"catalogVersion")) {
+        plan.catalog_version = number(object.GetNamedValue(L"catalogVersion"));
+        require(plan.catalog_version >= 1 && plan.catalog_version <= cpp_plan_catalog_version,
+                "Unsupported procedure catalog version.");
+    }
+    const auto affine = [&](const JsonObject& record, auto& item, bool enabled) {
+        require(enabled || (!record.HasKey(L"scale") && !record.HasKey(L"offset")),
+                "An affine transformation requires an observed source and destination.");
+        if (record.HasKey(L"scale")) item.scale = number(record.GetNamedValue(L"scale"));
+        if (record.HasKey(L"offset")) item.offset = number(record.GetNamedValue(L"offset"));
+    };
     plan.source_files = owner.source_files;
     plan.prohibit_using_namespace = flag(object,"prohibitUsingNamespace");
     bool needs_source = result.preserve != "none";
@@ -6413,8 +6425,16 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
             if (!f.HasKey(key(field))) return;
             for (const auto& item : list(f,field,64)) {
                 const auto c = item.GetObject();
-                allowed_keys(c, {"arguments","returns"}, true);
+                allowed_keys(c, {"arguments","returns","outputField","scale","offset"});
                 values.push_back({arguments(array(c,"arguments")), number(c.GetNamedValue(L"returns"))});
+                auto& observed = values.back();
+                if (c.HasKey(L"outputField")) {
+                    observed.output_field = number(c.GetNamedValue(L"outputField"));
+                    require(field == "constantCalls" && observed.output_field >= 0 &&
+                            cpp_plan_capability("outputField", plan.catalog_version),
+                            "A numeric output field needs an observable constant call.");
+                }
+                affine(c, observed, observed.output_field >= 0);
             }
         };
         read_constants("assertions", fn.assertions);
@@ -6512,12 +6532,19 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
             }
             if (event.HasKey(L"effects")) for (const auto& item_effect : list(event,"effects",8)) {
                 const auto spec = item_effect.GetObject();
-                allowed_keys(spec, {"source","target","minHits","occurrence","responseDelta","anyOf","sequences"});
+                allowed_keys(spec, {"source","target","minHits","occurrence","responseDelta","anyOf","sequences",
+                                    "grouping","scale","offset"});
                 auto& effect = call.effects.emplace_back();
                 effect.source = text(spec,"source");
-                if (effect.source == "contributions") {
+                const auto capability = cpp_plan_capability(effect.source, plan.catalog_version);
+                require(capability && capability->has("effect"), "Unsupported procedure effect.");
+                require(spec.HasKey(L"grouping") == capability->has("grouping"),
+                        "Grouping is required only for observation of an accumulation.");
+                if (capability->has("grouping")) effect.grouping = text(spec,"grouping");
+                affine(spec, effect, capability->has("affine"));
+                if (capability->has("sequences")) {
                     require(!spec.HasKey(L"minHits") && !spec.HasKey(L"occurrence"),
-                            "Per-turn contributions already select every iteration.");
+                            "Sequence evidence already specifies the events to observe.");
                     for (const auto& alternative : list(spec,"sequences",8)) {
                         const auto values = alternative.GetArray();
                         contribution_count += values.Size();
@@ -6528,7 +6555,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
                         for (const auto& delta : values) sequence.push_back(number(delta));
                     }
                 } else {
-                    require(!spec.HasKey(L"sequences"), "Only contributions support sequences.");
+                    require(!spec.HasKey(L"sequences"), "This effect does not support sequences.");
                 }
                 const auto target = spec.GetNamedValue(L"target");
                 if (target.ValueType() == JsonValueType::String) {

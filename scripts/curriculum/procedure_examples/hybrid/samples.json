@@ -1,0 +1,132 @@
+{
+  "numero_convertido": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <string>\n#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << std::to_string(2 * modelo + 1);\n}\n"
+  },
+  "formato_opaco": {
+    "activity": "block_0000_0000",
+    "kind": "insuficiente",
+    "source": "#include <string>\n#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    const auto texto = std::to_string(2 * modelo + 1);\n    std::cout << cargo << \"|\" << texto;\n}\n"
+  },
+  "asignacion_posterior": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    int bono; if (horas > 0) bono = modelo; else bono = modelo + 0;\n    std::cout << cargo << \"|\" << 2 * bono + 1;\n}\n"
+  },
+  "copia_constante": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    constexpr int copia{modelo};\n    std::cout << cargo << \"|\" << 2 * copia + 1;\n}\n"
+  },
+  "valor_de_rama": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    int copia{horas ? modelo : modelo + 0};\n    std::cout << cargo << \"|\" << 2 * copia + 1;\n}\n"
+  },
+  "literal_de_rama": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    int copia{modelo == 14 ? 14 : modelo};\n    std::cout << cargo << \"|\" << 2 * copia + 1;\n}\n"
+  },
+  "sobrescrito": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    int copia{modelo}; if (modelo == 14) copia = 14;\n    std::cout << cargo << \"|\" << 2 * copia + 1;\n}\n"
+  },
+  "acumulador_asignado": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos;\n    puntos = 0;\n    for (int h = 1; h <= horas; ++h) {\n        puntos = puntos + 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "sumandos": {
+    "activity": "block_0000_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "sumandos_por_pares": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; h += 2) {\n        puntos += 2 * h - 1;\n        if (h < horas) puntos += 2 * (h + 1) - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "sumandos_descendente_copia": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    while (horas > 0) {\n        const int coste = 2 * horas - 1;\n        puntos = puntos + coste;\n        --horas;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    const int copia{modelo};\n    const int bono = copia + copia + 1;\n    std::cout << cargo << \"|\" << bono;\n}\n"
+  },
+  "sumandos_retorno_interno": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n        if (h == horas) return 3 * puntos + 2;\n    }\n    return 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "sumandos_ajuste_diferido": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) ++puntos;\n    return 3 * puntos * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "sumandos_sobrescritos": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos = h * h;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "campo_solo_condicion": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    if (modelo == 14) std::cout << cargo << \"|29\";\n}\n"
+  },
+  "campo_dos_literales": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\";\n    if (modelo == 14) std::cout << 29;\n    else std::cout << 31;\n}\n"
+  },
+  "campo_cambia_otro": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo + modelo - 14 << \"|29\";\n}\n"
+  },
+  "campo_error_visible": {
+    "activity": "block_0000_0000",
+    "kind": "salida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << modelo;\n}\n"
+  },
+  "vueltas": {
+    "activity": "block_0001_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "vueltas_rechaza_pares": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; h += 2) {\n        puntos += 2 * h - 1;\n        if (h < horas) puntos += 2 * (h + 1) - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "vueltas_retorno_interno": {
+    "activity": "block_0001_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n        if (h == horas) return 3 * puntos + 2;\n    }\n    return 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "vueltas_sobrescritas": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos = h * h;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "resultado": {
+    "activity": "block_0002_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "resultado_acepta_ajuste": {
+    "activity": "block_0002_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) ++puntos;\n    return 3 * puntos * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << 2 * modelo + 1;\n}\n"
+  },
+  "resultado_acepta_control": {
+    "activity": "block_0002_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    if (modelo == 14) std::cout << cargo << \"|29\";\n}\n"
+  },
+  "resultado_incorrecto": {
+    "activity": "block_0002_0000",
+    "kind": "salida",
+    "source": "#include <iostream>\nconstexpr int tarifa(int horas) {\n    int puntos{};\n    for (int h = 1; h <= horas; ++h) {\n        puntos += 2 * h - 1;\n    }\n    return 3 * puntos + 2;\n}\nint main() {\n    constexpr int modelo{tarifa(2)};\n    int horas{};\n    std::cin >> horas;\n    const int cargo{tarifa(horas)};\n    std::cout << cargo << \"|\" << modelo;\n}\n"
+  }
+}

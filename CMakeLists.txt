@@ -158,6 +158,7 @@ add_library(lgaed_platform_windows STATIC
     native/platform/windows/android_import.cpp
     native/platform/windows/cpp_project_history.cpp
     native/platform/windows/cpp_runner.cpp
+    native/platform/windows/cpp_semantics.cpp
     native/platform/windows/compiler_completion.cpp)
 # The curricular loader is a large C++23 translation unit. Without /bigobj,
 # MSVC can exhaust the classic COFF section limit (C1128) in Debug builds.
@@ -2493,6 +2494,8 @@ if(BUILD_TESTING)
         "${procedure_examples}/namespaces" "${operation_qa}/procedure-namespaces")
     add_test(NAME native.procedure_turns COMMAND lgaed_procedure_tests
         "${procedure_examples}/turns" "${operation_qa}/procedure-turns")
+    add_test(NAME native.procedure_hybrid COMMAND lgaed_procedure_tests
+        "${procedure_examples}/hybrid" "${operation_qa}/procedure-hybrid")
     add_test(NAME native.procedure_flow COMMAND lgaed_procedure_tests
         "${procedure_examples}/flow" "${operation_qa}/procedure-flow")
     add_test(NAME native.procedure_project_reader COMMAND lgaed_procedure_tests
@@ -2507,7 +2510,7 @@ if(BUILD_TESTING)
         --historical "${procedure_history}/lesson_construir_un_proyecto_desde_su_interfaz.json")
     set_tests_properties(native.procedure_reuse native.procedure_nested native.procedure_nested_reader
         native.procedure_projects native.procedure_project_reader native.procedure_interfaces native.procedure_construction
-        native.procedure_namespaces native.procedure_flow native.procedure_turns
+        native.procedure_namespaces native.procedure_flow native.procedure_turns native.procedure_hybrid
         PROPERTIES RUN_SERIAL TRUE TIMEOUT 2400)
     set(operation_fixture "${operation_qa}/fixtures")
     add_test(NAME native.operation_sequence_authoring COMMAND "${Python3_EXECUTABLE}" -B

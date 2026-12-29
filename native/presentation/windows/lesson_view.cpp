@@ -2663,6 +2663,7 @@ struct LessonView {
     void project_changed(std::size_t index,bool source_changed) {
         if(updating)return;auto& vm=controls.at(index);
         if(source_changed){if(vm.selective_recovery&&vm.selective_recovery->complete())vm.selective_recovery->invalidate();
+            clear_observation_notice(index);
             ++vm.revision;clear_reference_completion(index);if(running_block==index)worker.request_stop();
             const auto current=program_snapshot(index);
             windows::invalidate_compiler_puzzle_attempt(data,lesson,block(index),current);
@@ -3288,12 +3289,15 @@ struct LessonView {
         const auto previous_update = updating; updating = true;
         std::string formatted(text);
         const auto verdict=verdict_text(correct);
+        auto prefix=std::string(correct?"✓ ":"✗ ")+verdict+
+            (optional_case?ui(" (prueba opcional)"," (optional test)"," (essai facultatif)"):"");
+        if(correct&&generated_verdict&&block(index).input_check&&block(index).input_check->observes_procedures())
+            prefix+=ui(". Salida correcta. Procedimiento acreditado.",". Output correct. Procedure verified.",
+                       ". Sortie correcte. Procédure vérifiée.");
         if(generated_verdict&&formatted.starts_with(verdict)) {
             auto explanation=formatted.substr(verdict.size());
             while(!explanation.empty()&&(explanation.front()=='\n'||explanation.front()=='\r'))explanation.erase(explanation.begin());
-            formatted=(correct?"✓ ":"✗ ")+verdict+
-                (optional_case?ui(" (prueba opcional)"," (optional test)"," (essai facultatif)"):"")+
-                (explanation.empty()?"":"\n\n"+explanation);
+            formatted=prefix+(explanation.empty()?"":"\n\n"+explanation);
         }
         text=formatted;
         auto& vm=controls.at(index);const auto& current=block(index);
@@ -3314,8 +3318,7 @@ struct LessonView {
             annotations=*composed;
         }else if(generated_verdict&&!uses_default_review){
             const auto found=current.text_semantics.find(path);
-            annotations=verdict_text_semantics(text,(correct?"✓ ":"✗ ")+verdict+
-                (optional_case?ui(" (prueba opcional)"," (optional test)"," (essai facultatif)"):""),
+            annotations=verdict_text_semantics(text,prefix,
                 found==current.text_semantics.end()?nullptr:&found->second);
         }
         const auto* semantics=annotations?&*annotations:nullptr;
@@ -3683,7 +3686,17 @@ struct LessonView {
                 auto text=verdict_text(value.correct);if(body!=std::string::npos)text+=value.text.substr(body);
                 feedback(index,text,value.correct,true,false,value.source_path,nullptr,optional_case);
             };
-            if(const auto restored=windows::compiler_puzzle_current_feedback(data,lesson,current,request)){
+            vm.environment_notice=windows::compiler_pending_observation(data,lesson,current,request);
+            if(!vm.environment_notice.empty()){
+                if(vm.status)set_rich_text(vm.status,vm.environment_notice);
+                // Preserve the required feedback track for an optional trial.
+                // A retry of the required case has its own current notice;
+                // never replay a different program's success as its verdict.
+                if(windows::compiler_input_is_optional(current,request)){
+                    if(const auto earned=windows::compiler_puzzle_success_feedback(data,lesson,current))
+                        present(*earned,false);
+                }
+            }else if(const auto restored=windows::compiler_puzzle_current_feedback(data,lesson,current,request)){
                 if(!restored->correct&&windows::compiler_input_is_optional(current,request)){
                     if(const auto earned=windows::compiler_puzzle_success_feedback(data,lesson,current))
                         present(*earned,false);
@@ -3982,7 +3995,7 @@ struct LessonView {
                 const auto history=rich(compiler_history_text(index),control_id(index,40));
                 rows.push_back({{history},{0},0,true});
             }
-            if(current.output_check&&vm.status){
+            if(current.output_check&&vm.status&&vm.environment_notice.empty()){
                 // A previously earned first-case achievement must remain
                 // visible on reopen, even when optional cases are still unrun.
                 const auto count=windows::compiler_puzzle_case_count(data,lesson,current);
@@ -4901,6 +4914,7 @@ struct LessonView {
                     if(!source_changed&&before.input==input)return;
                     capture_draft(index);project_changed(index,true);return;}
                 if (before.source == vm.source_editor->document().text && before.input == input) return;
+                clear_observation_notice(index);
                 ++vm.revision;
                 clear_reference_completion(index);
                 if (running_block == index) { worker.request_stop(); }
@@ -4921,6 +4935,13 @@ struct LessonView {
                 updating = false; mark_dirty(); reflow(); return;
             }
         }
+    }
+    void clear_observation_notice(std::size_t index) {
+        auto& vm=controls.at(index);
+        if(vm.environment_notice.empty())return;
+        vm.environment_notice.clear();
+        if(vm.status)set_rich_text(vm.status,compiler_progress_text(index));
+        notify_content();
     }
     void run(std::size_t index,windows::CppRunRequest::Action action=windows::CppRunRequest::Action::compile_run,bool archived=false) {
         cancel_run();
@@ -4986,7 +5007,8 @@ struct LessonView {
         if (worker.joinable()) worker.join();
         auto& vm = controls.at(index); EnableWindow(vm.compile, TRUE);refresh_project_actions(index);
         if (result->revision != vm.revision) return;
-        const bool project_tool_failed=running_program.input_check&&!running_program.project_files.empty()&&
+        const bool procedural=running_program.input_check&&running_program.input_check->observes_procedures();
+        const bool project_tool_failed=running_program.input_check&&(!running_program.project_files.empty()||procedural)&&
             (!result->error_utf8.empty()||result->compilation.status==windows::CppPhaseStatus::launch_failed||
              result->execution.status==windows::CppPhaseStatus::launch_failed);
         if(result->private_file_busy||project_tool_failed){
@@ -4997,6 +5019,8 @@ struct LessonView {
                 "Windows mantiene ocupado un archivo de la ejecución. Vuelve a ejecutar el programa para completar la comprobación.",
                 "Windows is keeping a run file busy. Run the program again to complete the check.",
                 "Windows utilise encore un fichier d’exécution. Relancez le programme pour terminer la vérification.");
+            if(procedural)vm.environment_notice=ui("Evidencia insuficiente. ","Insufficient evidence. ",
+                "Éléments insuffisants. ")+vm.environment_notice;
             if(vm.status)set_rich_text(vm.status,vm.environment_notice);
             vm.console_channels={};
             vm.console_channels[1]=vm.environment_notice;
@@ -5206,6 +5230,25 @@ struct LessonView {
                 std::string source_rejection_reason;
                 const bool preserved_source=windows::compiler_runtime_request_allowed(
                     block(index),running_program,&source_rejection_reason);
+                if(procedural&&evaluation.verdict==curriculum::OutputVerdict::correct&&preserved_source&&
+                   fresh.procedure_verdict==curriculum::ProcedureVerdict::insufficient){
+                    // The public execution succeeded. Preserve its console, the
+                    // draft and every earned receipt. No review or verdict hook.
+                    const bool optional=windows::compiler_input_is_optional(block(index),running_program);
+                    vm.environment_notice=(optional?
+                        ui("Salida correcta en la prueba opcional. ","Optional output correct. ","Sortie facultative correcte. "):
+                        ui("Salida correcta en esta ejecución. ","Output correct in this run. ","Sortie correcte pour cette exécution. "))+fresh.input_check_feedback;
+                    if(!optional&&windows::compiler_puzzle_completed(data,lesson,block(index)))
+                        vm.environment_notice+=ui(
+                            " Ya acreditaste el primer caso en una ejecución anterior. Puedes continuar.",
+                            " You passed the first case in an earlier run. You may continue.",
+                            " Tu as validé le premier cas lors d’une exécution précédente. Tu peux continuer.");
+                    if(vm.status)set_rich_text(vm.status,vm.environment_notice);
+                    if(windows::record_compiler_pending_observation(data,lesson,block(index),running_program,
+                            fresh,vm.environment_notice)){mark_dirty();flush();}
+                    reflow();notify_content();
+                    return;
+                }
                 const bool independent=windows::compiler_independent_checks_satisfied(
                     block(index),fresh);
                 const bool graph_ready=!block(index).cmake_graph_check||
@@ -5231,6 +5274,15 @@ struct LessonView {
                     running_program.input_check==block(index).input_check&&
                     running_program.local_role_check==block(index).local_role_check;
                 auto text = verdict_text(correct);
+                if(procedural&&evaluation.verdict==curriculum::OutputVerdict::correct){
+                    if(fresh.procedure_verdict==curriculum::ProcedureVerdict::contradicted)
+                        text+=ui("\nSalida correcta. Incumplimiento demostrado.","\nOutput correct. Procedure contradicted.",
+                            "\nSortie correcte. Écart de procédure démontré.");
+                    else if(fresh.procedure_reason=="PRIVATE_OUTPUT")
+                        text+=ui("\nEl resultado falló con otros datos. Procedimiento pendiente.",
+                            "\nOutput failed for other inputs. Procedure pending.",
+                            "\nÉchec avec d’autres données. Procédure en attente.");
+                }
                 if(!observation_ready&&preserved_source&&graph_ready&&
                    evaluation.verdict==curriculum::OutputVerdict::correct)
                     text+='\n'+ui(
@@ -5819,6 +5871,7 @@ struct LessonView {
             feedback(action.block,"",false,false,false,{},nullptr,true);
             if (running_block == action.block) cancel_run();
             windows::reset_compiler_puzzle(data,lesson,block(action.block));
+            clear_observation_notice(action.block);
             if(vm.selective_recovery)vm.selective_recovery->invalidate();
             refresh_compiler_history(action.block);
             clear_reference_completion(action.block);feedback(action.block,"",false);mark_dirty();

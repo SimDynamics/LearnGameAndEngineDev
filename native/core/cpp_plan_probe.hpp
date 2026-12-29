@@ -31,15 +31,16 @@ inline std::string type_of(const std::string& p){
 }
 
 inline std::optional<CppProjectFiles> probe(const CppProjectFiles& files,const CppReferenceCheck& ref,
-        const std::string& nonce,std::string* feedback){
-    const auto fail=[&](std::string message)->std::optional<CppProjectFiles>{
+        const std::string& nonce,std::string* feedback,bool* observation_unavailable=nullptr){
+    const auto fail=[&](std::string message,bool unsupported=true)->std::optional<CppProjectFiles>{
+        if(observation_unavailable)*observation_unavailable=unsupported;
         if(feedback)*feedback=std::move(message);
         return {};
     };
     if(ref.kind!="procedure"||!cpp_reference_check_valid(ref))return fail("Falta evidencia para comprobar el procedimiento.");
     Program program;
     std::vector<Edit> constants;
-    if(!check_source(program,files,ref,constants,feedback))return {};
+    if(!check_source(program,files,ref,constants,feedback,observation_unavailable))return {};
     const auto& plan=program.resolved?*program.resolved:ref.procedure;
     const auto& main_path=program.locations.at("main");
     const auto& client_unit=program.owner("main");
@@ -52,6 +53,7 @@ inline std::optional<CppProjectFiles> probe(const CppProjectFiles& files,const C
     const auto ns=nonce+"_plan",scope="::"+ns+"::";
     std::string driver=R"CPP(#include <algorithm>
 #include <cstdio>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <limits>
@@ -97,7 +99,20 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
         }
         const auto first=unit.t[site.brace].begin,last=unit.t[site.last].end;
         FlowSites sites(unit,site,ns);
-        if(!sites.collect(plan))return fail("No se pudo delimitar el recorrido de "+site.name+". Revisa las condiciones y el cuerpo del bucle.");
+        std::shared_ptr<const SemanticUnit> facts;
+        for(const auto& trial:plan.cases)for(const auto& call:trial.calls){
+            if(call.function!=f.name||facts||std::ranges::none_of(call.effects,[](const auto& e){
+                return e.source=="accumulation";
+            }))continue;
+            facts=resolve_unit(files,path);
+            if(!facts->valid)return fail("No se pudo analizar la unidad de "+site.name+
+                ". Comprueba el componente de análisis y su compatibilidad con el código.");
+            const auto inside=[&](unsigned at){return first<=at&&at<last;};
+            if(std::ranges::any_of(facts->macros,inside)||std::ranges::any_of(facts->unsupported_writes,inside))
+                return fail("No se pudo observar la actualización de "+site.name+
+                    " dentro de una macro o de una expresión indirecta. Se necesita ampliar el análisis.");
+        }
+        if(!sites.collect(plan,facts.get()))return fail("No se pudo delimitar el recorrido de "+site.name+". Revisa las condiciones y el cuerpo del bucle.");
         const auto body=sites.rewrite(contents(path),first,last);
         if(body.empty())return fail("No se pudo observar el cálculo dentro de "+site.name+".");
         const auto frame=nonce+"_frame",value=nonce+"_value";
@@ -117,6 +132,20 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     const auto start=t[entry.start].begin,end=t[entry.last].end;
     FlowSites main_sites(client_unit,entry,ns);
     if(!main_sites.collect(plan))return fail("No se pudo delimitar el recorrido de main. Revisa el cuerpo del bucle.");
+    std::vector<CppPlanValue> producers;
+    std::vector<unsigned> origins(constants.size());
+    for(const auto& f:plan.functions)for(const auto& value:f.constant_calls)producers.push_back(value);
+    if(std::ranges::any_of(producers,[](const auto& v){return v.output_field>=0;})){
+        const auto facts=resolve_unit(files,main_path);
+        if(!facts->valid)return fail("No se pudo analizar la procedencia de la salida en main. Revisa el componente de análisis.");
+        for(std::size_t i=0;i<constants.size();++i)if(producers[i].output_field>=0){
+            const auto it=facts->initializers.lower_bound(static_cast<unsigned>(constants[i].first));
+            if(it==facts->initializers.end()||it->first>=constants[i].end)
+                return fail("No se pudo identificar el origen de la constante impresa.");
+            origins[i]=it->second;
+        }
+        main_sites.fields(*facts);
+    }
     std::string clients;
     const auto client=[&](const std::string& label,std::optional<Edit> change){
         std::vector<Edit> changes{{t[entry.open-1].begin,t[entry.open-1].end,nonce+"_"+label},
@@ -132,8 +161,9 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     for(const auto& c:plan.cases)if(c.literal&&!variants.contains(*c.literal)){
         const auto [from,to]=*c.literal;
         std::string issue;
-        const auto change=main_sites.literal(from,to,issue);
-        if(!change)return fail(std::move(issue));
+        bool ambiguous=false;
+        const auto change=main_sites.literal(from,to,issue,ambiguous);
+        if(!change)return fail(std::move(issue),ambiguous);
         variants.emplace(*c.literal,client("variant"+std::to_string(variants.size()),change));
     }
     edits[main_path].push_back({start,end,std::move(clients)});
@@ -182,21 +212,32 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
                 (call.all_turns?"true":"false")+",{";
             for(const auto& e:call.effects){
                 const std::string tag=e.source=="loopUpdate"?"Update":e.source=="branch"?"Branch":
-                    e.source=="iteration"?"Iteration":e.source=="contributions"?"Contributions":"";
+                    e.source=="iteration"?"Iteration":e.source=="contributions"?"Contributions":
+                    e.source=="accumulation"?"Accumulation":"";
                 if(tag.empty())return fail("Falta una observación compatible con el procedimiento.");
                 driver+="{"+tag+","+std::to_string(e.target)+","+std::to_string(e.min_hits)+","+
                     (e.first?"true":"false")+","+std::to_string(e.response_delta)+","+
                     (e.any_of.empty()?"nullptr":quote(e.any_of))+",{";
                 for(const auto& sequence:e.sequences)driver+="{"+arguments(sequence)+"},";
-                driver+="}},";
+                driver+="},"+std::string(e.grouping=="terms"?"true":"false")+","+
+                    std::to_string(e.scale)+","+std::to_string(e.offset)+"},";
             }
             driver+="}},";
         }
         driver+="},"+std::string(c.ordered?"true":"false")+","+writes(c.main_writes)+","+
             (c.literal?variants.at(*c.literal):normal)+"};run(x);\n";
         if(ordinary&&!c.literal)for(std::size_t i=0;i<contrasts.size();++i){
+            const auto& v=producers[i];
+            if(v.output_field>=0)driver+="prove_field("+std::to_string(v.output_field)+","+
+                std::to_string(origins[i])+","+std::to_string(static_cast<long long>(v.returns)*v.scale+v.offset)+");\n";
+        }
+        if(ordinary&&!c.literal)for(std::size_t i=0;i<contrasts.size();++i){
             const auto flag="used["+std::to_string(i)+"]";
-            driver+="if(!"+flag+")"+flag+"=run(x,"+contrasts[i]+");\n";
+            const auto& v=producers[i];
+            if(v.output_field<0)driver+="if(!"+flag+")"+flag+"=run(x,"+contrasts[i]+");\n";
+            else driver+="run(x,"+contrasts[i]+");prove_field("+std::to_string(v.output_field)+","+
+                std::to_string(origins[i])+","+std::to_string((static_cast<long long>(v.returns)+1)*v.scale+v.offset)+
+                ");"+flag+"=true;\n";
         }
         driver+="}\n";
     }
@@ -213,7 +254,8 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     return instrumented;
 }
 
-inline std::string hint(std::string_view event,const std::vector<std::string>& names){
+inline std::string hint(std::string_view event,const std::vector<std::string>& names,bool* recognized=nullptr){
+    if(recognized)*recognized=true;
     const auto slash=event.find('/');
     std::size_t index=0;
     if(slash!=event.npos){
@@ -224,6 +266,10 @@ inline std::string hint(std::string_view event,const std::vector<std::string>& n
     if(event=="VARIABLE")return "Pasa a "+subject+" la variable modificable solicitada. Revisa si usaste un literal, una constante o una expresión temporal.";
     if(event=="TRAVERSAL")return "Realiza las llamadas a "+subject+" en las vueltas del mismo bucle. Revisa dónde se ejecuta cada llamada.";
     if(event=="COVERAGE")return "Revisa el recorrido de "+subject+". Debe haber exactamente una llamada por vuelta, desde la primera hasta la última.";
+    if(event=="ACCUMULATION")return "Las actualizaciones observadas no incorporan los sumandos pedidos al resultado. Revisa qué aporta cada vuelta al acumulador de "+subject+" y qué valor se devuelve.";
+    if(event=="REF_ACCUMULATION")return "El estado observado dentro del recorrido difiere del solicitado. Revisa qué aporta cada vuelta al argumento por referencia de "+subject+".";
+    if(event=="FIELD")return "El campo solicitado de la salida no conserva el valor esperado al variar el resultado de "+subject+". Revisa qué dato imprimes en esa posición.";
+    if(event=="INDIRECT")return "El número impreso en el campo solicitado no procede del resultado de "+subject+". Usar ese resultado solo para decidir cuándo imprimir no basta.";
     if(event=="CONTRIBUTIONS")return "Revisa qué aporta cada vuelta al valor que devuelve "+subject+". Comprueba el valor inicial y cómo se actualiza hasta el retorno.";
     if(event=="REF_CONTRIBUTIONS")return "Revisa qué aporta cada vuelta al argumento por referencia de "+subject+". Comprueba cómo cambia a lo largo del bucle.";
     if(event=="ACCUMULATOR")return "Revisa qué valor devuelve "+subject+". El resultado debe proceder de las actualizaciones del acumulador dentro del bucle.";
@@ -231,7 +277,6 @@ inline std::string hint(std::string_view event,const std::vector<std::string>& n
     if(event=="ITERATION")return "Revisa si las vueltas del bucle de "+subject+" contribuyen al resultado solicitado.";
     if(event=="BRANCH")return "Comprueba que la decisión dentro de "+subject+" intervenga en el resultado solicitado.";
     if(event=="ALTERNATIVE")return "Revisa cómo obtiene "+subject+" el resultado. Debe intervenir al menos uno de los procedimientos admitidos.";
-    if(event=="BOUND")return "Revisa la condición de parada y evita repetir llamadas sin avanzar.";
     if(event=="GUARD")return "Valida los datos antes de llamar a "+subject+". Omite esa llamada cuando se rechaza la entrada.";
     if(event=="ARGS"||event=="DOMAIN")return "Comprueba los valores que pasas a "+subject+" y su dominio antes de llamar.";
     if(event=="BASE")return "Detén las llamadas al llegar a la base y evita duplicar el paso recursivo en "+subject+".";
@@ -248,6 +293,7 @@ inline std::string hint(std::string_view event,const std::vector<std::string>& n
     if(event=="USE")return "Utiliza cada resultado devuelto en el cálculo siguiente y al escribir el informe.";
     if(event=="CONSTANT")return "Usa el resultado constante solicitado en la salida de main.";
     if(event=="OUTPUT")return "Revisa la validación y la salida de main cuando cambian los datos.";
-    return "No se pudo confirmar el procedimiento. Revisa las firmas, los casos y la terminación de las llamadas.";
+    if(recognized)*recognized=false;
+    return "No se pudo completar la observación del procedimiento.";
 }
 } // namespace lgaed::curriculum::cpp_plan

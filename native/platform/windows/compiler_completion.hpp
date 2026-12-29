@@ -44,6 +44,12 @@ class CmakeSelectiveRecoveryTrace;
 // the exact current program, stdin, target and objective, never as console data.
 [[nodiscard]] std::string compiler_puzzle_review(const state::StateData&, const curriculum::Lesson&,
     const curriculum::Block&, const CppRunRequest& current);
+// Neutral, resumable observation of this exact draft. Never a receipt,
+// attempt, rejected answer, or source of progress.
+[[nodiscard]] std::string compiler_pending_observation(const state::StateData&, const curriculum::Lesson&,
+    const curriculum::Block&, const CppRunRequest&);
+[[nodiscard]] bool record_compiler_pending_observation(state::StateData&, const curriculum::Lesson&,
+    const curriculum::Block&, const CppRunRequest&, const curriculum::FreshExecution&, std::string_view notice);
 // The first authored input/target is the sole compulsory execution case.
 [[nodiscard]] bool compiler_input_is_optional(const curriculum::Block&, const CppRunRequest&);
 struct CompilerFeedback { std::string text; bool correct = false; std::string source_path; };

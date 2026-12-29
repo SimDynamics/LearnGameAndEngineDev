@@ -111,12 +111,41 @@ inline void missing_evidence(const Lesson& lesson,const Block& editor,const CppR
         !compiler_independent_checks_satisfied(stripped,complete),
         "Allowed bare stdout despite requirements");
     require(!result.input_reference_evidence.empty(),"No real procedure evidence");
+    const bool procedural=editor.input_check&&editor.input_check->observes_procedures();
+    if(procedural) {
+        require(complete.procedure_verdict==ProcedureVerdict::accredited,"No positive procedure observation");
+        auto damaged=result;
+        auto& last=damaged.input_reference_evidence.back();
+        last.driver_sha256.clear();
+        const auto stale=capture_cpp_execution(req,damaged);
+        require(stale.procedure_verdict==ProcedureVerdict::insufficient&&!stale.input_check_correct,
+            "Detached private capture classified as a learner error or credit");
+        damaged=result;
+        damaged.input_reference_evidence.back().execution.status=CppPhaseStatus::timed_out;
+        const auto timeout=capture_cpp_execution(req,damaged);
+        require(timeout.procedure_verdict==ProcedureVerdict::insufficient&&!timeout.input_check_correct,
+            "A timeout carried an authenticated verdict");
+        auto retained=initial;
+        require(record_compiler_puzzle_case(retained,lesson,editor,req,complete,"QA")&&
+            record_compiler_pending_observation(retained,lesson,editor,req,timeout,timeout.input_check_feedback)&&
+            compiler_puzzle_completed(retained,lesson,editor)&&
+            compiler_pending_observation(retained,lesson,editor,req)==timeout.input_check_feedback,
+            "A pending observation erased a compatible achievement");
+        auto changed=req;
+        changed.stdin_utf8+="different input";
+        require(compiler_pending_observation(retained,lesson,editor,changed).empty(),
+            "A neutral message leaked to a different input");
+    }
     result.input_reference_evidence.pop_back();
     const auto incomplete=capture_cpp_execution(req,result);
     auto data=initial;
     require(!incomplete.input_check_correct&&!compiler_independent_checks_satisfied(editor,incomplete)&&
         !record_compiler_puzzle_case(data,lesson,editor,req,incomplete,"QA")&&
         !compiler_puzzle_completed(data,lesson,editor),"Incomplete evidence earned credit");
+    if(procedural)require(incomplete.procedure_verdict==ProcedureVerdict::insufficient&&
+        !record_compiler_puzzle_review(data,lesson,editor,req,incomplete,"QA")&&
+        compiler_puzzle_review(data,lesson,editor,req).empty(),
+        "Missing proof became a stored rejection");
 }
 
 inline void pump() {
@@ -176,6 +205,61 @@ struct HiddenReader {
             MsgWaitForMultipleObjects(0,nullptr,FALSE,10,QS_ALLINPUT);pump();
         }
         require(IsWindowEnabled(button)&&!IsWindowVisible(host),"Reader compile did not finish in isolation");
+    }
+    // Exercise a real observer budget interruption without fault injection
+    // into the runner. The public program and authored samples are untouched.
+    void check_incomplete(const std::string& valid_source) {
+        const auto& editor=model.pages.front().blocks.front();
+        if(!editor.input_check||!editor.project_files.empty()||editor.input_check->reference_checks.size()!=1)return;
+        const auto& ref=editor.input_check->reference_checks.front();
+        if(ref.kind!="procedure"||ref.preserve!="none"||
+           std::ranges::none_of(ref.procedure.cases,[](const auto& ex){
+               return std::ranges::any_of(ex.calls,[](const auto& call){
+                   return call.caller=="main"&&!call.loop_group.empty();
+               });
+           }))return;
+        auto source=valid_source;
+        const auto main_pos=source.find("int main(");
+        if(main_pos==source.npos)return;
+        const auto brace=source.find('{',main_pos);
+        require(brace!=source.npos,"Missing client body");
+        source.insert(brace+1,"\n    for (int qaStep{}; qaStep < 262145; ++qaStep) {}\n");
+        const auto balance=[&]{
+            const auto now=std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::system_clock::now().time_since_epoch()).count();
+            return attempts::balance(read_lesson_state(view),"programming",now).available;
+        };
+        const auto previous=balance();
+        const bool earned=compiler_puzzle_completed(read_lesson_state(view),model,editor);
+        const auto stdin_text=editor.standard_input?edit_text(control(1015)):std::string{};
+        const auto check=[&]{
+            require(flush_lesson_view(view),"Cannot flush pending observation");
+            const auto notice=edit_text(control(1034));
+            require(notice.contains("Evidencia insuficiente")&&notice.contains("límite")&&
+                notice.contains("Salida correcta")&&notice.contains("una ejecución anterior")==earned&&
+                !notice.contains("Procedimiento acreditado")&&edit_text(control(1004)).empty(),
+                "Incomplete observation did not yield neutral guidance "+notice);
+            require(edit_text(control(1010))==source&&
+                (!editor.standard_input||edit_text(control(1015))==stdin_text)&&
+                IsWindowEnabled(control(1011))&&balance()==previous,
+                "Pending observation lost a draft, input, retry or attempt");
+            require(compiler_puzzle_completed(read_lesson_state(view),model,editor)==earned&&
+                    lesson_page_state(view).can_next==earned&&((find(1101)!=nullptr||find(1105)!=nullptr)==earned),
+                    "Pending observation changed earned progress or solution visibility");
+            const auto regions=lesson_reading_regions(view);
+            require(std::ranges::none_of(regions,[](const auto& region){
+                return region.block_index==0&&region.feedback;
+            }),"A previous verdict was narrated as the current result");
+            require(std::ranges::any_of(regions,[&](const auto& region){
+                return region.block_index==0&&!region.feedback&&!region.required_compiler&&region.source_text==notice;
+            }),"Missing neutral narration");
+            return notice;
+        };
+        compile(source);
+        const auto notice=check();
+        reopen();
+        require(check()==notice,"Pending guidance changed on reopen");
+        std::cout<<(earned?"INSUFFICIENT_EARNED_OK":"INSUFFICIENT_RETRY_OK")<<std::endl;
     }
     template<class MatchFeedback>
     std::string verify(bool passed,const std::string& source,const std::string& input,MatchFeedback specific) const {
