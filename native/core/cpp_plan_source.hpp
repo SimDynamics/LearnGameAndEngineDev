@@ -436,6 +436,10 @@ inline std::string resolve_roles(Program& program,const CppProcedurePlan& plan){
         for(auto& fn:group.functions)fn=names.at(fn);
     }
     for(auto& total:resolved.local_totals)total.function=names.at(total.function);
+    for(auto& edge:resolved.argument_origins){
+        edge.caller=names.at(edge.caller);
+        edge.function=names.at(edge.function);
+    }
     for(auto& trial:resolved.cases)for(auto& call:trial.calls){
         call.function=names.at(call.function);
         call.caller=names.at(call.caller);

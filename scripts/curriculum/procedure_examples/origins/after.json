@@ -1,0 +1,748 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_origen_argumentos",
+  "title": "Procedencia de los argumentos por valor",
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "36 24"
+                ],
+                "explanation": "El borde añade dos unidades a cada lado. El cuadrado de lado seis tiene un área de 36 y un perímetro de 24."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    const int area{superficie(ancho, 1, alto)};\n    const int contorno{perimetro(alto, ancho, 1)};\n    std::cout << area << ' ' << contorno;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "16 24"
+                ],
+                "explanation": "Cada sesión consta de dos tandas de tres vueltas con una pausa en cada tanda. Las tandas duran ocho minutos en la primera sesión y doce en la segunda."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nconstexpr int repeticiones{3};\n\nint minutos(int pausa, int vueltas, int duracion) {\n    return pausa + vueltas * duracion;\n}\n\nint sesion(int ajuste) {\n    int pausa{2 + ajuste};\n    int duracion{2 + ajuste};\n    if (ajuste < 0) {\n        return minutos(2, 3, 2);\n    }\n    const int inicio{minutos(pausa, repeticiones, duracion)};\n    const int cierre{minutos(pausa, repeticiones, duracion)};\n    return inicio + cierre;\n}\n\nint main() {\n    const int corta{sesion(0)};\n    const int larga{sesion(1)};\n    std::cout << corta << ' ' << larga;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\nint main() {}\n",
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "36 24"
+                ],
+                "explanation": "El tercer argumento de perimetro toma el borde de un objeto. Los otros argumentos pueden ser literales."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    int margen{1};\n    const int area{superficie(4, 1, 4)};\n    const int contorno{perimetro(4, 4, margen)};\n    std::cout << area << ' ' << contorno;\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Fin de la prueba."
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "blocks": [
+        "block_0001_0001"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "blocks": [
+        "block_0002_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "marco",
+          "revision": 1,
+          "catalogVersion": 6,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "superficie",
+              "parameters": [
+                "intValue",
+                "intValue",
+                "intValue"
+              ],
+              "returnType": "int",
+              "functionCases": [
+                {
+                  "arguments": [
+                    6,
+                    1,
+                    7
+                  ],
+                  "returns": 72
+                }
+              ]
+            },
+            {
+              "name": "perimetro",
+              "parameters": [
+                "intValue",
+                "intValue",
+                "intValue"
+              ],
+              "returnType": "int",
+              "functionCases": [
+                {
+                  "arguments": [
+                    5,
+                    7,
+                    2
+                  ],
+                  "returns": 40
+                }
+              ]
+            }
+          ],
+          "argumentOrigins": [
+            {
+              "caller": "main",
+              "function": "superficie",
+              "argument": 0,
+              "local": true,
+              "constant": true,
+              "binding": "horizontal",
+              "distinctGroup": "lados"
+            },
+            {
+              "caller": "main",
+              "function": "superficie",
+              "argument": 2,
+              "local": true,
+              "constant": true,
+              "binding": "vertical",
+              "distinctGroup": "lados"
+            },
+            {
+              "caller": "main",
+              "function": "perimetro",
+              "argument": 0,
+              "local": true,
+              "constant": true,
+              "binding": "vertical",
+              "distinctGroup": "lados"
+            },
+            {
+              "caller": "main",
+              "function": "perimetro",
+              "argument": 1,
+              "local": true,
+              "constant": true,
+              "binding": "horizontal",
+              "distinctGroup": "lados"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "36 24"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "superficie",
+                  "arguments": [
+                    4,
+                    1,
+                    4
+                  ],
+                  "returns": 36
+                },
+                {
+                  "caller": "main",
+                  "function": "perimetro",
+                  "arguments": [
+                    4,
+                    4,
+                    1
+                  ],
+                  "returns": 24
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "31 24"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "superficie",
+                  "arguments": [
+                    4,
+                    1,
+                    4
+                  ],
+                  "returns": 36,
+                  "replace": 31
+                },
+                {
+                  "caller": "main",
+                  "function": "perimetro",
+                  "arguments": [
+                    4,
+                    4,
+                    1
+                  ],
+                  "returns": 24
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "36 30"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "superficie",
+                  "arguments": [
+                    4,
+                    1,
+                    4
+                  ],
+                  "returns": 36
+                },
+                {
+                  "caller": "main",
+                  "function": "perimetro",
+                  "arguments": [
+                    4,
+                    4,
+                    1
+                  ],
+                  "returns": 24,
+                  "replace": 30
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "sesiones",
+          "revision": 1,
+          "catalogVersion": 6,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "minutos",
+              "parameters": [
+                "intValue",
+                "intValue",
+                "intValue"
+              ],
+              "returnType": "int"
+            },
+            {
+              "name": "sesion",
+              "parameters": [
+                "intValue"
+              ],
+              "returnType": "int"
+            }
+          ],
+          "argumentOrigins": [
+            {
+              "caller": "sesion",
+              "function": "minutos",
+              "argument": 0,
+              "local": true,
+              "distinctGroup": "tiempos"
+            },
+            {
+              "caller": "sesion",
+              "function": "minutos",
+              "argument": 1,
+              "constant": true,
+              "binding": "vueltas"
+            },
+            {
+              "caller": "sesion",
+              "function": "minutos",
+              "argument": 2,
+              "binding": "duracion",
+              "distinctGroup": "tiempos"
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "16 24"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "sesion",
+                  "arguments": [
+                    0
+                  ],
+                  "returns": 16
+                },
+                {
+                  "caller": "sesion",
+                  "function": "minutos",
+                  "arguments": [
+                    2,
+                    3,
+                    2
+                  ],
+                  "returns": 8
+                },
+                {
+                  "caller": "sesion",
+                  "function": "minutos",
+                  "arguments": [
+                    2,
+                    3,
+                    2
+                  ],
+                  "returns": 8
+                },
+                {
+                  "caller": "main",
+                  "function": "sesion",
+                  "arguments": [
+                    1
+                  ],
+                  "returns": 24
+                },
+                {
+                  "caller": "sesion",
+                  "function": "minutos",
+                  "arguments": [
+                    3,
+                    3,
+                    3
+                  ],
+                  "returns": 12
+                },
+                {
+                  "caller": "sesion",
+                  "function": "minutos",
+                  "arguments": [
+                    3,
+                    3,
+                    3
+                  ],
+                  "returns": 12
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "solo_borde",
+          "revision": 1,
+          "catalogVersion": 6,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "superficie",
+              "parameters": [
+                "intValue",
+                "intValue",
+                "intValue"
+              ],
+              "returnType": "int",
+              "functionCases": [
+                {
+                  "arguments": [
+                    6,
+                    1,
+                    7
+                  ],
+                  "returns": 72
+                }
+              ]
+            },
+            {
+              "name": "perimetro",
+              "parameters": [
+                "intValue",
+                "intValue",
+                "intValue"
+              ],
+              "returnType": "int",
+              "functionCases": [
+                {
+                  "arguments": [
+                    5,
+                    7,
+                    2
+                  ],
+                  "returns": 40
+                }
+              ]
+            }
+          ],
+          "argumentOrigins": [
+            {
+              "caller": "main",
+              "function": "perimetro",
+              "argument": 2
+            }
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "36 24"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "superficie",
+                  "arguments": [
+                    4,
+                    1,
+                    4
+                  ],
+                  "returns": 36
+                },
+                {
+                  "caller": "main",
+                  "function": "perimetro",
+                  "arguments": [
+                    4,
+                    4,
+                    1
+                  ],
+                  "returns": 24
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "31 24"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "superficie",
+                  "arguments": [
+                    4,
+                    1,
+                    4
+                  ],
+                  "returns": 36,
+                  "replace": 31
+                },
+                {
+                  "caller": "main",
+                  "function": "perimetro",
+                  "arguments": [
+                    4,
+                    4,
+                    1
+                  ],
+                  "returns": 24
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "36 30"
+              ],
+              "calls": [
+                {
+                  "caller": "main",
+                  "function": "superficie",
+                  "arguments": [
+                    4,
+                    1,
+                    4
+                  ],
+                  "returns": 36
+                },
+                {
+                  "caller": "main",
+                  "function": "perimetro",
+                  "arguments": [
+                    4,
+                    4,
+                    1
+                  ],
+                  "returns": 24,
+                  "replace": 30
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:marco",
+        "procedure:marco:argumentOrigins",
+        "procedure:marco:calls",
+        "procedure:marco:flow_15998765461750579112",
+        "procedure:marco:functionCases",
+        "procedure:marco:ordered",
+        "procedure:marco:replace",
+        "procedure:marco:returns"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:sesiones",
+        "procedure:sesiones:argumentOrigins",
+        "procedure:sesiones:calls",
+        "procedure:sesiones:flow_825299225550344530",
+        "procedure:sesiones:ordered",
+        "procedure:sesiones:returns"
+      ]
+    },
+    {
+      "activity": "block_0002_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:solo_borde",
+        "procedure:solo_borde:argumentOrigins",
+        "procedure:solo_borde:calls",
+        "procedure:solo_borde:flow_11183902678840720461",
+        "procedure:solo_borde:functionCases",
+        "procedure:solo_borde:ordered",
+        "procedure:solo_borde:replace",
+        "procedure:solo_borde:returns"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "4d686a68352d1926d3f5f41630ff82a417c5d2bf3199249ef4ac0d3cba7d5faf"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "b519d21b4cb7d52ba1e7e1138516b5a38fdc701d662420470d6bf01885f302a9"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "3ad02cf382b3807b882d04c33fd623bb10d427fa04edff9a875a10570607832c"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "5b6deb4db1efde598cc8150dc49d2fe381300b89657326c8e9be61c4a5567f0c"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "4d686a68352d1926d3f5f41630ff82a417c5d2bf3199249ef4ac0d3cba7d5faf"
+          },
+          {
+            "id": "block_0002_0001",
+            "sha256": "ee6c60c6907a0a60641e5fbf3d2a02097df23bfcf5381ba873e5603b24d5111b"
+          }
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          {
+            "id": "block_0003_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000",
+          "block_0002_0001"
+        ]
+      },
+      {
+        "id": "page_0003",
+        "blocks": [
+          "block_0003_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "f384bd60d52ebdb00746bb6a91c1b213e9f38f30e27d8b4243bec6885546d452",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "4d686a68352d1926d3f5f41630ff82a417c5d2bf3199249ef4ac0d3cba7d5faf"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "b519d21b4cb7d52ba1e7e1138516b5a38fdc701d662420470d6bf01885f302a9"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "3ad02cf382b3807b882d04c33fd623bb10d427fa04edff9a875a10570607832c"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "5b6deb4db1efde598cc8150dc49d2fe381300b89657326c8e9be61c4a5567f0c"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "4d686a68352d1926d3f5f41630ff82a417c5d2bf3199249ef4ac0d3cba7d5faf"
+              },
+              {
+                "id": "block_0002_0001",
+                "sha256": "ee6c60c6907a0a60641e5fbf3d2a02097df23bfcf5381ba873e5603b24d5111b"
+              }
+            ]
+          },
+          {
+            "id": "page_0003",
+            "blocks": [
+              {
+                "id": "block_0003_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

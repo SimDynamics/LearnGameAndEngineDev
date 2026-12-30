@@ -3865,6 +3865,7 @@ struct ReferencePrivatePlan {
     std::optional<std::string> native_int_driver;
     curriculum::CppProjectFiles files;
     std::string observation_subject;
+    curriculum::cpp_plan::OriginHints origin_hints;
 };
 // One outcome per private procedure. A missing observation is never a
 // counterexample. Keep evaluating independent requirements after a gap
@@ -3890,6 +3891,7 @@ std::string observation_subject(const curriculum::CppProcedurePlan& plan) {
     if(has("localTotals"))add("si los totales impresos se acumulan en objetos locales");
     if(has("distinctGroup"))add("si los acumuladores son objetos distintos");
     if(has("functionCases"))add("qué devuelve la función al probarla por separado");
+    if(has("argumentOrigins"))add("de qué objetos proceden los argumentos");
     if(has("callForms"))add("cómo se nombran las funciones al llamarlas");
     if(has("preserveVectors"))add("si se conserva la colección original");
     if(has("loopGroup"))add("en qué vueltas se hacen las llamadas");
@@ -4001,6 +4003,10 @@ ProcedureObservation observe_procedure(const ReferencePrivatePlan& step,
     const auto reason=event.substr(0,slash);
     if(reason=="BOUND"||reason=="INCOMPLETE"||reason=="UNOBSERVED"||reason=="UNSUPPORTED")
         return pending(reason);
+    if(const auto it=step.origin_hints.find(reason);it!=step.origin_hints.end()){
+        if(it->second.function!=index)return pending("UNVERIFIED");
+        return {contradicted,reason.substr(0,reason.find('_')),it->second.text};
+    }
     bool recognized=false;
     auto feedback=curriculum::cpp_plan::hint(event,step.names,&recognized);
     if(!recognized)return pending("UNVERIFIED");
@@ -4027,8 +4033,9 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             const bool project=!request.project_files.empty();
             if(project&&interface_only(ref))continue;
             bool unsupported=false;
+            curriculum::cpp_plan::OriginHints origin_hints;
             auto instrumented=curriculum::cpp_plan::probe(project?request.project_files:
-                curriculum::CppProjectFiles{{"",request.source_utf8}},ref,nonce,feedback,&unsupported);
+                curriculum::CppProjectFiles{{"",request.source_utf8}},ref,nonce,feedback,&unsupported,&origin_hints);
             if(!instrumented) {
                 if(unsupported){
                     if(issue)*issue=pending_observation("UNSUPPORTED",observation_subject(ref.procedure));
@@ -4041,6 +4048,7 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             ReferencePrivatePlan step;
             step.kind=ref.kind;step.nonce=nonce;
             step.observation_subject=observation_subject(ref.procedure);
+            step.origin_hints=std::move(origin_hints);
             if(project){
                 step.files=std::move(*instrumented);
                 step.driver=curriculum::cpp_project_frame(step.files,request.source_files,{});

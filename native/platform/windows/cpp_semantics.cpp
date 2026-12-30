@@ -21,7 +21,9 @@ struct File {const char* name; const char* contents; unsigned long size;};
 struct String { const void* data; unsigned flags; };
 struct Type { int kind; void* data[2]; };
 using Visitor=unsigned(*)(Cursor,Cursor,void*);
-enum Kind : unsigned { Var=9, Param=10, Ref=101, Call=103, Unary=112, Binary=114,
+enum Kind : unsigned { Var=9, Param=10, Unexposed=100, Ref=101, Call=103,
+    IntegerLiteral=106, FloatingLiteral=107, CharacterLiteral=110, Paren=111, Unary=112, Binary=114,
+    CStyleCast=117, StaticCast=124, FunctionalCast=128, BoolLiteral=130,
     StringLiteral=109, Compound=115, Conditional=116, InitList=119, Return=214, Macro=502 };
 #define LGAED_ANALYZER(version,bytes,hash) \
     constexpr auto root="C:\\LGAED-Dep\\Clang\\" version "\\"; \
@@ -194,7 +196,7 @@ struct Tree {
         fn.first=nodes[*body].first;fn.last=nodes[*body].last;
         if(fn.last<=fn.first)return;
         const auto type=api.getCanonicalType(api.getCursorResultType(n.cursor));
-        SemanticUnit::Signature signature{qualified(n.cursor),api.string_value(api.getTypeSpelling(type)),{}};
+        SemanticUnit::Signature signature{qualified(n.cursor),api.string_value(api.getTypeSpelling(type)),fn.symbol,{}};
         for(auto child:n.children){
             const auto& x=nodes[child];
             if(x.cursor.kind!=Param)continue;
@@ -217,11 +219,78 @@ struct Tree {
         const auto& x=nodes[index];
         return x.cursor.kind==Ref?result.underlying(x.id):0;
     }
+    // Unlike dependency sets, an origin is ONE actual declaration. Keep
+    // object identity through references, never through a value copy or an
+    // arbitrary expression which merely mentions the requested object.
+    SemanticUnit::ArgumentOrigin origin(unsigned index,std::string_view source,
+            const std::map<unsigned,Cursor>& declarations)const{
+        using Origin=SemanticUnit::ArgumentOrigin;
+        auto kind=[&](unsigned i){return api.getCanonicalType(api.getCursorType(nodes[i].cursor)).kind;};
+        for(;;){
+            const auto& n=nodes[index];
+            const auto k=n.cursor.kind;
+            if(n.first>=n.last||n.last>source.size())return {};
+            const auto macro=result.macros.lower_bound(n.first);
+            if(macro!=result.macros.end()&&*macro<n.last)return {};
+            if(n.children.size()==1){
+                const auto inner=n.children.front();
+                if(k==Unexposed||k==Paren||k==InitList||
+                   ((k==StaticCast||k==FunctionalCast||k==CStyleCast)&&kind(index)==kind(inner))||
+                   (k==Unary&&api.getCursorUnaryOperatorKind(n.cursor)==7)){ // unary +
+                    index=inner;continue;
+                }
+            }
+            if(k==IntegerLiteral||k==BoolLiteral||k==CharacterLiteral||k==FloatingLiteral){
+                Origin out;
+                out.kind=Origin::Literal;
+                // Only quote short, actual numeric tokens from the submission.
+                const auto text=source.substr(n.first,n.last-n.first);
+                if(text.size()<=32&&std::ranges::all_of(text,[](char c){
+                    return (c>='0'&&c<='9')||c=='.'||c=='\'';
+                }))out.name=text;
+                return out;
+            }
+            if(k==Binary||k==Compound){
+                // Assignments, comma expressions and conditionals can yield
+                // an lvalue. Only ordinary arithmetic proves a computed value.
+                const auto op=api.getCursorBinaryOperatorKind(n.cursor);
+                if(k==Binary&&op>=3&&op<=21){Origin out;out.kind=Origin::Computed;return out;}
+                return {};
+            }
+            if(k==Call){
+                const auto called=api.getCursorReferenced(n.cursor);
+                if(called.kind==8){
+                    const auto type=api.getCanonicalType(api.getCursorResultType(called));
+                    if(type.kind>=3&&type.kind<=23){Origin out;out.kind=Origin::Computed;return out;}
+                }
+            }
+            if(k!=Ref)return {};
+            auto decl=api.getCursorReferenced(n.cursor);
+            if(const auto target=declarations.find(n.id);target!=declarations.end())decl=target->second;
+            const auto location=api.getCursorLocation(decl);
+            const auto id=api.Location_isFromMainFile(location)?api.offset(location):0u;
+            if(decl.kind!=Var&&decl.kind!=Param)return {};
+            const auto type=api.getCanonicalType(api.getCursorType(decl));
+            // A reference parameter cannot tell us the cv-qualification of
+            // its referent. Do not transfer const from an alias to its target.
+            if(type.kind==103||type.kind==104)return {};
+            Origin out;
+            out.kind=Origin::Object;
+            out.name=api.spelling(decl);
+            out.symbol=api.symbol(decl);
+            out.constant=api.isConstQualifiedType(type)!=0;
+            out.declaration=id;
+            out.local=decl.kind==Var&&id&&api.getCursorSemanticParent(decl).kind==8;
+            if(out.symbol.empty()&&!id)return {};
+            return out;
+        }
+    }
     // Resolve the declaration through Clang. An alias changes the written
     // qualification but leaves the identity of the called function intact.
     void resolve_sites(std::string_view source){
         struct Import {std::string name;unsigned start,end;};
         std::vector<Import> imports;
+        std::map<unsigned,Cursor> objects_by_id;
         std::map<std::size_t,unsigned> pending;
         for(unsigned i=1;i<nodes.size();++i){
             const auto& n=nodes[i];
@@ -238,6 +307,18 @@ struct Tree {
                     while(nodes[target].children.size()==1&&
                           (nodes[target].cursor.kind==100||nodes[target].cursor.kind==111||
                            nodes[target].cursor.kind==InitList))target=nodes[target].children.front();
+                    // Keep a cursor even for a direct alias of an object from
+                    // a header (no local offset). A converting reference can
+                    // instead bind a temporary and must not inherit identity.
+                    const auto& initial=nodes[target];
+                    if(initial.cursor.kind==Ref){
+                        const auto pointee=api.getPointeeType(api.getCanonicalType(api.getCursorType(n.cursor)));
+                        if(api.getCanonicalType(pointee).kind==api.getCanonicalType(api.getCursorType(initial.cursor)).kind){
+                            const auto found=objects_by_id.find(initial.id);
+                            objects_by_id[n.id]=found==objects_by_id.end()?
+                                api.getCursorReferenced(initial.cursor):found->second;
+                        }
+                    }
                     if(nodes[target].cursor.kind==Ref&&nodes[target].id)
                         result.aliases[n.id]=result.underlying(nodes[target].id);
                     else if(nodes[target].cursor.kind==Call)
@@ -252,7 +333,22 @@ struct Tree {
             if(n.cursor.kind!=202)continue; // direct children of a compound statement
             for(auto j:n.children){
                 const auto& stmt=nodes[j];
-                if(stmt.cursor.kind!=231||!stmt.last||stmt.last>source.size())continue;
+                // Mark a statement only where a preceding instruction is
+                // safe. A while condition or a nested unbraced selection
+                // may execute repeatedly without entering a new block.
+                if(!stmt.last||stmt.last>source.size())continue;
+                const auto record=[&](const Node& decl){
+                    if(decl.cursor.kind==Var&&decl.id&&api.Cursor_hasVarDeclGlobalStorage(decl.cursor)==0)
+                        result.origin_starts[decl.id]=stmt.first;
+                };
+                if(stmt.cursor.kind==205||stmt.cursor.kind==206||stmt.cursor.kind==209){ // if, switch, for
+                    if(!stmt.children.empty()){
+                        const auto& init=nodes[stmt.children.front()];
+                        if(init.cursor.kind==231)for(auto part:init.children)record(nodes[part]);
+                        else if(stmt.cursor.kind!=209)record(init);
+                    }
+                }
+                if(stmt.cursor.kind!=231)continue;
                 for(auto k:stmt.children){
                     const auto& decl=nodes[k];
                     if(decl.cursor.kind==35){ // a block-local using-declaration
@@ -265,6 +361,7 @@ struct Tree {
                     const auto type=api.getCanonicalType(api.getCursorType(decl.cursor)).kind;
                     if(type==103||type==104)continue;
                     if(api.Cursor_hasVarDeclGlobalStorage(decl.cursor)!=0)continue;
+                    result.origin_starts[decl.id]=stmt.first;
                     if(type>=8&&type<=20)result.lifetimes[stmt.first].push_back(decl.id);
                     if(source[stmt.last-1]==';'){
                         const auto name=api.spelling(decl.cursor);
@@ -313,7 +410,7 @@ struct Tree {
                 const auto arg=expr.children[i];
                 auto sources=inputs(arg,false);
                 fallback.insert(sources.begin(),sources.end());
-                call.arguments.push_back({argument_object(arg),std::move(sources)});
+                call.arguments.push_back({argument_object(arg),std::move(sources),origin(arg,source,objects_by_id)});
             }
             if(api.Cursor_getNumArguments(expr.cursor)!=static_cast<int>(call.arguments.size()))
                 call.symbol.clear();
@@ -493,7 +590,8 @@ bool parse(SemanticUnit& result,const CppProjectFiles& files,const std::string& 
         if(file==path)main=sources.back().name;
     }
     if(!main)return false;
-    const char* args[]={"-xc++","-std=c++23","-target","x86_64-pc-windows-msvc",
+    // Unsaved project files share the same include root as the /I option in MSVC.
+    const char* args[]={"-I",cx::root,"-xc++","-std=c++23","-target","x86_64-pc-windows-msvc",
         "-fms-compatibility-version=19.52","-fno-modules","-fsyntax-only","-ferror-limit=5"};
     struct Session {
         const cx::Api& api;

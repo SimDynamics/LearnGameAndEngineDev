@@ -64,6 +64,7 @@ struct Frame {
     Call* call=nullptr;
     int children=0;
     Text output;
+    int activation=0;
 };
 inline ::std::vector<Row> rows;
 inline Trial* trial=nullptr;
@@ -88,6 +89,9 @@ inline Args origins(const Args& operands){
     return result;
 }
 inline void classify(Args&,int,int,bool);
+inline void reset_origins();
+inline void enter_origin(int);
+inline void check_origins();
 inline void reset_client();
 inline void check_client(const Trial&);
 template<class T> decltype(auto) transfer(int destination,Args operands,int storage,T&& value){
@@ -304,6 +308,7 @@ inline void enter(Frame& frame,const Args& args,
     check_vectors();
     const auto fn=frame.fn;
     if(--budget<0||++depth>128)fail("BOUND",fn);
+    frame.activation=16384-budget;
     // A constant feeds arbitrary later arguments and branches. Replaying the
     // control's trace here would reject precisely that dependency. Still
     // bound the execution, maintain the stack and capture the whole output.
@@ -347,6 +352,7 @@ inline void enter(Frame& frame,const Args& args,
             if(trial->ordered)break;
         }
         if(!frame.call)fail(route?"ARGS":trial->calls.empty()?"GUARD":"ORDER",fn);
+        if(!replay)enter_origin(fn);
     }
     active=&frame;
 }
@@ -412,7 +418,7 @@ template<class T> T leave(Frame& frame,const Args& after,T value,
 }
 inline void reset(){
     reset_vectors();
-    reset_client();
+    reset_client();reset_origins();
     active=nullptr;depth=0;budget=16384;altered=false;
     current=nullptr;categories=0;serial=steps=0;groups.clear();lengths.clear();
     transcript.clear();outside.clear();identities.clear();emitters.clear();dependencies.clear();literals.clear();
@@ -449,7 +455,7 @@ inline bool execute(Trial& x,int (*contrast)()=nullptr){
     if(contrast)return !accepted;
     check_coverage();
     for(const auto& c:x.calls)if(!c.seen)fail(c.variables.empty()?"MISSING":"VARIABLE",c.fn);
-    check_client(x);
+    check_client(x);check_origins();
     if(!accepted||!matches(outside,x.main_writes))fail(altered?"USE":"OUTPUT");
     return true;
 }

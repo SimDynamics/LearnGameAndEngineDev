@@ -554,6 +554,83 @@ def _output_fields(spec, evidence):
         _require(i in witnessed, f"localTotals[{i}] necesita una llamada desde main a {total['function']}")
 
 
+def _argument_origins(spec, functions, evidence):
+    """Match only the declared call edges. A missing branch in one trial is legal."""
+    if "argumentOrigins" not in spec:
+        return
+    evidence.add("argumentOrigins")
+    origins = spec["argumentOrigins"]
+    _list(origins, "argumentOrigins", 13 * 12 * 4)
+    slots = defaultdict(dict)
+    bindings, groups = defaultdict(list), defaultdict(dict)
+    for i, origin in enumerate(origins):
+        label = f"argumentOrigins[{i}]"
+        _fields(origin, label, ("caller", "function", "argument"), ("local", "constant", "binding", "distinctGroup"))
+        caller, fn, arg = origin["caller"], origin["function"], origin["argument"]
+        _require(type(caller) is str and (caller == "main" or caller in functions),
+                 f"{label}.caller requiere main o una función del plan")
+        _require(type(fn) is str and fn in functions, f"{label}.function requiere una función del plan")
+        params = functions[fn]["parameters"]
+        _require(type(arg) is int and 0 <= arg < len(params) and params[arg] != "constIntVectorRef",
+                 f"{label}.argument requiere una posición escalar desde cero en {fn}")
+        for key in ("local", "constant"):
+            _require(origin.get(key, True) is True, f"{label}.{key} requiere true u omitir la propiedad")
+        for key in ("binding", "distinctGroup"):
+            _require(key not in origin or _identifier(origin[key]), f"{label}.{key} requiere un identificador")
+        edge = caller, fn
+        _require(arg not in slots[edge], f"{label} repite {caller} → {fn}[{arg}]")
+        slots[edge][arg] = origin
+        _require(params[arg] != "intRef" or "constant" not in origin,
+                 f"{label}.constant es incompatible con intRef en {fn}[{arg}]")
+        if "binding" in origin:
+            bindings[caller, origin["binding"]].append(edge)
+        if "distinctGroup" in origin:
+            # Unnamed positions are separate members, even if their values coincide.
+            member = origin.get("binding", i)
+            groups[caller, origin["distinctGroup"]].setdefault(member, set()).add(edge)
+
+    active, repeated = defaultdict(set), set()
+    for i, case in enumerate(spec.get("cases", [])):
+        counts = Counter(call["function"] for call in case["calls"])
+        observed = defaultdict(list)
+        for call in case["calls"]:
+            caller, fn = edge = call["caller"], call["function"]
+            if edge not in slots:
+                continue
+            if i in active[edge]:
+                repeated.add(edge)
+            active[edge].add(i)
+            for arg, origin in slots[edge].items():
+                param = functions[fn]["parameters"][arg]
+                mutable = param == "intRef" or arg in call.get("mutableArguments", [])
+                _require(not (mutable and "constant" in origin),
+                         f"cases[{i}] · argumentOrigins de {fn}[{arg}] contradice mutableArguments")
+                if "binding" in origin and (caller == "main" or counts[caller] == 1):
+                    observed[caller, origin["binding"]].append(
+                        ("constant" in origin, mutable, param == "boolValue", call["arguments"][arg]))
+        for (caller, binding), uses in observed.items():
+            if not any(use[0] for use in uses):
+                continue
+            label = f"cases[{i}] · argumentOrigins de {caller} · binding {binding}"
+            _require(not any(use[1] for use in uses), f"{label} exige un objeto constante y modificable")
+            # The declared parameters need not have the source object's
+            # type. A constant 0.5 converts to both 0 and true.
+            if caller == "main":
+                _require(len({v for _, _, boolean, v in uses if not boolean}) <= 1
+                         and len({v for _, _, boolean, v in uses if boolean}) <= 1,
+                         f"{label} exige valores incompatibles para la misma constante")
+    for edge in slots:
+        _require(active[edge], f"argumentOrigins requiere una llamada de {edge[0]} a {edge[1]} en cases")
+    for (caller, name), edges in bindings.items():
+        _require(edges[0] in repeated if len(edges) == 1 else
+                 all(not active[a].isdisjoint(active[b]) for a, b in combinations(edges, 2)),
+                 f"argumentOrigins · binding {name} necesita observar juntos sus usos desde {caller} en un caso")
+    for (caller, name), members in groups.items():
+        trials = [set().union(*(active[edge] for edge in edges)) for edges in members.values()]
+        _require(len(trials) >= 2 and all(not a.isdisjoint(b) for a, b in combinations(trials, 2)),
+                 f"argumentOrigins · distinctGroup {name} necesita observar juntos objetos distintos desde {caller}")
+
+
 def _project_obligations(spec, functions, evidence):
     if "headers" not in spec and "fixedFiles" not in spec:
         return
@@ -601,7 +678,7 @@ def features(spec):
     """Validate one plan independently and derive the exact set of observed facts."""
     _fields(spec, "procedure", ("kind", "id", "revision", "preserve", "functions"),
             ("relations", "cases", "prohibitUsingNamespace", "catalogVersion", "callForms", "localTotals",
-             "headers", "fixedFiles"))
+             "headers", "fixedFiles", "argumentOrigins"))
     version = spec.get("catalogVersion", 1)
     _require(type(version) is int and 1 <= version <= catalog.VERSION,
              f"catalogVersion sin soporte. Usa una versión de 1 a {catalog.VERSION}")
@@ -624,6 +701,7 @@ def features(spec):
     for fn in functions.values():
         _function_cases(spec, fn, relations, evidence)
     _call_obligations(spec, functions, evidence)
+    _argument_origins(spec, functions, evidence)
     if "constantCalls" in evidence or "localTotals" in evidence:
         _output_fields(spec, evidence)
     for fact in sorted(evidence):
@@ -664,6 +742,10 @@ def _flow_coverage(spec):
         fields.extend(("fixedFiles", len(spec["fixedFiles"])))
         for path in spec["fixedFiles"]:
             path_field(path)
+    for origin in spec.get("argumentOrigins", []):
+        fields.extend(("argumentOrigins", origin["caller"], origin["function"], origin["argument"],
+                       int("local" in origin), int("constant" in origin),
+                       origin.get("binding", ""), origin.get("distinctGroup", "")))
     for i, fn in enumerate(spec["functions"]):
         if "functionCases" in fn:
             fields.extend(("functionCases", i, fn["name"], len(fn["functionCases"])))
@@ -898,6 +980,11 @@ def preview(document, expected=None):
                 continue
             lines.append(f"  Plan {ref['id']} · revisión {ref['revision']} · conservación {ref['preserve']} "
                          f"· catálogo {ref.get('catalogVersion', 1)}")
+            for origin in ref.get("argumentOrigins", []):
+                details = [key for key in ("local", "constant") if key in origin]
+                details.extend(key + " " + origin[key] for key in ("binding", "distinctGroup") if key in origin)
+                lines.append(f"  argumentOrigins · {origin['caller']} → {origin['function']}[{origin['argument']}]"
+                             + " · objeto" + "".join(" · " + part for part in details))
             for header in ref.get("headers", []):
                 details = [key + " " + ", ".join(header[key]) for key in ("declarations", "includedBy") if key in header]
                 if "guard" in header:

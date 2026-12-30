@@ -2508,6 +2508,11 @@ if(BUILD_TESTING)
     add_test(NAME native.procedure_headers_reader COMMAND lgaed_procedure_tests
         "${procedure_examples}/headers" "${operation_qa}/procedure-headers-reader"
         --reader --only declaracion_en_otra_cabecera)
+    add_test(NAME native.procedure_origins COMMAND lgaed_procedure_tests
+        "${procedure_examples}/origins" "${operation_qa}/procedure-origins")
+    add_test(NAME native.procedure_origins_reader COMMAND lgaed_procedure_tests
+        "${procedure_examples}/origins" "${operation_qa}/procedure-origins-reader"
+        --reader --only copia_equivalente)
     add_test(NAME native.procedure_identities COMMAND lgaed_procedure_tests
         "${procedure_examples}/identities" "${operation_qa}/procedure-identities")
     add_test(NAME native.procedure_flow COMMAND lgaed_procedure_tests
@@ -2526,7 +2531,7 @@ if(BUILD_TESTING)
         native.procedure_projects native.procedure_project_reader native.procedure_interfaces native.procedure_construction
         native.procedure_namespaces native.procedure_flow native.procedure_turns native.procedure_hybrid
         native.procedure_client native.procedure_client_project native.procedure_headers native.procedure_headers_reader
-        native.procedure_identities
+        native.procedure_identities native.procedure_origins native.procedure_origins_reader
         PROPERTIES RUN_SERIAL TRUE TIMEOUT 2400)
     set(operation_fixture "${operation_qa}/fixtures")
     add_test(NAME native.operation_sequence_authoring COMMAND "${Python3_EXECUTABLE}" -B

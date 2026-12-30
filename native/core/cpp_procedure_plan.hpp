@@ -104,6 +104,15 @@ struct CppPlanHeader {
     std::string guard;
     bool operator==(const CppPlanHeader&) const = default;
 };
+struct CppPlanArgumentOrigin {
+    std::string caller, function;
+    int argument = -1;
+    bool local = false, constant = false;
+    std::string binding, distinct_group;
+    bool operator==(const CppPlanArgumentOrigin&) const = default;
+};
+// 12 possible callees, 12 callers plus main and 4 positions per edge.
+inline constexpr unsigned cpp_plan_origin_limit = 13 * 12 * 4;
 struct CppProcedurePlan {
     std::string id;
     std::vector<CppPlanFunction> functions;
@@ -119,6 +128,7 @@ struct CppProcedurePlan {
     std::vector<CppPlanLocalTotal> local_totals;
     std::vector<CppPlanHeader> headers;
     std::vector<std::string> fixed_files;
+    std::vector<CppPlanArgumentOrigin> argument_origins;
     bool operator==(const CppProcedurePlan&) const = default;
 };
 
@@ -169,6 +179,10 @@ inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
     if (!plan.fixed_files.empty()) {
         field("fixedFiles"); number(plan.fixed_files.size());
         for (const auto& path : plan.fixed_files) path_field(path);
+    }
+    for (const auto& origin : plan.argument_origins) {
+        field("argumentOrigins"); field(origin.caller); field(origin.function); number(origin.argument);
+        number(origin.local); number(origin.constant); field(origin.binding); field(origin.distinct_group);
     }
     for (std::size_t i = 0; i < plan.functions.size(); ++i) {
         const auto& fn = plan.functions[i];
@@ -249,6 +263,7 @@ inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan,
     if (!plan.call_forms.empty()) add("callForms");
     if (!plan.local_totals.empty()) add("localTotals");
     if (!plan.fixed_files.empty()) add("fixedFiles");
+    if (!plan.argument_origins.empty()) add("argumentOrigins");
     for (const auto& h : plan.headers) {
         if (!h.declarations.empty()) add("declarations");
         if (!h.included_by.empty()) add("includedBy");
@@ -450,6 +465,102 @@ inline bool function_cases_valid(const CppProcedurePlan& plan, const CppPlanFunc
             if (call.function != fn.name || !call.returns || (changed && !call.replace)) continue;
             const auto it = expected.find({call.arguments, call.vectors});
             if (it != expected.end() && it->second != *call.returns) return false;
+        }
+    }
+    return true;
+}
+
+// Edges and identity labels are both local to a caller. Distinctness is
+// required between identities, not between repeated uses of one identity.
+inline bool argument_origins_valid(const CppProcedurePlan& plan, const std::set<std::string>& names) {
+    if (plan.argument_origins.empty()) return true;
+    if (plan.argument_origins.size() > cpp_plan_origin_limit ||
+        !cpp_plan_capability("argumentOrigins", plan.catalog_version)) return false;
+    using Key = std::pair<std::string, std::string>;
+    using Trials = std::bitset<256>;
+    struct Slot { const CppPlanArgumentOrigin* origin; bool writable, boolean; };
+    std::map<Key, std::map<int, Slot>> slots;
+    std::map<Key, std::vector<Key>> bindings;
+    std::map<Key, std::map<std::string, std::set<Key>>> groups;
+    for (const auto& origin : plan.argument_origins) {
+        const auto fn = std::ranges::find(plan.functions, origin.function, &CppPlanFunction::name);
+        if ((origin.caller != "main" && !names.contains(origin.caller)) ||
+            fn == plan.functions.end() || origin.argument < 0 ||
+            static_cast<std::size_t>(origin.argument) >= fn->parameters.size() ||
+            (!origin.binding.empty() && !cpp_procedure_identifier(origin.binding)) ||
+            (!origin.distinct_group.empty() && !cpp_procedure_identifier(origin.distinct_group))) return false;
+        const auto& param = fn->parameters[origin.argument];
+        const Key edge{origin.caller, origin.function};
+        if (param == "constIntVectorRef" || (param == "intRef" && origin.constant) ||
+            !slots[edge].emplace(origin.argument, Slot{&origin, param == "intRef", param == "boolValue"}).second)
+            return false;
+        if (!origin.binding.empty()) bindings[{origin.caller, origin.binding}].push_back(edge);
+        if (!origin.distinct_group.empty()) {
+            // A qualified slot key cannot collide with a binding identifier.
+            const auto member = origin.binding.empty() ? origin.function + "/" + std::to_string(origin.argument)
+                                                        : origin.binding;
+            groups[{origin.caller, origin.distinct_group}][member].insert(edge);
+        }
+    }
+    std::map<Key, Trials> active;
+    std::set<Key> repeated;
+    for (std::size_t i = 0; i < plan.cases.size(); ++i) {
+        const auto& calls = plan.cases[i].calls;
+        std::map<std::string, std::size_t> counts;
+        for (const auto& call : calls) ++counts[call.function];
+        struct Facts {
+            bool constant = false, writable = false, conflict = false;
+            std::optional<int> integer;
+            std::optional<bool> truth;
+        };
+        std::map<Key, Facts> observed;
+        for (const auto& call : calls) {
+            const Key edge{call.caller, call.function};
+            const auto found = slots.find(edge);
+            if (found == slots.end()) continue;
+            if (active[edge].test(i)) repeated.insert(edge);
+            active[edge].set(i);
+            for (const auto& [arg, slot] : found->second) {
+                const auto& origin = *slot.origin;
+                const bool writable = slot.writable ||
+                    std::ranges::find(call.mutable_arguments, arg) != call.mutable_arguments.end();
+                if (writable && origin.constant) return false;
+                // Repeated invocations of a nested caller create new objects.
+                if (origin.binding.empty() || (call.caller != "main" && counts[call.caller] != 1)) continue;
+                auto& facts = observed[{call.caller, origin.binding}];
+                facts.constant |= origin.constant;
+                facts.writable |= writable;
+                if (call.caller == "main") {
+                    const int value = call.arguments[arg];
+                    // Compare within one conversion domain. An object such
+                    // as 0.5 converts to 0 and true at different parameters.
+                    if (slot.boolean) {
+                        facts.conflict |= facts.truth && *facts.truth != (value != 0);
+                        facts.truth = value != 0;
+                    } else {
+                        facts.conflict |= facts.integer && *facts.integer != value;
+                        facts.integer = value;
+                    }
+                }
+                if (facts.constant && (facts.writable || facts.conflict)) return false;
+            }
+        }
+    }
+    if (active.size() != slots.size()) return false;
+    for (const auto& [binding, edges] : bindings) {
+        if (edges.size() == 1 && !repeated.contains(edges.front())) return false;
+        for (auto a = edges.begin(); a != edges.end(); ++a)
+            for (auto b = edges.begin(); b != a; ++b)
+                if ((active.at(*a) & active.at(*b)).none()) return false;
+    }
+    for (const auto& [group, members] : groups) {
+        if (members.size() < 2) return false;
+        std::vector<Trials> witnessed;
+        for (const auto& [identity, edges] : members) {
+            Trials trials;
+            for (const auto& edge : edges) trials |= active.at(edge);
+            for (const auto& other : witnessed) if ((trials & other).none()) return false;
+            witnessed.push_back(trials);
         }
     }
     return true;
@@ -780,7 +891,7 @@ inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preser
         })) return false;
     }
     for (const auto& f : plan.functions) if (!function_cases_valid(plan, f)) return false;
-    return call_obligations_valid(plan, names) && output_fields_valid(plan);
+    return call_obligations_valid(plan, names) && argument_origins_valid(plan, names) && output_fields_valid(plan);
 }
 
 // Frame the typed plan used at execution. Counts, optional fields including
@@ -817,8 +928,8 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
             });
         });
     if (extended) {
-        frame = plan.catalog_version >= 5 ? "procedure-v7/" : plan.catalog_version >= 4 ? "procedure-v6/" :
-            plan.catalog_version >= 3 ? "procedure-v5/" :
+        frame = plan.catalog_version >= 6 ? "procedure-v8/" : plan.catalog_version >= 5 ? "procedure-v7/" :
+            plan.catalog_version >= 4 ? "procedure-v6/" : plan.catalog_version >= 3 ? "procedure-v5/" :
             plan.catalog_version != 1 ? "procedure-v4/" : flow ? "procedure-v3/" : "procedure-v2/";
         if (plan.catalog_version != 1) number(plan.catalog_version);
         if (plan.catalog_version >= 3) {
@@ -846,6 +957,13 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
             }
             number(plan.fixed_files.size());
             for (const auto& path : plan.fixed_files) text(path);
+        }
+        if (plan.catalog_version >= 6) {
+            number(plan.argument_origins.size());
+            for (const auto& origin : plan.argument_origins) {
+                text(origin.caller); text(origin.function); number(origin.argument);
+                number(origin.local); number(origin.constant); text(origin.binding); text(origin.distinct_group);
+            }
         }
         number(plan.prohibit_using_namespace);
         number(plan.source_files.size());

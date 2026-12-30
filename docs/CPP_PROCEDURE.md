@@ -1,8 +1,9 @@
 # Autoría y prueba de procedimientos C++ en Windows
 
-Para diseñar un editor con cambios reales de estado o campos de salida
-consulta la [guía del catálogo 5](CPP_PROCEDURE_CATALOG.md). Incluye un
-mapa completo, plantillas de datos y la comprobación previa de dependencias.
+El [catálogo 6](#procedencia-de-los-argumentos-con-el-catálogo-6) permite
+comprobar qué objetos se usan en llamadas C++ por valor o por referencia.
+La [guía del catálogo](CPP_PROCEDURE_CATALOG.md) incluye plantillas de datos,
+un mapa completo y la comprobación previa de dependencias.
 El [diseño del evaluador](CPP_PROCEDURE_EVIDENCE.md) explica las garantías,
 las decisiones técnicas y los límites de la observación.
 
@@ -227,6 +228,116 @@ resultados contrafactuales distintos de los casos públicos.
   revisar el dato. El ensayo debe seguir comprobando los argumentos y la
   respuesta tras la sustitución.
 
+## Procedencia de los argumentos con el catálogo 6
+
+Usa `argumentOrigins` si importa **qué objeto se pasó** en una llamada,
+incluso por valor. Por ejemplo, dos medidas pueden valer 4 y proceder de
+objetos distintos. La lista `arguments` de cada llamada sigue comprobando
+los valores. Con `replace` puedes comprobar además si el retorno de la
+función influyó en la salida.
+
+En el plan `marco` de [origins/after.json](../scripts/curriculum/procedure_examples/origins/after.json),
+el cliente llama a `superficie(ancho, 1, alto)` y a
+`perimetro(alto, ancho, 1)`. Las posiciones de las medidas cambian entre
+las dos llamadas. Este fragmento va en el plan, al mismo nivel que
+`functions` y `cases`.
+
+```json
+{
+  "catalogVersion": 6,
+  "argumentOrigins": [
+    {"caller":"main","function":"superficie","argument":0,"local":true,"constant":true,"binding":"horizontal","distinctGroup":"lados"},
+    {"caller":"main","function":"superficie","argument":2,"local":true,"constant":true,"binding":"vertical","distinctGroup":"lados"},
+    {"caller":"main","function":"perimetro","argument":0,"local":true,"constant":true,"binding":"vertical","distinctGroup":"lados"},
+    {"caller":"main","function":"perimetro","argument":1,"local":true,"constant":true,"binding":"horizontal","distinctGroup":"lados"}
+  ]
+}
+```
+
+Cada entrada identifica una única combinación de `caller`, `function` y
+`argument`. El llamador puede ser `main` u otra función del plan. Usa los
+nombres del plan también con `matchBySignature`. El índice empieza en cero.
+Cada posición seleccionada exige un objeto, incluso si omites las cuatro
+opciones siguientes. Las posiciones omitidas quedan libres de esta regla.
+Por eso el literal del borde es válido en las dos llamadas de `marco`.
+
+| Opción | Qué exige |
+| --- | --- |
+| `local: true` | Declaración dentro del cuerpo del llamador, incluida una variable local `static`. Un parámetro por valor y una variable global quedan fuera de este requisito. |
+| `constant: true` | El objeto de origen es constante. Se admiten `const int`, `int const` y `constexpr int`. Si una referencia de solo lectura apunta a un objeto modificable, este requisito falla. |
+| `binding` | Los usos con la misma etiqueta deben designar el mismo objeto durante una invocación del llamador. Las etiquetas pertenecen al plan. El alumno elige los nombres de las variables. |
+| `distinctGroup` | Los miembros del grupo deben proceder de objetos diferentes. Cada etiqueta de `binding` forma un miembro y cada posición sin etiqueta forma otro. Sin grupo, dos etiquetas distintas permiten compartir objeto. |
+
+Para desactivar `local` o `constant`, omite el campo. Para dejar libre toda
+la procedencia, retira la entrada. Si no queda ninguna, omite la lista.
+En el tercer editor, `solo_borde`, la única entrada es
+`{"caller":"main","function":"perimetro","argument":2}`. El borde puede
+ser una variable global modificable. Pasar directamente `1` incumple esta
+regla aunque dé la misma salida.
+
+### Llamadas desde otra función
+
+El plan `sesiones` comprueba dos llamadas a `minutos` dentro de cada
+invocación de `sesion`. Su primer argumento requiere una variable local que
+puede ser modificable. El segundo reutiliza una constante que puede ser global.
+El tercero reutiliza el objeto que guarda la duración. La pausa y la duración
+deben proceder de objetos distintos aunque valgan lo mismo.
+
+```json
+{
+  "argumentOrigins": [
+    {"caller":"sesion","function":"minutos","argument":0,"local":true,"distinctGroup":"tiempos"},
+    {"caller":"sesion","function":"minutos","argument":1,"constant":true,"binding":"vueltas"},
+    {"caller":"sesion","function":"minutos","argument":2,"binding":"duracion","distinctGroup":"tiempos"}
+  ]
+}
+```
+
+Al volver a entrar en `sesion` se pueden elegir otros objetos. Las
+etiquetas se comparan dentro de cada invocación del mismo llamador. Una
+rama que contiene `minutos(2, 3, 2)` y no se ejecuta en el ensayo no afecta
+al veredicto de ese ensayo.
+
+### Autoría y alcance de la evidencia
+
+* Declara de 1 a 624 posiciones únicas. Se admiten `intValue`, `boolValue`,
+  `intRef` y `constIntRef`. La posición debe existir en la firma. Una
+  posición `intRef` o incluida en `mutableArguments` es incompatible
+  con `constant: true`. Para las etiquetas usa identificadores de hasta
+  64 caracteres ASCII, sin dígito inicial ni prefijo `__`.
+* Incluye cada llamada requerida en al menos un `cases[].calls`. Para
+  reutilizar una sola posición mediante `binding`, repite la llamada en
+  un mismo caso. Para comparar posiciones distintas, proporciona un caso
+  común por cada pareja de usos de la etiqueta y por cada pareja de
+  miembros del grupo. Un grupo necesita al menos dos miembros. Comprueba
+  con la referencia que los usos coincidan en la misma invocación.
+* Conserva las comprobaciones de interfaz y de cálculo al añadir el
+  requisito a un proyecto MSVC. Work decide en qué editores exigirlo.
+  Usa `catalogVersion: 6` y aumenta `revision` en uno al revisar un plan
+  publicado. Las versiones 1 a 5 conservan sus reglas y sus aciertos
+  compatibles. La herramienta genera `procedure:ID:argumentOrigins` y
+  vincula cada posición y sus opciones a la marca `flow_…`.
+* MSVC compila el programa. El [analizador de Clang](CPP_PROCEDURE_CATALOG.md#dependencia-del-analizador-en-windows)
+  identifica la función por su símbolo semántico (USR), también entre
+  archivos. La ejecución instrumentada determina qué llamada se realizó.
+  Se admiten distintas inicializaciones, paréntesis y referencias locales
+  directas que se puedan resolver. Por ejemplo, `const int& alias{alto}`
+  permite pasar `(alias)` conservando la identidad de `alto`. En cambio,
+  `const int copia{alto}` crea otro objeto y falla si se exige reutilizar
+  el original.
+* Pasar un literal o un cálculo directo como `alto + 0` en una posición
+  seleccionada demuestra un incumplimiento. Si una llamada indirecta o una
+  referencia oculta el origen y el analizador no puede resolverlo, la
+  evidencia queda pendiente, sin acreditar ni descontar un intento.
+  La comprobación se limita a las llamadas observadas en los ensayos.
+
+Para revisar las posiciones y la dependencia del analizador, ejecuta
+`python -B scripts/curriculum/procedure.py scripts/curriculum/procedure_examples/origins/after.json --preflight`.
+La prueba nativa `native.procedure_origins` contrasta los
+[programas de ejemplo](../scripts/curriculum/procedure_examples/origins/samples.json).
+`native.procedure_origins_reader` usa `--reader --only copia_equivalente`
+para comprobar el rechazo, la pista, la reapertura y la corrección.
+
 ## Cómo comprobar de dónde procede un resultado
 
 Declara la exigencia en la llamada concreta de `cases[].calls[]`. Así se
@@ -440,7 +551,7 @@ declaración o una definición en un archivo omitido no acredita una llamada.
 El contrato se aplica a proyectos MSVC directos. Las prácticas de CMake y
 los diagnósticos intencionales conservan su evaluación propia.
 
-Para pedir una interfaz pública usa el [catálogo 5](CPP_PROCEDURE_CATALOG.md#versión-5-interfaz-compartida-de-un-proyecto-msvc).
+La interfaz pública está disponible desde el [catálogo 5](CPP_PROCEDURE_CATALOG.md#versión-5-interfaz-compartida-de-un-proyecto-msvc).
 En `headers` combina `declarations`, `includedBy` y `guard`. Cada cabecera tiene
 su propia lista de condiciones. `fixedFiles` conserva archivos completos de
 la plantilla. El [ejemplo de trayectos](../scripts/curriculum/procedure_examples/headers)
@@ -577,9 +688,10 @@ Los límites acotan el coste de las pruebas privadas.
   Al agotar el presupuesto se interrumpe la comprobación sin acreditar.
   Un mismo programa de prueba ejecuta varios casos.
   Evita depender del reinicio de estado global o estático entre casos.
-* Los argumentos se comprueban por su valor en los casos declarados.
-  Una variable intermedia o una expresión distinta con el mismo valor
-  observable no revela una procedencia diferente. Las perturbaciones prueban
+* Los valores de `arguments` por sí solos no distinguen una copia del
+  objeto original. Usa `argumentOrigins` para seleccionar los objetos de
+  origen y `bindings` para comparar las direcciones de los enteros
+  recibidos por referencia. Las perturbaciones prueban
   dependencia en los ensayos elegidos. No constituyen una prueba matemática
   de equivalencia para todas las entradas.
 

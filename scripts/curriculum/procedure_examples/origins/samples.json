@@ -1,0 +1,119 @@
+{
+  "a_marco": {
+    "activity": "block_0000_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    const int area{superficie(ancho, 1, alto)};\n    const int contorno{perimetro(alto, ancho, 1)};\n    std::cout << area << ' ' << contorno;\n}\n"
+  },
+  "nombres_y_constexpr": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    constexpr int x = 2 + 2;\n    const int y(4);\n    const int area{superficie(x, 1, y)};\n    const int contorno{perimetro(y, x, 1)};\n    std::cout << area << ' ' << contorno;\n}\n"
+  },
+  "literal_inactivo": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    if (ancho < 0) {\n        return superficie(4, 1, 4);\n    }\n    const int area{superficie(ancho, 1, alto)};\n    const int contorno{perimetro(alto, ancho, 1)};\n    std::cout << area << ' ' << contorno;\n}\n"
+  },
+  "borde_libre": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    int margen{1};\n    const int area{superficie(ancho, margen, alto)};\n    const int contorno{perimetro(alto, ancho, margen)};\n    std::cout << area << ' ' << contorno;\n}\n"
+  },
+  "local_modificable": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int alto{4};\n    const int area{superficie(ancho, 1, alto)};\n    const int contorno{perimetro(alto, ancho, 1)};\n    std::cout << area << ' ' << contorno;\n}\n",
+    "hint": "superficie"
+  },
+  "constante_global": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nconstexpr int ancho{4};\n\nint main() {\n    int const alto{4};\n    const int area{superficie(ancho, 1, alto)};\n    const int contorno{perimetro(alto, ancho, 1)};\n    std::cout << area << ' ' << contorno;\n}\n",
+    "hint": "superficie"
+  },
+  "literal_una_vez": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    const int area{superficie(ancho, 1, alto)};\n    const int contorno{perimetro(alto, 4, 1)};\n    std::cout << area << ' ' << contorno;\n}\n",
+    "hint": "perimetro"
+  },
+  "mismo_objeto": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    const int area{superficie(ancho, 1, ancho)};\n    const int contorno{perimetro(ancho, ancho, 1)};\n    std::cout << area << ' ' << contorno;\n}\n",
+    "hint": "superficie"
+  },
+  "copia_equivalente": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    const int area{superficie(ancho, 1, alto)};\n    const int copia{alto};\n    const int contorno{perimetro(copia, ancho, 1)};\n    std::cout << area << ' ' << contorno;\n}\n",
+    "hint": "perimetro"
+  },
+  "intercambio_oculto": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    const int area{superficie(ancho, 1, alto)};\n    const int contorno{perimetro(ancho, alto, 1)};\n    std::cout << area << ' ' << contorno;\n}\n",
+    "hint": "perimetro"
+  },
+  "a_sesiones": {
+    "activity": "block_0001_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\n\nconstexpr int repeticiones{3};\n\nint minutos(int pausa, int vueltas, int duracion) {\n    return pausa + vueltas * duracion;\n}\n\nint sesion(int ajuste) {\n    int pausa{2 + ajuste};\n    int duracion{2 + ajuste};\n    if (ajuste < 0) {\n        return minutos(2, 3, 2);\n    }\n    const int inicio{minutos(pausa, repeticiones, duracion)};\n    const int cierre{minutos(pausa, repeticiones, duracion)};\n    return inicio + cierre;\n}\n\nint main() {\n    const int corta{sesion(0)};\n    const int larga{sesion(1)};\n    std::cout << corta << ' ' << larga;\n}\n"
+  },
+  "origen_por_activacion": {
+    "activity": "block_0001_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n\nconstexpr int repeticiones{3};\n\nint minutos(int pausa, int vueltas, int duracion) {\n    return pausa + vueltas * duracion;\n}\n\nint sesion(int ajuste) {\n    int pausa{2 + ajuste};\n    int duracion{2 + ajuste};\n    if (ajuste == 0) {\n        const int vueltas{3};\n        const int a{minutos(pausa, vueltas, duracion)};\n        const int b{minutos(pausa, vueltas, duracion)};\n        return a + b;\n    }\n    const int inicio{minutos(pausa, repeticiones, duracion)};\n    const int cierre{minutos(pausa, repeticiones, duracion)};\n    return inicio + cierre;\n}\n\nint main() {\n    const int corta{sesion(0)};\n    const int larga{sesion(1)};\n    std::cout << corta << ' ' << larga;\n}\n"
+  },
+  "vueltas_modificables": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint repeticiones{3};\n\nint minutos(int pausa, int vueltas, int duracion) {\n    return pausa + vueltas * duracion;\n}\n\nint sesion(int ajuste) {\n    int pausa{2 + ajuste};\n    int duracion{2 + ajuste};\n    if (ajuste < 0) {\n        return minutos(2, 3, 2);\n    }\n    const int inicio{minutos(pausa, repeticiones, duracion)};\n    const int cierre{minutos(pausa, repeticiones, duracion)};\n    return inicio + cierre;\n}\n\nint main() {\n    const int corta{sesion(0)};\n    const int larga{sesion(1)};\n    std::cout << corta << ' ' << larga;\n}\n",
+    "hint": "minutos"
+  },
+  "pausa_global": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nconstexpr int repeticiones{3};\n\nint minutos(int pausa, int vueltas, int duracion) {\n    return pausa + vueltas * duracion;\n}\n\nint pausa{};\n\nint sesion(int ajuste) {\n    pausa = 2 + ajuste;\n    int duracion{2 + ajuste};\n    if (ajuste < 0) {\n        return minutos(2, 3, 2);\n    }\n    const int inicio{minutos(pausa, repeticiones, duracion)};\n    const int cierre{minutos(pausa, repeticiones, duracion)};\n    return inicio + cierre;\n}\n\nint main() {\n    const int corta{sesion(0)};\n    const int larga{sesion(1)};\n    std::cout << corta << ' ' << larga;\n}\n",
+    "hint": "minutos"
+  },
+  "dos_tiempos_un_objeto": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nconstexpr int repeticiones{3};\n\nint minutos(int pausa, int vueltas, int duracion) {\n    return pausa + vueltas * duracion;\n}\n\nint sesion(int ajuste) {\n    int pausa{2 + ajuste};\n    int duracion{2 + ajuste};\n    if (ajuste < 0) {\n        return minutos(2, 3, 2);\n    }\n    const int inicio{minutos(pausa, repeticiones, pausa)};\n    const int cierre{minutos(pausa, repeticiones, pausa)};\n    return inicio + cierre;\n}\n\nint main() {\n    const int corta{sesion(0)};\n    const int larga{sesion(1)};\n    std::cout << corta << ' ' << larga;\n}\n",
+    "hint": "minutos"
+  },
+  "cambio_en_segunda_activacion": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nconstexpr int repeticiones{3};\n\nint minutos(int pausa, int vueltas, int duracion) {\n    return pausa + vueltas * duracion;\n}\n\nint sesion(int ajuste) {\n    int pausa{2 + ajuste};\n    int duracion{2 + ajuste};\n    if (ajuste == 0) {\n        const int vueltas{3};\n        const int a{minutos(pausa, vueltas, duracion)};\n        const int b{minutos(pausa, vueltas, duracion)};\n        return a + b;\n    }\n    const int inicio{minutos(pausa, repeticiones, duracion)};\n    int copia{duracion};\n    const int cierre{minutos(pausa, repeticiones, copia)};\n    return inicio + cierre;\n}\n\nint main() {\n    const int corta{sesion(0)};\n    const int larga{sesion(1)};\n    std::cout << corta << ' ' << larga;\n}\n",
+    "hint": "minutos"
+  },
+  "a_solo_borde": {
+    "activity": "block_0002_0000",
+    "kind": "referencia",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    int margen{1};\n    const int area{superficie(4, 1, 4)};\n    const int contorno{perimetro(4, 4, margen)};\n    std::cout << area << ' ' << contorno;\n}\n"
+  },
+  "borde_global_modificable": {
+    "activity": "block_0002_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint margen{1};\n\nint main() {\n    const int area{superficie(4, 1, 4)};\n    const int contorno{perimetro(4, 4, margen)};\n    std::cout << area << ' ' << contorno;\n}\n"
+  },
+  "borde_literal": {
+    "activity": "block_0002_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int ancho{4};\n    int const alto{4};\n    const int area{superficie(ancho, 1, alto)};\n    const int contorno{perimetro(alto, ancho, 1)};\n    std::cout << area << ' ' << contorno;\n}\n",
+    "hint": "perimetro"
+  },
+  "misma_declaracion_otra_vida": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int alto{4};\n    int area{}, contorno{};\n    for (int i{0}; i < 2; ++i) {\n        if (const int ancho{4}; ancho > 0) {\n            if (i == 0) area = superficie(ancho, 1, alto);\n            else contorno = perimetro(alto, ancho, 1);\n        }\n    }\n    std::cout << area << ' ' << contorno;\n}\n",
+    "hint": "perimetro"
+  },
+  "mismo_objeto_estatico": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "source": "#include <iostream>\n\nint superficie(int ancho, int borde, int alto) {\n    return (ancho + 2 * borde) * (alto + 2 * borde);\n}\n\nint perimetro(int alto, int ancho, int borde) {\n    return 2 * (ancho + alto + 4 * borde);\n}\n\nint main() {\n    const int alto{4};\n    int area{}, contorno{};\n    for (int i{0}; i < 2; ++i) {\n        if (static const int ancho{4}; ancho > 0) {\n            if (i == 0) area = superficie(ancho, 1, alto);\n            else contorno = perimetro(alto, ancho, 1);\n        }\n    }\n    std::cout << area << ' ' << contorno;\n}\n"
+  }
+}

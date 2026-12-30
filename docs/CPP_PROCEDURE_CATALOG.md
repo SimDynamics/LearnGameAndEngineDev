@@ -18,7 +18,8 @@ Elige `catalogVersion` por plan. Al omitirla se conserva el catálogo 1.
 La versión 2 incorpora `accumulation` y `outputField`. La versión 3 añade
 `callForms`, `preserveVectors` y `localTotals`. La versión 4 añade
 `distinctGroup` y `functions[].functionCases`. La versión 5 incorpora
-`headers` y `fixedFiles` en proyectos MSVC. La versión del catálogo
+`headers` y `fixedFiles` en proyectos MSVC. La versión 6 añade
+`argumentOrigins` para los argumentos de funciones. La versión del catálogo
 determina qué capacidades admite el plan. Por separado, `revision` identifica
 la modificación de ese objetivo en el editor. Los planes existentes conservan
 su versión y sus requisitos hasta que se revisen explícitamente.
@@ -507,6 +508,24 @@ sin acreditar y conservar el intento si falta evidencia. Un fallo de la
 herramienta privada o un tiempo agotado tampoco demuestran un error del
 estudiante. Estas pruebas no abarcan todas las configuraciones posibles
 del preprocesador, otros compiladores ni proyectos CMake.
+
+## Versión 6. Objetos utilizados en las llamadas
+
+Elige las posiciones que deben proceder de un objeto en
+[`argumentOrigins`](CPP_PROCEDURE.md#procedencia-de-los-argumentos-con-el-catálogo-6).
+Combina `local`, `constant`, `binding` y `distinctGroup` según el objetivo.
+Puedes conservar la selección de funciones por firma, las reglas de
+cabeceras, los cambios por referencia y las pruebas del uso del retorno.
+Para un cliente que solo debe producir la salida o leer datos libremente,
+omite las restricciones de origen que correspondan.
+
+Prueba una pareja de datos de igual valor. Intercámbialos en una sola
+llamada y observa si se incumple la identidad exigida. Si la variable
+se declara en un bucle, cada ejecución de la declaración automática crea
+otro objeto. Una local `static` conserva su identidad. Dos llamadas en
+invocaciones distintas del llamador no bastan para demostrar reutilización.
+Los casos de [geometría y sesiones](../scripts/curriculum/procedure_examples/origins/samples.json)
+ilustran estas diferencias.
 
 ## Componer mapas sin código adicional
 

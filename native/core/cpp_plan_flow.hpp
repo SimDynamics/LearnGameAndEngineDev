@@ -1,6 +1,7 @@
 #pragma once
 #include "core/cpp_plan_source.hpp"
 #include "core/cpp_plan_semantics.hpp"
+#include "core/cpp_plan_argument_origins.hpp"
 
 namespace lgaed::curriculum::cpp_plan {
 
@@ -116,6 +117,9 @@ class FlowSites {
 public:
     FlowSites(const Unit& u,const Site& f,const std::string& ns)
         :t(u.t),fn(f),scope("::"+ns+"::"),prefix(ns+"_loop"),mate(f.last+1,f.last){}
+    void track_origins(ArgumentSites& sites,const SemanticUnit& unit,const std::string& path){
+        sites.instrument(unit,fn.name,path,t[fn.brace].begin,t[fn.last].begin,scope,before,after);
+    }
     bool collect(const CppProcedurePlan& plan,const SemanticUnit* semantics=nullptr,
                  const SemanticUnit* client=nullptr,const std::map<std::string,std::string>& ids={}){
         bool updates=false,iterations=false,groups=false,branches=false;

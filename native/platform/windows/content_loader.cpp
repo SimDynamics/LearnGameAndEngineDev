@@ -6366,7 +6366,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     (void)original.ordered_frame(raw); // duplicate keys, including inside a row
     require_integer_json_numbers(original.text(raw));
     allowed_keys(object, {"kind","id","revision","preserve","functions","relations","cases","prohibitUsingNamespace",
-                          "catalogVersion","callForms","localTotals","headers","fixedFiles"});
+                          "catalogVersion","callForms","localTotals","headers","fixedFiles","argumentOrigins"});
     const auto list = [](const JsonObject& o, std::string_view field, unsigned high, unsigned low = 1) {
         const auto values = array(o,field);
         require(values.Size() >= low && values.Size() <= high, "Invalid procedure array length.");
@@ -6429,6 +6429,24 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     };
     plan.source_files = owner.source_files;
     plan.prohibit_using_namespace = flag(object,"prohibitUsingNamespace");
+    if (object.HasKey(L"argumentOrigins")) for (const auto& value : list(object,"argumentOrigins",cpp_plan_origin_limit)) {
+        const auto record = value.GetObject();
+        allowed_keys(record, {"caller","function","argument","local","constant","binding","distinctGroup"});
+        auto& origin = plan.argument_origins.emplace_back();
+        origin.caller = text(record,"caller");
+        origin.function = text(record,"function");
+        origin.argument = number(record.GetNamedValue(L"argument"));
+        origin.local = flag(record,"local");
+        origin.constant = flag(record,"constant");
+        if (record.HasKey(L"binding")) {
+            origin.binding = text(record,"binding");
+            require(!origin.binding.empty(), "An argument binding needs a name.");
+        }
+        if (record.HasKey(L"distinctGroup")) {
+            origin.distinct_group = text(record,"distinctGroup");
+            require(!origin.distinct_group.empty(), "An argument group needs a name.");
+        }
+    }
     if (object.HasKey(L"fixedFiles")) plan.fixed_files = strings(list(object,"fixedFiles",256),true,false);
     if (object.HasKey(L"headers")) for (const auto& value : list(object,"headers",256)) {
         const auto record = value.GetObject();

@@ -37,7 +37,8 @@ inline std::string type_of(const std::string& p){
 }
 
 inline std::optional<CppProjectFiles> probe(const CppProjectFiles& files,const CppReferenceCheck& ref,
-        const std::string& nonce,std::string* feedback,bool* observation_unavailable=nullptr){
+        const std::string& nonce,std::string* feedback,bool* observation_unavailable=nullptr,
+        OriginHints* origin_hints=nullptr){
     const auto fail=[&](std::string message,bool unsupported=true)->std::optional<CppProjectFiles>{
         if(observation_unavailable)*observation_unavailable=unsupported;
         if(feedback)*feedback=std::move(message);
@@ -74,6 +75,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     else driver+="inline void check_vectors(){} inline void reset_vectors(){} inline void finish_vectors(){}\n";
     driver+=observer;
     driver+=observer_trials;
+    driver+=plan.argument_origins.empty()?empty_origins:origin_observer;
     driver+=client_requested?client_observer:empty_client;
     driver+="}\n";
     // All selected translation units share the same inline observer after
@@ -83,6 +85,8 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     std::map<std::string,std::string> suffix;
     std::map<std::string,std::string> ids{{"main","0"}};
     for(const auto& f:plan.functions)ids.emplace(f.name,std::to_string(ids.size()));
+    ArgumentSites argument_sites(plan,ids,origin_hints);
+    if(!argument_sites.link(program,files))return fail("No se pudo identificar la firma de una llamada.");
     std::string forwards;
     for(const auto& f:plan.functions){
         const auto& path=program.locations.at(f.name);
@@ -104,7 +108,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
         }
         const std::string result=f.return_type=="string"?"::std::string":f.return_type;
         const auto signature=result+"(*)("+params+")";
-        assertions+="static_assert(::std::is_convertible_v<decltype(&::"+f.name+"),"+signature+">);\n";
+        assertions+="static_assert(static_cast<"+signature+">(&::"+f.name+")!=nullptr);\n";
         for(const auto* tests:{&f.assertions,&f.constant_calls})for(const auto& test:*tests){
             assertions+="static_assert(::"+f.name+"("+arguments(test.arguments)+")=="+std::to_string(test.returns)+");\n";
         }
@@ -125,13 +129,14 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
         }
         const auto* accumulation=facts.get();
         std::vector<Edit> guards;
-        if(vectors_requested||std::ranges::any_of(plan.call_forms,[&](const auto& g){return g.caller==f.name;})){
+        if(vectors_requested||argument_sites.observes(f.name)||std::ranges::any_of(plan.call_forms,[&](const auto& g){return g.caller==f.name;})){
             if(!facts)facts=resolve_unit(files,path);
             if(!facts->valid)return fail("No se pudieron analizar los objetos y las llamadas en "+site.name+".");
             if(vectors_requested)vector_guard_edits(*facts,first,last,nonce,guards);
         }
         if(!sites.collect(plan,accumulation,client_requested?facts.get():nullptr,ids))
             return fail("No se pudo delimitar el recorrido de "+site.name+". Revisa las condiciones y el cuerpo del bucle.");
+        if(argument_sites.observes(f.name))sites.track_origins(argument_sites,*facts,path);
         const auto body=sites.rewrite(contents(path),first,last,std::move(guards));
         if(body.empty())return fail("No se pudo observar el cálculo dentro de "+site.name+".");
         const auto frame=nonce+"_frame",value=nonce+"_value";
@@ -152,12 +157,13 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     const auto start=t[entry.start].begin,end=t[entry.last].end;
     FlowSites main_sites(client_unit,entry,ns);
     std::shared_ptr<const SemanticUnit> client_facts;
-    if(client_requested||vectors_requested){
+    if(client_requested||vectors_requested||argument_sites.observes("main")){
         client_facts=resolve_unit(files,main_path);
         if(!client_facts->valid)return fail("No se pudieron identificar los objetos y las llamadas de main.");
     }
     if(!main_sites.collect(plan,nullptr,client_requested?client_facts.get():nullptr,ids))
         return fail("No se pudo delimitar el recorrido de main. Revisa el cuerpo del bucle.");
+    if(argument_sites.observes("main"))main_sites.track_origins(argument_sites,*client_facts,main_path);
     HelperGraph helpers;
     if(!plan.local_totals.empty()&&(!helpers.link(files,program,*client_facts,start,end)||
        !helpers.instrument(files,program,ns,plan,ids,edits)))
@@ -205,6 +211,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
     edits[main_path].push_back({start,end,std::move(clients)});
     driver="\nnamespace "+ns+" {\nvoid verify(){\n"
         "Capture stream;auto saved=::std::cout.rdbuf(&stream);\n";
+    driver+=argument_sites.setup;
     std::string dispatch;
     for(const auto& group:plan.call_forms){
         driver+="requested_forms.push_back({"+ids.at(group.caller)+",{";
@@ -297,6 +304,7 @@ namespace )CPP"+ns+" {\ninline constexpr auto prefix=\"LGAED_FLOW_"+nonce+":\";\
         driver+="}\n";
     }
     if(!contrasts.empty())driver+="for(bool changed:used)if(!changed)fail(\"CONSTANT\");\n";
+    if(!plan.argument_origins.empty())driver+="finish_origins();\n";
     append_function_cases(plan,program,ns,ids,suffix,forwards,driver);
     driver+="finish_vectors();::std::cout.rdbuf(saved);\n::std::fprintf(stderr,\"\\n%sOK\\n\",prefix);\n}\n}\n"
         "int main(){"+scope+"verify();}\n";

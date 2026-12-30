@@ -32,13 +32,20 @@ struct SemanticUnit {
     // Canonical spellings for definitions, including non-scalar returns.
     // The body offset disambiguates overloads and ignores prototypes.
     struct Signature {
-        std::string name,result;
+        std::string name,result,symbol;
         std::vector<std::pair<std::string,std::string>> parameters; // type, name
     };
     std::map<unsigned,Signature> signatures;
+    struct ArgumentOrigin {
+        enum Kind { Unknown, Object, Literal, Computed } kind=Unknown;
+        std::string name,symbol;
+        unsigned declaration=0;
+        bool local=false,constant=false;
+    };
     struct Argument {
         unsigned object; // direct lvalue, zero for an expression
         std::set<unsigned> inputs;
+        ArgumentOrigin origin;
     };
     struct Invocation {
         unsigned first,last,object,callee;
@@ -59,6 +66,9 @@ struct SemanticUnit {
     // Executing the same local declaration again begins another lifetime.
     // An empty list assignment clears the value, never the object identity.
     std::map<unsigned,std::vector<unsigned>> lifetimes;
+    // Declaration -> statement whose execution creates the scalar. Includes
+    // selection/for initializers that are not themselves block statements.
+    std::map<unsigned,unsigned> origin_starts;
     struct Clear {unsigned first,last,object;};
     std::vector<Clear> clears;
     std::map<unsigned,std::vector<std::string>> vector_owners;

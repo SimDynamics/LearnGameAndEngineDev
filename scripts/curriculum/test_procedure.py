@@ -55,6 +55,18 @@ def plan():
                       {"standardInput": "-1", "calls": [], "outputs": [""], "mainWrites": ""}]}
 
 
+def routes(*origins):
+    calls = [dict(caller="main", function="validar", arguments=[1, 6, 6], returns=1),
+             dict(caller="main", function="medir", arguments=[6], returns=8)]
+    return dict(kind="procedure", id="origen", revision=1, catalogVersion=6, preserve="none",
+                functions=[dict(name="validar", parameters=["boolValue", "intValue", "intRef"], returnType="bool"),
+                           dict(name="medir", parameters=["constIntRef"], returnType="int")],
+                cases=[dict(standardInput="", outputs=["8"], calls=calls),
+                       dict(standardInput="-1", outputs=[""], calls=[])],
+                argumentOrigins=[dict(caller="main", function="validar", argument=i, **extra)
+                                 for i, extra in origins])
+
+
 def recursive():
     return {"kind": "procedure", "revision": 1, "id": "reduccion", "preserve": "slots",
             "functions": [{"name": "tasas::importe", "returnType": "int", "parameters": ["intValue"]}],
@@ -779,6 +791,97 @@ class ProcedureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicado"):
             procedure.configure(source(), {FIRST: [plan(), plan()], SECOND: "outputOnly"}, new=True)
 
+    def test_argument_origin_catalog_and_independent_options(self):
+        bare = routes((2, {}))
+        required = procedure.obligations(bare)
+        self.assertIn("procedure:origen:argumentOrigins", required)
+        with self.assertRaisesRegex(ValueError, "catalogVersion 6"):
+            procedure.features(dict(bare, catalogVersion=5))
+        spec = routes((1, dict(local=True, constant=True, binding="largo", distinctGroup="ejes")),
+                      (2, dict(distinctGroup="ejes")))
+        spec["argumentOrigins"].append(dict(caller="main", function="medir", argument=0, binding="largo"))
+        doc = procedure.configure(source(), {FIRST: spec, SECOND: bare}, new=True)
+        self.assertIn("argumentOrigins · main → validar[1] · objeto · local · constant · binding largo",
+                      procedure.preview(doc))
+        with patch.object(procedure.catalog, "analyzer_available", return_value=False):
+            with self.assertRaisesRegex(ValueError, FIRST + ".*argumentOrigins"):
+                procedure.preflight(doc)
+        for entries in ([(0, {})], [(1, dict(local=True))], [(1, dict(constant=True))],
+                        [(1, dict(binding="ancho")), (0, dict(binding="ancho"))],
+                        [(1, dict(distinctGroup="ejes")), (2, dict(distinctGroup="ejes"))]):
+            self.assertNotEqual(required, procedure.obligations(routes(*entries)))
+        for key in ("local", "constant", "distinctGroup", "binding", "argument", "function"):
+            broken = deepcopy(doc)
+            origins = broken["compilerInputChecks"][0]["referenceChecks"][0]["argumentOrigins"]
+            if key in ("local", "constant"):
+                del origins[0][key]
+            elif key == "argument":
+                origins[0]["argument"] = 0
+            elif key == "function":
+                origins[2].update(function="validar", argument=0)
+            else:
+                for o in origins:
+                    if key in o:
+                        o[key] = "cambio"
+            # The edited plan remains coherent. Its old seal must not match.
+            procedure.features(broken["compilerInputChecks"][0]["referenceChecks"][0])
+            with self.subTest(key=key), self.assertRaises(state.LayoutError):
+                state.validate(broken)
+
+    def test_argument_origins_require_active_evidence(self):
+        bad = [routes(), routes((1, {}), (1, dict(local=True))),
+               routes((1, dict(binding="solo"))), routes((1, dict(distinctGroup="solo"))),
+               routes((1, dict(binding="eje", distinctGroup="misma")),
+                      (0, dict(binding="eje", distinctGroup="misma")))]
+        for change in (dict(caller="noExiste"), dict(function="noExiste"), dict(caller="medir"),
+                       dict(argument=-1), dict(argument=3), dict(argument=True), dict(argument="1"),
+                       dict(local=1), dict(constant=False), dict(binding=""), dict(binding=1),
+                       dict(distinctGroup="no válido"), dict(name="dato")):
+            spec = routes((1, {}))
+            spec["argumentOrigins"][0].update(change)
+            bad.append(spec)
+        vector = routes((1, {}))
+        vector["functions"][0]["parameters"][1] = "constIntVectorRef"
+        vector["cases"][0]["calls"][0]["arguments"][1] = [6]
+        bad.append(vector)
+        for key in ("binding", "distinctGroup"):
+            split = routes((1, {key: "comun"}))
+            split["argumentOrigins"].append(dict(caller="main", function="medir", argument=0, **{key: "comun"}))
+            split["cases"][1]["calls"].append(split["cases"][0]["calls"].pop())
+            bad.append(split)
+        for spec in bad:
+            with self.subTest(origins=spec["argumentOrigins"]), self.assertRaisesRegex(ValueError, "argumentOrigins"):
+                procedure.features(spec)
+        repeated = routes((1, dict(binding="otra")))
+        calls = repeated["cases"][0]["calls"]
+        calls.append(deepcopy(calls[0]))
+        procedure.features(repeated)
+
+    def test_argument_origins_do_not_confuse_values_with_identity(self):
+        same = routes((0, dict(binding="a")), (1, dict(binding="a", constant=True)))
+        # Conversion to bool of a nonzero integer, with one skipped branch.
+        procedure.features(same)
+        converted = deepcopy(same)
+        converted["cases"][0]["calls"][0]["arguments"][1] = 0
+        procedure.features(converted)
+        for index in (0, 1):
+            conflict = deepcopy(same)
+            calls = conflict["cases"][0]["calls"]
+            calls.append(deepcopy(calls[0]))
+            calls[2]["arguments"][index] = 0
+            with self.assertRaisesRegex(ValueError, "valores incompatibles"):
+                procedure.features(conflict)
+            del conflict["argumentOrigins"][1]["constant"]
+            procedure.features(conflict)
+        mutable = deepcopy(same)
+        mutable["cases"][0]["calls"][0]["mutableArguments"] = [0]
+        direct = routes((1, dict(constant=True)))
+        direct["cases"][0]["calls"][0]["mutableArguments"] = [1]
+        for spec in (mutable, direct, routes((2, dict(constant=True))),
+                     routes((2, dict(binding="a")), (1, dict(binding="a", constant=True)))):
+            with self.assertRaisesRegex(ValueError, "argumentOrigins"):
+                procedure.features(spec)
+
     def test_independent_project_contracts_and_catalog_gate(self):
         for feature, targets in (("fixedFiles", ["cálculo/api.h"]), ("guard", "CALCULO_API_H"),
                                  ("includedBy", ["cliente.cc"]), ("declarations", ["ventas::importe"])):
@@ -965,7 +1068,8 @@ class ProcedureTest(unittest.TestCase):
         examples = Path(__file__).resolve().with_name("procedure_examples")
         for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects",
                        examples / "flow", examples / "turns", examples / "hybrid",
-                       examples / "client", examples / "client_project", examples / "identities", examples / "headers"):
+                       examples / "client", examples / "client_project", examples / "identities",
+                       examples / "headers", examples / "origins"):
             lesson = state.load(folder / "after.json")
             samples = state.load(folder / "samples.json")
             with self.subTest(directory=folder.name):

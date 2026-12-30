@@ -49,3 +49,4 @@ LGAED_CAP("declarations", 5, "semantic", "", "Firmas públicas disponibles para 
 LGAED_CAP("includedBy", 5, "source", "", "Inclusión activa de una cabecera en cada fuente seleccionada")
 LGAED_CAP("guard", 5, "source", "", "Protección de la cabecera con la macro solicitada")
 LGAED_CAP("fixedFiles", 5, "source", "", "Conservación de los archivos proporcionados salvo espacios y comentarios")
+LGAED_CAP("argumentOrigins", 6, "semantic", "analyzer", "Objeto de origen de cada argumento observado, ámbito local, constancia, reutilización y distinción por llamador")
