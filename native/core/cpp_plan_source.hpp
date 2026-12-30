@@ -1,6 +1,7 @@
 #pragma once
 #include "core/cpp_reference_contract.hpp"
 #include "core/cpp_project.hpp"
+#include "core/cpp_plan_semantics.hpp"
 #include <map>
 
 namespace lgaed::curriculum::cpp_plan {
@@ -57,7 +58,10 @@ struct Unit {
             auto type=plan_return(views(t,start,name));
             for(auto j=close+1;j<brace;++j)if(t[j].value=="op:->")type=plan_return(views(t,j+1,brace));
             if(type.empty()&&t[name-1].value=="id:auto")type="auto";
-            if(type.empty())continue;
+            // A body with an unfamiliar return type is still a definition.
+            // Retain its offsets so the semantic provider can resolve aliases
+            // or report a different type, rather than claiming it is absent.
+            if(type.empty()&&!body)continue;
             const auto head=views(t,start,name);
             Site site{full,type,{},start,op,brace,last,std::ranges::find(head,"id:constexpr")!=head.end()};
             auto a=op+1;
@@ -342,6 +346,60 @@ inline std::string definition_location(const CppPlanFunction& fn){
     if(!fn.file.empty())location+=(space.empty()?" en el archivo ":" del archivo ")+fn.file;
     return location;
 }
+// libclang spells canonical types with implementation-dependent spacing and
+// optional elaborated type specifiers. Preserve qualifiers and non-default
+// template arguments. MSVC still checks the complete function pointer type.
+inline std::string signature_type(std::string text){
+    for(const std::string_view tag:{"class ","struct "}){
+        for(auto at=text.find(tag);at!=text.npos;at=text.find(tag,at))text.erase(at,tag.size());
+    }
+    for(std::size_t i=0;i+1<text.size();){
+        if(text[i]==' '&&(text[i+1]=='*'||text[i+1]=='&'||text[i+1]=='>'||(i&&text[i-1]==',')))text.erase(i,1);
+        else ++i;
+    }
+    if(text=="std::basic_string<char>"||
+       text=="std::basic_string<char,std::char_traits<char>,std::allocator<char>>")return "std::string";
+    if(text=="const std::vector<int,std::allocator<int>>&")return "const std::vector<int>&";
+    return text;
+}
+inline std::string signature_parameter(const std::string& type){
+    if(type=="int"||type=="const int")return "intValue";
+    if(type=="bool"||type=="const bool")return "boolValue";
+    if(type=="int&")return "intRef";
+    if(type=="const int&")return "constIntRef";
+    if(type=="const std::vector<int>&")return "constIntVectorRef";
+    return {};
+}
+inline bool resolve_signatures(Unit& unit,const CppProjectFiles& files,const std::string& path,
+                               const CppProcedurePlan& plan){
+    std::shared_ptr<const SemanticUnit> facts;
+    for(auto& site:unit.sites){
+        if(site.brace==site.last||site.name=="main")continue;
+        const bool unknown_parameter=std::ranges::any_of(site.parameters,[](const auto& p){return p.type.empty();});
+        // An unqualified "string" can also be a user-defined alias.
+        const bool ambiguous=!path.empty()&&(site.result=="auto"||(site.result=="string"&&
+            std::ranges::none_of(views(unit.t,site.start,site.open),[](auto t){return t=="id:std";})));
+        if(!site.result.empty()&&!ambiguous&&!unknown_parameter)continue;
+        if(std::ranges::none_of(plan.functions,[&](const auto& fn){
+            if(!fn.match_by_signature)return fn.name==site.name;
+            return (fn.file.empty()||fn.file==path)&&enclosing_namespace(fn.name)==enclosing_namespace(site.name);
+        }))continue;
+        if(!facts)facts=resolve_unit(files,path);
+        const auto found=facts->signatures.find(static_cast<unsigned>(unit.t[site.brace].begin));
+        if(!facts->valid||found==facts->signatures.end()||found->second.name!=site.name){
+            if(!site.result.empty()&&!unknown_parameter)continue; // existing MSVC signature check
+            return false;
+        }
+        const auto& signature=found->second;
+        const auto result=signature_type(signature.result);
+        if(result.empty())return false;
+        site.result=result=="std::string"?"string":result;
+        site.parameters.clear();
+        for(const auto& [type,name]:signature.parameters)
+            site.parameters.push_back({signature_parameter(signature_type(type)),name});
+    }
+    return true;
+}
 inline std::string resolve_roles(Program& program,const CppProcedurePlan& plan){
     if(std::ranges::none_of(plan.functions,&CppPlanFunction::match_by_signature))return {};
     auto& resolved=program.resolved.emplace(plan);
@@ -397,6 +455,8 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
     for(const auto& [path,text]:files)if(compiled(path)){
         auto& unit=program.units[path];
         if(!unit.read(text))return unsupported("No se pudo analizar la estructura de las funciones.");
+        if(!resolve_signatures(unit,files,path,ref.procedure))
+            return unsupported("No se pudo determinar la firma de una función del programa.");
     }
     if(auto issue=resolve_roles(program,ref.procedure);!issue.empty())return reject(std::move(issue));
     const auto& plan=program.resolved?*program.resolved:ref.procedure;
@@ -453,8 +513,13 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
             require_using=true;
             imported|=has_local_import(client,*entry,fn.name);
         }
-        if((site->result!=fn.return_type&&site->result!="auto")||site->parameters.size()!=fn.parameters.size())
-            return reject("Revisa el tipo de retorno y la cantidad de parámetros de "+fn.name+".");
+        if(site->result!=fn.return_type&&site->result!="auto"){
+            const auto display=[](const std::string& type){return type=="string"?"std::string":type;};
+            return reject("La función "+fn.name+" debe devolver "+display(fn.return_type)+
+                ", pero su definición devuelve "+display(site->result)+". Revisa el tipo de retorno.");
+        }
+        if(site->parameters.size()!=fn.parameters.size())
+            return reject("Revisa la cantidad de parámetros de "+fn.name+".");
         for(std::size_t i=0;i<fn.parameters.size();++i)
             if(site->parameters[i].type!=fn.parameters[i]||site->parameters[i].name.empty())
                 return reject("Revisa el parámetro "+std::to_string(i+1)+" de "+fn.name+

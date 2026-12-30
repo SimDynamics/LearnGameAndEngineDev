@@ -240,12 +240,12 @@ struct View {
         hooks.content_changed = [this](HWND) { if (reader) reader->content_changed(); };
         hooks.feedback_changed = [this](HWND, std::size_t block, bool correct) { if (reader) reader->feedback(block, correct); };
         hooks.lesson_completed = [this](HWND) { ++finish_callbacks; };
-        hooks.validate_math = [worker = backend](std::string_view block, std::string_view answer, std::string_view locale, std::stop_token stop) {
+        if (backend) hooks.validate_math = [worker = backend](std::string_view block, std::string_view answer, std::string_view locale, std::stop_token stop) {
             return worker->validate_math(block, answer, locale, stop);
         };
         view = create_lesson_view(host, environment, lesson, std::move(hooks));
         require(view != nullptr, "Cannot create real U6 lesson view"); MoveWindow(view, 0, 0, 1100, 850, TRUE);
-        reader = std::make_unique<LessonReader>(view, environment, backend, [] {}); ready();
+        if (backend) { reader = std::make_unique<LessonReader>(view, environment, backend, [] {}); ready(); }
         require(!IsWindowVisible(host), "U6 flow exposed its private QA window");
     }
     void reopen() { reader.reset(); require(flush_lesson_view(view), "Cannot save U6 flow before reopening"); DestroyWindow(view); view = nullptr; open(); }
@@ -279,7 +279,8 @@ struct View {
         require(text(block, 10) == source, "Editing the native U6 project changed supplied source bytes");
     }
     void project(std::size_t block, const curriculum::CppProjectFiles& files, const std::vector<std::string>& sources) {
-        reader->pause(); const auto& goal = lesson.pages[lesson_page_state(view).index].blocks[block];
+        if (reader) reader->pause();
+        const auto& goal = lesson.pages[lesson_page_state(view).index].blocks[block];
         require(files.size() == goal.project_files.size(), "U6 repair changed the project file inventory");
         for (std::size_t index = 0; index < files.size(); ++index) {
             require(files[index].first == goal.project_files[index].first, "U6 repair reordered an authored file"); select_file(block, index);
@@ -312,13 +313,14 @@ struct View {
         for (const auto& value : stored.GetNamedArray(L"sources")) actual_sources.push_back(winrt::to_string(value.GetString()));
         require(actual == files && actual_sources == sources, "Real project controls lost file bytes or selected source order");
     }
-    void run(std::size_t block) {
-        reader->pause(); const auto button = control(block, 11);
+    void run(std::size_t block, bool completed = true) {
+        if (reader) reader->pause();
+        const auto button = control(block, 11);
         require(IsWindowEnabled(button), "U6 diagnostic action was already running");
         SendMessageW(button, BM_CLICK, 0, 0); pump();
         wait([&] { return IsWindowEnabled(button); }, "real U6 diagnostic compilation", 150000);
-        reader->pause(); ready(); require(!snapshot().playing && !snapshot().allocated, "U6 completion ignored the manual pause");
-        require(text(block, 34).find("El programa no se ejecutó.") != std::string::npos, "U6 diagnostic status no longer reports compilation only");
+        if (reader) { reader->pause(); ready(); require(!snapshot().playing && !snapshot().allocated, "U6 completion ignored the manual pause"); }
+        if (completed) require(text(block, 34).find("El programa no se ejecutó.") != std::string::npos, "U6 diagnostic status no longer reports compilation only");
     }
 };
 
@@ -455,6 +457,84 @@ void run_goal(View& f, const test::U6DiagnosticCase& spec) {
     std::cout << "PASS " << spec.diagnostic << ": native project edits, accepted-control retry, unrelated error, authenticated expected rejection, gates, full real feedback and exact reopened pause\n";
 }
 
+// Two-page curriculum fixture. Exercise the actual controls and reading
+// boundaries without requiring a narration model, playback or a personal profile.
+void run_authored(const std::filesystem::path& path, const std::filesystem::path& qa, bool unavailable) {
+    require(qa.is_absolute(), "An absolute QA directory is required");
+    const auto bytes = state::read_bytes(path);
+    const auto lesson = windows::parse_lesson_json(std::string(bytes.begin(), bytes.end()), "es");
+    const auto& block = lesson.pages.at(0).blocks.at(0);
+    const auto repair = curriculum::prepare_project_compile_diagnostic_source(block, block.project_files, block.source_files);
+    require(lesson.pages.size() == 2 && block.compile_check && repair && repair->project, "Invalid authored diagnostic fixture");
+    const auto& plan = *repair->project;
+    const auto instance = L"editor-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(GetTickCount64());
+    const WindowsEnvironment environment{{ProfileId::Codex, instance, false}, make_profile_paths(qa, ProfileId::Codex, instance), false};
+    require(!std::filesystem::exists(environment.paths.root), "Editor test requires a new private profile");
+    initialize_profile_directories(environment.paths);
+    state::StateStore store(environment.paths.root);
+    auto data = store.load();
+    state::prepare_lesson_state(data, lesson);
+    (void)state::mark_page_reached(data, lesson, 0);
+    data.preferences["native_windows"]["ui_language"] = std::string("es");
+    const auto key = curriculum::draft_key("programming", lesson, block);
+    state::Draft draft;
+    draft.source = block.initial_code;
+    draft.input = "  retained input\r\n";
+    state::put_draft(data, key, draft);
+    store.save(data);
+    View f(environment, lesson, nullptr);
+    pending(f, {}, block);
+    require(find(f.view, control_id(0, 15)) == nullptr, "Unexpected stdin control for a diagnostic");
+    const auto hearts = attempts::balance(f.saved(), "programming", now_ms()).available;
+    if (unavailable) {
+        f.run(0, false);
+        pending(f, {}, block);
+        const auto notice = f.text(0, 34);
+        require(notice.starts_with("No se pudo comprobar el proyecto") && f.text(0, 14) == notice &&
+            f.text(0, 4).empty(), "Private control output became a hint or a verdict");
+        f.reopen();
+        pending(f, {}, block);
+        require(f.text(0, 4).empty() && attempts::balance(f.saved(), "programming", now_ms()).available == hearts,
+            "A broken control created a review or consumed an attempt");
+        std::cout << "PASS unavailable control, no verdict, private output hidden and attempts preserved\n";
+        return;
+    }
+    f.project(0, plan.control_files, plan.control_sources);
+    f.run(0);
+    require(f.text(0, 4).starts_with("✗ Incorrecto"), "Repair skipped the retry guide");
+    pending(f, {}, block);
+    const auto retry = state::string_value(f.saved(), "cpp_lesson_drafts", key + "/project");
+    f.reopen();
+    pending(f, {}, block);
+    require(state::string_value(f.saved(), "cpp_lesson_drafts", key + "/project") == retry, "Lost retry draft");
+
+    f.project(0, block.project_files, block.source_files);
+    f.run(0);
+    const auto technical = f.text(0, 14);
+    require(!technical.empty() && f.text(0, 4).starts_with("✓ Correcto") &&
+        f.text(0, 34).starts_with(plan.link ? "Enlace rechazado." : "Compilación rechazada."), "Wrong diagnostic or phase");
+    const auto regions = lesson_reading_regions(f.view);
+    require(std::ranges::any_of(regions, [&](const auto& region) { return region.feedback && region.correct && region.solved
+        && region.required_compiler && region.source_text.find(block.compile_check->explanation) != std::string::npos; }),
+        "Missing authored explanation in the reader");
+    const auto project = state::string_value(f.saved(), "cpp_lesson_drafts", key + "/project");
+    require(!project.empty() && project != retry && windows::compiler_puzzle_completed(f.saved(), lesson, block), "Missing receipt");
+    f.reopen();
+    const auto reopened = f.saved();
+    require(windows::compiler_puzzle_completed(reopened, lesson, block) && lesson_page_state(f.view).can_next,
+        "Lost diagnostic completion");
+    require(state::string_value(reopened, "cpp_lesson_drafts", key + "/project") == project &&
+        state::get_draft(reopened, key, block.initial_code).input == draft.input, "Lost selection, source or input");
+    require(f.text(0, 14) == technical, "Lost MSVC diagnostic on reopening");
+    require(attempts::balance(reopened, "programming", now_ms()).available == hearts, "Diagnostic consumed an attempt");
+    f.project(0, plan.control_files, plan.control_sources);
+    f.reopen();
+    require(f.text(0, 14).empty() && windows::compiler_puzzle_completed(f.saved(), lesson, block),
+        "Changed project retained a stale console or lost earned progress");
+    require(navigate_lesson_view(f.view, 1), "Reopened diagnostic blocked navigation");
+    std::cout << "PASS " << block.compile_check->diagnostic << " reader, retry, receipt, reopen and navigation\n";
+}
+
 void run_group(std::string_view group, std::shared_ptr<windows::NarrationWorker> backend) {
     const std::string filename = group == "declarations" ? "lesson_declaraciones_y_firmas.json"
         : group == "interfaces" ? "lesson_interfaces_cabeceras_y_programas_con_varios_archivos.json"
@@ -554,15 +634,20 @@ void run_group(std::string_view group, std::shared_ptr<windows::NarrationWorker>
 }
 
 int main(int argc, char** argv) {
-    if (argc != 2 || (std::string_view(argv[1]) != "declarations" && std::string_view(argv[1]) != "interfaces"
-        && std::string_view(argv[1]) != "project")) return 2;
+    const bool unavailable = argc == 4 && std::string_view(argv[1]) == "--unavailable";
+    const bool authored = unavailable || (argc == 4 && std::string_view(argv[1]) == "--authored");
+    if (!authored && (argc != 2 || (std::string_view(argv[1]) != "declarations" && std::string_view(argv[1]) != "interfaces"
+        && std::string_view(argv[1]) != "project"))) return 2;
     const auto apartment = OleInitialize(nullptr); if (FAILED(apartment)) return 2;
     const auto rich = LoadLibraryW(L"Msftedit.dll"); if (!rich) { OleUninitialize(); return 2; }
     int result = 0; std::cout << std::unitbuf;
     try {
         INITCOMMONCONTROLSEX common{sizeof(common), ICC_STANDARD_CLASSES}; InitCommonControlsEx(&common);
-        auto backend = std::make_shared<windows::NarrationWorker>(std::filesystem::path(build::source_root) / "out/narration/runtime.json");
-        run_group(argv[1], std::move(backend));
+        if (authored) run_authored(argv[2], argv[3], unavailable);
+        else {
+            auto backend = std::make_shared<windows::NarrationWorker>(std::filesystem::path(build::source_root) / "out/narration/runtime.json");
+            run_group(argv[1], std::move(backend));
+        }
     } catch (const std::exception& error) { std::cerr << "FAIL U6 diagnostic flow: " << error.what() << '\n'; result = 1; }
     catch (const winrt::hresult_error& error) { std::cerr << "FAIL U6 Windows setup: " << error.code().value << '\n'; result = 1; }
     FreeLibrary(rich); OleUninitialize(); return result;

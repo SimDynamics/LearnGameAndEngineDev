@@ -240,25 +240,120 @@ PROJECT_DIAGNOSTICS = {
     "project-unselected-definition": {"source", "symbol"},
     "project-conflicting-return": {"source", "symbol", "actual", "expected"},
     "project-missing-header": {"source", "actual", "expected"},
+    "project-missing-include": {"source", "header", "symbols"},
+    "project-missing-declaration": {"source", "header", "symbol", "declaration"},
+    "project-unknown-call": {"source", "actual", "expected"},
+    "project-duplicate-definition": {"header", "symbol"},
 }
+_DIAGNOSTIC_IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
+
+
+def _diagnostic_tokens(text: str) -> tuple[str, ...]:
+    require(len(text.encode("utf-8")) <= 8 * 1024 * 1024 and "\0" not in text
+            and not re.search(r"\\[\r\n]", text), "Invalid diagnostic source size, NUL or line splice")
+    try:
+        tokens = tuple(t for t in code_format._cpp_tokens(text) if not t.startswith("comment:"))
+    except code_format.SourceFormatError as exc:
+        raise LayoutError("Invalid C++ in project diagnostic: " + str(exc)) from exc
+    require(len(tokens) <= 100000, "Too many tokens in project diagnostic")
+    return tokens
+
+
+def _diagnostic_includes(tokens, source, header, names):
+    """Quoted project includes search the source directory before the project root."""
+    directory = source.rpartition("/")[0]
+    for token in tokens:
+        if not token.startswith("directive:#"):
+            continue
+        parts = _diagnostic_tokens(token.removeprefix("directive:#"))
+        if len(parts) != 2 or parts[0] != "id:include" or not parts[1].startswith('literal:"'):
+            continue
+        name = parts[1][len('literal:"'):-1]
+        local = f"{directory}/{name}"
+        target = local if directory and _project_folded(local) in names else name
+        if _project_folded(target) == _project_folded(header):
+            return True
+    return False
+
+
+def _diagnostic_functions(tokens, symbols):
+    """Locate candidate sites. MSVC checks the actual names, signatures and control build."""
+    definitions = {s: [] for s in symbols}
+    calls = set()
+    stack = []
+    for i, token in enumerate(tokens):
+        if token == "op:(":
+            stack.append(i)
+        elif token == "op:)" and stack:
+            name = stack.pop() - 1
+            if name < 0 or not tokens[name].startswith("id:"):
+                continue
+            symbol = tokens[name][3:]
+            if symbol not in definitions:
+                continue
+            after = tokens[i+1:i+2]
+            previous = tokens[name-1] if name else ""
+            if after == ("op:{",):
+                if name:
+                    definitions[symbol].append(name)
+            elif not previous.startswith("id:") or previous in {"id:return", "id:co_return", "id:throw", "id:else"}:
+                calls.add(symbol)
+    return definitions, calls
+
+
+def _validate_diagnostic_declaration(text: str, symbol: str) -> None:
+    require(len(text.encode("utf-8")) <= 4096 and not re.search(r"[\r\n#{}=\\]|//|/\*", text),
+            "declaration must be a single line without comments or directives (4096 UTF-8 bytes maximum)")
+    tokens = _diagnostic_tokens(text)
+    require("op:(" in tokens and tokens[-2:] == ("op:)", "op:;"),
+            "declaration must contain a function prototype ending in a semicolon")
+    opening = tokens.index("op:(")
+    prefix = tokens[:opening-1]
+    require(opening >= 2 and tokens[opening-1] == "id:" + symbol and prefix[-1] != "op:::"
+            and (prefix[0].startswith("id:") or prefix[0] == "op:::")
+            and any(t.startswith("id:") for t in prefix)
+            and all(t.startswith("id:") or t in {"op:::", "op:*", "op:&", "op:<", "op:>", "op:>>"}
+                    for t in prefix), "declaration must name the requested global function and its return type")
+    depth = 0
+    for token in tokens[opening:-2]:
+        depth += (token == "op:(") - (token == "op:)")
+        require(depth > 0 and token not in {"op:;", "op:<%", "op:%>", "op:%:", "op:%:%:"},
+                "declaration cannot contain a body, directive, initializer or second statement")
+    require(depth == 1, "Unbalanced parentheses in declaration")
 
 
 def _validate_project_diagnostic(block: dict, config: dict) -> None:
     diagnostic = config["diagnostic"]
-    require(set(config) == PROJECT_DIAGNOSTICS[diagnostic] | {"diagnostic", "explanation"}
-            and all(type(v) is str and v.strip() for v in config.values()),
-            "Incomplete or unexpected project diagnostic fields")
+    omitted = diagnostic == "project-unselected-definition"
+    fields = PROJECT_DIAGNOSTICS[diagnostic]
+    if omitted and "symbols" in config:
+        fields = {"source", "symbols"}
+    require(set(config) == fields | {"diagnostic", "explanation"}
+            and all(type(v) is str and v.strip() for k, v in config.items() if k != "symbols"),
+            f"{diagnostic}: specify nonempty explanation and exactly {', '.join(sorted(fields))}")
+    symbols = config.get("symbols", [config["symbol"]] if "symbol" in config else [])
+    require(type(symbols) is list and ("symbols" not in config or 1 <= len(symbols) <= 64)
+            and all(type(s) is str and _DIAGNOSTIC_IDENTIFIER.fullmatch(s) for s in symbols)
+            and len(set(symbols)) == len(symbols),
+            f"{diagnostic}: expected 1 to 64 distinct simple ASCII function names")
     require(not ({"outputCheck", "cmake", "initialStandardInput"} & block.keys()),
             "A diagnostic is a separate project without a runtime contract")
     require("projectFiles" in block and "sourceFiles" in block,
             "Project diagnostics require files and explicit source selection")
     names, sources = _validated_project_sources(block)
     files = {f["path"]: f["initialCode"] for f in block["projectFiles"]}
-    source = config["source"]
-    require(source in files and _project_is_source(source), "Invalid translation unit in diagnostic")
-    require((source not in sources) == (diagnostic == "project-unselected-definition"),
-            "Source selection does not reproduce the requested diagnostic")
-    tokens = tuple(t for t in code_format._cpp_tokens(files[source]) if not t.startswith("comment:"))
+    header = config.get("header")
+    if header is not None:
+        require(header in files and not _project_is_source(header), "Expected an existing project header")
+    if diagnostic == "project-duplicate-definition":
+        require(sum(_diagnostic_includes(_diagnostic_tokens(files[path]), path, header, names)
+                    for path in sources) >= 2, "At least two selected sources must directly include the same header")
+        source = header
+    else:
+        source = config["source"]
+        require(source in files and _project_is_source(source), "Invalid translation unit in diagnostic")
+        require((source not in sources) == omitted, "Source selection does not reproduce the requested diagnostic")
+    tokens = _diagnostic_tokens(files[source])
     actual, expected = config.get("actual"), config.get("expected")
     if diagnostic == "project-missing-header":
         require(_project_valid_path(actual) and _project_folded(actual) not in names and expected in files,
@@ -267,23 +362,42 @@ def _validate_project_diagnostic(block: dict, config: dict) -> None:
         require(sum(bool(re.fullmatch(include, token)) for token in tokens) == 1,
                 "Expected exactly one quoted include for the absent header")
         return
-    require(all(re.fullmatch(r"[A-Za-z_][A-Za-z_0-9]*", config[k])
-                for k in PROJECT_DIAGNOSTICS[diagnostic] - {"source"}), "Invalid function or type name")
-    definitions = []
-    for i in range(1, len(tokens) - 1):
-        if tokens[i:i+2] != ("id:" + config["symbol"], "op:("):
-            continue
-        depth = 1
-        for j in range(i+2, len(tokens)):
-            depth += (tokens[j] == "op:(") - (tokens[j] == "op:)")
-            if not depth:
-                if tokens[j+1:j+2] == ("op:{",):
-                    definitions.append(i)
-                break
-    require(len(definitions) == 1, "Expected a unique function definition in the diagnostic source")
+    if actual is not None:
+        require(_DIAGNOSTIC_IDENTIFIER.fullmatch(actual) and _DIAGNOSTIC_IDENTIFIER.fullmatch(expected)
+                and actual != expected,
+                "actual and expected must be distinct simple ASCII identifiers")
+    if diagnostic == "project-unknown-call":
+        symbols = [actual]
+    definitions, calls = _diagnostic_functions(tokens, symbols)
+    if diagnostic in {"project-missing-include", "project-missing-declaration", "project-unknown-call"}:
+        require(set(symbols) == calls, f"{source}: missing calls to {', '.join(sorted(set(symbols) - calls))}")
+        if header is not None:
+            included = _diagnostic_includes(tokens, source, header, names)
+            interface = _diagnostic_tokens(files[header])
+            mentioned = {t[3:] for t, following in zip(interface, interface[1:])
+                         if t.startswith("id:") and following == "op:("}
+            if diagnostic == "project-missing-include":
+                require(not included and set(symbols) <= mentioned,
+                        f"{source} must omit {header}, which must declare every specified function")
+            else:
+                require(included and config["symbol"] not in mentioned,
+                        f"{source} must include {header}, which must omit the declaration")
+                _validate_diagnostic_declaration(config["declaration"], config["symbol"])
+        return
+    for symbol, sites in definitions.items():
+        require(len(sites) == 1, f"{source}: expected a unique definition of {symbol}")
     if diagnostic == "project-conflicting-return":
-        require(actual != expected and tokens[definitions[0]-1] == "id:" + actual,
+        require(tokens[definitions[config["symbol"]][0]-1] == "id:" + actual,
                 "The definition must have the specified conflicting return type")
+    if diagnostic == "project-duplicate-definition":
+        position = definitions[config["symbol"]][0]
+        require(tokens[position-1] not in {"op:;", "op:{", "op:}"} and not tokens[position-1].startswith("directive:"),
+                "The duplicate definition must have an explicit return type")
+        for token in reversed(tokens[:position]):
+            if token in {"op:;", "op:{", "op:}"} or token.startswith("directive:"):
+                break
+            require(token not in {"id:inline", "id:constexpr", "id:consteval", "id:static"},
+                    "The header must define a non-inline function with external linkage")
 
 
 def validate_compile_check_contract(block: dict) -> dict | None:

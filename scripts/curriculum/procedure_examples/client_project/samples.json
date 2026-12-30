@@ -67,5 +67,31 @@
       "motor.cpp": "#include \"tramos.h\"\nnamespace Motor {\n    int avance(int n, int& carga) {\n        (void)carga;\n        return n + 2;\n    }\n}\n",
       "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Viento::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, carga);\n            carga -= 2;\n            aire += rafaga(x);\n            freno += R::penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
     }
+  },
+  "firma_cualificada_equivalente": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "aire.cpp": "#include \"tramos.h\"\nnamespace Brisa { long rafaga(int x) { return x; } }\nusing Pasos = int;\nPasos Viento::rafaga(Pasos n) { return 3 - n; }\n"
+    }
+  },
+  "firma_cualificada_distinta": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "hint": "Viento::rafaga debe devolver int, pero su definición devuelve long",
+    "files": {
+      "tramos.h": "#pragma once\nnamespace Motor { int avance(int n, int& carga); }\nnamespace Viento { long rafaga(int n); }\nnamespace Pista { int penalizacion(int n); }\n",
+      "aire.cpp": "#include \"tramos.h\"\nnamespace Brisa { int rafaga(int x) { return x; } }\nlong Viento::rafaga(int n) { return 3 - n; }\n"
+    }
+  },
+  "firma_sin_cuerpo": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "hint": "Falta la definición de la función Viento::rafaga. Escribe su cuerpo en el espacio de nombres Viento del archivo aire.cpp",
+    "files": {
+      "tramos.h": "#pragma once\nnamespace Motor { int avance(int n, int& carga); }\nnamespace Viento { int rafaga(int n); }\nnamespace Pista { int penalizacion(int n); }\nnamespace Brisa { int rafaga(int n); }\n",
+      "aire.cpp": "#include \"tramos.h\"\nnamespace Viento { int rafaga(int n); }\nnamespace Brisa { int rafaga(int n) { return 3 - n; } }\n",
+      "main.cpp": "#include \"tramos.h\"\n#include <iostream>\nnamespace R = Pista;\nint main() {\n    int a{}, b{};\n    std::cin >> a >> b;\n    int carga{10};\n    using Motor::avance;\n    using Brisa::rafaga;\n    {\n        int marcha{};\n        int aire{};\n        int freno{};\n        for (int x : {a, b}) {\n            marcha += avance(x, carga);\n            aire += rafaga(x);\n            freno += R::penalizacion(x);\n        }\n        std::cout << carga << \" \" << marcha << \" \" << aire << \" \" << freno;\n    }\n}\n"
+    }
   }
 }

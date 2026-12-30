@@ -95,6 +95,7 @@ struct Api {
     CX_API(Cursor,getOverloadedDecl,Cursor,unsigned);
     CX_API(Type,getCursorType,Cursor);
     CX_API(Type,getCanonicalType,Type);
+    CX_API(String,getTypeSpelling,Type);
     CX_API(unsigned,getCursorUnaryOperatorKind,Cursor);
     CX_API(unsigned,getCursorBinaryOperatorKind,Cursor);
     CX_API(Range,getCursorExtent,Cursor);
@@ -116,7 +117,7 @@ struct Api {
             CX_BIND(disposeTranslationUnit);CX_BIND(getNumDiagnostics);CX_BIND(getDiagnostic);
             CX_BIND(getDiagnosticSeverity);CX_BIND(disposeDiagnostic);CX_BIND(visitChildren);
             CX_BIND(getTranslationUnitCursor);CX_BIND(getCursorReferenced);CX_BIND(getCursorType);
-            CX_BIND(getCursorSemanticParent);CX_BIND(getCanonicalType);
+            CX_BIND(getCursorSemanticParent);CX_BIND(getCanonicalType);CX_BIND(getTypeSpelling);
             CX_BIND(getCursorUSR);CX_BIND(getPointeeType);CX_BIND(getCursorResultType);
             CX_BIND(isConstQualifiedType);CX_BIND(Cursor_getNumArguments);CX_BIND(Location_isInSystemHeader);
             CX_BIND(Cursor_hasVarDeclGlobalStorage);CX_BIND(getNumOverloadedDecls);CX_BIND(getOverloadedDecl);
@@ -188,19 +189,26 @@ struct Tree {
     // the same USR. Names alone cannot disambiguate overloads.
     void definition(const Node& n){
         SemanticUnit::Definition fn{api.symbol(n.cursor),0,0,{},false};
-        const auto type=api.getCanonicalType(api.getCursorResultType(n.cursor)).kind;
-        if(fn.symbol.empty()||type<2||type>20)return; // void or integral
-        fn.scalar=type!=2;
+        const auto body=std::ranges::find_if(n.children,[&](unsigned i){return nodes[i].cursor.kind==202;});
+        if(body==n.children.end())return;
+        fn.first=nodes[*body].first;fn.last=nodes[*body].last;
+        if(fn.last<=fn.first)return;
+        const auto type=api.getCanonicalType(api.getCursorResultType(n.cursor));
+        SemanticUnit::Signature signature{qualified(n.cursor),api.string_value(api.getTypeSpelling(type)),{}};
         for(auto child:n.children){
             const auto& x=nodes[child];
-            if(x.cursor.kind==202){fn.first=x.first;fn.last=x.last;}
             if(x.cursor.kind!=Param)continue;
             auto t=api.getCanonicalType(api.getCursorType(x.cursor));
+            signature.parameters.emplace_back(api.string_value(api.getTypeSpelling(t)),api.spelling(x.cursor));
             const bool reference=t.kind==103;
             if(reference)t=api.getPointeeType(t);
             fn.parameters.push_back({x.id,reference,reference&&!api.isConstQualifiedType(t)});
         }
-        if(fn.last>fn.first)result.definitions.push_back(std::move(fn));
+        result.signatures.emplace(fn.first,std::move(signature));
+        // Only void or integral results are instrumentable as scalar helpers.
+        if(fn.symbol.empty()||type.kind<2||type.kind>20)return;
+        fn.scalar=type.kind!=2;
+        result.definitions.push_back(std::move(fn));
     }
     unsigned argument_object(unsigned index)const{
         while(nodes[index].children.size()==1&&(nodes[index].cursor.kind==100||

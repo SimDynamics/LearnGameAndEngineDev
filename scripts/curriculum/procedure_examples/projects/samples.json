@@ -170,5 +170,48 @@
     "files": {
       "main.cpp": "// Archivo: main.cpp\n#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    int hechas[]{3,0,5,0,40}, total[]{5,0,5,40,40};\n    for (int i=0; i<5; ++i) {\n        const int n=tareas_pendientes(hechas[i], total[i]);\n        const auto estado=estado_serie(hechas[i], total[i]);\n        std::cout << (total[i]==hechas[i] ? \"Terminada\" : \"En curso\") << \": \" << (total[i]-hechas[i]) << '\\n';\n    }\n}\n"
     }
+  },
+  "firma_retorno_puntero": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "hint": "estado_serie debe devolver std::string, pero su definición devuelve const char*",
+    "files": {
+      "serie.h": "// Archivo: serie.h\n#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total);\nconst char* estado_serie(int hechas, int total);\n\n#endif\n",
+      "serie.cpp": "// Archivo: serie.cpp\n#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nconst char* estado_serie(int hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+    }
+  },
+  "firma_retorno_final": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "hint": "estado_serie debe devolver std::string, pero su definición devuelve const char*",
+    "files": {
+      "serie.h": "// Archivo: serie.h\n#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total);\nconst char* estado_serie(int hechas, int total);\n\n#endif\n",
+      "serie.cpp": "// Archivo: serie.cpp\n#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nauto estado_serie(int hechas, int total) -> const char* {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+    }
+  },
+  "firma_retorno_alias_incompatible": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "hint": "estado_serie debe devolver std::string, pero su definición devuelve const char*",
+    "files": {
+      "serie.h": "// Archivo: serie.h\n#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total);\nconst char* estado_serie(int hechas, int total);\n\n#endif\n",
+      "serie.cpp": "// Archivo: serie.cpp\n#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nusing Texto = const char*;\nTexto estado_serie(int hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+    }
+  },
+  "firma_alias_equivalentes": {
+    "activity": "block_0001_0000",
+    "kind": "valida",
+    "files": {
+      "serie.cpp": "// Archivo: serie.cpp\n#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nnamespace Datos { using Texto = std::string; using Cuenta = int; }\nDatos::Texto estado_serie(Datos::Cuenta hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+    }
+  },
+  "firma_parametro_distinto": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "hint": "parámetro 2 de estado_serie",
+    "files": {
+      "serie.h": "// Archivo: serie.h\n#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total);\nstd::string estado_serie(int hechas, const int& total);\n\n#endif\n",
+      "serie.cpp": "// Archivo: serie.cpp\n#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nstd::string estado_serie(int hechas, const int& total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+    }
   }
 }

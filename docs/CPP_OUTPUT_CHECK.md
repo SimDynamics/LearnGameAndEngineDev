@@ -2449,6 +2449,147 @@ y `diagnostico_cabecera` → `block_0017_0012`. Cada reparación sigue exigiendo
 su propia salida `7`. La revisión de la explicación conserva el acierto.
 Una modificación del objetivo requiere comprobar el nuevo proyecto.
 
+#### Catálogo de diagnósticos de proyecto para MSVC, revisión 2
+
+La revisión identifica esta guía. No añadas un campo de versión al JSON.
+Elige una causa por editor. Define los archivos, el orden de las unidades
+seleccionadas y el código con el error en el propio currículo. La identidad
+del curso, la página y los nombres de ejemplo son libres. Para adaptar una
+actividad histórica, conserva los archivos y sustituye el contrato histórico
+por el objeto de autoría correspondiente. Usa la revisión editorial habitual
+para publicar un cambio de objetivo.
+
+Estos cinco objetos se usan como **valor de `compileCheck`**, cada uno en su
+propio proyecto. Las rutas corresponden al inventario de `projectFiles`.
+
+**Falta la directiva de inclusión.** La cabecera existe y declara las dos
+funciones. El cliente usa ambas sin incluirla. El control antepone el
+`#include` a esa fuente. Declara cada nombre una sola vez en `symbols`.
+
+```json
+{
+  "diagnostic": "project-missing-include",
+  "source": "main.cpp",
+  "header": "sobres.h",
+  "symbols": ["descripcion_sobres", "sobres_necesarios"],
+  "explanation": "El cliente necesita incluir sobres.h para ver las dos declaraciones antes de llamar a las funciones."
+}
+```
+
+**Falta un prototipo.** La fuente ya incluye la cabecera directamente.
+El control añade al final de la cabecera una declaración global en una sola
+línea, con el punto y coma y sin cuerpo, comentarios, directivas ni
+inicializadores. Se admiten hasta 4096 bytes UTF-8. La definición tiene que
+existir y ser compatible.
+
+```json
+{
+  "diagnostic": "project-missing-declaration",
+  "source": "main.cpp",
+  "header": "sobres.h",
+  "symbol": "sobres_necesarios",
+  "declaration": "int sobres_necesarios(int tarjetas);",
+  "explanation": "Aunque main.cpp incluye sobres.h, en esa cabecera falta la declaración de sobres_necesarios."
+}
+```
+
+**Nombre de llamada equivocado.** Se corrigen las llamadas a `actual` en la
+fuente indicada. Puedes usarlas en expresiones, asignaciones o retornos.
+
+```json
+{
+  "diagnostic": "project-unknown-call",
+  "source": "main.cpp",
+  "actual": "estado_inexistente",
+  "expected": "estado_serie",
+  "explanation": "El cliente intenta llamar a estado_inexistente. La función declarada se llama estado_serie."
+}
+```
+
+**Definición repetida al enlazar.** Al menos dos fuentes seleccionadas incluyen
+directamente la cabecera. En ella debe haber una única definición ordinaria
+de la función con enlace externo. El control la declara `inline`.
+
+```json
+{
+  "diagnostic": "project-duplicate-definition",
+  "header": "serie.h",
+  "symbol": "tareas_pendientes",
+  "explanation": "Cada fuente incluyó el cuerpo de tareas_pendientes. La guarda evita repetirlo dentro de una unidad, pero ambas unidades aportan una definición al enlace."
+}
+```
+
+**Fuente omitida del enlace.** Incluye la implementación en `projectFiles`
+y déjala fuera de `sourceFiles`. El control la incorpora. Para una función
+puedes usar el campo histórico `symbol` o una lista de un elemento. Para
+varias usa solo `symbols`, incluso si el cliente llama varias veces a alguna.
+
+```json
+{
+  "diagnostic": "project-unselected-definition",
+  "source": "serie.cpp",
+  "symbols": ["estado_serie", "tareas_pendientes"],
+  "explanation": "Las declaraciones permitieron compilar el cliente. El enlace requiere las dos definiciones que aporta serie.cpp."
+}
+```
+
+Se mantienen `project-missing-header` para una directiva presente que señala
+un archivo inexistente y `project-conflicting-return` para un tipo de retorno
+incompatible. Los campos y el ejemplo de ambas modalidades figuran arriba.
+Al trasladar los dos objetivos de construcción de proyectos puedes usar
+`source` igual a `estado.cpp` y `symbol` igual a `descripcion_carga` para la
+omisión, y `source` igual a `conteo.cpp`, `symbol` igual a `espacios_ocupados`,
+`actual` igual a `double` y `expected` igual a `int` para el retorno.
+
+**Qué comprobar antes de publicar**
+
+1. Valida la lección y después contrástala con MSVC en Windows. El validador
+   comprueba la estructura, los archivos y los puntos de intervención. El
+   compilador decide la visibilidad, las firmas y la validez de la reparación.
+   Una definición ordinaria usa un tipo explícito y un cuerpo tras la lista
+   de parámetros. Usa inclusiones directas entre comillas, sin macros.
+   Los nombres de función son identificadores ASCII simples y las listas
+   admiten entre 1 y 64 nombres distintos. Evita sobrecargas que exijan
+   distinguir dos símbolos homónimos o plantillas y expansiones de macros.
+2. Comprueba que el control privado compila **y enlaza** y que el original
+   falla en la primera etapa prevista. Para nombres ausentes se exige C3861
+   en la fuente y el intervalo correspondientes, con el conjunto exacto de
+   nombres. Un C2593 derivado de la expresión solo se tolera como secundario.
+   La referencia a una cabecera inexistente exige C1083. El conflicto de
+   retorno requiere C2556 y C2371. Para omisiones se exigen LNK2019 o
+   LNK2001 y LNK1120. Para duplicaciones se exigen LNK2005 y LNK1169.
+   Un resumen solo, otra función o una ausencia adicional impiden el acierto.
+3. Prueba la reparación como respuesta y después un error distinto. Ninguno
+   acredita la observación. Esta actividad conserva los archivos, el orden
+   de las fuentes y los elementos léxicos del ejemplo. La forma de imprimir
+   o de llamar se elige al crear el proyecto. Para evaluar una solución libre
+   usa otro editor con su propio objetivo y enlázalo mediante `activityAfter`.
+4. Reabre el lector. El informe visible de MSVC se conserva para el mismo
+   borrador y objetivo. Cambiar el código o las fuentes lo retira. Ese texto
+   carece de valor acreditativo. Si falla el control, se conserva el intento
+   y se oculta el detalle privado. Nunca se ejecutan estos proyectos.
+
+Para probar en lote, `lgaed_u6_diagnostic_runner_tests.exe --matrix LECCION.json RUTA_QA`
+recibe una lección de prueba en español con las actividades de diagnóstico
+configurables y una ruta absoluta de QA. Contrasta cada rechazo y su reparación
+con el mismo binario. La prueba de lector
+`lgaed_u6_diagnostic_flow_tests.exe --authored LECCION.json RUTA_QA` usa una
+lección aislada de dos páginas con el editor al principio, una referencia
+bloqueada después del editor y una página final de lectura. Usa
+`--unavailable` en lugar de `--authored` para una copia cuyo control
+no pueda enlazar. Ambas pruebas funcionan sin reproducir audio.
+
+**Retorno incompatible en un proyecto de solución libre**
+
+En un plan de procedimiento con una función identificada por nombre, conserva
+`returnType` y `parameters` tal como se describen en [la guía de procedimientos](CPP_PROCEDURE.md).
+Si el estudiante cambia a la vez la declaración y la definición, el proyecto
+puede compilar. Cuando se identifica el cuerpo y se resuelven los tipos, el
+mensaje indica el retorno esperado y el encontrado. Se tienen en cuenta los
+alias equivalentes y el espacio de nombres. Si falta el cuerpo, se pide la
+definición. Reserva `project-conflicting-return` para una actividad cuyo
+objetivo sea obtener el rechazo del compilador por declaraciones incompatibles.
+
 ### Contratos históricos
 
 Diecisiete editores españoles admiten un objetivo independiente de stdout:

@@ -2,10 +2,17 @@
 #include "platform/windows/compiler_completion.hpp"
 #include "platform/windows/environment.hpp"
 
+#include <algorithm>
 #include <chrono>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 namespace {
 using namespace lgaed;using namespace lgaed::windows;using namespace lgaed::curriculum;
@@ -25,11 +32,242 @@ std::string without_code(std::string_view stream,std::string_view code){
     }
     return result;
 }
+
+// The same driver accepts both in-tree counterexamples and lessons authored
+// after this executable was built. Neither mode launches the student binary.
+struct ProjectTrials {
+    const WindowsEnvironment& env;
+    std::uint64_t sequence=0;
+
+    CppRunRequest request_for(const Block& block,const CppProjectFiles& files,
+                              const std::vector<std::string>& selected) {
+        CppRunRequest request;
+        request.request_id=++sequence;
+        request.revision=100+sequence;
+        request.project_files=files;
+        request.source_files=selected;
+        request.source_utf8=block.initial_code;
+        for(const auto& [name,source]:files)if(name=="main.cpp")request.source_utf8=source;
+        request.projects_directory=env.paths.projects/L"project diagnostics";
+        request.compile_timeout=60s;
+        request.execution_timeout=2s;
+        request.diagnostic=prepare_cpp_diagnostic_request(block,request);
+        require(request.diagnostic->project.has_value(),"No project diagnostic control");
+        return request;
+    }
+
+    static CppRunResult observe(const CppRunRequest& request) {
+        auto result=run_cpp(request);
+        no_execution(result);
+        require(result.error_utf8.empty()&&result.diagnostic.has_value(),"Diagnostic tool failure "+result.error_utf8);
+        return result;
+    }
+
+    // The authored repair is also submitted as an independent edit. A
+    // successful build is useful feedback, never proof of the requested fault.
+    void verify(const Block& block,const Lesson* lesson=nullptr) {
+        const auto& check=*block.compile_check;
+        const auto& goal=*check.project;
+        const auto label=block.stable_id+" "+check.diagnostic;
+        std::cout<<"CASE "<<label<<std::endl;
+        const auto request=request_for(block,block.project_files,block.source_files);
+        const auto& plan=*request.diagnostic->project;
+        const bool link=check.diagnostic=="project-unselected-definition"||check.diagnostic=="project-duplicate-definition";
+        require(plan.link==link&&!plan.error_codes.empty(),"Wrong diagnostic phase for "+label);
+        const auto result=observe(request);
+        const auto& evidence=*result.diagnostic;
+        require(evidence.control.succeeded()&&evidence.control_link.succeeded()&&
+                evidence.control_units.size()==plan.control_sources.size(),
+                "Repair did not build and link "+label+"\n"+evidence.control.stdout_bytes+evidence.control.stderr_bytes);
+        require(expected_compile_diagnostic(request,result)&&!accepted_compile_diagnostic(request,result)&&
+                !different_project_diagnostic(request,result),"Unexpected evidence for "+label+"\n"+
+                result.compilation.stdout_bytes+result.compilation.stderr_bytes);
+        const auto has=[&](std::string_view code) {
+            return std::ranges::any_of(evidence.errors,[&](const auto& item){return item.code==code;});
+        };
+        if(link) {
+            const bool omitted=check.diagnostic=="project-unselected-definition";
+            require(evidence.candidate_units.size()==request.source_files.size()&&
+                    std::ranges::all_of(evidence.candidate_units,[](const auto& unit){return unit.phase.succeeded();})&&
+                    evidence.candidate_link.status==CppPhaseStatus::completed&&!evidence.candidate_link.succeeded()&&
+                    has(omitted?"LNK2019":"LNK2005")&&has(omitted?"LNK1120":"LNK1169"),
+                    "Wrong linker failure for "+label);
+            if(goal.symbols.size()>1) {
+                require(plan.symbols.size()==goal.symbols.size(),"A requested symbol was lost during preparation");
+                auto partial=request;
+                partial.diagnostic->project->symbols.pop_back();
+                require(!expected_compile_diagnostic(partial,result),"An extra unresolved symbol earned credit");
+            }
+        } else {
+            require(!evidence.candidate_units.empty()&&evidence.candidate_units.back().source==goal.source&&
+                    !evidence.candidate_units.back().phase.succeeded()&&evidence.candidate_link==CppPhaseResult{},
+                    "Failed compilation was associated with another unit or reached the linker");
+            if(check.diagnostic=="project-missing-header")require(has("C1083"),"Missing file did not raise C1083");
+            else if(check.diagnostic!="project-conflicting-return")require(has("C3861"),"Missing name did not raise C3861");
+        }
+        auto invalid=result;
+        ++invalid.revision;
+        require(!expected_compile_diagnostic(request,invalid),"A stale capture earned credit");
+        invalid=result;
+        invalid.diagnostic->control_link.exit_code=1;
+        require(!expected_compile_diagnostic(request,invalid)&&!different_project_diagnostic(request,invalid),
+                "A failed control link was graded");
+
+        const auto fixed=request_for(block,plan.control_files,plan.control_sources);
+        const auto accepted=observe(fixed);
+        require(accepted_compile_diagnostic(fixed,accepted)&&!expected_compile_diagnostic(fixed,accepted)&&
+                !different_project_diagnostic(fixed,accepted)&&!expected_compile_diagnostic(fixed,result),
+                "A corrected submission was not recognized or reused an old fault for "+label);
+        if(lesson) {
+            state::StateData data;
+            state::prepare_lesson_state(data,*lesson);
+            const auto before=data;
+            require(!record_compiler_diagnostic_case(data,*lesson,block,fixed,accepted,"Incorrecto")&&data==before,
+                    "A repaired submission earned the diagnostic receipt");
+            require(record_compiler_diagnostic_case(data,*lesson,block,request,result,"Correcto")&&
+                    compiler_puzzle_completed(data,*lesson,block),"Missing lesson diagnostic proof");
+            const auto metadata=parse_lesson_progress_metadata(lesson->raw_json,"es");
+            require(compiler_puzzle_completed(data,metadata,editor(metadata,block.stable_id)),
+                    "Catalog disagrees with lesson diagnostic proof");
+        }
+        std::cout<<"PASS "<<label<<" / repair accepted without diagnostic credit"<<std::endl;
+    }
+
+    void different(const Block& block,const CppProjectFiles& edit,std::string_view code) {
+        const auto request=request_for(block,edit,block.source_files);
+        const auto result=observe(request);
+        require(!expected_compile_diagnostic(request,result)&&!accepted_compile_diagnostic(request,result)&&
+                different_project_diagnostic(request,result)&&
+                std::ranges::any_of(result.diagnostic->errors,[&](const auto& error){return error.code==code;}),
+                "An unrelated error was misclassified for "+block.stable_id+"\n"+
+                result.compilation.stdout_bytes+result.compilation.stderr_bytes);
+        std::cout<<"PASS unrelated "<<block.stable_id<<" "<<code<<std::endl;
+    }
+};
+
+int matrix(const WindowsEnvironment& env,const std::filesystem::path& path) {
+    ProjectTrials trials{env};
+    const auto lesson=parse_lesson_json(read(path),"es");
+    std::size_t passed=0,failed=0;
+    for(const auto& page:lesson.pages)for(const auto& block:page.blocks) {
+        if(block.type!=BlockType::cpp_compiler)continue;
+        require(block.compile_check&&block.compile_check->project,"Expected a declarative project diagnostic");
+        try {trials.verify(block,&lesson);++passed;}
+        catch(const std::exception& error){++failed;std::cerr<<"FAIL "<<block.stable_id<<": "<<error.what()<<'\n';}
+    }
+    require(passed+failed>0,"No project diagnostic editors in the provided lesson");
+    std::cout<<"Project diagnostics and repairs: "<<passed<<" passed, "<<failed<<" failed\n";
+    return failed?1:0;
+}
+
+Block example(std::string id,std::string kind,ProjectDiagnosticGoal goal,CppProjectFiles files,
+              std::vector<std::string> selected) {
+    Block block;
+    block.type=BlockType::cpp_compiler;
+    block.stable_id=std::move(id);
+    block.compile_check=CompileCheck{std::move(kind),"Identifica el diagnóstico del proyecto.",std::move(goal)};
+    for(const auto& [name,text]:files)if(name=="main.cpp")block.initial_code=text;
+    block.project_files=std::move(files);
+    block.source_files=std::move(selected);
+    return block;
+}
+
+int configurable_cases(const WindowsEnvironment& env) {
+    ProjectTrials trials{env};
+    const std::string api="#pragma once\nint subir(int);\nint bajar(int);\n";
+    const std::string include="#include \"nivel.h\"\n";
+    const std::string body=include+"int subir(int x){return x+1;}\nint bajar(int x){return x-1;}\n";
+    const auto omitted=[&](std::string id,std::string expression,ProjectDiagnosticGoal goal) {
+        return example(std::move(id),"project-unselected-definition",std::move(goal),
+            {{"nivel.h",api},{"nivel.cpp",body},{"main.cpp",include+"int main(){return "+expression+";}\n"}},
+            {"main.cpp"});
+    };
+    trials.verify(omitted("one","subir(4)",{.source="nivel.cpp",.symbol="subir"}));
+    trials.verify(omitted("twice","subir(4)+subir(5)",{.source="nivel.cpp",.symbols={"subir"}}));
+    trials.verify(omitted("both","subir(4)+bajar(5)",{.source="nivel.cpp",.symbols={"bajar","subir"}}));
+    // These are original authored projects, not edits that lose their goal
+    // before compilation. Even though adding nivel.cpp fixes the entire link,
+    // the set of missing functions differs from the one being assessed.
+    for(const auto& mismatch:{
+            omitted("extra","subir(4)+bajar(5)",{.source="nivel.cpp",.symbol="subir"}),
+            omitted("absent","subir(4)",{.source="nivel.cpp",.symbols={"subir","bajar"}})}) {
+        trials.different(mismatch,mismatch.project_files,"LNK2019");
+    }
+
+    const auto client=example("other_source","project-missing-include",
+        {.source="cliente.cpp",.header="nivel.h",.symbols={"subir","bajar"}},
+        {{"nivel.h",api},{"nivel.cpp",body},{"main.cpp","int leer();\nint main(){return leer();}\n"},
+         {"cliente.cpp","int leer(){\n int a=subir(3);\n return bajar(a);\n}\n"}},
+        {"nivel.cpp","cliente.cpp","main.cpp"});
+    trials.verify(client);
+    auto edit=client.project_files;
+    edit.back().second.insert(0,"#include \"inexistente.h\"\n");
+    trials.different(client,edit,"C1083");
+    edit=client.project_files;
+    edit.back().second=include+edit.back().second;
+    edit[2].second="int main(){return subir(3);}\n";
+    trials.different(client,edit,"C3861");
+    const auto missing=example("missing_declaration","project-missing-declaration",
+        {.source="main.cpp",.symbol="subir",.header="nivel.h",.declaration="int subir(int x);"},
+        {{"nivel.h","#pragma once\nint bajar(int);\n"},{"nivel.cpp",body},
+         {"main.cpp",include+"int main(){return subir(1);}\n"}},{"nivel.cpp","main.cpp"});
+    trials.verify(missing);
+
+    // A prototype can repair compilation when the implementation still
+    // doesn't exist. This is a broken assessment, not a student mistake.
+    auto broken=missing;
+    broken.project_files[1].second=include+"int bajar(int x){return x-1;}\n";
+    const auto request=trials.request_for(broken,broken.project_files,broken.source_files);
+    const auto result=trials.observe(request);
+    require(result.diagnostic->control_link.status==CppPhaseStatus::completed&&
+            !result.diagnostic->control_link.succeeded()&&!expected_compile_diagnostic(request,result)&&
+            !accepted_compile_diagnostic(request,result)&&!different_project_diagnostic(request,result),
+            "A reference with a missing definition was graded");
+    std::cout<<"PASS failed control link ungraded"<<std::endl;
+
+    const auto typo=example("repeat_typo","project-unknown-call",
+        {.source="main.cpp",.actual="suibr",.expected="subir"},
+        {{"nivel.h",api},{"nivel.cpp",body},{"main.cpp",include+
+            "int main(){\n int x=suibr(1);\n return suibr(x);\n}\n"}},{"main.cpp","nivel.cpp"});
+    trials.verify(typo);
+    edit=typo.project_files;
+    edit.back().second=include+"int main(){\n int x=bajra(1);\n return bajra(x);\n}\n";
+    trials.different(typo,edit,"C3861");
+    trials.verify(example("missing_file","project-missing-header",
+        {.source="main.cpp",.actual="errata.h",.expected="nivel.h"},
+        {{"nivel.h",api},{"nivel.cpp",body},{"main.cpp","#include \"errata.h\"\nint main(){return bajar(3);}\n"}},
+        {"main.cpp","nivel.cpp"}));
+    trials.verify(example("return_type","project-conflicting-return",
+        {.source="nivel.cpp",.symbol="subir",.actual="double",.expected="int"},
+        {{"nivel.h",api},{"nivel.cpp",include+"double subir(int x){return x+1;}\n"},
+         {"main.cpp",include+"int main(){return subir(3);}\n"}},{"nivel.cpp","main.cpp"}));
+    const auto duplicate=example("duplicate","project-duplicate-definition",
+        {.symbol="subir",.header="nivel.h"},
+        {{"nivel.h","#pragma once\nint subir(int x){return x+1;}\n"},{"otro.cpp",include+"int nivel(){return 1;}\n"},
+         {"main.cpp",include+"int main(){return subir(3);}\n"}},{"main.cpp","otro.cpp"});
+    trials.verify(duplicate);
+    edit=duplicate.project_files;
+    edit.front().second=api;
+    trials.different(duplicate,edit,"LNK2019");
+    std::cout<<"Configurable project diagnostics: "<<trials.sequence<<" MSVC evaluations, no execution.\n";
+    return 0;
+}
 }
 int main(int argc,char** argv) try {
     const std::string filter=argc>1?argv[1]:"all";
     const LaunchOptions options{ProfileId::Codex,L"u6-diagnostics-"+std::to_wstring(GetCurrentProcessId())+L"-"+std::to_wstring(GetTickCount64()),false};
-    const auto environment=resolve_windows_environment(options);initialize_profile_directories(environment.paths);
+    auto environment=resolve_windows_environment(options);
+    if(filter=="--matrix")require(argc==4,"Use --matrix lesson.json absolute-qa-directory");
+    if(filter=="--generic")require(argc==2||argc==3,"Use --generic [absolute-qa-directory]");
+    if(filter=="--matrix"||(filter=="--generic"&&argc==3)) {
+        const std::filesystem::path root(argv[argc-1]);
+        require(root.is_absolute(),"An absolute QA root is required");
+        environment.paths=make_profile_paths(root,root,ProfileId::Codex,*options.qa_instance);
+        require(!std::filesystem::exists(environment.paths.root),"Expected a new private QA profile");
+    }
+    initialize_profile_directories(environment.paths);
+    if(filter=="--generic")return configurable_cases(environment);
+    if(filter=="--matrix")return matrix(environment,argv[2]);
     state::StateStore store(environment.paths.root);(void)store.load();std::size_t passed=0,failed=0;std::uint64_t sequence=0;
     for(const auto& spec:test::u6_diagnostic_cases){
         if(filter!="all"&&filter!=(spec.link?"link":"compile")&&filter!=spec.diagnostic)continue;

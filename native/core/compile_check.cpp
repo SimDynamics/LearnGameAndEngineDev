@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <exception>
+#include <set>
 
 namespace lgaed::curriculum {
 namespace {
@@ -180,6 +181,164 @@ std::optional<CompileDiagnosticSource> prepare_compile_diagnostic_source(const B
 }
 
 namespace {
+// These are operations on a private control copy. The submitted text is
+// compiled independently. A syntactic match alone never proves a diagnosis.
+using DiagnosticTokens=std::vector<Token>;
+bool diagnostic_identifier(std::string_view s){
+    return !s.empty()&&identifier(s.front())&&
+        std::ranges::all_of(s,[](unsigned char c){return identifier(c)||digit(c);});
+}
+bool symbol_set(const std::vector<std::string>& names){
+    if(names.empty()||names.size()>64)return false;
+    std::set<std::string_view> seen;
+    for(const auto& name:names)
+        if(!diagnostic_identifier(name)||!seen.insert(name).second)return false;
+    return true;
+}
+bool includes_header(const DiagnosticTokens& tokens,std::string_view source,
+                     const CppProjectFiles& files,std::string_view header){
+    const auto matches=[&](std::string_view path){
+        const auto fold=[](char c){return c>='A'&&c<='Z'?c+('a'-'A'):static_cast<int>(c);};
+        return std::ranges::equal(path,header,{},fold,fold);
+    };
+    const auto slash=source.rfind('/');
+    for(std::size_t i=2;i<tokens.size();++i){
+        if(tokens[i-2].text!="#"||tokens[i-1].text!="include")continue;
+        const auto path=tokens[i].text;
+        if(path.size()<3||path.front()!='"'||path.back()!='"')continue;
+        const auto raw=path.substr(1,path.size()-2);
+        if(slash!=source.npos){
+            const auto local=std::string(source.substr(0,slash+1))+std::string(raw);
+            if(cpp_project_contains_path(files,local)){
+                if(matches(local))return true;
+                continue;
+            }
+        }
+        if(matches(raw))return true;
+    }
+    return false;
+}
+bool mentions_function(const DiagnosticTokens& tokens,std::string_view name){
+    for(std::size_t i=1;i<tokens.size();++i)
+        if(tokens[i-1].text==name&&tokens[i].text=="(")return true;
+    return false;
+}
+bool valid_prototype(const ProjectDiagnosticGoal& goal){
+    const auto& text=goal.declaration;
+    if(text.size()>4096||text.find_first_of("\r\n#{}=\\")!=text.npos||
+       text.contains("//")||text.contains("/*"))return false;
+    const auto parsed=lex(text);
+    if(!parsed||parsed->size()<5||parsed->back().text!=";")return false;
+    const auto& tokens=*parsed;
+    if((tokens.front().text!="::"&&!diagnostic_identifier(tokens.front().text))||
+       std::ranges::any_of(tokens,[](const auto& t){return t.text=="<%"||t.text=="%>"||t.text=="%:"||t.text=="%:%:";}))return false;
+    bool type=false;
+    for(std::size_t i=0;i<tokens.size();++i){
+        const auto s=tokens[i].text;
+        if(s=="("){
+            if(i<2||!type||tokens[i-2].text=="::"||tokens[i-1].text!=goal.symbol||closing_token(tokens,i,"(",")")!=tokens.size()-2)return false;
+            return std::ranges::count(tokens,";",&Token::text)==1;
+        }
+        if(diagnostic_identifier(s)&&i+1<tokens.size()&&tokens[i+1].text!="(")type=true;
+        if(!diagnostic_identifier(s)&&s!="::"&&s!="*"&&s!="&"&&s!="<"&&s!=">"&&s!=">>")return false;
+    }
+    return false;
+}
+struct FunctionSite {std::size_t name,body;};
+std::optional<FunctionSite> project_definition(const DiagnosticTokens& tokens,std::string_view symbol){
+    std::optional<FunctionSite> definition;
+    for(std::size_t i=1;i<tokens.size();++i)if(tokens[i].text==symbol){
+        const auto end=closing_token(tokens,i+1,"(",")");
+        if(end&&*end+1<tokens.size()&&tokens[*end+1].text=="{"){
+            if(definition)return {};
+            definition=FunctionSite{i,*end+1};
+        }
+    }
+    return definition;
+}
+// Work from a resolved project path. Quoted includes are searched relative
+// to the including source first, then under the project include root.
+bool inline_shared_definition(CppProjectDiagnostic& plan,const ProjectDiagnosticGoal& goal,
+                              std::string& header,const DiagnosticTokens& tokens){
+    const auto def=project_definition(tokens,goal.symbol);
+    if(!def)return false;
+    std::size_t users=0;
+    for(const auto& path:plan.control_sources){
+        const auto* source=project_file(plan.control_files,path);
+        if(!source)return false;
+        const auto parsed=lex(*source);
+        if(parsed&&includes_header(*parsed,path,plan.control_files,goal.header))++users;
+    }
+    if(users<2)return false;
+    // Walk over the return type but never absorb a preceding directive.
+    auto first=def->name;
+    while(first){
+        const auto& prev=tokens[first-1];
+        if(prev.text==";"||prev.text=="{"||prev.text=="}")break;
+        const auto start=header.rfind('\n',prev.start);
+        const auto line=header.find_first_not_of(" \t\r",start==header.npos?0:start+1);
+        if(line!=header.npos&&header[line]=='#')break;
+        if(prev.text=="inline"||prev.text=="static"||prev.text=="constexpr"||prev.text=="consteval")return false;
+        --first;
+    }
+    if(first==def->name)return false;
+    header.insert(tokens[first].start,"inline ");
+    plan.link=true;plan.error_codes={"LNK2005","LNK1169"};plan.symbols={goal.symbol};
+    return true;
+}
+bool prepare_name_control(CppProjectDiagnostic& plan,const CompileCheck& check,
+                          std::string& source,const DiagnosticTokens& tokens){
+    const auto& goal=*check.project;
+    const bool rename=check.diagnostic=="project-unknown-call";
+    const bool include=check.diagnostic=="project-missing-include";
+    plan.symbols=include?goal.symbols:std::vector<std::string>{rename?goal.actual:goal.symbol};
+    if(!symbol_set(plan.symbols))return false;
+    std::set<std::string_view> missing(plan.symbols.begin(),plan.symbols.end());
+    const auto requested=missing;
+    std::vector<std::size_t> calls;
+    std::size_t first=tokens.size(),last=0;
+    for(std::size_t i=0;i+1<tokens.size();++i){
+        if(!requested.contains(tokens[i].text)||tokens[i+1].text!="(")continue;
+        const auto end=closing_token(tokens,i+1,"(",")");
+        if(!end||(*end+1<tokens.size()&&tokens[*end+1].text=="{"))continue;
+        // Exclude simple declarations. Other overload and visibility
+        // questions are decided by the candidate and control builds.
+        if(i&&diagnostic_identifier(tokens[i-1].text)&&tokens[i-1].text!="return"&&
+           tokens[i-1].text!="co_return"&&tokens[i-1].text!="throw"&&tokens[i-1].text!="else")continue;
+        missing.erase(tokens[i].text);
+        calls.push_back(i);
+        first=std::min(first,i);last=std::max(last,*end);
+    }
+    if(!missing.empty())return false;
+    // A dependent overload diagnostic can point at an earlier operator
+    // in the statement, even on a different line from the unresolved name.
+    while(first&&tokens[first-1].text!=";"&&tokens[first-1].text!="}"&&tokens[first-1].text!="{")--first;
+    while(last+1<tokens.size()&&tokens[last].text!=";"&&tokens[last].text!="}")++last;
+    plan.expected_file=goal.source;
+    plan.first_line=line_at(source,tokens[first].start);plan.last_line=line_at(source,tokens[last].end-1);
+    plan.error_codes={"C3861"};
+    if(rename){
+        if(!diagnostic_identifier(goal.expected)||goal.actual==goal.expected)return false;
+        for(auto it=calls.rbegin();it!=calls.rend();++it){
+            const auto& name=tokens[*it];
+            source.replace(name.start,name.end-name.start,goal.expected);
+        }
+        return true;
+    }
+    auto* header=project_file(plan.control_files,goal.header);
+    if(!header||is_cpp_source_file(goal.header)||
+       includes_header(tokens,goal.source,plan.control_files,goal.header)==include)return false;
+    const auto parsed=lex(*header);
+    if(!parsed)return false;
+    if(include){
+        for(const auto& symbol:plan.symbols)if(!mentions_function(*parsed,symbol))return false;
+        source.insert(0,"#include \""+goal.header+"\"\n");
+    }else{
+        if(!valid_prototype(goal)||mentions_function(*parsed,goal.symbol))return false;
+        header->append("\n"+goal.declaration+"\n");
+    }
+    return true;
+}
 // The candidate must still be the authored exercise. The control changes
 // only the proposed cause. MSVC independently has to accept that control.
 std::optional<CompileDiagnosticSource> authored_project(const Block& block,
@@ -194,21 +353,20 @@ std::optional<CompileDiagnosticSource> authored_project(const Block& block,
     }
     CppProjectDiagnostic plan;
     plan.control_files=files;plan.control_sources=sources;
-    auto* source=project_file(plan.control_files,goal.source);
-    if(!source||!is_cpp_source_file(goal.source))return {};
-    const bool omitted=check.diagnostic=="project-unselected-definition";
-    if(omitted==(std::ranges::find(sources,goal.source)!=sources.end()))return {};
+    plan.link_control=true;
+    const bool duplicate=check.diagnostic=="project-duplicate-definition";
+    auto* source=project_file(plan.control_files,duplicate?goal.header:goal.source);
+    if(!source||is_cpp_source_file(duplicate?goal.header:goal.source)==duplicate)return {};
     const auto tokens=lex(*source);
     if(!tokens)return {};
-    const auto name=[](std::string_view s){
-        return !s.empty()&&identifier(s.front())&&std::ranges::all_of(s,[](unsigned char c){return identifier(c)||digit(c);});
-    };
-    const auto interval=[&](std::size_t first,std::size_t last){
-        plan.expected_file=goal.source;
-        plan.first_line=line_at(*source,(*tokens)[first].start);
-        plan.last_line=line_at(*source,(*tokens)[last].end-1);
-    };
-    if(check.diagnostic=="project-missing-header"){
+    const bool omitted=check.diagnostic=="project-unselected-definition";
+    if(!duplicate&&omitted==(std::ranges::find(sources,goal.source)!=sources.end()))return {};
+    if(duplicate){
+        if(!diagnostic_identifier(goal.symbol)||!inline_shared_definition(plan,goal,*source,*tokens))return {};
+    }else if(check.diagnostic=="project-missing-include"||check.diagnostic=="project-missing-declaration"||
+             check.diagnostic=="project-unknown-call"){
+        if(!prepare_name_control(plan,check,*source,*tokens))return {};
+    }else if(check.diagnostic=="project-missing-header"){
         try{validate_cpp_project_path(goal.actual);validate_cpp_project_path(goal.expected);}
         catch(const std::exception&){return {};}
         if(cpp_project_contains_path(files,goal.actual)||!project_file(plan.control_files,goal.expected))return {};
@@ -221,34 +379,32 @@ std::optional<CompileDiagnosticSource> authored_project(const Block& block,
             }
         }
         if(!pos)return {};
-        interval(*pos-2,*pos);
+        plan.expected_file=goal.source;
+        plan.first_line=line_at(*source,(*tokens)[*pos-2].start);
+        plan.last_line=line_at(*source,(*tokens)[*pos].end-1);
         if(plan.first_line!=plan.last_line)return {};
         const auto& header=(*tokens)[*pos];
         source->replace(header.start,header.end-header.start,'"'+goal.expected+'"');
         plan.error_codes={"C1083"};
-    }else{
-        if(!name(goal.symbol))return {};
-        std::optional<std::size_t> definition;
-        std::size_t body=0;
-        for(std::size_t i=1;i<tokens->size();++i)if((*tokens)[i].text==goal.symbol){
-            const auto close=closing_token(*tokens,i+1,"(",")");
-            if(close&&*close+1<tokens->size()&&(*tokens)[*close+1].text=="{"){
-                if(definition)return {};
-                definition=i;body=*close+1;
-            }
-        }
-        if(!definition)return {};
-        if(omitted){
-            plan.link=true;plan.symbols={goal.symbol};plan.error_codes={"LNK2019","LNK1120"};
-            plan.control_sources.push_back(goal.source);
-        }else if(check.diagnostic=="project-conflicting-return"){
-            const auto& type=(*tokens)[*definition-1];
-            if(type.text!=goal.actual||!name(goal.actual)||!name(goal.expected)||goal.actual==goal.expected)return {};
-            interval(*definition-1,body);
-            source->replace(type.start,type.end-type.start,goal.expected);
-            plan.error_codes={"C2556","C2371"};
-        }else return {};
-    }
+    }else if(omitted){
+        if(goal.symbol.empty()==goal.symbols.empty())return {};
+        plan.symbols=goal.symbols.empty()?std::vector<std::string>{goal.symbol}:goal.symbols;
+        if(!symbol_set(plan.symbols))return {};
+        for(const auto& symbol:plan.symbols)if(!project_definition(*tokens,symbol))return {};
+        plan.link=true;plan.error_codes={"LNK2019","LNK1120"};
+        plan.control_sources.push_back(goal.source);
+    }else if(check.diagnostic=="project-conflicting-return"){
+        if(!diagnostic_identifier(goal.symbol)||!diagnostic_identifier(goal.actual)||
+           !diagnostic_identifier(goal.expected)||goal.actual==goal.expected)return {};
+        const auto def=project_definition(*tokens,goal.symbol);
+        if(!def)return {};
+        const auto& type=(*tokens)[def->name-1];
+        if(type.text!=goal.actual)return {};
+        plan.expected_file=goal.source;
+        plan.first_line=line_at(*source,type.start);plan.last_line=line_at(*source,(*tokens)[def->body].end-1);
+        source->replace(type.start,type.end-type.start,goal.expected);
+        plan.error_codes={"C2556","C2371"};
+    }else return {};
     CompileDiagnosticSource result;
     result.first_line=plan.first_line;result.last_line=plan.last_line;
     result.expected_msvc_error=plan.error_codes.front();result.project=std::move(plan);

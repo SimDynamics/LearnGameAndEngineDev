@@ -2660,10 +2660,42 @@ struct LessonView {
             (block(index).output_check&&!block(index).integer_battery_probe&&block(index).compiler_workflow_check!=
                 curriculum::CompilerWorkflowCheck::exact_original_project_runtime_v1)||built));
     }
+    // This bounded display cache never participates in scoring. Keep the
+    // compacted MSVC report only for the exact objective and editor content.
+    std::string diagnostic_display_key(std::size_t index) const {
+        return reference_key(block(index)) + "/msvc-display";
+    }
+    void clear_diagnostic_display(std::size_t index) {
+        if(block(index).compile_check && !block(index).project_files.empty() &&
+           data.preferences["native_windows"].erase(diagnostic_display_key(index)))mark_dirty();
+    }
+    std::string rejection_status(bool link) const {
+        return link
+            ?ui("Enlace rechazado. El programa no se ejecutó.","Link rejected. The program was not run.","Édition de liens rejetée. Le programme n’a pas été exécuté.")
+            :ui("Compilación rechazada. El programa no se ejecutó.","Compilation rejected. The program was not run.","Compilation rejetée. Le programme n’a pas été exécuté.");
+    }
+    void remember_diagnostic_display(std::size_t index,bool link) {
+        if(block(index).project_files.empty())return;
+        const auto& text=controls.at(index).console_channels[2];
+        if(text.empty()||text.size()>running_program.output_limit_bytes){clear_diagnostic_display(index);return;}
+        const auto report=(link?"L":"C")+text;
+        data.preferences["native_windows"][diagnostic_display_key(index)]=
+            state::sha256(reference_seal(block(index))+report)+report;
+    }
+    void restore_diagnostic_display(std::size_t index) {
+        const auto saved=state::string_value(data,"native_windows",diagnostic_display_key(index));
+        if(saved.size()<=65||(saved[64]!='L'&&saved[64]!='C')||
+           saved.substr(0,64)!=state::sha256(reference_seal(block(index))+saved.substr(64)))return;
+        auto& vm=controls.at(index);
+        vm.console_channels[2]=saved.substr(65);
+        console_present(index,2);
+        if(vm.status)set_rich_text(vm.status,rejection_status(saved[64]=='L'));
+    }
     void project_changed(std::size_t index,bool source_changed) {
         if(updating)return;auto& vm=controls.at(index);
         if(source_changed){if(vm.selective_recovery&&vm.selective_recovery->complete())vm.selective_recovery->invalidate();
             clear_observation_notice(index);
+            clear_diagnostic_display(index);
             ++vm.revision;clear_reference_completion(index);if(running_block==index)worker.request_stop();
             const auto current=program_snapshot(index);
             windows::invalidate_compiler_puzzle_attempt(data,lesson,block(index),current);
@@ -2674,7 +2706,12 @@ struct LessonView {
                 (!vm.feedback_source.empty()&&!vm.feedback_correct&&
                     windows::compiler_puzzle_review(data,lesson,block(index),current).empty()))feedback(index,"",false);
             vm.console_channels={};const auto before=updating;updating=true;
-            set_rich_text(vm.console,ui("El programa cambió. Ejecuta de nuevo para obtener una salida actual.",
+            if(block(index).compile_check&&vm.status)set_rich_text(vm.status,ui(
+                "Proyecto modificado. Vuelve a comprobar el diagnóstico.","Project changed. Check the diagnostic again.",
+                "Projet modifié. Vérifiez à nouveau le diagnostic."));
+            set_rich_text(vm.console,block(index).compile_check?ui("El código cambió. Compila de nuevo para comprobar el diagnóstico actual.",
+                "The code changed. Compile again to check the current diagnostic.","Le code a changé. Recompilez pour vérifier le diagnostic actuel.")
+                :ui("El programa cambió. Ejecuta de nuevo para obtener una salida actual.",
                 "The program changed. Run it again to obtain current output.","Le programme a changé. Exécute-le à nouveau pour obtenir une sortie actuelle."));updating=before;}
         if(source_changed&&block(index).cmake&&vm.status)set_rich_text(vm.status,ui(
             "El proyecto cambió. Construye la versión vigente; si cambiaste su descripción u opciones, configura de nuevo.",
@@ -3990,6 +4027,7 @@ struct LessonView {
             rows.push_back({{vm.console}, {0}, 72, true,0,240});rows.back().horizontal_inset=16;rows.back().padding_after=0;
             reader_theme::set_text_color(vm.console,RGB(121,226,157));
             create_feedback(index);refresh_project_actions(index);
+            if(current.compile_check&&vm.project)restore_diagnostic_display(index);
             if(!laboratory()&&!curriculum::has_compiler_objective(current)&&vm.status)set_rich_text(vm.status,unavailable_compiler_status());
             if(current.compiler_revision||!current.compiler_case_order_revisions.empty()||!current.compiler_case_revisions.empty()){
                 const auto history=rich(compiler_history_text(index),control_id(index,40));
@@ -5046,6 +5084,18 @@ struct LessonView {
             vm.console_channels={};
             auto diagnostics=tool_diagnostics(result->compilation.stdout_bytes+result->compilation.stderr_bytes);
             const bool control_valid=result->diagnostic&&result->diagnostic->control.succeeded();
+            if(!block(index).project_files.empty()&&(!control_valid||!internal_diagnostic.empty()||
+                    result->compilation.status!=windows::CppPhaseStatus::completed)){
+                // A failed private repair can contain hints. Do not expose
+                // its compiler output or convert a tool failure into a retry.
+                vm.environment_notice=ui("No se pudo comprobar el proyecto en este equipo. Vuelve a intentarlo. Conservas tus intentos.",
+                    "Project verification was unavailable. Try again. No attempt was used.",
+                    "La vérification du projet est indisponible. Réessayez. Aucune tentative n’a été décomptée.");
+                vm.console_channels[2]=vm.environment_notice;
+                console_present(index,2);
+                if(vm.status)set_rich_text(vm.status,vm.environment_notice);
+                reflow();return;
+            }
             if(result->diagnostic&&!control_valid){
                 diagnostics=ui("Comprobación del programa inicial:\n","Initial program check:\n","Vérification du programme initial :\n")
                     +tool_diagnostics(result->diagnostic->control.stdout_bytes+result->diagnostic->control.stderr_bytes)
@@ -5059,10 +5109,10 @@ struct LessonView {
                 :link_diagnostic
                     ?(result->compilation.succeeded()
                         ?ui("Enlace aceptado. El programa no se ejecutó.","Link accepted. The program was not run.","Édition de liens acceptée. Le programme n’a pas été exécuté.")
-                        :ui("Enlace rechazado. El programa no se ejecutó.","Link rejected. The program was not run.","Édition de liens rejetée. Le programme n’a pas été exécuté."))
+                        :rejection_status(true))
                 :result->compilation.succeeded()
                     ?ui("Compilación aceptada. El programa no se ejecutó.","Compilation accepted. The program was not run.","Compilation acceptée. Le programme n’a pas été exécuté.")
-                    :ui("Compilación rechazada. El programa no se ejecutó.","Compilation rejected. The program was not run.","Compilation rejetée. Le programme n’a pas été exécuté."));
+                    :rejection_status(false));
             {
                 const bool correct=windows::expected_compile_diagnostic(running_program,*result);
                 if(correct){
@@ -5075,6 +5125,7 @@ struct LessonView {
                             "Le compilateur a rejeté l’opération demandée ; le programme n’a pas été exécuté."))
                         :block(index).compile_check->explanation);
                     if(windows::record_compiler_diagnostic_case(data,lesson,block(index),running_program,*result,text)){
+                        remember_diagnostic_display(index,link_diagnostic);
                         feedback(index,text,true,true,false,"/compileCheck/explanation",nullptr,false,true);
                         publish_verdict(index,true);
                         if(has_references(block(index))&&!block(index).local_int_check&&!block(index).local_string_check&&
@@ -5092,6 +5143,8 @@ struct LessonView {
                         "This compilation was accepted; the requested rejection is still pending.",
                         "Cette compilation a été acceptée ; le rejet demandé reste à obtenir."));
                     if(windows::record_compiler_diagnostic_review(data,lesson,block(index),running_program,*result,text)){
+                        if(mismatch)remember_diagnostic_display(index,link_diagnostic);
+                        else clear_diagnostic_display(index);
                         feedback(index,text,false,true,false,{},nullptr,false,true);publish_verdict(index,false);
                         mark_dirty();flush();
                     }
@@ -5853,7 +5906,7 @@ struct LessonView {
             }
             break;
         case ActionType::copy_console: copy_text(edit_text(vm.console)); break;
-        case ActionType::clear_console: vm.console_channels = {}; console_present(action.block); break;
+        case ActionType::clear_console: clear_diagnostic_display(action.block); vm.console_channels = {}; console_present(action.block); break;
         case ActionType::undo: SetFocus(vm.source); vm.source_editor->undo(); break;
         case ActionType::redo: SetFocus(vm.source); vm.source_editor->redo(); break;
         case ActionType::fullscreen_source: toggle_fullscreen(action.block,false); break;
@@ -5870,6 +5923,7 @@ struct LessonView {
         case ActionType::reset:
             feedback(action.block,"",false,false,false,{},nullptr,true);
             if (running_block == action.block) cancel_run();
+            clear_diagnostic_display(action.block);
             windows::reset_compiler_puzzle(data,lesson,block(action.block));
             clear_observation_notice(action.block);
             if(vm.selective_recovery)vm.selective_recovery->invalidate();

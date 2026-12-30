@@ -1,4 +1,4 @@
-"""Twelve source-bound U6 project diagnostics adopt goals without rewriting history."""
+"""Keep historical owners pinned and exercise data-driven project diagnostics."""
 
 from copy import deepcopy
 from functools import lru_cache
@@ -7,6 +7,7 @@ import json
 import subprocess
 import unittest
 
+import course_edition
 import stable_state_layout as layout
 import validar_json_programacion as contract
 
@@ -67,6 +68,168 @@ def proposed_lesson(lesson):
             block(candidate, identity)["compileCheck"] = {"diagnostic": spec["diagnostic"]}
     family = {locale: deepcopy(published(lesson, locale)) for locale in ("es", "en", "fr")}
     return layout.prepare_v2(candidate, "es", family, before)
+
+
+class AuthoredProjectDiagnosticTest(unittest.TestCase):
+    header = "lib/ritmo.hpp"
+    source = "lib/contar.cc"
+    client = "lector.cxx"
+    include = '# include "lib/ritmo.hpp" // Interfaz\n'
+
+    def project(self, goal, *, client=None, header=None, implementation=None, selected=None):
+        if client is None:
+            client = self.include + "int main(){ return sumar(1) + doble(3); }"
+        if header is None:
+            header = "int sumar(int);\nint doble(int);"
+        if implementation is None:
+            implementation = "int sumar(int n){return n+1;}\nint doble(int n){return n*2;}"
+        return dict(type="cpp_compiler", initialCode=client, projectFiles=[
+            dict(path=self.header, initialCode="#pragma once\n" + header),
+            dict(path=self.source, initialCode='#include "ritmo.hpp"\n' + implementation),
+            dict(path=self.client, initialCode=client)],
+            sourceFiles=selected if selected is not None else [self.client, self.source],
+            compileCheck=dict(explanation="Comprueba el diagnóstico indicado.", **goal))
+
+    def missing_include(self):
+        return self.project(dict(diagnostic="project-missing-include", source=self.client, header=self.header,
+                                 symbols=["sumar", "doble"]),
+                            client="int main(){ int n = sumar(1); return doble(n) + sumar(2); }")
+
+    def missing_declaration(self):
+        return self.project(dict(diagnostic="project-missing-declaration", source=self.client, header=self.header,
+                                 symbol="sumar", declaration="int sumar(int pasos);"), header="int doble(int);")
+
+    def typo(self):
+        return self.project(dict(diagnostic="project-unknown-call", source=self.client, actual="sumr", expected="sumar"),
+                            client=self.include + "int main(){ return ::sumr(1) + sumr(2); }")
+
+    def duplicate(self):
+        return self.project(dict(diagnostic="project-duplicate-definition", header=self.header, symbol="doble"),
+                            header="int sumar(int);\nint doble(int n){return n*2;}",
+                            implementation="int sumar(int n){return n+1;}")
+
+    def omitted(self):
+        return self.project(dict(diagnostic="project-unselected-definition", source=self.source,
+                                 symbols=["sumar", "doble"]), selected=[self.client])
+
+    def test_new_course_new_editor_names_and_guidance_edits(self):
+        blocks = [self.missing_include(), self.missing_declaration(), self.typo(), self.duplicate(), self.omitted()]
+        edition = dict(version=1, courseId="laboratorio", locale="es", id="pruebas", generation=2)
+        document = course_edition.prepare_edition_lesson(dict(
+            id="laboratorio__edition_es_2__enlace__practica", title="Compilación y enlace",
+            pages=[dict(blocks=[b]) for b in blocks], compilerPuzzlesRequired=True), edition)
+        layout.validate(document)
+        for n, authored in enumerate(blocks):
+            with self.subTest(diagnostic=authored["compileCheck"]["diagnostic"]):
+                self.assertIsNone(layout.validate_compile_check_contract(authored))
+                start = len(contract.ERRORS)
+                contract.validate_cpp_compiler(authored, "diagnostic", document=document, position=(n, 0))
+                self.assertEqual([], contract.ERRORS[start:])
+                changed = deepcopy(authored)
+                changed["compileCheck"]["explanation"] = "Ilustra una fase de construcción."
+                self.assertEqual(layout.state_fingerprint(authored), layout.state_fingerprint(changed))
+                changed.pop("compileCheck")
+                self.assertNotEqual(layout.state_fingerprint(authored), layout.state_fingerprint(changed))
+
+    def invalid(self, project, **changes):
+        bad = deepcopy(project)
+        bad["compileCheck"].update(changes)
+        with self.subTest(goal=bad["compileCheck"]), self.assertRaises(layout.LayoutError):
+            layout.validate_compile_check_contract(bad)
+
+    def test_exact_fields_and_source_selection(self):
+        for project in (self.missing_include(), self.missing_declaration(), self.typo(), self.duplicate(), self.omitted()):
+            self.invalid(project, explanation="  ")
+            self.invalid(project, extra=True)
+            for key in project["compileCheck"]:
+                bad = deepcopy(project)
+                del bad["compileCheck"][key]
+                self.invalid(bad)
+            for key in ("outputCheck", "cmake", "initialStandardInput"):
+                self.invalid({**project, key: {}})
+            if "header" in project["compileCheck"]:
+                self.invalid(project, header=self.client)
+                self.invalid(project, header="ritmo.hpp")
+        self.invalid(self.missing_include(), source=self.source)
+        self.invalid(self.typo(), source=self.header)
+        self.invalid({**self.typo(), "sourceFiles": [self.source]})
+        self.invalid({**self.omitted(), "sourceFiles": [self.client, self.source]})
+
+    def test_multiple_symbols_and_incomplete_or_ambiguous_definitions(self):
+        for project in (self.missing_include(), self.omitted()):
+            for symbols in ([], "sumar", [None], [[]], ["sumar", "sumar"], ["sumar", "otra"],
+                            ["a::sumar"], ["2doble"], ["sumár"], [""]):
+                self.invalid(project, symbols=symbols)
+            self.invalid(project, symbol="doble")
+        omitted = self.omitted()
+        omitted["compileCheck"]["symbols"] = ["sumar"]
+        layout.validate_compile_check_contract(omitted)
+        del omitted["compileCheck"]["symbols"]
+        omitted["compileCheck"]["symbol"] = "sumar"
+        layout.validate_compile_check_contract(omitted)
+        for suffix in ("int doble(unsigned n){return n*2;}", "int sumar(int n){return n;}"):
+            project = self.omitted()
+            project["projectFiles"][1]["initialCode"] += suffix
+            self.invalid(project)
+
+    def test_bound_on_distinct_targets_is_independent_of_number_of_calls(self):
+        symbols = [f"leer{i}" for i in range(65)]
+        project = self.project(
+            dict(diagnostic="project-unselected-definition", source=self.source, symbols=symbols[:64]),
+            selected=[self.client], header="\n".join(f"void {s}();" for s in symbols),
+            client=self.include + "int main(){" + "".join(f"{s}();{s}();" for s in symbols[:64]) + "}",
+            implementation="\n".join(f"void {s}(){{}}" for s in symbols))
+        layout.validate_compile_check_contract(project)
+        self.invalid(project, symbols=symbols)
+
+    def test_windows_include_resolution_prefers_the_nearest_file(self):
+        project = self.duplicate()
+        project["projectFiles"].append(dict(path="ritmo.hpp", initialCode="int doble(int n){return n*2;}"))
+        project["projectFiles"][2]["initialCode"] = '#include "RITMO.hpp"\nint main(){return doble(1);}'
+        self.invalid(project)
+        self.invalid(project, header="ritmo.hpp")
+        project["projectFiles"][2]["initialCode"] = '#include "LIB/RITMO.hpp"\nint main(){return doble(1);}'
+        layout.validate_compile_check_contract(project)
+
+    def test_direct_includes_and_duplicate_linkage(self):
+        duplicate = self.duplicate()
+        self.invalid({**duplicate, "sourceFiles": [self.client]})
+        for modifier in ("static", "inline", "constexpr", "consteval"):
+            bad = deepcopy(duplicate)
+            item = bad["projectFiles"][0]
+            item["initialCode"] = item["initialCode"].replace("int doble", modifier + " int doble")
+            self.invalid(bad)
+        duplicate["projectFiles"][1]["initialCode"] = '// #include "ritmo.hpp"\n'
+        duplicate["projectFiles"][2]["initialCode"] += "\n" + self.include
+        self.invalid(duplicate)
+        missing = self.missing_include()
+        missing["projectFiles"][2]["initialCode"] = self.include + missing["initialCode"]
+        self.invalid(missing)
+        missing = self.missing_include()
+        missing["projectFiles"][0]["initialCode"] = "int sumar(int); // int doble(int);"
+        self.invalid(missing)
+        declaration = self.missing_declaration()
+        declaration["projectFiles"][0]["initialCode"] += "\nint sumar(int);"
+        self.invalid(declaration)
+        declaration = self.missing_declaration()
+        declaration["projectFiles"][2]["initialCode"] = "int main(){return sumar(1);}"
+        self.invalid(declaration)
+
+    def test_global_declaration_and_call_sites(self):
+        for value in ("sumar(int);", "int otro(int);", "int sumar(int)", "int ritmo::sumar(int);",
+                      "int sumar(int){}", "int sumar(int); int otro();", "int sumar(), otro();",
+                      "int sumar(int); // nota", "int sumar(int);\n#define X", "#pragma once",
+                      "int sumar(int <% %>);", "* sumar(int);", "int sumar(int\\);",
+                      "int sumar(int = 3);", "int sumar(" + " " * 4096 + ");"):
+            self.invalid(self.missing_declaration(), declaration=value)
+        self.invalid(self.typo(), expected="sumr")
+        self.invalid(self.typo(), actual="::sumr")
+        self.invalid(self.typo(), actual="sumar", expected="doble")
+        for content in ("// sumr(1)", 'const char* texto = "sumr(1)";', "int sumr(int);",
+                        "int sumr(int n){return n;}", "void f(){ int sumr = 1; }"):
+            bad = self.typo()
+            bad["projectFiles"][2]["initialCode"] = self.include + content + "\nint main(){}"
+            self.invalid(bad)
 
 
 class U6ProjectDiagnosticTest(unittest.TestCase):

@@ -29,6 +29,13 @@ struct SemanticUnit {
         std::vector<Parameter> parameters;
         bool scalar;
     };
+    // Canonical spellings for definitions, including non-scalar returns.
+    // The body offset disambiguates overloads and ignores prototypes.
+    struct Signature {
+        std::string name,result;
+        std::vector<std::pair<std::string,std::string>> parameters; // type, name
+    };
+    std::map<unsigned,Signature> signatures;
     struct Argument {
         unsigned object; // direct lvalue, zero for an expression
         std::set<unsigned> inputs;

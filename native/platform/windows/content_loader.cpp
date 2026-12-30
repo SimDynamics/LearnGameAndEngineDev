@@ -297,15 +297,27 @@ const ReviewedCompileCheck* reviewed_compile_check(std::string_view diagnostic) 
 }
 CompileCheck read_compile_check(const JsonObject& source) {
     CompileCheck result{text(source,"diagnostic"),optional_text(source,"explanation")};
-    if(result.diagnostic=="project-unselected-definition"||result.diagnostic=="project-conflicting-return"||
-            result.diagnostic=="project-missing-header"){
-        if(result.diagnostic=="project-unselected-definition")
-            allowed_keys(source,{"diagnostic","source","symbol","explanation"},true);
-        else if(result.diagnostic=="project-conflicting-return")
+    if(result.diagnostic.starts_with("project-")){
+        const auto& kind=result.diagnostic;
+        if(kind=="project-unselected-definition"){
+            if(source.HasKey(L"symbols"))allowed_keys(source,{"diagnostic","source","symbols","explanation"},true);
+            else allowed_keys(source,{"diagnostic","source","symbol","explanation"},true);
+        }else if(kind=="project-conflicting-return")
             allowed_keys(source,{"diagnostic","source","symbol","actual","expected","explanation"},true);
-        else allowed_keys(source,{"diagnostic","source","actual","expected","explanation"},true);
-        result.project=ProjectDiagnosticGoal{text(source,"source"),optional_text(source,"symbol"),
-            optional_text(source,"actual"),optional_text(source,"expected")};
+        else if(kind=="project-missing-header"||kind=="project-unknown-call")
+            allowed_keys(source,{"diagnostic","source","actual","expected","explanation"},true);
+        else if(kind=="project-missing-include")
+            allowed_keys(source,{"diagnostic","source","header","symbols","explanation"},true);
+        else if(kind=="project-missing-declaration")
+            allowed_keys(source,{"diagnostic","source","header","symbol","declaration","explanation"},true);
+        else if(kind=="project-duplicate-definition")
+            allowed_keys(source,{"diagnostic","header","symbol","explanation"},true);
+        else require(false,"Unknown project diagnostic");
+        ProjectDiagnosticGoal goal{optional_text(source,"source"),optional_text(source,"symbol"),
+            optional_text(source,"actual"),optional_text(source,"expected"),optional_text(source,"header"),
+            optional_text(source,"declaration")};
+        if(source.HasKey(L"symbols"))goal.symbols=strings(array(source,"symbols"),true,false);
+        result.project=std::move(goal);
     }else{
         allowed_keys(source,{"diagnostic","explanation"});
         require(reviewed_compile_check(result.diagnostic)!=nullptr,"Unknown reviewed compilation diagnostic");

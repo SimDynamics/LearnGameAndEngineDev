@@ -415,6 +415,12 @@ std::string reference_objective_frame(const Lesson& lesson, const Block& activit
         token("compile-check-v1"); token(activity.compile_check->diagnostic);
         if(const auto& goal=activity.compile_check->project) {
             token(goal->source); token(goal->symbol); token(goal->actual); token(goal->expected);
+            if(!goal->header.empty()||!goal->declaration.empty()||!goal->symbols.empty()){
+                token("diagnostic-cause-v1");
+                token(goal->header); token(goal->declaration);
+                token(std::to_string(goal->symbols.size()));
+                for(const auto& symbol:goal->symbols)token(symbol);
+            }
         }
         if(!activity.project_files.empty()) {
             token("compile-check-project-v1");

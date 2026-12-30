@@ -195,7 +195,8 @@ inline bool same_output_check_runtime_requirements(
 // New projects describe the single change needed for an independent control
 // build. Legacy goals continue to use their authenticated recipes.
 struct ProjectDiagnosticGoal {
-    std::string source, symbol, actual, expected;
+    std::string source, symbol, actual, expected, header, declaration;
+    std::vector<std::string> symbols;
     bool operator==(const ProjectDiagnosticGoal&) const = default;
 };
 struct CompileCheck {

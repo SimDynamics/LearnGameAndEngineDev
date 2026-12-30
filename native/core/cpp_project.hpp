@@ -24,6 +24,8 @@ struct CppProjectDiagnostic {
     std::vector<std::string> error_codes,symbols;
     std::size_t first_line=0,last_line=0;
     bool link=false;
+    // Compile-time faults can require a fully linked independent repair.
+    bool link_control=false;
     bool operator==(const CppProjectDiagnostic&) const=default;
 };
 [[nodiscard]] bool is_cpp_source_file(std::string_view);

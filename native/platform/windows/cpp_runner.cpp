@@ -3189,7 +3189,7 @@ void run_project_diagnostic(const CppRunRequest& request,CppRunResult& result,co
     const auto started=std::chrono::steady_clock::now();
     const auto remaining=[&]{return request.compile_timeout-std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-started);};
     const auto build_project=[&](const curriculum::CppProjectFiles& files,const std::vector<std::string>& sources,
-            const std::filesystem::path& folder,std::vector<CppDiagnosticEvidence::Unit>& units,CppPhaseResult& link) {
+            const std::filesystem::path& folder,std::vector<CppDiagnosticEvidence::Unit>& units,CppPhaseResult& link,bool needs_link) {
         std::filesystem::create_directory(folder);const auto project=folder/L"project",objects=folder/L"objects";
         materialize(files,project);std::filesystem::create_directory(objects);
         std::vector<std::wstring> link_args{L"/nologo",L"/Fe:"+(folder/L"control.exe").wstring()};
@@ -3206,7 +3206,7 @@ void run_project_diagnostic(const CppRunRequest& request,CppRunResult& result,co
                 throw std::runtime_error("A diagnostic translation unit did not produce its fresh object");
             link_args.push_back(object.wstring());
         }
-        if(!plan.link)return;
+        if(!needs_link)return;
         if(remaining().count()<=0){link.status=CppPhaseStatus::timed_out;return;}
         link_args.insert(link_args.end(),{L"/link",L"/INCREMENTAL:NO",L"/MACHINE:X64",L"/SUBSYSTEM:CONSOLE",
             L"/MANIFEST:EMBED",L"/MANIFESTUAC:level='asInvoker' uiAccess='false'"});
@@ -3214,14 +3214,63 @@ void run_project_diagnostic(const CppRunRequest& request,CppRunResult& result,co
         if(link.succeeded()&&!executable64(folder/L"control.exe"))
             throw std::runtime_error("The diagnostic link control did not produce its fresh executable");
     };
-    build_project(plan.control_files,plan.control_sources,result.run_directory/L"control",evidence.control_units,evidence.control_link);
+    build_project(plan.control_files,plan.control_sources,result.run_directory/L"control",evidence.control_units,evidence.control_link,plan.link||plan.link_control);
     evidence.control=diagnostic_aggregate(evidence.control_units,evidence.control_link,request.output_limit_bytes);
     // Even an unrelated edit retains its own compiler/linker output. A failed
     // control can never confer credit, and neither project is ever executed.
-    build_project(request.project_files,request.source_files,result.run_directory/L"candidate",evidence.candidate_units,evidence.candidate_link);
+    build_project(request.project_files,request.source_files,result.run_directory/L"candidate",evidence.candidate_units,evidence.candidate_link,plan.link);
     result.compilation=diagnostic_aggregate(evidence.candidate_units,evidence.candidate_link,request.output_limit_bytes);
     evidence.errors=compilation_errors(result.compilation,result.run_directory/L"candidate");
     evidence.expected_rejection=expected_compile_diagnostic(request,result);
+}
+// Verify the spelling reported by the failing phase, not just the number
+// of diagnostics. Never treat the *referencing* function of an LNK2019
+// as the missing definition. Several objects may name the same failure.
+bool project_symbols_match(const curriculum::CppProjectDiagnostic& plan,const CppPhaseResult& phase,
+                           const std::filesystem::path& directory){
+    const bool duplicate=std::ranges::find(plan.error_codes,"LNK2005")!=plan.error_codes.end();
+    std::set<std::string> required(plan.symbols.begin(),plan.symbols.end());
+    if(required.empty()||required.size()!=plan.symbols.size())return false;
+    std::map<std::string,std::string> seen;
+    std::size_t summaries=0;
+    const auto stream=phase.stdout_bytes+'\n'+phase.stderr_bytes;
+    std::string_view rest=stream;
+    while(!rest.empty()){
+        const auto end=rest.find('\n');
+        const auto row=rest.substr(0,end);
+        rest=end==rest.npos?std::string_view{}:rest.substr(end+1);
+        const auto errors=compilation_errors(row,directory);
+        if(errors.empty())continue;
+        if(errors.size()!=1)return false;
+        const auto& code=errors.front().code;
+        if(plan.link&&code==(duplicate?"LNK1169":"LNK1120")){++summaries;continue;}
+        const auto marker=row.find(code+":");
+        if(marker==row.npos)return false;
+        const auto message=trim_ascii(row.substr(marker+code.size()+1));
+        std::string_view symbol,signature;
+        if(plan.link){
+            if(duplicate?code!="LNK2005":(code!="LNK2019"&&code!="LNK2001"))return false;
+            const auto pos=message.find('?');
+            if(pos==message.npos)return false;
+            signature=message.substr(pos, message.find_first_of(") \t\r",pos)-pos);
+            const auto sep=signature.find('@');
+            if(sep==signature.npos||(!plan.link_control&&signature.substr(sep,2)!="@@"))return false;
+            symbol=signature.substr(1,sep-1);
+        }else{
+            // MSVC can emit a follow-up overload error from the same
+            // statement. It never substitutes for an unidentified name.
+            if(code=="C2593")continue;
+            if(code!="C3861"||!message.starts_with("'"))return false;
+            const auto quote=message.find('\'',1);
+            if(quote==message.npos)return false;
+            symbol=message.substr(1,quote-1);
+        }
+        const std::string key(symbol);
+        if(!required.contains(key))return false;
+        const auto [it,inserted]=seen.try_emplace(key,signature);
+        if(!inserted&&(!plan.link_control||it->second!=signature))return false;
+    }
+    return seen.size()==required.size()&&summaries==(plan.link?1u:0u);
 }
 bool expected_project_diagnostic(const CppRunRequest& request,const CppRunResult& result,bool review_only=false) {
     if(!request.diagnostic->project||request.project_files.empty()||request.cmake||!request.stdin_utf8.empty())return false;
@@ -3248,51 +3297,40 @@ bool expected_project_diagnostic(const CppRunRequest& request,const CppRunResult
     if(!failed(result.compilation)||!compilation_errors(evidence.control,result.run_directory/L"control").empty())return false;
     const auto errors=compilation_errors(result.compilation,result.run_directory/L"candidate");
     if(errors.empty()||errors!=evidence.errors)return false;
+    if((plan.link||plan.link_control)?!evidence.control_link.succeeded():!unused_phase(evidence.control_link))return false;
     if(review_only){
         // A different, completed rejection can receive retry guidance, never
         // a completion receipt. Ignore interrupted builds and tool failures.
-        if(plan.link?!evidence.control_link.succeeded():!unused_phase(evidence.control_link))return false;
         if(failed(evidence.candidate_units.back().phase))
             return unused_phase(evidence.candidate_link);
         return plan.link&&evidence.candidate_units.back().phase.succeeded()
             &&evidence.candidate_units.size()==request.source_files.size()&&failed(evidence.candidate_link);
     }
     const auto includes=[&](std::string_view code){return std::ranges::find(plan.error_codes,code)!=plan.error_codes.end();};
-    if(!std::ranges::all_of(errors,[&](const auto& error){return includes(error.code);}))return false;
-    for(const auto& code:plan.error_codes)if(!std::ranges::any_of(errors,[&](const auto& error){return error.code==code;}))return false;
     if(!plan.link) {
-        if(plan.expected_file.empty()||!plan.first_line||plan.last_line<plan.first_line||!plan.symbols.empty()||
-                !unused_phase(evidence.control_link)||!unused_phase(evidence.candidate_link)||
-                evidence.candidate_units.back().source!=plan.expected_file||!failed(evidence.candidate_units.back().phase))return false;
+        if(plan.expected_file.empty()||!plan.first_line||plan.last_line<plan.first_line||
+                !unused_phase(evidence.candidate_link)||evidence.candidate_units.back().source!=plan.expected_file||
+                !failed(evidence.candidate_units.back().phase))return false;
         const auto file=result.run_directory/L"candidate/project"/project_path(plan.expected_file);
-        return std::ranges::all_of(errors,[&](const auto& error){return error.code.starts_with('C')&&error.column&&
-            error.line>=plan.first_line&&error.line<=plan.last_line&&same_diagnostic_source(error.source,file);});
+        if(!std::ranges::all_of(errors,[&](const auto& error){return error.code.starts_with('C')&&error.column&&
+            error.line>=plan.first_line&&error.line<=plan.last_line&&same_diagnostic_source(error.source,file);}))return false;
+        if(!plan.symbols.empty()){
+            const auto& phase=evidence.candidate_units.back().phase;
+            return includes("C3861")&&errors==compilation_errors(phase,result.run_directory/L"candidate")&&
+                project_symbols_match(plan,phase,result.run_directory/L"candidate");
+        }
+        for(const auto& code:plan.error_codes)
+            if(!std::ranges::any_of(errors,[&](const auto& error){return error.code==code;}))return false;
+        return std::ranges::all_of(errors,[&](const auto& error){return includes(error.code);});
     }
     if(!plan.expected_file.empty()||plan.first_line||plan.last_line||plan.symbols.empty()||
-            !evidence.control_link.succeeded()||!failed(evidence.candidate_link)||
-            evidence.candidate_units.size()!=request.source_files.size()||
-            !std::ranges::all_of(evidence.candidate_units,[](const auto& unit){return unit.phase.succeeded();}))return false;
-    // Codes and global decorated names are invariant across MSVC UI languages.
-    // A summary (1120/1169) is never the primary reason for accreditation.
-    std::vector<bool> seen(plan.symbols.size(),false);std::size_t primary=0,summary=0;
-    auto stream=evidence.candidate_link.stdout_bytes+'\n'+evidence.candidate_link.stderr_bytes;
-    std::string_view rest=stream;
-    while(!rest.empty()) {
-        const auto end=rest.find('\n');const auto line=rest.substr(0,end);
-        const auto parsed=compilation_errors(line,result.run_directory/L"candidate");
-        if(!parsed.empty()) {
-            if(parsed.size()!=1)return false;const auto& code=parsed.front().code;
-            if(code=="LNK1120"||code=="LNK1169")++summary;
-            else {
-                if(code!="LNK2019"&&code!="LNK2005")return false;
-                bool attributed=false;
-                for(std::size_t n=0;n<plan.symbols.size();++n)if(line.find('?'+plan.symbols[n]+"@@")!=line.npos){seen[n]=true;attributed=true;}
-                if(!attributed)return false;++primary;
-            }
-        }
-        if(end==rest.npos)break;rest.remove_prefix(end+1);
-    }
-    return primary==plan.symbols.size()&&summary==1&&std::ranges::all_of(seen,[](bool value){return value;});
+            !failed(evidence.candidate_link)||evidence.candidate_units.size()!=request.source_files.size()||
+            !std::ranges::all_of(evidence.candidate_units,[](const auto& unit){return unit.phase.succeeded()&&
+                compilation_errors(unit.phase,{}).empty();}))return false;
+    if(!std::ranges::all_of(errors,[&](const auto& error){
+        return includes(error.code)||(plan.link_control&&includes("LNK2019")&&error.code=="LNK2001");
+    }))return false;
+    return project_symbols_match(plan,evidence.candidate_link,result.run_directory/L"candidate");
 }
 
 } // namespace
@@ -3619,8 +3657,8 @@ bool accepted_compile_diagnostic(const CppRunRequest& request,const CppRunResult
         return true;
     };
     if(!units_complete(evidence.control_units,project.control_sources)||!units_complete(evidence.candidate_units,request.source_files))return false;
-    if(project.link){if(!complete(evidence.control_link)||!complete(evidence.candidate_link))return false;}
-    else if(!unused_phase(evidence.control_link)||!unused_phase(evidence.candidate_link))return false;
+    if((project.link||project.link_control)?!complete(evidence.control_link):!unused_phase(evidence.control_link))return false;
+    if(project.link?!complete(evidence.candidate_link):!unused_phase(evidence.candidate_link))return false;
     if(!diagnostic_streams_fit(evidence.control_units,evidence.control_link,request.output_limit_bytes)||
         !diagnostic_streams_fit(evidence.candidate_units,evidence.candidate_link,request.output_limit_bytes))return false;
     return evidence.control==diagnostic_aggregate(evidence.control_units,evidence.control_link,request.output_limit_bytes)&&
