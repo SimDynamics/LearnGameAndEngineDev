@@ -956,6 +956,46 @@
         },
         {
           "type": "paragraph",
+          "text": "En estos proyectos vas a comprobar qué impide construir el programa. Primero deja el error en el código. El ejercicio se completa cuando el compilador o el enlazador detecta el fallo que estás estudiando. Después podrás analizar la causa y decidir cómo corregirla."
+        },
+        {
+          "type": "paragraph",
+          "text": "Deja seleccionados sobres.cpp y main.cpp. Pulsa «Compilar y comprobar diagnóstico» sin modificar los archivos. Busca en el informe los nombres de las dos funciones que el compilador no reconoce en main.cpp."
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n",
+          "projectFiles": [
+            {
+              "path": "sobres.h",
+              "initialCode": "#ifndef CPP_FUNDAMENTALS_SOBRES_H\n#define CPP_FUNDAMENTALS_SOBRES_H\n\n#include <string>\n\n// Dominio de ambas funciones: 0 <= tarjetas <= 120.\n// Cada sobre admite hasta 12 tarjetas.\nint sobres_necesarios(int tarjetas);\nstd::string descripcion_sobres(int tarjetas);\n\n#endif\n"
+            },
+            {
+              "path": "sobres.cpp",
+              "initialCode": "#include \"sobres.h\"\n\nint sobres_necesarios(int tarjetas) {\n    int sobres{tarjetas / 12};\n    if (tarjetas % 12 != 0) {\n        ++sobres;\n    }\n\n    return sobres;\n}\n\nstd::string descripcion_sobres(int tarjetas) {\n    const int cantidad{sobres_necesarios(tarjetas)};\n    if (cantidad == 0) {\n        return \"Sin tarjetas\";\n    }\n    if (cantidad == 1) {\n        return \"Un sobre\";\n    }\n\n    return \"Varios sobres\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "sobres.cpp",
+            "main.cpp"
+          ],
+          "compileCheck": {
+            "diagnostic": "project-missing-include",
+            "source": "main.cpp",
+            "header": "sobres.h",
+            "symbols": [
+              "descripcion_sobres",
+              "sobres_necesarios"
+            ],
+            "explanation": "En la línea ocho de main.cpp, el compilador encuentra la llamada a descripcion_sobres. En la línea nueve encuentra la llamada a sobres_necesarios. Aún no ha visto una declaración para ninguno de los dos nombres. El informe señala las dos llamadas con C3861.\n\nAl compilar sobres.cpp, el compilador sí ve las definiciones. Cada fuente se compila por separado. Por eso seleccionar las dos fuentes no hace que las declaraciones lleguen a main.cpp. La construcción se detiene antes del enlace."
+          }
+        },
+        {
+          "type": "paragraph",
           "text": "Estos son los dos mensajes de MSVC que señalan los nombres que faltan en esta versión de main.cpp."
         },
         {
@@ -1016,6 +1056,40 @@
           "type": "code",
           "language": "cpp",
           "code": "#include \"sobres.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Conserva seleccionados sobres.cpp y main.cpp. Pulsa «Compilar y comprobar diagnóstico» con esta nueva versión. Compara los nombres del informe con los del primer proyecto. ¿Cuál de las dos llamadas sigue sin tener una declaración visible en main.cpp?"
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"sobres.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n",
+          "projectFiles": [
+            {
+              "path": "sobres.h",
+              "initialCode": "#ifndef CPP_FUNDAMENTALS_SOBRES_H\n#define CPP_FUNDAMENTALS_SOBRES_H\n\n#include <string>\n\n// Dominio de ambas funciones: 0 <= tarjetas <= 120.\n// Cada sobre admite hasta 12 tarjetas.\nstd::string descripcion_sobres(int tarjetas);\n\n#endif\n"
+            },
+            {
+              "path": "sobres.cpp",
+              "initialCode": "#include \"sobres.h\"\n\nint sobres_necesarios(int tarjetas) {\n    int sobres{tarjetas / 12};\n    if (tarjetas % 12 != 0) {\n        ++sobres;\n    }\n\n    return sobres;\n}\n\nstd::string descripcion_sobres(int tarjetas) {\n    const int cantidad{sobres_necesarios(tarjetas)};\n    if (cantidad == 0) {\n        return \"Sin tarjetas\";\n    }\n    if (cantidad == 1) {\n        return \"Un sobre\";\n    }\n\n    return \"Varios sobres\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"sobres.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "sobres.cpp",
+            "main.cpp"
+          ],
+          "compileCheck": {
+            "diagnostic": "project-missing-declaration",
+            "source": "main.cpp",
+            "header": "sobres.h",
+            "symbol": "sobres_necesarios",
+            "declaration": "int sobres_necesarios(int tarjetas);",
+            "explanation": "Esta vez main.cpp incluye sobres.h. En esa cabecera el compilador encuentra el prototipo de descripcion_sobres y puede comprobar la llamada de la línea nueve.\n\nEn la línea diez vuelve a aparecer C3861 para sobres_necesarios. El compilador necesita conocer su declaración antes de comprobar esa llamada. El cuerpo que está en sobres.cpp se compila por separado."
+          }
         },
         {
           "type": "paragraph",
@@ -1174,6 +1248,44 @@
           "explanation": "La primera línea incorpora sobres.h, de modo que las dos llamadas están declaradas. main.cpp compila. Al no compilar sobres.cpp, falta su objeto y el enlace no encuentra ninguna de las dos definiciones. La nueva ejecución no llega a comenzar."
         },
         {
+          "type": "heading",
+          "text": "Comprueba cuántas definiciones necesita el cliente de los sobres"
+        },
+        {
+          "type": "paragraph",
+          "text": "Deja seleccionada solo la fuente main.cpp. Mantén sobres.cpp fuera de la selección. Pulsa «Compilar y comprobar diagnóstico». Localiza el nombre de cada función que falta en el enlace y compara cuántos nombres has encontrado con la cifra del mensaje LNK1120."
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"sobres.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n",
+          "projectFiles": [
+            {
+              "path": "sobres.h",
+              "initialCode": "#ifndef CPP_FUNDAMENTALS_SOBRES_H\n#define CPP_FUNDAMENTALS_SOBRES_H\n\n#include <string>\n\n// Dominio de ambas funciones: 0 <= tarjetas <= 120.\n// Cada sobre admite hasta 12 tarjetas.\nint sobres_necesarios(int tarjetas);\nstd::string descripcion_sobres(int tarjetas);\n\n#endif\n"
+            },
+            {
+              "path": "sobres.cpp",
+              "initialCode": "#include \"sobres.h\"\n\nint sobres_necesarios(int tarjetas) {\n    int sobres{tarjetas / 12};\n    if (tarjetas % 12 != 0) {\n        ++sobres;\n    }\n\n    return sobres;\n}\n\nstd::string descripcion_sobres(int tarjetas) {\n    const int cantidad{sobres_necesarios(tarjetas)};\n    if (cantidad == 0) {\n        return \"Sin tarjetas\";\n    }\n    if (cantidad == 1) {\n        return \"Un sobre\";\n    }\n\n    return \"Varios sobres\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"sobres.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "main.cpp"
+          ],
+          "compileCheck": {
+            "diagnostic": "project-unselected-definition",
+            "source": "sobres.cpp",
+            "symbols": [
+              "descripcion_sobres",
+              "sobres_necesarios"
+            ],
+            "explanation": "La cabecera sobres.h declara las dos funciones. El compilador ya puede comprobar las dos llamadas de main.cpp. Al enlazar, falta el archivo objeto que se obtendría al compilar sobres.cpp.\n\nUn aviso identifica descripcion_sobres y otro identifica sobres_necesarios. El resumen LNK1120 cuenta dos símbolos sin resolver. Para aportar las dos definiciones basta con incluir sobres.cpp entre las fuentes que se compilan y se enlazan."
+          }
+        },
+        {
           "type": "paragraph",
           "text": "Con el cliente que acaba de aparecer, MSVC informa de dos símbolos externos sin resolver. Falta la definición de descripcion_sobres y también la de sobres_necesarios. El mensaje final LNK1120 cuenta dos símbolos."
         },
@@ -1279,6 +1391,38 @@
                 ]
               }
             ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Esta vez conserva seleccionados sobres.cpp y main.cpp. Pulsa «Compilar y comprobar diagnóstico». Localiza en el informe el nombre de la función que aparece definida en dos archivos objeto."
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"sobres.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n",
+          "projectFiles": [
+            {
+              "path": "sobres.h",
+              "initialCode": "#ifndef CPP_FUNDAMENTALS_SOBRES_H\n#define CPP_FUNDAMENTALS_SOBRES_H\n\n#include <string>\n\n// Dominio de ambas funciones: 0 <= tarjetas <= 120.\n// Cada sobre admite hasta 12 tarjetas.\nint sobres_necesarios(int tarjetas) {\n    int sobres{tarjetas / 12};\n\n    if (tarjetas % 12 != 0) {\n        ++sobres;\n    }\n\n    return sobres;\n}\n\nstd::string descripcion_sobres(int tarjetas);\n\n#endif\n"
+            },
+            {
+              "path": "sobres.cpp",
+              "initialCode": "#include \"sobres.h\"\n\nstd::string descripcion_sobres(int tarjetas) {\n    const int cantidad{sobres_necesarios(tarjetas)};\n    if (cantidad == 0) {\n        return \"Sin tarjetas\";\n    }\n    if (cantidad == 1) {\n        return \"Un sobre\";\n    }\n\n    return \"Varios sobres\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"sobres.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    const int tarjetas{25};\n\n    cout << descripcion_sobres(tarjetas) << \": \"\n         << sobres_necesarios(tarjetas);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "sobres.cpp",
+            "main.cpp"
+          ],
+          "compileCheck": {
+            "diagnostic": "project-duplicate-definition",
+            "header": "sobres.h",
+            "symbol": "sobres_necesarios",
+            "explanation": "Al compilar main.cpp, el cuerpo de sobres_necesarios que está en sobres.h queda en main.obj. Al compilar sobres.cpp, la misma cabecera aporta el cuerpo a sobres.obj.\n\nLa guarda impide incluir dos veces la cabecera al compilar una misma fuente. Cada fuente se compila por separado y recibe una copia. Al reunir los dos objetos, el enlazador encuentra repetida la definición de sobres_necesarios."
           }
         },
         {
@@ -2401,6 +2545,39 @@
         },
         {
           "type": "paragraph",
+          "text": "Mantén seleccionados serie.cpp y main.cpp. Pulsa «Compilar y comprobar diagnóstico» sin corregir todavía la primera llamada. Localiza el nombre que señala el compilador en main.cpp y compáralo con el de las dos llamadas que también piden el texto del estado."
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    cout << estado_inexistente(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\"\n         << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\"\n         << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n}\n",
+          "projectFiles": [
+            {
+              "path": "serie.h",
+              "initialCode": "#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total);\nstd::string estado_serie(int hechas, int total);\n\n#endif\n"
+            },
+            {
+              "path": "serie.cpp",
+              "initialCode": "#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nstd::string estado_serie(int hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    cout << estado_inexistente(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\"\n         << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\"\n         << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "serie.cpp",
+            "main.cpp"
+          ],
+          "compileCheck": {
+            "diagnostic": "project-unknown-call",
+            "source": "main.cpp",
+            "actual": "estado_inexistente",
+            "expected": "estado_serie",
+            "explanation": "El mensaje C3861 señala estado_inexistente en la línea siete de main.cpp. La cabecera serie.h sí está incluida. Declara estado_serie, que es el nombre que se usa en las líneas ocho y nueve.\n\nEl compilador tiene que comprobar todas las llamadas antes de que se pueda ejecutar el programa. Por eso tampoco ves en la consola los resultados de las dos llamadas bien escritas."
+          }
+        },
+        {
+          "type": "paragraph",
           "text": "Este es el mensaje de MSVC que permite localizar la primera llamada."
         },
         {
@@ -2463,6 +2640,48 @@
         {
           "type": "paragraph",
           "text": "En el proyecto que muestra tres renglones de texto y números, el cliente llama tres veces a estado_serie y tres veces a tareas_pendientes. Si se deja fuera serie.cpp, el enlace de ese cliente reclama dos funciones distintas, aunque haya seis llamadas."
+        },
+        {
+          "type": "heading",
+          "text": "Seis llamadas a dos funciones distintas"
+        },
+        {
+          "type": "paragraph",
+          "text": "En esta versión las tres llamadas que piden el texto ya usan estado_serie. Cada renglón también pide un número a tareas_pendientes. Deja seleccionado solo main.cpp y pulsa «Compilar y comprobar diagnóstico». ¿Qué cuenta el mensaje LNK1120 cuando serie.cpp queda fuera del enlace?"
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\"\n         << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\"\n         << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n}\n",
+          "projectFiles": [
+            {
+              "path": "serie.h",
+              "initialCode": "#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total);\nstd::string estado_serie(int hechas, int total);\n\n#endif\n"
+            },
+            {
+              "path": "serie.cpp",
+              "initialCode": "#include \"serie.h\"\n\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nstd::string estado_serie(int hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\"\n         << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\"\n         << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "main.cpp"
+          ],
+          "compileCheck": {
+            "diagnostic": "project-unselected-definition",
+            "source": "serie.cpp",
+            "symbols": [
+              "estado_serie",
+              "tareas_pendientes"
+            ],
+            "explanation": "La primera lista necesita el texto de estado_serie y el número de tareas_pendientes. Las otras dos listas cambian los argumentos, pero vuelven a llamar a las mismas funciones.\n\nLas seis llamadas se pudieron compilar porque serie.h declara las dos funciones. Las dos definiciones están en serie.cpp, que quedó fuera de la selección. LNK1120 cuenta dos símbolos sin resolver, uno por cada función distinta."
+          }
+        },
+        {
+          "type": "heading",
+          "text": "Tres llamadas a una sola función"
         },
         {
           "type": "paragraph",
@@ -2532,6 +2751,38 @@
           "type": "code",
           "language": "cpp",
           "code": "#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nstd::string estado_serie(int hechas, int total);\n\n#endif\n"
+        },
+        {
+          "type": "paragraph",
+          "text": "Deja seleccionados serie.cpp y main.cpp. Pulsa «Compilar y comprobar diagnóstico». Busca qué función tiene una definición en cada archivo objeto. Compara dónde se escribieron los cuerpos de tareas_pendientes y estado_serie."
+        },
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\"\n         << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\"\n         << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n}\n",
+          "projectFiles": [
+            {
+              "path": "serie.h",
+              "initialCode": "#ifndef CPP_FUNDAMENTALS_SERIE_H\n#define CPP_FUNDAMENTALS_SERIE_H\n\n#include <string>\n\n// Dominio: 0 <= hechas <= total <= 40.\nint tareas_pendientes(int hechas, int total) {\n    return total - hechas;\n}\n\nstd::string estado_serie(int hechas, int total);\n\n#endif\n"
+            },
+            {
+              "path": "serie.cpp",
+              "initialCode": "#include \"serie.h\"\n\nstd::string estado_serie(int hechas, int total) {\n    if (tareas_pendientes(hechas, total) == 0) {\n        return \"Terminada\";\n    }\n\n    return \"En curso\";\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"serie.h\"\n#include <iostream>\n\nint main() {\n    using namespace std;\n\n    cout << estado_serie(3, 5) << \": \" << tareas_pendientes(3, 5) << \"\\n\"\n         << estado_serie(0, 0) << \": \" << tareas_pendientes(0, 0) << \"\\n\"\n         << estado_serie(5, 5) << \": \" << tareas_pendientes(5, 5);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "serie.cpp",
+            "main.cpp"
+          ],
+          "compileCheck": {
+            "diagnostic": "project-duplicate-definition",
+            "header": "serie.h",
+            "symbol": "tareas_pendientes",
+            "explanation": "La cabecera serie.h contiene la resta que hace tareas_pendientes. Como las dos fuentes incluyen la cabecera, el cuerpo de esa función llega tanto a main.obj como a serie.obj. El enlazador identifica la definición repetida con LNK2005.\n\nPara estado_serie, la cabecera solo indica cómo llamar a la función. Su cuerpo se escribió en serie.cpp y llega una sola vez al enlace."
+          }
         },
         {
           "type": "paragraph",
@@ -2718,6 +2969,48 @@
         "block_0016_0012",
         "block_0016_0013",
         "block_0016_0014"
+      ]
+    },
+    {
+      "activity": "sobres_sin_inclusion",
+      "blocks": [
+        "block_0007_0005",
+        "block_0007_0006",
+        "block_0007_0007",
+        "block_0007_0008"
+      ]
+    },
+    {
+      "activity": "sobres_sin_prototipo",
+      "blocks": [
+        "block_0007_0017",
+        "block_0007_0018"
+      ]
+    },
+    {
+      "activity": "sobres_dos_ausencias",
+      "blocks": [
+        "block_0009_0006"
+      ]
+    },
+    {
+      "activity": "sobres_cuerpo_repetido",
+      "blocks": [
+        "block_0009_0017"
+      ]
+    },
+    {
+      "activity": "serie_llamada_equivocada",
+      "blocks": [
+        "block_0017_0005",
+        "block_0017_0006",
+        "block_0017_0007"
+      ]
+    },
+    {
+      "activity": "serie_cuerpo_repetido",
+      "blocks": [
+        "block_0018_0010"
       ]
     }
   ],
@@ -10445,6 +10738,590 @@
           {
             "start": 3,
             "end": 12,
+            "text": "serie.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "objetivo_observar_fallo",
+        "path": "/text",
+        "sourceSha256": "e060d9baccffb4adc760f83b8ea876c363a774f689888726d12eb23b74892e3c",
+        "spans": []
+      },
+      {
+        "block": "sobres_sin_inclusion_consigna",
+        "path": "/text",
+        "sourceSha256": "ab674f47a2d85b9bd51af351e00f61c3e12ec8bb8a3f4d15cc8e0ce1b9625faa",
+        "spans": [
+          {
+            "start": 19,
+            "end": 29,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 32,
+            "end": 40,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 197,
+            "end": 205,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "sobres_sin_inclusion",
+        "path": "/compileCheck/explanation",
+        "sourceSha256": "a6151d4260fbff9ecae629e65c7a933bc6ad60d8e1c9fdba570e8ccb3d3b90bc",
+        "spans": [
+          {
+            "start": 20,
+            "end": 28,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 67,
+            "end": 85,
+            "text": "descripcion_sobres",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 128,
+            "end": 145,
+            "text": "sobres_necesarios",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 251,
+            "end": 256,
+            "text": "C3861",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 271,
+            "end": 281,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 434,
+            "end": 442,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "sobres_sin_prototipo_consigna",
+        "path": "/text",
+        "sourceSha256": "01f1bcbaffdf0f289b613491ec1c4cdc9a7b7d71e0f1da89252be83156833a98",
+        "spans": [
+          {
+            "start": 23,
+            "end": 33,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 36,
+            "end": 44,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 241,
+            "end": 249,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "sobres_sin_prototipo",
+        "path": "/compileCheck/explanation",
+        "sourceSha256": "426a8ab607f92a48857648bea6c60bccaf1f15cdfc4dfb50dc8c66a181b05048",
+        "spans": [
+          {
+            "start": 9,
+            "end": 17,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 26,
+            "end": 34,
+            "text": "sobres.h",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 92,
+            "end": 110,
+            "text": "descripcion_sobres",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 195,
+            "end": 200,
+            "text": "C3861",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 206,
+            "end": 223,
+            "text": "sobres_necesarios",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 325,
+            "end": 335,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "sobres_dos_avisos_titulo",
+        "path": "/text",
+        "sourceSha256": "d9d1a3625020351e99df009512598d5b9e0abb054ab6042cb3f7dbf0126c2604",
+        "spans": []
+      },
+      {
+        "block": "sobres_dos_ausencias_consigna",
+        "path": "/text",
+        "sourceSha256": "172036c9c8b817b4ef4f0a2943b349374f4e5f18711fa70325f872b364f28c8a",
+        "spans": [
+          {
+            "start": 33,
+            "end": 41,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 50,
+            "end": 60,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 250,
+            "end": 257,
+            "text": "LNK1120",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "sobres_dos_ausencias",
+        "path": "/compileCheck/explanation",
+        "sourceSha256": "5c4d7ffd4a3a00689743f0ade3b20ec01fd05d2b8e0e534ceefce9e451fdb696",
+        "spans": [
+          {
+            "start": 12,
+            "end": 20,
+            "text": "sobres.h",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 101,
+            "end": 109,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 176,
+            "end": 186,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 209,
+            "end": 227,
+            "text": "descripcion_sobres",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 246,
+            "end": 263,
+            "text": "sobres_necesarios",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 276,
+            "end": 283,
+            "text": "LNK1120",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 370,
+            "end": 380,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "sobres_cuerpo_repetido_consigna",
+        "path": "/text",
+        "sourceSha256": "a433f47bed0f1bd984cb864f153ce4bcdada70462c0f90e387cfb60482077054",
+        "spans": [
+          {
+            "start": 32,
+            "end": 42,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 45,
+            "end": 53,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "sobres_cuerpo_repetido",
+        "path": "/compileCheck/explanation",
+        "sourceSha256": "8e7b5ffedcf02e387997ced9a1d6cb1a34ded51aff5377d6f4bd3847dcdb82c5",
+        "spans": [
+          {
+            "start": 12,
+            "end": 20,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 35,
+            "end": 52,
+            "text": "sobres_necesarios",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 65,
+            "end": 73,
+            "text": "sobres.h",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 83,
+            "end": 91,
+            "text": "main.obj",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 105,
+            "end": 115,
+            "text": "sobres.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 154,
+            "end": 164,
+            "text": "sobres.obj",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 376,
+            "end": 393,
+            "text": "sobres_necesarios",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "serie_llamada_equivocada_consigna",
+        "path": "/text",
+        "sourceSha256": "ae5f7de6be5b5bbc565a8dd5392489a7e9ee09465a6182bd48adaa26757a2670",
+        "spans": [
+          {
+            "start": 21,
+            "end": 30,
+            "text": "serie.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 33,
+            "end": 41,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 172,
+            "end": 180,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "serie_llamada_equivocada",
+        "path": "/compileCheck/explanation",
+        "sourceSha256": "126d3747b84aaafddf29ffb4778d102fafe2146f64dcae94dc324b7e76d8d2bd",
+        "spans": [
+          {
+            "start": 11,
+            "end": 16,
+            "text": "C3861",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 24,
+            "end": 42,
+            "text": "estado_inexistente",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 64,
+            "end": 72,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 86,
+            "end": 93,
+            "text": "serie.h",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 120,
+            "end": 132,
+            "text": "estado_serie",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "serie_dos_ausencias_titulo",
+        "path": "/text",
+        "sourceSha256": "382781c20abeda310a6d94623eed1e6f5c423f51cd3db859f4998ef9dbac6400",
+        "spans": []
+      },
+      {
+        "block": "serie_dos_ausencias_consigna",
+        "path": "/text",
+        "sourceSha256": "782cf8d3a7cfa81363a554e0f008d90e433d3fd1b56dff0306b9bbec1243a29c",
+        "spans": [
+          {
+            "start": 61,
+            "end": 73,
+            "text": "estado_serie",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 113,
+            "end": 130,
+            "text": "tareas_pendientes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 155,
+            "end": 163,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 231,
+            "end": 238,
+            "text": "LNK1120",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 246,
+            "end": 255,
+            "text": "serie.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "serie_dos_ausencias",
+        "path": "/compileCheck/explanation",
+        "sourceSha256": "3d1c2a21e0915bdb91d107be166df59babe2bdb6940d5f107689de3d67f22c7c",
+        "spans": [
+          {
+            "start": 38,
+            "end": 50,
+            "text": "estado_serie",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 66,
+            "end": 83,
+            "text": "tareas_pendientes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 223,
+            "end": 230,
+            "text": "serie.h",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 288,
+            "end": 297,
+            "text": "serie.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 332,
+            "end": 339,
+            "text": "LNK1120",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "serie_una_ausencia_titulo",
+        "path": "/text",
+        "sourceSha256": "0e317ecf375148a144afae4250b7f21d50b4b5767814bf79f67755c75c2fbd22",
+        "spans": []
+      },
+      {
+        "block": "serie_cuerpo_repetido_consigna",
+        "path": "/text",
+        "sourceSha256": "07989ff6d1328b68e57f8f2962a73a6024d77572b320140ae09013ad13d25e8d",
+        "spans": [
+          {
+            "start": 19,
+            "end": 28,
+            "text": "serie.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 31,
+            "end": 39,
+            "text": "main.cpp",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 190,
+            "end": 207,
+            "text": "tareas_pendientes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 210,
+            "end": 222,
+            "text": "estado_serie",
+            "role": "cpp",
+            "reading": "technical"
+          }
+        ]
+      },
+      {
+        "block": "serie_cuerpo_repetido",
+        "path": "/compileCheck/explanation",
+        "sourceSha256": "509ef87ad584588041bebb0506f1d9bf44728871b326bf12736e1032ce9332dc",
+        "spans": [
+          {
+            "start": 12,
+            "end": 19,
+            "text": "serie.h",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 47,
+            "end": 64,
+            "text": "tareas_pendientes",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 148,
+            "end": 156,
+            "text": "main.obj",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 164,
+            "end": 173,
+            "text": "serie.obj",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 226,
+            "end": 233,
+            "text": "LNK2005",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 241,
+            "end": 253,
+            "text": "estado_serie",
+            "role": "cpp",
+            "reading": "technical"
+          },
+          {
+            "start": 330,
+            "end": 339,
             "text": "serie.cpp",
             "role": "cpp",
             "reading": "technical"
@@ -22830,6 +23707,48 @@
       "requires": [
         "outputOnly"
       ]
+    },
+    {
+      "activity": "sobres_sin_inclusion",
+      "requires": [
+        "outputOnly"
+      ]
+    },
+    {
+      "activity": "sobres_sin_prototipo",
+      "requires": [
+        "outputOnly"
+      ]
+    },
+    {
+      "activity": "sobres_dos_ausencias",
+      "requires": [
+        "outputOnly"
+      ]
+    },
+    {
+      "activity": "sobres_cuerpo_repetido",
+      "requires": [
+        "outputOnly"
+      ]
+    },
+    {
+      "activity": "serie_llamada_equivocada",
+      "requires": [
+        "outputOnly"
+      ]
+    },
+    {
+      "activity": "serie_dos_ausencias",
+      "requires": [
+        "outputOnly"
+      ]
+    },
+    {
+      "activity": "serie_cuerpo_repetido",
+      "requires": [
+        "outputOnly"
+      ]
     }
   ],
   "stateLayout": {
@@ -24464,6 +25383,9 @@
           "block_0007_0002",
           "block_0007_0003",
           "block_0007_0004",
+          "objetivo_observar_fallo",
+          "sobres_sin_inclusion_consigna",
+          "sobres_sin_inclusion",
           "block_0007_0005",
           "block_0007_0006",
           "block_0007_0007",
@@ -24476,6 +25398,8 @@
           "block_0007_0014",
           "block_0007_0015",
           "block_0007_0016",
+          "sobres_sin_prototipo_consigna",
+          "sobres_sin_prototipo",
           "block_0007_0017",
           "block_0007_0018",
           "block_0007_0019"
@@ -24511,6 +25435,9 @@
           "block_0009_0003",
           "block_0009_0004",
           "block_0009_0005",
+          "sobres_dos_avisos_titulo",
+          "sobres_dos_ausencias_consigna",
+          "sobres_dos_ausencias",
           "block_0009_0006",
           "block_0009_0007",
           "block_0009_0008",
@@ -24522,6 +25449,8 @@
           "block_0009_0014",
           "block_0009_0015",
           "block_0009_0016",
+          "sobres_cuerpo_repetido_consigna",
+          "sobres_cuerpo_repetido",
           "block_0009_0017",
           "block_0009_0018",
           "block_0009_0019",
@@ -24685,6 +25614,8 @@
           "block_0017_0002",
           "block_0017_0003",
           "block_0017_0004",
+          "serie_llamada_equivocada_consigna",
+          "serie_llamada_equivocada",
           "block_0017_0005",
           "block_0017_0006",
           "block_0017_0007",
@@ -24701,6 +25632,10 @@
         "blocks": [
           "block_0018_0000",
           "block_0018_0001",
+          "serie_dos_ausencias_titulo",
+          "serie_dos_ausencias_consigna",
+          "serie_dos_ausencias",
+          "serie_una_ausencia_titulo",
           "block_0018_0002",
           "block_0018_0003",
           "block_0018_0004",
@@ -24709,6 +25644,8 @@
           "block_0018_0007",
           "block_0018_0008",
           "block_0018_0009",
+          "serie_cuerpo_repetido_consigna",
+          "serie_cuerpo_repetido",
           "block_0018_0010",
           "block_0018_0011"
         ]
@@ -26206,7 +27143,170 @@
         ]
       }
     },
-    "additions": [],
+    "additions": [
+      {
+        "id": "objetivo_observar_fallo",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 20,
+          "block": 0
+        },
+        "progressPage": "page_0007"
+      },
+      {
+        "id": "sobres_sin_inclusion_consigna",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 20,
+          "block": 1
+        },
+        "progressPage": "page_0007"
+      },
+      {
+        "id": "sobres_sin_inclusion",
+        "sha256": "6d935198b4ce7c4f2c7e0681b9d3a8c95ac6ff0c0d2a0a7dd21b457129c4381d",
+        "storage": {
+          "page": 20,
+          "block": 2
+        },
+        "progressPage": "page_0007"
+      },
+      {
+        "id": "sobres_sin_prototipo_consigna",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 20,
+          "block": 3
+        },
+        "progressPage": "page_0007"
+      },
+      {
+        "id": "sobres_sin_prototipo",
+        "sha256": "87c2aa7c06c7325735f572bdb9387e878529fe1ae8b38062b3dca03026d688a3",
+        "storage": {
+          "page": 20,
+          "block": 4
+        },
+        "progressPage": "page_0007"
+      },
+      {
+        "id": "sobres_dos_avisos_titulo",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 20,
+          "block": 5
+        },
+        "progressPage": "page_0009"
+      },
+      {
+        "id": "sobres_dos_ausencias_consigna",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 20,
+          "block": 6
+        },
+        "progressPage": "page_0009"
+      },
+      {
+        "id": "sobres_dos_ausencias",
+        "sha256": "83603f583107fcb98a95632d49308cd2c24e41eda96a823f3e53acd65400df73",
+        "storage": {
+          "page": 20,
+          "block": 7
+        },
+        "progressPage": "page_0009"
+      },
+      {
+        "id": "sobres_cuerpo_repetido_consigna",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 20,
+          "block": 8
+        },
+        "progressPage": "page_0009"
+      },
+      {
+        "id": "sobres_cuerpo_repetido",
+        "sha256": "35b240c6d6dff9fa33ae781f9962ab01b6241a54831bc1992aae23f4cb2ca080",
+        "storage": {
+          "page": 20,
+          "block": 9
+        },
+        "progressPage": "page_0009"
+      },
+      {
+        "id": "serie_llamada_equivocada_consigna",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 20,
+          "block": 10
+        },
+        "progressPage": "page_0017"
+      },
+      {
+        "id": "serie_llamada_equivocada",
+        "sha256": "1b3fa93d073999ca7aa9531b93ed6194cf03f36c58ea7cac2aaea2849dc33708",
+        "storage": {
+          "page": 20,
+          "block": 11
+        },
+        "progressPage": "page_0017"
+      },
+      {
+        "id": "serie_dos_ausencias_titulo",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 20,
+          "block": 12
+        },
+        "progressPage": "page_0018"
+      },
+      {
+        "id": "serie_dos_ausencias_consigna",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 20,
+          "block": 13
+        },
+        "progressPage": "page_0018"
+      },
+      {
+        "id": "serie_dos_ausencias",
+        "sha256": "169e7929bef64935909b251ea8d5fc1d239fab0a6d1a98da402c84e7fc075205",
+        "storage": {
+          "page": 20,
+          "block": 14
+        },
+        "progressPage": "page_0018"
+      },
+      {
+        "id": "serie_una_ausencia_titulo",
+        "sha256": "a30d0555835b703d0dd5a90aabb0134813afd11904b5364f69f03b01695f6d7a",
+        "storage": {
+          "page": 20,
+          "block": 15
+        },
+        "progressPage": "page_0018"
+      },
+      {
+        "id": "serie_cuerpo_repetido_consigna",
+        "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5",
+        "storage": {
+          "page": 20,
+          "block": 16
+        },
+        "progressPage": "page_0018"
+      },
+      {
+        "id": "serie_cuerpo_repetido",
+        "sha256": "1dbd15a9a337e17dd166c8a49e38a37d40b0af6bf0d8e0fa425a1aa8ea5034d2",
+        "storage": {
+          "page": 20,
+          "block": 17
+        },
+        "progressPage": "page_0018"
+      }
+    ],
     "editorial": []
   }
 }
