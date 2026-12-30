@@ -45,3 +45,7 @@ LGAED_CAP("preserveVectors", 3, "execution", "analyzer", "Conservación de los v
 LGAED_CAP("localTotals", 3, "execution", "analyzer", "Acumulación local en main de retornos efectivos y su campo numérico de salida")
 LGAED_CAP("distinctGroup", 4, "semantic", "analyzer", "Identidad distinta de los acumuladores locales de cada pareja activa")
 LGAED_CAP("functionCases", 4, "execution", "", "Retornos de la función ante argumentos propios, independientemente de main")
+LGAED_CAP("declarations", 5, "semantic", "", "Firmas públicas disponibles para un cliente que solo incluye la cabecera indicada")
+LGAED_CAP("includedBy", 5, "source", "", "Inclusión activa de una cabecera en cada fuente seleccionada")
+LGAED_CAP("guard", 5, "source", "", "Protección de la cabecera con la macro solicitada")
+LGAED_CAP("fixedFiles", 5, "source", "", "Conservación de los archivos proporcionados salvo espacios y comentarios")

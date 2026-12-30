@@ -1,6 +1,6 @@
 #pragma once
 #include "core/cpp_reference_contract.hpp"
-#include "core/cpp_project.hpp"
+#include "core/cpp_plan_directives.hpp"
 #include "core/cpp_plan_semantics.hpp"
 #include <map>
 
@@ -83,12 +83,14 @@ struct Unit {
             sites.push_back(std::move(site));
         }
     }
-    bool read(std::string_view source){
+    bool read(std::string_view source,bool conditional_includes=false){
         auto raw=cpp_expression_repair_detail::tokens(source);
-        if(!raw||!cpp_expression_repair_detail::source_tokens_valid(*raw))return false;
+        if(!raw||(!cpp_expression_repair_detail::source_tokens_valid(*raw)&&
+           !(conditional_includes&&interfaces::only_conditional_includes(*raw))))return false;
         for(auto& x:*raw)if(!x.value.starts_with("comment:")){
             if(x.value.starts_with("directive:")){
-                // source_tokens_valid has already ruled out macros and
+                if(!cpp_expression_repair_detail::include_directive(x.value))continue;
+                // The checks above have already ruled out macros and
                 // trailing non-comment text. Keep the actual header name.
                 const auto begin=x.value.find_first_of("<\"");
                 const auto end=x.value.find(x.value[begin]=='<'?'>':'"',begin+1);
@@ -454,7 +456,7 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
     };
     for(const auto& [path,text]:files)if(compiled(path)){
         auto& unit=program.units[path];
-        if(!unit.read(text))return unsupported("No se pudo analizar la estructura de las funciones.");
+        if(!unit.read(text,!ref.procedure.headers.empty()))return unsupported("No se pudo analizar la estructura de las funciones.");
         if(!resolve_signatures(unit,files,path,ref.procedure))
             return unsupported("No se pudo determinar la firma de una función del programa.");
     }
@@ -477,7 +479,7 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
         if(current==files.end())return false;
         if(!compiled(path))return ref.preserve=="none"||same_program(text,current->second);
         auto& initial=original[path];
-        if(!initial.read(text))return false;
+        if(!initial.read(text,!ref.procedure.headers.empty()))return false;
         const auto& unit=program.units.at(path);
         if(ref.preserve=="program")return views(initial.t,0,initial.t.size())==views(unit.t,0,unit.t.size());
         if(ref.preserve=="slots"){
@@ -492,7 +494,15 @@ inline bool check_source(Program& program,const CppProjectFiles& files,const Cpp
         "Completa cada función en el lugar de su declaración y conserva el resto del programa, incluido main.":
         "Conserva las instrucciones del programa de observación. Puedes cambiar espacios y comentarios.");};
     if(!ref.template_source.empty()&&!check_template("",ref.template_source))return wrong_template();
-    for(const auto& [path,text]:plan.project_files)if(!check_template(path,text))return wrong_template();
+    // Whole-project and per-file protection share the authenticated token
+    // comparison used for file-specific feedback in the runner.
+    if(ref.preserve=="program"){
+        const auto match=interfaces::fixed_mismatch(files,ref);
+        if(!match)return unsupported("No se pudo comparar el programa proporcionado.");
+        if(!match->empty())return wrong_template();
+    }
+    if(ref.preserve=="slots"||std::ranges::any_of(plan.functions,[](const auto& f){return f.preserve;}))
+        for(const auto& [path,text]:plan.project_files)if(!check_template(path,text))return wrong_template();
     if(plan.prohibit_using_namespace)for(const auto& [path,unit]:program.units){
         for(std::size_t i=1;i<unit.t.size();++i)
             if(unit.t[i-1].value=="id:using"&&unit.t[i].value=="id:namespace")

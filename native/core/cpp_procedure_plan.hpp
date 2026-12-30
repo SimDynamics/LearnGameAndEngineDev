@@ -98,6 +98,12 @@ struct CppPlanLocalTotal {
     std::string distinct_group;
     bool operator==(const CppPlanLocalTotal&) const = default;
 };
+struct CppPlanHeader {
+    std::string file;
+    std::vector<std::string> declarations, included_by;
+    std::string guard;
+    bool operator==(const CppPlanHeader&) const = default;
+};
 struct CppProcedurePlan {
     std::string id;
     std::vector<CppPlanFunction> functions;
@@ -111,6 +117,8 @@ struct CppProcedurePlan {
     int catalog_version = 1;
     std::vector<CppPlanCallForm> call_forms;
     std::vector<CppPlanLocalTotal> local_totals;
+    std::vector<CppPlanHeader> headers;
+    std::vector<std::string> fixed_files;
     bool operator==(const CppProcedurePlan&) const = default;
 };
 
@@ -134,7 +142,6 @@ inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
     bool present = false;
     const auto field = [&](std::string_view value) {
         present = true;
-        // Every field is a validated ASCII identifier, an enum or a number.
         for (const unsigned char c : value) hash = (hash ^ c) * 1099511628211ULL;
         hash = (hash ^ '/') * 1099511628211ULL;
     };
@@ -148,6 +155,20 @@ inline std::string cpp_flow_coverage(const CppProcedurePlan& plan) {
     for (const auto& total : plan.local_totals) {
         field("localTotals"); field(total.function); number(total.output_field);
         if (!total.distinct_group.empty()) { field("distinctGroup"); field(total.distinct_group); }
+    }
+    // Slashes delimit fields. Count UTF-8 bytes to disambiguate paths.
+    const auto path_field = [&](std::string_view path) { number(path.size()); field(path); };
+    for (const auto& h : plan.headers) {
+        field("header"); path_field(h.file);
+        number(h.declarations.size());
+        for (const auto& name : h.declarations) field(name);
+        number(h.included_by.size());
+        for (const auto& path : h.included_by) path_field(path);
+        field(h.guard);
+    }
+    if (!plan.fixed_files.empty()) {
+        field("fixedFiles"); number(plan.fixed_files.size());
+        for (const auto& path : plan.fixed_files) path_field(path);
     }
     for (std::size_t i = 0; i < plan.functions.size(); ++i) {
         const auto& fn = plan.functions[i];
@@ -227,6 +248,12 @@ inline std::set<std::string> cpp_plan_requirements(const CppProcedurePlan& plan,
     if (plan.prohibit_using_namespace) add("prohibitUsingNamespace");
     if (!plan.call_forms.empty()) add("callForms");
     if (!plan.local_totals.empty()) add("localTotals");
+    if (!plan.fixed_files.empty()) add("fixedFiles");
+    for (const auto& h : plan.headers) {
+        if (!h.declarations.empty()) add("declarations");
+        if (!h.included_by.empty()) add("includedBy");
+        if (!h.guard.empty()) add("guard");
+    }
     for (const auto& t : plan.local_totals) if (!t.distinct_group.empty()) add("distinctGroup");
     for (const auto& f : plan.functions) {
         if (!f.preserve_vectors.empty()) add("preserveVectors");
@@ -588,19 +615,52 @@ inline bool flow_valid(const CppPlanCall& call, const CppPlanFunction& fn,
     }
     return std::ranges::all_of(alternatives, [](const auto& item) { return item.second >= 2; });
 }
+
+// The loader checks header membership against the original editor, even
+// when there is no preservation rule and no template in the executable plan.
+inline bool project_obligations_valid(const CppProcedurePlan& plan, const std::set<std::string>& selected) {
+    if (plan.headers.empty() && plan.fixed_files.empty()) return true;
+    const auto allows = [&](auto name) { return cpp_plan_capability(name, plan.catalog_version) != nullptr; };
+    if (selected.empty() || plan.headers.size() > 256 || plan.fixed_files.size() > 256 ||
+        (!plan.fixed_files.empty() && !allows("fixedFiles"))) return false;
+    std::set<std::string> fixed, headers;
+    for (const auto& path : plan.fixed_files)
+        if (path.empty() || !fixed.insert(path).second ||
+            std::ranges::find(plan.project_files, path, &CppProjectFiles::value_type::first) == plan.project_files.end())
+            return false;
+    for (const auto& h : plan.headers) {
+        if (h.file.empty() || selected.contains(h.file) || !headers.insert(h.file).second ||
+            (h.declarations.empty() && h.included_by.empty() && h.guard.empty()) ||
+            (!h.guard.empty() && (!allows("guard") || !cpp_procedure_identifier(h.guard))) ||
+            (!h.declarations.empty() && !allows("declarations")) ||
+            (!h.included_by.empty() && !allows("includedBy")) ||
+            h.declarations.size() > plan.functions.size() || h.included_by.size() > selected.size()) return false;
+        std::set<std::string> names, clients;
+        for (const auto& name : h.declarations) {
+            const auto fn = std::ranges::find(plan.functions, name, &CppPlanFunction::name);
+            if (fn == plan.functions.end() || fn->match_by_signature || !names.insert(name).second) return false;
+        }
+        for (const auto& path : h.included_by)
+            if (!selected.contains(path) || !clients.insert(path).second) return false;
+    }
+    return true;
+}
 } // namespace cpp_plan_detail
 
 inline bool cpp_plan_valid(const CppProcedurePlan& plan, std::string_view preserve,
                            std::string_view template_source) {
     using namespace cpp_plan_detail;
+    const bool standalone = preserve == "program" ||
+        (preserve == "none" && (!plan.headers.empty() || !plan.fixed_files.empty()));
     if (plan.catalog_version < 1 || plan.catalog_version > cpp_plan_catalog_version ||
         !cpp_procedure_identifier(plan.id) ||
         (preserve != "none" && preserve != "program" && preserve != "slots") ||
         plan.functions.size() > 12 || plan.relations.size() > 12 || plan.cases.size() > 256 ||
-        (plan.functions.empty() && (preserve != "program" || !plan.cases.empty()))) return false;
-    bool needs_source = preserve != "none", has_local_using = false;
+        (plan.functions.empty() && (!standalone || !plan.cases.empty()))) return false;
+    bool needs_source = preserve != "none" || !plan.fixed_files.empty(), has_local_using = false;
     const std::set<std::string> selected(plan.source_files.begin(), plan.source_files.end());
-    if (selected.size() != plan.source_files.size() || selected.contains("") || selected.size() > 256)
+    if (selected.size() != plan.source_files.size() || selected.contains("") || selected.size() > 256 ||
+        !project_obligations_valid(plan, selected))
         return false;
     std::set<std::string> names, relations;
     for (const auto& f : plan.functions) {
@@ -757,7 +817,8 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
             });
         });
     if (extended) {
-        frame = plan.catalog_version >= 4 ? "procedure-v6/" : plan.catalog_version >= 3 ? "procedure-v5/" :
+        frame = plan.catalog_version >= 5 ? "procedure-v7/" : plan.catalog_version >= 4 ? "procedure-v6/" :
+            plan.catalog_version >= 3 ? "procedure-v5/" :
             plan.catalog_version != 1 ? "procedure-v4/" : flow ? "procedure-v3/" : "procedure-v2/";
         if (plan.catalog_version != 1) number(plan.catalog_version);
         if (plan.catalog_version >= 3) {
@@ -772,6 +833,19 @@ inline std::string cpp_plan_frame(const CppProcedurePlan& plan, std::string_view
                 text(total.function); number(total.output_field);
                 if (plan.catalog_version >= 4) text(total.distinct_group);
             }
+        }
+        if (plan.catalog_version >= 5) {
+            number(plan.headers.size());
+            for (const auto& h : plan.headers) {
+                text(h.file);
+                number(h.declarations.size());
+                for (const auto& name : h.declarations) text(name);
+                number(h.included_by.size());
+                for (const auto& path : h.included_by) text(path);
+                text(h.guard);
+            }
+            number(plan.fixed_files.size());
+            for (const auto& path : plan.fixed_files) text(path);
         }
         number(plan.prohibit_using_namespace);
         number(plan.source_files.size());

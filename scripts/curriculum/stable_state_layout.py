@@ -8057,7 +8057,7 @@ def _validate_compiler_input_checks(document: dict) -> None:
                     "A single-source input check requires initialCode")
         for ref in check.get("referenceChecks", []):
             if ref["kind"] == "procedure":
-                procedure.validate_sources(ref, sources, require)
+                procedure.validate_sources(ref, sources, require, project_files=owner.get("projectFiles", []))
         output_check = owner["outputCheck"]
         comparison = output_check.get("inputComparison", "exact")
         require(type(comparison) is str and comparison in {"exact", "tokens"},

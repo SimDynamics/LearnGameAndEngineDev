@@ -1,0 +1,179 @@
+{
+  "horario": {
+    "activity": "block_0000_0000",
+    "kind": "referencia",
+    "files": {}
+  },
+  "cuerpos_equivalentes": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "tramo.cpp": "#include \"tramo.hpp\"\nnamespace Viaje {\n    int duracion(int km, int ritmo) {\n        const int minutos = ritmo * km;\n        return minutos;\n    }\n}\n",
+      "terminal.cpp": "#include \"terminal.h\"\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return espera + trayecto;\n    }\n}\n"
+    }
+  },
+  "declaraciones_equivalentes": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "tramo.hpp": "#ifndef RUTA_TRAMO_HPP\n#define RUTA_TRAMO_HPP\nnamespace Viaje {\n    int duracion(int distancia, int ritmo);\n}\n#endif\n",
+      "terminal.h": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n    int llegada(int, /* pausa */ int);\n}\n#endif\n"
+    }
+  },
+  "espacios_en_cliente": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "main.cpp": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    std::cout << Terminal::llegada(tramo  , /* espera */  12);\n}\n"
+    }
+  },
+  "guarda_inadecuada": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.h": "#ifndef OTRA_TERMINAL_H\n#define OTRA_TERMINAL_H\nnamespace Terminal {\n    int llegada(int minutos, int espera);\n}\n#endif\n"
+    },
+    "hint": "terminal.h"
+  },
+  "declaracion_en_otra_cabecera": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.h": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n    // int llegada(int minutos, int espera);\n}\n#endif\n",
+      "tramo.hpp": "#ifndef RUTA_TRAMO_HPP\n#define RUTA_TRAMO_HPP\nnamespace Viaje {\n    int duracion(int kilometros, int minutos_por_km);\n}\nnamespace Terminal { int llegada(int minutos, int espera); }\n#endif\n"
+    },
+    "hint": "llegada",
+    "hintFile": "terminal.h"
+  },
+  "inclusion_inactiva": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.cpp": "#if 0\n#include \"terminal.h\"\n#endif\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+    },
+    "hint": "terminal.cpp"
+  },
+  "sin_primera_inclusion": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "tramo.cpp": "\nnamespace Viaje {\n    int duracion(int km, int ritmo) {\n        return km * ritmo;\n    }\n}\n"
+    },
+    "hint": "tramo.cpp"
+  },
+  "cliente_modificado": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "main.cpp": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    const int pausa{12};\n    std::cout << Terminal::llegada(tramo, pausa);\n}\n"
+    },
+    "hint": "main.cpp"
+  },
+  "solo_inclusion": {
+    "activity": "block_0001_0000",
+    "kind": "referencia",
+    "files": {}
+  },
+  "cliente_libre": {
+    "activity": "block_0001_0000",
+    "kind": "valida",
+    "files": {
+      "main.cpp": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    const int pausa{12};\n    std::cout << Terminal::llegada(tramo, pausa);\n}\n"
+    }
+  },
+  "guarda_libre": {
+    "activity": "block_0001_0000",
+    "kind": "valida",
+    "files": {
+      "terminal.h": "#ifndef OTRA_TERMINAL_H\n#define OTRA_TERMINAL_H\nnamespace Terminal {\n    int llegada(int minutos, int espera);\n}\n#endif\n"
+    }
+  },
+  "declaraciones_libres": {
+    "activity": "block_0001_0000",
+    "kind": "valida",
+    "files": {
+      "terminal.h": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n    // int llegada(int minutos, int espera);\n}\n#endif\n",
+      "tramo.hpp": "#ifndef RUTA_TRAMO_HPP\n#define RUTA_TRAMO_HPP\nnamespace Viaje {\n    int duracion(int kilometros, int minutos_por_km);\n}\nnamespace Terminal { int llegada(int minutos, int espera); }\n#endif\n"
+    }
+  },
+  "inclusion_todavia_obligatoria": {
+    "activity": "block_0001_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.cpp": "#if 0\n#include \"terminal.h\"\n#endif\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+    },
+    "hint": "terminal.cpp"
+  },
+  "incluir_tras_ayudante": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "terminal.cpp": "int duplicar(int x) { return x + x; }\n#include \"terminal.h\"\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+    }
+  },
+  "inclusion_segun_compilador": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "terminal.cpp": "#if defined(_MSC_VER)\n#include \"terminal.h\"\n#endif\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+    }
+  },
+  "guarda_sin_anulacion_activa": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "terminal.h": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n    int llegada(int minutos, int espera);\n}\n#if 0\n#undef RUTA_TERMINAL_H\n#endif\n#endif\n"
+    }
+  },
+  "inclusion_tras_definicion": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.cpp": "namespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n\n#include \"terminal.h\"\n"
+    },
+    "hint": "terminal.cpp",
+    "hintFile": "terminal.h"
+  },
+  "anular_macro_en_rama_activa": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.h": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n    int llegada(int minutos, int espera);\n}\n#if 7 == 7\n#undef RUTA_TERMINAL_H\n#endif\n#endif\n"
+    },
+    "hint": "terminal.h"
+  },
+  "prototipo_tras_cierre_de_guarda": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.h": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n    int salida(int min);\n}\n#endif\n\nnamespace Terminal { int llegada(int minutos, int espera); }\n"
+    },
+    "hint": "terminal.h"
+  },
+  "nombre_de_cabecera_por_macro": {
+    "activity": "block_0000_0000",
+    "kind": "valida",
+    "files": {
+      "terminal.cpp": "#define PLAN_DE_VIAJE \"terminal.h\"\n#include PLAN_DE_VIAJE\n#undef PLAN_DE_VIAJE\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+    }
+  },
+  "inclusion_suprimida_por_macro_de_guarda": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.cpp": "#define RUTA_TERMINAL_H\n#include \"terminal.h\"\n#undef RUTA_TERMINAL_H\n\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+    },
+    "hint": "terminal.cpp",
+    "hintFile": "terminal.h"
+  },
+  "interfaz_activa_excepto_al_definir": {
+    "activity": "block_0000_0000",
+    "kind": "procedimiento",
+    "files": {
+      "terminal.h": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n#ifndef SIN_CONTRATO\n    int llegada(int minutos, int espera);\n#endif\n}\n#endif\n",
+      "terminal.cpp": "#define SIN_CONTRATO\n#include \"terminal.h\"\n#undef SIN_CONTRATO\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+    },
+    "hint": "terminal.cpp",
+    "hintFile": "terminal.h"
+  }
+}

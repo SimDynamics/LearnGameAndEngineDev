@@ -1,0 +1,418 @@
+{
+  "id": "cpp_fundamentals__edition_es_1__funciones_y_contratos__qa_horarios",
+  "title": "Horarios de viaje",
+  "compilerPuzzlesRequired": true,
+  "courseEdition": {
+    "version": 1,
+    "courseId": "cpp_fundamentals",
+    "locale": "es",
+    "generation": 1,
+    "id": "cpp_desde_cero_2026"
+  },
+  "pages": [
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    std::cout << Terminal::llegada(tramo, 12);\n}\n",
+          "projectFiles": [
+            {
+              "path": "tramo.hpp",
+              "initialCode": "#ifndef RUTA_TRAMO_HPP\n#define RUTA_TRAMO_HPP\nnamespace Viaje {\n    int duracion(int kilometros, int minutos_por_km);\n}\n#endif\n"
+            },
+            {
+              "path": "terminal.h",
+              "initialCode": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n    int llegada(int minutos, int espera);\n}\n#endif\n"
+            },
+            {
+              "path": "tramo.cpp",
+              "initialCode": "#include \"tramo.hpp\"\nnamespace Viaje {\n    int duracion(int km, int ritmo) {\n        return km * ritmo;\n    }\n}\n"
+            },
+            {
+              "path": "terminal.cpp",
+              "initialCode": "#include \"terminal.h\"\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    std::cout << Terminal::llegada(tramo, 12);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "terminal.cpp",
+            "main.cpp",
+            "tramo.cpp"
+          ],
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "36",
+                  "36\n"
+                ],
+                "explanation": "El recorrido dura 24 minutos y la espera añade 12."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    std::cout << Terminal::llegada(tramo, 12);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "cpp_compiler",
+          "initialCode": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    std::cout << Terminal::llegada(tramo, 12);\n}\n",
+          "projectFiles": [
+            {
+              "path": "tramo.hpp",
+              "initialCode": "#ifndef RUTA_TRAMO_HPP\n#define RUTA_TRAMO_HPP\nnamespace Viaje {\n    int duracion(int kilometros, int minutos_por_km);\n}\n#endif\n"
+            },
+            {
+              "path": "terminal.h",
+              "initialCode": "#ifndef RUTA_TERMINAL_H\n#define RUTA_TERMINAL_H\nnamespace Terminal {\n    int llegada(int minutos, int espera);\n}\n#endif\n"
+            },
+            {
+              "path": "tramo.cpp",
+              "initialCode": "#include \"tramo.hpp\"\nnamespace Viaje {\n    int duracion(int km, int ritmo) {\n        return km * ritmo;\n    }\n}\n"
+            },
+            {
+              "path": "terminal.cpp",
+              "initialCode": "#include \"terminal.h\"\nnamespace Terminal {\n    int llegada(int trayecto, int espera) {\n        return trayecto + espera;\n    }\n}\n"
+            },
+            {
+              "path": "main.cpp",
+              "initialCode": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    std::cout << Terminal::llegada(tramo, 12);\n}\n"
+            }
+          ],
+          "sourceFiles": [
+            "terminal.cpp",
+            "main.cpp",
+            "tramo.cpp"
+          ],
+          "outputCheck": {
+            "inputComparison": "tokens",
+            "cases": [
+              {
+                "standardInput": "",
+                "outputs": [
+                  "36",
+                  "36\n"
+                ],
+                "explanation": "El recorrido dura 24 minutos y la espera añade 12."
+              }
+            ]
+          }
+        },
+        {
+          "type": "code",
+          "language": "cpp",
+          "code": "#include \"tramo.hpp\"\n#include \"terminal.h\"\n#include <iostream>\n\nint main() {\n    const int tramo = Viaje::duracion(12, 2);\n    std::cout << Terminal::llegada(tramo, 12);\n}\n"
+        }
+      ]
+    },
+    {
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Fin del recorrido."
+        }
+      ]
+    }
+  ],
+  "referenceAfter": [
+    {
+      "activity": "block_0000_0000",
+      "blocks": [
+        "block_0000_0001"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "blocks": [
+        "block_0001_0001"
+      ]
+    }
+  ],
+  "compilerInputChecks": [
+    {
+      "activity": "block_0000_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "trayecto",
+          "revision": 1,
+          "catalogVersion": 5,
+          "preserve": "none",
+          "functions": [
+            {
+              "name": "Viaje::duracion",
+              "file": "tramo.cpp",
+              "returnType": "int",
+              "parameters": [
+                "intValue",
+                "intValue"
+              ]
+            },
+            {
+              "name": "Terminal::llegada",
+              "file": "terminal.cpp",
+              "returnType": "int",
+              "parameters": [
+                "intValue",
+                "intValue"
+              ]
+            }
+          ],
+          "headers": [
+            {
+              "file": "tramo.hpp",
+              "declarations": [
+                "Viaje::duracion"
+              ],
+              "includedBy": [
+                "tramo.cpp",
+                "main.cpp"
+              ],
+              "guard": "RUTA_TRAMO_HPP"
+            },
+            {
+              "file": "terminal.h",
+              "declarations": [
+                "Terminal::llegada"
+              ],
+              "includedBy": [
+                "terminal.cpp",
+                "main.cpp"
+              ],
+              "guard": "RUTA_TERMINAL_H"
+            }
+          ],
+          "fixedFiles": [
+            "main.cpp"
+          ],
+          "cases": [
+            {
+              "standardInput": "",
+              "outputs": [
+                "36",
+                "36\n"
+              ],
+              "calls": [
+                {
+                  "function": "Viaje::duracion",
+                  "caller": "main",
+                  "arguments": [
+                    12,
+                    2
+                  ],
+                  "returns": 24
+                },
+                {
+                  "function": "Terminal::llegada",
+                  "caller": "main",
+                  "arguments": [
+                    24,
+                    12
+                  ],
+                  "returns": 36
+                }
+              ]
+            },
+            {
+              "standardInput": "",
+              "outputs": [
+                "42",
+                "42\n"
+              ],
+              "calls": [
+                {
+                  "function": "Viaje::duracion",
+                  "caller": "main",
+                  "arguments": [
+                    12,
+                    2
+                  ],
+                  "returns": 24,
+                  "replace": 30
+                },
+                {
+                  "function": "Terminal::llegada",
+                  "caller": "main",
+                  "arguments": [
+                    30,
+                    12
+                  ],
+                  "returns": 42
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "probes": [],
+      "referenceChecks": [
+        {
+          "kind": "procedure",
+          "id": "uso_de_terminal",
+          "revision": 1,
+          "catalogVersion": 5,
+          "preserve": "none",
+          "functions": [],
+          "headers": [
+            {
+              "file": "terminal.h",
+              "includedBy": [
+                "terminal.cpp"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "compilerProcedureRequirements": [
+    {
+      "activity": "block_0000_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:trayecto",
+        "procedure:trayecto:calls",
+        "procedure:trayecto:declarations",
+        "procedure:trayecto:file",
+        "procedure:trayecto:fixedFiles",
+        "procedure:trayecto:flow_14018541888192965978",
+        "procedure:trayecto:guard",
+        "procedure:trayecto:includedBy",
+        "procedure:trayecto:ordered",
+        "procedure:trayecto:replace",
+        "procedure:trayecto:returns"
+      ]
+    },
+    {
+      "activity": "block_0001_0000",
+      "requires": [
+        "referenceChecks",
+        "procedure:uso_de_terminal",
+        "procedure:uso_de_terminal:flow_14105411231042974062",
+        "procedure:uso_de_terminal:includedBy"
+      ]
+    }
+  ],
+  "stateLayout": {
+    "version": 2,
+    "locale": "es",
+    "origin": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          {
+            "id": "block_0000_0000",
+            "sha256": "7705ffb314c7bd1980f49528455e6669b01d13dfb86232f9b95ed4e28adf76b3"
+          },
+          {
+            "id": "block_0000_0001",
+            "sha256": "2b25d711eb6e2f4d12e42867aa8ff6060b195036572eb01a9df89b8dade92f41"
+          }
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          {
+            "id": "block_0001_0000",
+            "sha256": "7705ffb314c7bd1980f49528455e6669b01d13dfb86232f9b95ed4e28adf76b3"
+          },
+          {
+            "id": "block_0001_0001",
+            "sha256": "2b25d711eb6e2f4d12e42867aa8ff6060b195036572eb01a9df89b8dade92f41"
+          }
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          {
+            "id": "block_0002_0000",
+            "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+          }
+        ]
+      }
+    ],
+    "current": [
+      {
+        "id": "page_0000",
+        "blocks": [
+          "block_0000_0000",
+          "block_0000_0001"
+        ]
+      },
+      {
+        "id": "page_0001",
+        "blocks": [
+          "block_0001_0000",
+          "block_0001_0001"
+        ]
+      },
+      {
+        "id": "page_0002",
+        "blocks": [
+          "block_0002_0000"
+        ]
+      }
+    ],
+    "family": {
+      "es": {
+        "sha256": "67c751569ab580aba34ddd9d7a5abbddb5b775e6fd95c0f75e307e99f829ab51",
+        "origin": [
+          {
+            "id": "page_0000",
+            "blocks": [
+              {
+                "id": "block_0000_0000",
+                "sha256": "7705ffb314c7bd1980f49528455e6669b01d13dfb86232f9b95ed4e28adf76b3"
+              },
+              {
+                "id": "block_0000_0001",
+                "sha256": "2b25d711eb6e2f4d12e42867aa8ff6060b195036572eb01a9df89b8dade92f41"
+              }
+            ]
+          },
+          {
+            "id": "page_0001",
+            "blocks": [
+              {
+                "id": "block_0001_0000",
+                "sha256": "7705ffb314c7bd1980f49528455e6669b01d13dfb86232f9b95ed4e28adf76b3"
+              },
+              {
+                "id": "block_0001_0001",
+                "sha256": "2b25d711eb6e2f4d12e42867aa8ff6060b195036572eb01a9df89b8dade92f41"
+              }
+            ]
+          },
+          {
+            "id": "page_0002",
+            "blocks": [
+              {
+                "id": "block_0002_0000",
+                "sha256": "1cfe2875698dd4010559f715fe17ef8ef9aa5a7b532dd7697727408285eb56e5"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "additions": [],
+    "editorial": []
+  }
+}

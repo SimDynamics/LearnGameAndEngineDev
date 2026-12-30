@@ -435,6 +435,7 @@ struct CppRunResult {
     std::string input_request_fingerprint, input_executable_sha256;
     std::vector<CppInputEvidence> input_evidence;
     std::optional<CppInputFunctionEvidence> input_function_evidence;
+    std::optional<CppInputFunctionEvidence> input_interface_evidence;
     std::vector<CppInputProcedureEvidence> input_procedure_evidence;
     std::vector<CppInputProcedureEvidence> input_reference_evidence;
     std::optional<CppLocalRoleEvidence> local_role_evidence;

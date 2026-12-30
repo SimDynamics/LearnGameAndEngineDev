@@ -6366,7 +6366,7 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     (void)original.ordered_frame(raw); // duplicate keys, including inside a row
     require_integer_json_numbers(original.text(raw));
     allowed_keys(object, {"kind","id","revision","preserve","functions","relations","cases","prohibitUsingNamespace",
-                          "catalogVersion","callForms","localTotals"});
+                          "catalogVersion","callForms","localTotals","headers","fixedFiles"});
     const auto list = [](const JsonObject& o, std::string_view field, unsigned high, unsigned low = 1) {
         const auto values = array(o,field);
         require(values.Size() >= low && values.Size() <= high, "Invalid procedure array length.");
@@ -6429,7 +6429,25 @@ CppReferenceCheck read_procedure_plan(const JsonObject& object, const Block& own
     };
     plan.source_files = owner.source_files;
     plan.prohibit_using_namespace = flag(object,"prohibitUsingNamespace");
-    bool needs_source = result.preserve != "none";
+    if (object.HasKey(L"fixedFiles")) plan.fixed_files = strings(list(object,"fixedFiles",256),true,false);
+    if (object.HasKey(L"headers")) for (const auto& value : list(object,"headers",256)) {
+        const auto record = value.GetObject();
+        allowed_keys(record, {"file","declarations","includedBy","guard"});
+        auto& header = plan.headers.emplace_back();
+        header.file = text(record,"file");
+        require(!is_cpp_source_file(header.file) &&
+                std::ranges::find(owner.project_files, header.file, &CppProjectFiles::value_type::first)
+                    != owner.project_files.end(), "Procedure header must be a non-source file of the editor.");
+        if (record.HasKey(L"declarations"))
+            header.declarations = strings(list(record,"declarations",12),true,false);
+        if (record.HasKey(L"includedBy"))
+            header.included_by = strings(list(record,"includedBy",256),true,false);
+        if (record.HasKey(L"guard")) {
+            header.guard = text(record,"guard");
+            require(!header.guard.empty(), "A header guard requires a macro name.");
+        }
+    }
+    bool needs_source = result.preserve != "none" || !plan.fixed_files.empty();
     for (const auto& value : list(object,"functions",12,0)) {
         const auto f = value.GetObject();
         allowed_keys(f, {"name","returnType","parameters","preserve","constexpr","loop","assertions","constantCalls",

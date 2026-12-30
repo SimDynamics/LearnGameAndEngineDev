@@ -1,7 +1,7 @@
 # Autoría y prueba de procedimientos C++ en Windows
 
 Para diseñar un editor con cambios reales de estado o campos de salida
-consulta la [guía del catálogo 4](CPP_PROCEDURE_CATALOG.md). Incluye un
+consulta la [guía del catálogo 5](CPP_PROCEDURE_CATALOG.md). Incluye un
 mapa completo, plantillas de datos y la comprobación previa de dependencias.
 El [diseño del evaluador](CPP_PROCEDURE_EVIDENCE.md) explica las garantías,
 las decisiones técnicas y los límites de la observación.
@@ -439,6 +439,12 @@ referencias por ensayo. Los encabezados se incluyen normalmente. Una
 declaración o una definición en un archivo omitido no acredita una llamada.
 El contrato se aplica a proyectos MSVC directos. Las prácticas de CMake y
 los diagnósticos intencionales conservan su evaluación propia.
+
+Para pedir una interfaz pública usa el [catálogo 5](CPP_PROCEDURE_CATALOG.md#versión-5-interfaz-compartida-de-un-proyecto-msvc).
+En `headers` combina `declarations`, `includedBy` y `guard`. Cada cabecera tiene
+su propia lista de condiciones. `fixedFiles` conserva archivos completos de
+la plantilla. El [ejemplo de trayectos](../scripts/curriculum/procedure_examples/headers)
+incluye un cliente fijo con dos cabeceras y un editor que solo exige una inclusión.
 
 Si la distribución forma parte de la consigna, anota `file` en las funciones
 correspondientes. Si se admite redistribuirlas, omítelo. Con `program` y

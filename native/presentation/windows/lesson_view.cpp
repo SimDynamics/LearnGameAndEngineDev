@@ -5318,7 +5318,8 @@ struct LessonView {
                 // binding is absent. This feedback never substitutes for its witness.
                 const bool dependency_feedback=(block(index).local_int_check||block(index).local_string_check||
                     block(index).input_check||block(index).local_role_check)&&
-                    evaluation.verdict==curriculum::OutputVerdict::correct&&
+                    (evaluation.verdict==curriculum::OutputVerdict::correct||
+                     (procedural&&fresh.procedure_reason=="FIXED_FILE"))&&
                     fresh.source_revision==running_program.revision&&running_program.revision==vm.revision&&
                     running_program.source_utf8==vm.source_editor->document().text&&
                     fresh.standard_input==running_program.stdin_utf8&&

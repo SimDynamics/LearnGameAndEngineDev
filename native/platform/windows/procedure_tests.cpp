@@ -41,7 +41,8 @@ void definition_feedback() {
 struct Trial {
     std::string activity;
     Sample sample;
-    std::string detected,hint;
+    std::string detected,hint,hint_file;
+    bool hint_input=false;
     bool approved() const {return sample.kind=="referencia"||sample.kind=="valida";}
 };
 
@@ -85,6 +86,11 @@ Options options(int argc,wchar_t** argv) {
     return args;
 }
 
+std::size_t project_client_index(const CppProjectFiles& files) {
+    const auto client=std::ranges::find(files,"main.cpp",&CppProjectFiles::value_type::first);
+    return client==files.end()?0:static_cast<std::size_t>(client-files.begin());
+}
+
 // Project patches supply only edited files. Keep the author's path order
 // and the exact source selection, even when it omits a definition.
 Sample project_sample(const Lesson& lesson,const Block& editor,const JsonObject& patches,
@@ -98,12 +104,12 @@ Sample project_sample(const Lesson& lesson,const Block& editor,const JsonObject&
         const auto text=value.ValueType()==winrt::Windows::Data::Json::JsonValueType::String
             ?winrt::to_string(value.GetString())
             :block_at(lesson,winrt::to_string(value.GetObject().GetNamedString(L"referenceBlock"))).code;
-        require(!text.empty(),"Missing file content for "+path);
+        require(!text.empty()||value.ValueType()==winrt::Windows::Data::Json::JsonValueType::String,
+            "Missing reference content for "+path);
         it->second=cpp_input_normalize_newlines(text);
     }
     validate_cpp_project(sample.files,editor.source_files);
-    const auto client=std::ranges::find(sample.files,"main.cpp",&CppProjectFiles::value_type::first);
-    sample.source=(client==sample.files.end()?sample.files.front():*client).second;
+    sample.source=sample.files.at(project_client_index(sample.files)).second;
     return sample;
 }
 
@@ -136,13 +142,19 @@ std::vector<Trial> trials(const Options& args,const Lesson& lesson) {
             const auto detected=get(L"detectada");
             require(detected.empty()||(kind=="salida"?(detected=="obligatoria"||detected=="privada")
                 :detected=="ninguna"),"Invalid expected detection phase "+name);
+            const auto hint_file=get(L"hintFile");
+            const auto hint_input=record.GetNamedBoolean(L"hintInput",false);
+            require(hint_file.empty()||std::ranges::find(block.project_files,hint_file,
+                &CppProjectFiles::value_type::first)!=block.project_files.end(),"Unknown hint file "+hint_file);
+            require(!hint_input||block.standard_input,"Expected an editable input for "+name);
             if(!block.project_files.empty()) {
                 require(source.empty()&&record.HasKey(L"files"),"Expected files for "+name);
                 rows.push_back({id,project_sample(lesson,block,record.GetNamedObject(L"files"),page,name,kind),
-                    detected,get(L"hint")});
+                    detected,get(L"hint"),hint_file,hint_input});
             } else {
                 require(!source.empty()&&!record.HasKey(L"files"),"Missing program "+name);
-                rows.push_back({id,{page,name,kind,cpp_input_normalize_newlines(source)},detected,get(L"hint")});
+                rows.push_back({id,{page,name,kind,cpp_input_normalize_newlines(source)},
+                    detected,get(L"hint"),hint_file,hint_input});
             }
         }
     }
@@ -316,6 +328,7 @@ void historical(const WindowsEnvironment& env,const Options& args) {
             const auto it=std::ranges::find(rows,id,&Trial::activity);
             require(it!=rows.end()&&it->approved()&&editor.output_check,"Missing reference for "+id);
             ++outputs;
+            std::size_t witnessed=0;
             for(const auto& test:editor.output_check->cases) {
                 auto req=request_for(env,lesson,editor,it->sample,++sequence);
                 req.stdin_utf8=test.standard_input;
@@ -324,14 +337,19 @@ void historical(const WindowsEnvironment& env,const Options& args) {
                 const auto proof=capture_cpp_execution(req,result);
                 require(evaluate_cpp_output_check(*editor.output_check,proof,req.revision).verdict==OutputVerdict::correct,
                     "Unexpected result for "+id+" input "+test.standard_input+" output "+result.execution.stdout_bytes);
-                if(&test==&editor.output_check->cases.front())
-                    require(record_compiler_puzzle_case(data,lesson,editor,req,proof,"QA"),
-                        "No credit for first public case "+id);
+                require(compiler_input_is_optional(editor,req)==(witnessed!=0)&&
+                    record_compiler_puzzle_case(data,lesson,editor,req,proof,"QA")&&
+                    compiler_puzzle_completed(data,lesson,editor)&&
+                    compiler_puzzle_case_count(data,lesson,editor)==witnessed+1,
+                    "Lost first-case access or optional receipt for "+id+" input "+test.standard_input);
+                ++witnessed;
                 ++cases;
             }
             std::cout<<"OUTPUT_OK "<<id<<" cases="<<editor.output_check->cases.size()<<std::endl;
         }
         data=reopen(env.paths.root,data);
+        if(editor.output_check)require(compiler_puzzle_case_count(data,lesson,editor)==editor.output_check->cases.size(),
+            "Lost public case receipts on reopen "+id);
         require(compiler_puzzle_completed(data,lesson,editor)&&
             compiler_puzzle_progress_completed(data,metadata,block_at(metadata,id)),"Lost completion "+id);
     }
@@ -344,12 +362,35 @@ void historical(const WindowsEnvironment& env,const Options& args) {
 // revision, client, standard input and public output coincide.
 void project_recheck(const Lesson& lesson,const Block& editor,const CppRunRequest& request,
         const CppRunResult& original,const state::StateData& initial) {
-    auto edited=request;
-    const auto unit=std::ranges::find_if(edited.project_files,[&](const auto& file) {
-        return file.first!="main.cpp"&&std::ranges::find(edited.source_files,file.first)!=edited.source_files.end();
+    const auto& checks=editor.input_check->reference_checks;
+    const bool headers=std::ranges::any_of(checks,[](const auto& ref){return !ref.procedure.headers.empty();});
+    const bool only_files=std::ranges::all_of(checks,[](const auto& ref){
+        const auto& plan=ref.procedure;
+        return ref.kind=="procedure"&&plan.functions.empty()&&!plan.prohibit_using_namespace&&
+            ref.preserve=="none"&&(!plan.headers.empty()||!plan.fixed_files.empty());
     });
-    if(unit==edited.project_files.end())return;
-    unit->second+="\n// Another translation unit changed.\n";
+    require(original.input_interface_evidence.has_value()==headers&&
+        original.input_reference_evidence.empty()==only_files,"Unexpected project evidence "+editor.stable_id);
+    if(only_files){
+        // The shared execution harness below requires a runtime trace. Check
+        // that file contracts cannot be removed even when no trace is needed.
+        auto partial=editor;
+        partial.required_procedures.pop_back();
+        auto plain=request;plain.input_check.reset();
+        require(!compiler_runtime_request_allowed(partial,request)&&
+            !compiler_runtime_request_allowed(editor,plain)&&
+            !compiler_independent_checks_satisfied(partial,capture_cpp_execution(request,original)),
+            "An undeclared file obligation earned credit");
+    }
+    auto edited=request;
+    const auto client=project_client_index(edited.project_files);
+    auto unit=std::ranges::find_if(edited.project_files,[&](const auto& file) {
+        return file.first!=edited.project_files[client].first&&
+            std::ranges::find(edited.source_files,file.first)!=edited.source_files.end();
+    });
+    if(unit==edited.project_files.end())unit=edited.project_files.begin();
+    unit->second+="\n// Project revision changed.\n";
+    edited.source_utf8=edited.project_files[client].second;
     const auto old=capture_cpp_execution(request,original);
     auto data=initial;
     require(!record_compiler_puzzle_case(data,lesson,editor,edited,old,"QA")&&
@@ -361,10 +402,77 @@ void project_recheck(const Lesson& lesson,const Block& editor,const CppRunReques
     const auto fresh=capture_cpp_execution(edited,result);
     require(compiler_independent_checks_satisfied(editor,fresh)&&
         record_compiler_puzzle_case(data,lesson,editor,edited,fresh,"QA"),"Rejected fresh attempt");
-    result.input_reference_evidence=original.input_reference_evidence;
-    const auto mixed=capture_cpp_execution(edited,result);
-    require(!compiler_independent_checks_satisfied(editor,mixed),"Changed file borrowed private evidence");
-    std::cout<<"PROJECT_RECHECK_OK "<<editor.stable_id<<" "<<unit->first<<std::endl;
+    // Keep the public capture and every other witness intact. Each required
+    // phase must fail closed independently, without charging a learner error.
+    const auto incomplete=[&](const CppRunResult& broken,const std::string& reason) {
+        const auto proof=capture_cpp_execution(edited,broken);
+        auto unearned=initial;
+        require(!compiler_independent_checks_satisfied(editor,proof)&&
+            !record_compiler_puzzle_case(unearned,lesson,editor,edited,proof,"QA")&&
+            !compiler_puzzle_completed(unearned,lesson,editor),"Credited "+reason);
+        if(editor.input_check->observes_procedures()){
+            auto earned=data;
+            require(proof.procedure_verdict==ProcedureVerdict::insufficient&&
+                !record_compiler_puzzle_review(unearned,lesson,editor,edited,proof,"QA")&&
+                record_compiler_pending_observation(earned,lesson,editor,edited,proof,proof.input_check_feedback)&&
+                compiler_puzzle_completed(earned,lesson,editor),"Non-neutral verdict for "+reason);
+        }
+    };
+    if(headers) {
+        require(result.input_interface_evidence&&result.input_interface_evidence->compilation.succeeded()&&
+            result.input_interface_evidence->execution==CppPhaseResult{},"Expected a compile-only client");
+        auto damaged=result;
+        damaged.input_interface_evidence=original.input_interface_evidence;
+        incomplete(damaged,"stale interface");
+        damaged.input_interface_evidence.reset();
+        incomplete(damaged,"missing interface");
+        damaged.input_interface_evidence=result.input_interface_evidence;
+        damaged.input_interface_evidence->compilation.status=CppPhaseStatus::timed_out;
+        incomplete(damaged,"interface timeout");
+        damaged.input_interface_evidence=result.input_interface_evidence;
+        damaged.input_interface_evidence->driver_sha256.clear();
+        incomplete(damaged,"detached interface client");
+    }
+    if(!only_files) {
+        auto damaged=result;
+        damaged.input_reference_evidence=original.input_reference_evidence;
+        incomplete(damaged,"stale execution");
+        damaged.input_reference_evidence.clear();
+        incomplete(damaged,"missing execution");
+        damaged.input_reference_evidence=result.input_reference_evidence;
+        damaged.input_reference_evidence.back().execution.status=CppPhaseStatus::timed_out;
+        incomplete(damaged,"execution timeout");
+    } else if(!headers) {
+        // With only fixed files, no private client or execution is necessary.
+        // Change a token while keeping the same observable behavior.
+        auto changed=request;
+        const auto& path=checks.front().procedure.fixed_files.front();
+        const auto file=std::ranges::find(changed.project_files,path,&CppProjectFiles::value_type::first);
+        require(file!=changed.project_files.end(),"Missing protected file "+path);
+        file->second+="\nstatic_assert(true);\n";
+        changed.source_utf8=changed.project_files[client].second;
+        const auto run=run_cpp(changed);
+        public_run(changed,run);
+        const auto proof=capture_cpp_execution(changed,run);
+        auto unearned=initial;
+        require(run.execution.stdout_bytes==original.execution.stdout_bytes&&
+            proof.procedure_verdict==ProcedureVerdict::contradicted&&proof.procedure_reason=="FIXED_FILE"&&
+            proof.input_check_feedback.contains(path)&&!record_compiler_puzzle_case(
+                unearned,lesson,editor,changed,proof,"QA"),"Unprotected fixed file "+path);
+    }
+    std::cout<<"PROJECT_RECHECK_OK "<<editor.stable_id<<" "<<unit->first
+             <<" interface="<<headers<<" execution="<<!only_files<<std::endl;
+}
+
+bool usable_hint(const Block& editor,const Trial& row,std::string_view text) {
+    // main.cpp also names the private single-file driver. It can only appear
+    // when it belongs to the student's own project.
+    if(text.contains("main.cpp")&&std::ranges::find(editor.project_files,"main.cpp",
+       &CppProjectFiles::value_type::first)==editor.project_files.end())return false;
+    for(const auto token:{"LGAED_","lgref_","lgpublic_","forceResult","program.exe","stdin.bin",":\\",":/",
+            "no se completaron las comprobaciones"})if(text.contains(token))return false;
+    return !text.empty()&&text.contains(row.hint)&&text.contains(row.hint_file)&&
+        (!row.hint_input||text.contains("Entrada"));
 }
 
 std::string exercise(const WindowsEnvironment& env,const Lesson& lesson,const Lesson& metadata,
@@ -379,7 +487,8 @@ std::string exercise(const WindowsEnvironment& env,const Lesson& lesson,const Le
     const bool matched=output.verdict==OutputVerdict::correct;
     // A public output with no custom hint only gets the reader's verdict.
     // A procedure violation must always carry its own specific guidance.
-    const auto feedback=matched?proof.input_check_feedback:output.feedback.empty()?"Incorrecto":output.feedback;
+    const auto feedback=matched||proof.procedure_verdict==ProcedureVerdict::contradicted
+        ?proof.input_check_feedback:output.feedback.empty()?"Incorrecto":output.feedback;
     require(output.verdict!=OutputVerdict::unavailable,"Missing public verdict");
     if(row.sample.kind=="insuficiente"){
         require(matched&&proof.procedure_verdict==ProcedureVerdict::insufficient&&
@@ -419,16 +528,15 @@ std::string exercise(const WindowsEnvironment& env,const Lesson& lesson,const Le
     else ++counts.valid;
 
     if(!row.approved()) {
-        require(!feedback.empty()&&feedback.contains(row.hint)&&!feedback.contains("LGAED_")&&
-            !feedback.contains("main.cpp")&&!feedback.contains("forceResult")&&
-            !feedback.contains("no se completaron las comprobaciones"),"Unusable guidance "+feedback);
+        require(usable_hint(editor,row,feedback),"Unusable guidance "+feedback);
         require(record_compiler_puzzle_review(data,lesson,editor,req,proof,feedback)&&
             compiler_puzzle_review(data,lesson,editor,req)==feedback,"Missing stored hint "+feedback);
     }
     if(row.sample.kind=="referencia"&&editor.input_check&&!editor.input_check->reference_checks.empty()&&
        !editor.required_procedures.empty()) {
         if(!req.project_files.empty())project_recheck(lesson,editor,req,result,data);
-        missing_evidence(lesson,editor,req,result,data);
+        if(req.project_files.empty()||!result.input_reference_evidence.empty())
+            missing_evidence(lesson,editor,req,result,data);
     }
     require(record_compiler_puzzle_case(data,lesson,editor,req,proof,"QA")==row.approved()&&
         compiler_puzzle_completed(data,lesson,editor)==row.approved()&&
@@ -534,24 +642,42 @@ void reproduce(const WindowsEnvironment& env,const Lesson& before,const Lesson& 
     std::cout<<"BASELINE_OK approved_before="<<bad.sample.name<<" revalidation_required=1"<<std::endl;
 }
 
-void reader_trial(const WindowsEnvironment& env,const Options& args,const Lesson& after,const std::vector<Trial>& rows) {
-    const auto filtered=[&](const Trial& row){return args.only.empty()||row.activity==args.only||row.sample.name==args.only;};
-    const auto bad=std::ranges::find_if(rows,[&](const Trial& row){
-        return filtered(row)&&row.sample.kind=="procedimiento";
-    });
-    require(bad!=rows.end(),"Expected a procedural contrast for the reader");
-    const auto good=std::ranges::find_if(rows,[&](const Trial& row) {
-        return row.activity==bad->activity&&row.approved();
-    });
-    require(good!=rows.end(),"Expected a valid retry for the same editor");
-    const auto focused=args.folder/"reader.json";
+void select_file(const HiddenReader& reader,std::size_t index) {
+    // Each selection rebuilds the tab strip. Resolve the button again inside
+    // the project, since the ordinary lesson controls reuse the same IDs.
+    struct Tab {int id;HWND button=nullptr;} tab{1000+static_cast<int>(index)};
+    EnumChildWindows(reader.control(1005),[](HWND item,LPARAM data)->BOOL {
+        auto& target=*reinterpret_cast<Tab*>(data);
+        if(GetDlgCtrlID(item)!=target.id)return TRUE;
+        target.button=item;return FALSE;
+    },reinterpret_cast<LPARAM>(&tab));
+    require(tab.button&&IsWindowEnabled(tab.button),"File tab unavailable "+std::to_string(index));
+    SendMessageW(tab.button,BM_CLICK,0,0);pump();
+}
+
+void replace_editor_text(HWND edit,const std::string& text) {
+    if(edit_text(edit)==text)return;
+    require(IsWindowEnabled(edit),"Cannot edit project or standard input");
+    CHARRANGE all{0,-1};
+    SendMessageW(edit,EM_EXSETSEL,0,reinterpret_cast<LPARAM>(&all));
+    const auto wide=winrt::to_hstring(text);
+    SendMessageW(edit,EM_REPLACESEL,TRUE,reinterpret_cast<LPARAM>(wide.c_str()));pump();
+    require(edit_text(edit)==text,"Unexpected transformation while editing");
+}
+
+void reader_pair(const WindowsEnvironment& env,const fs::path& focused,const Lesson& after,
+                 const Trial& bad,const Trial& good) {
     const auto model=fs::exists(focused)?parse_lesson_json(read_text(focused),"es"):after;
     const auto& editor=model.pages.at(0).blocks.at(0);
-    const auto& actual=block_at(after,bad->activity);
+    const auto& actual=block_at(after,bad.activity);
     require(model.pages.size()>=2&&model.pages.front().blocks.size()==2&&editor.output_check&&
         editor.input_check==actual.input_check&&editor.required_procedures==actual.required_procedures&&
         editor.initial_code==actual.initial_code&&editor.project_files==actual.project_files&&
-        editor.source_files==actual.source_files,"Expected focused editor and solution on page one");
+        editor.standard_input==actual.standard_input&&editor.source_files==actual.source_files&&
+        actual.output_check&&editor.output_check->input_comparison==actual.output_check->input_comparison&&
+        std::ranges::equal(editor.output_check->cases,actual.output_check->cases,[](const auto& a,const auto& b) {
+            return same_output_case_requirements(a,b)&&a.explanation==b.explanation;
+        }),"Expected focused editor and solution on page one");
     const auto& input=editor.output_check->cases.front().standard_input;
     INITCOMMONCONTROLSEX common{sizeof(common),ICC_STANDARD_CLASSES};
     require(InitCommonControlsEx(&common)!=FALSE,"Cannot initialize controls");
@@ -563,31 +689,59 @@ void reader_trial(const WindowsEnvironment& env,const Options& args,const Lesson
             std::chrono::system_clock::now().time_since_epoch()).count();
         return attempts::balance(read_lesson_state(view),"programming",now).available;
     };
-    reader.check_incomplete(good->sample.source);
-    for(const auto* row:{&*bad,&*good}) {
+    const auto initial_attempts=balance(reader.view);
+    if(editor.standard_input&&editor.output_check->cases.size()>1) {
+        // Round-trip a different input without running the program. A fresh
+        // attempt below must use the first case, not this restored value.
+        const auto& alternate=editor.output_check->cases[1].standard_input;
+        replace_editor_text(reader.control(1015),alternate);
+        reader.reopen();
+        require(edit_text(reader.control(1015))==alternate&&!lesson_page_state(reader.view).can_next&&
+            !reader.find(1101)&&!reader.find(1105),"Editing input did not preserve the locked activity");
+    }
+    reader.check_incomplete(good.sample.source);
+    for(const auto* row:{&bad,&good}) {
         auto req=request_for(env,model,editor,row->sample,8700);
         const auto result=run_cpp(req);
         public_run(req,result);
         const auto proof=capture_cpp_execution(req,result);
-        require(evaluate_cpp_output_check(*editor.output_check,proof,req.revision).verdict==OutputVerdict::correct&&
-            compiler_independent_checks_satisfied(editor,proof)==row->approved(),"Unexpected reader contrast");
+        const auto output=evaluate_cpp_output_check(*editor.output_check,proof,req.revision);
+        const bool wrong_output=row->sample.kind=="salida"&&row->detected!="privada";
+        require(output.verdict==(wrong_output?OutputVerdict::incorrect:OutputVerdict::correct)&&
+            (!wrong_output&&compiler_independent_checks_satisfied(editor,proof))==row->approved()&&
+            (row->sample.kind!="procedimiento"||proof.procedure_verdict==ProcedureVerdict::contradicted),
+            "Unexpected reader contrast "+row->sample.name+" "+proof.input_check_feedback);
         const auto specific=[&](const std::string& text) {
             const auto& explanation=editor.output_check->cases.front().explanation;
             if(!explanation.empty()&&text.contains(explanation)!=row->approved())return false;
-            return row->approved()||(!proof.input_check_feedback.empty()&&text.contains(proof.input_check_feedback));
+            if(row->approved())return true;
+            if(!usable_hint(editor,*row,text))return false;
+            return !proof.input_check_feedback.empty()?text.contains(proof.input_check_feedback):
+                wrong_output&&text.contains(output.feedback);
         };
-        // Project samples in the hidden reader change the client only.
-        for(const auto& [path,code]:row->sample.files)if(path!="main.cpp")
-            require(std::ranges::find(editor.project_files,std::pair{path,code})!=editor.project_files.end(),
-                "The hidden reader requires a client-only edit: "+path);
+        if(editor.standard_input)replace_editor_text(reader.control(1015),input);
+        const auto& files_to_apply=row->sample.files;
+        if(!files_to_apply.empty()) {
+            const auto client=project_client_index(files_to_apply);
+            for(std::size_t i=0;i<files_to_apply.size();++i)if(i!=client) {
+                select_file(reader,i);
+                replace_editor_text(reader.control(1010),files_to_apply[i].second);
+            }
+            select_file(reader,client);
+        }
         reader.compile(row->sample.source);
         const auto feedback=reader.verify(row->approved(),row->sample.source,input,specific);
-        const auto attempts_before=balance(reader.view);
+        require(balance(reader.view)==initial_attempts,"Changed attempt balance "+row->sample.name);
         reader.reopen();
         require(reader.verify(row->approved(),row->sample.source,input,specific)==feedback&&
-            balance(reader.view)==attempts_before,"Reopening altered hint or attempts");
-        if(!row->sample.files.empty()) {
-            const auto saved=state::string_value(read_lesson_state(reader.view),"cpp_lesson_drafts",req.project_key+"/project");
+            balance(reader.view)==initial_attempts,"Reopening altered hint or attempts");
+        const auto restored=read_lesson_state(reader.view);
+        require(compiler_puzzle_case_count(restored,model,editor)==(row->approved()?1u:0u),
+            "Incorrect credit for first case after reopen "+row->sample.name);
+        if(editor.standard_input)require(state::get_draft(restored,req.project_key,editor.initial_code).input==input,
+            "Standard input was not saved "+row->sample.name);
+        if(!files_to_apply.empty()) {
+            const auto saved=state::string_value(restored,"cpp_lesson_drafts",req.project_key+"/project");
             const auto project=JsonObject::Parse(winrt::to_hstring(saved));
             CppProjectFiles files;std::vector<std::string> sources;
             for(const auto& value:project.GetNamedArray(L"files")) {
@@ -595,13 +749,35 @@ void reader_trial(const WindowsEnvironment& env,const Options& args,const Lesson
                 files.emplace_back(winrt::to_string(file.GetNamedString(L"path")),winrt::to_string(file.GetNamedString(L"code")));
             }
             for(const auto& value:project.GetNamedArray(L"sources"))sources.push_back(winrt::to_string(value.GetString()));
-            require(files==row->sample.files&&sources==editor.source_files&&
-                project.GetNamedString(L"selected")==L"main.cpp","Project draft or active tab lost on reopen");
+            require(files==files_to_apply&&sources==editor.source_files&&
+                winrt::to_string(project.GetNamedString(L"selected"))==files[project_client_index(files)].first,
+                "Project draft or active tab lost on reopen "+row->sample.name);
         }
         std::cout<<"READER "<<row->sample.name<<" "<<feedback<<std::endl;
     }
-    reader.check_incomplete(good->sample.source);
-    std::cout<<"PROCEDURE_READER_OK"<<std::endl;
+    reader.check_incomplete(good.sample.source);
+}
+
+void reader_trial(const WindowsEnvironment& env,const Options& args,const Lesson& after,const std::vector<Trial>& rows) {
+    const auto readers=args.folder/"readers";
+    const bool matrix=fs::is_directory(readers);
+    unsigned pairs=0;
+    for(const auto& bad:rows) {
+        if(!args.only.empty()&&bad.activity!=args.only&&bad.sample.name!=args.only)continue;
+        if(bad.sample.kind!="procedimiento"&&!(matrix&&bad.sample.kind=="salida"))continue;
+        const auto good=std::ranges::find_if(rows,[&](const Trial& row) {
+            return row.activity==bad.activity&&row.approved();
+        });
+        require(good!=rows.end(),"Expected a valid retry for "+bad.activity);
+        const auto focused=(matrix?readers/bad.activity:args.folder)/"reader.json";
+        require(!matrix||fs::is_regular_file(focused),"Missing focused reader for "+bad.activity);
+        std::cout<<"READER_PAIR "<<bad.sample.name<<" "<<good->sample.name<<std::endl;
+        reader_pair(pairs?private_environment(args.profile):env,focused,after,bad,*good);
+        ++pairs;
+        if(!matrix)break; // Legacy fixtures contain only one focused editor.
+    }
+    require(pairs>0,"Expected a contrast for the reader");
+    std::cout<<"PROCEDURE_READER_OK pairs="<<pairs<<std::endl;
 }
 
 void run(const Options& args) {

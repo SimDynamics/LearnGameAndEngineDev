@@ -9,7 +9,7 @@
 #include "core/cpp_operation_sequence.hpp"
 #include "core/cpp_flow_signature.hpp"
 #include "core/cpp_function_flow.hpp"
-#include "core/cpp_plan_probe.hpp"
+#include "core/cpp_plan_interface.hpp"
 #include "core/cpp_reference_sequence_check.hpp"
 #include "core/cmake_message_trace.hpp"
 #include "core/cpp_expression_repair.hpp"
@@ -3912,6 +3912,73 @@ ProcedureObservation pending_observation(std::string reason,const std::string& s
     return {curriculum::ProcedureVerdict::insufficient,std::move(reason),
             "Evidencia insuficiente. "+limitation+" Se conserva tu trabajo sin descontar un intento."};
 }
+namespace interfaces=curriculum::cpp_plan::interfaces;
+bool requires_interface_build(const CppRunRequest& request){
+    return !request.project_files.empty()&&request.input_check&&
+        std::ranges::any_of(request.input_check->reference_checks,[](const auto& ref){return !ref.procedure.headers.empty();});
+}
+interfaces::Probe interface_probe(const CppRunRequest& request){
+    return interfaces::prepare(request.project_files,request.source_files,request.input_check->reference_checks,
+        "lgpublic_"+state::sha256(input_check_fingerprint(request)).substr(0,24));
+}
+std::string interface_digest(const interfaces::Probe& probe){
+    return state::sha256(curriculum::cpp_project_frame(probe.files,probe.sources,{}));
+}
+
+// This verdict is reconstructed from the authenticated compile phase, never
+// from the student's output. Private compiler paths and messages stay private.
+ProcedureObservation check_interface(const CppRunRequest& request,const CppRunResult& result,bool inputs_ok){
+    using enum curriculum::ProcedureVerdict;
+    if(request.project_files.empty()||!request.input_check)return {};
+    const auto pending=[](){return pending_observation("INCOMPLETE","la interfaz compartida del proyecto");};
+    if(inputs_ok&&requires_interface_build(request)){
+        const auto probe=interface_probe(request);
+        const auto& evidence=result.input_interface_evidence;
+        if(!evidence||probe.clients.empty()||evidence->source_sha256!=input_source_digest(request)||
+           evidence->driver_sha256!=interface_digest(probe)||!unused_phase(evidence->execution))return pending();
+        const auto& phase=evidence->compilation;
+        if(phase.status!=CppPhaseStatus::completed||!phase.exit_code||*phase.exit_code>255)return pending();
+        if(!phase.succeeded()){
+            for(const auto& error:compilation_errors(phase,result.run_directory)){
+                if(error.code!="C2039"&&error.code!="C2065"&&error.code!="C2440"&&error.code!="C2564"&&
+                   error.code!="C2653"&&error.code!="C3861"&&error.code!="C2872"&&error.code!="C2664")continue;
+                for(const auto& client:probe.clients){
+                    if(!same_diagnostic_source(error.source,result.run_directory/L"project"/project_path(client.path)))continue;
+                    const auto decl=client.declarations.find(error.line);
+                    if(decl==client.declarations.end())continue;
+                    if(!client.source.empty())return {contradicted,"INCLUSION","En "+client.source+
+                        " comprueba que al incluir "+client.header+" quede visible la declaración de "+decl->second+
+                        ". Revisa las condiciones de inclusión antes de la definición."};
+                    return {contradicted,"DECLARATION",interfaces::declaration_hint(client.header,decl->second)};
+                }
+            }
+        }
+        if(!probe.invalid_guard.empty())return {contradicted,"GUARD",probe.invalid_guard};
+        if(!phase.succeeded()||probe.unavailable)return pending();
+        const auto visible=[&](const std::string& tag){
+            return phase.stdout_bytes.contains(tag)||phase.stderr_bytes.contains(tag);
+        };
+        for(const auto& control:probe.controls)if(!visible(control))return pending();
+        for(const auto& [tag,hint]:probe.markers)if(!visible(tag))
+            return {contradicted,tag.ends_with("_guard")?"GUARD":"INCLUSION",hint};
+    }
+    for(const auto& ref:request.input_check->reference_checks){
+        if(ref.kind!="procedure")continue;
+        const auto file=interfaces::fixed_mismatch(request.project_files,ref);
+        if(!file)return pending_observation("UNSUPPORTED","los archivos proporcionados");
+        if(!file->empty()){
+            auto hint="Restaura el código proporcionado de "+*file+". Puedes cambiar los espacios y los comentarios.";
+            if(!request.stdin_utf8.empty())hint+=" Para probar otros datos, cambia los valores en Entrada.";
+            return {contradicted,"FIXED_FILE",std::move(hint)};
+        }
+    }
+    return {};
+}
+bool interface_only(const curriculum::CppReferenceCheck& ref){
+    const auto& plan=ref.procedure;
+    return ref.kind=="procedure"&&plan.functions.empty()&&!plan.prohibit_using_namespace&&
+        (!plan.headers.empty()||!plan.fixed_files.empty())&&ref.preserve=="none";
+}
 ProcedureObservation observe_procedure(const ReferencePrivatePlan& step,
         const CppInputProcedureEvidence& proof,bool authenticated) {
     using enum curriculum::ProcedureVerdict;
@@ -3958,6 +4025,7 @@ std::optional<std::vector<ReferencePrivatePlan>> input_reference_plan(const CppR
             curriculum::cpp_input_extended_frame(*request.input_check)).substr(0,24);
         if(ref.kind=="procedure"){
             const bool project=!request.project_files.empty();
+            if(project&&interface_only(ref))continue;
             bool unsupported=false;
             auto instrumented=curriculum::cpp_plan::probe(project?request.project_files:
                 curriculum::CppProjectFiles{{"",request.source_utf8}},ref,nonce,feedback,&unsupported);
@@ -4353,12 +4421,21 @@ curriculum::FreshExecution capture_cpp_execution(const CppRunRequest& request,co
                     }
                 }
             }
+            if(observe&&!request.project_files.empty()){
+                auto check=check_interface(request,result,passed);
+                if(check.verdict!=Verdict::not_applicable){
+                    passed=false;
+                    observation=std::move(check);
+                }
+            }
             if(passed&&!request.input_check->reference_checks.empty()) {
                 std::string feedback;
                 const auto plan=input_reference_plan(request,&feedback,&observation);
                 std::vector<curriculum::CppFlowSites> flow_phases;
                 bool native_int=false;
-                passed=plan&&!plan->empty()&&result.input_reference_evidence.size()<=plan->size();
+                const bool verified_files_only=!request.project_files.empty()&&
+                    std::ranges::all_of(request.input_check->reference_checks,interface_only);
+                passed=plan&&(!plan->empty()||verified_files_only)&&result.input_reference_evidence.size()<=plan->size();
                 if(!passed)fresh.input_check_feedback=feedback.empty()?
                     "Revisa los parámetros por referencia y la utilización de las funciones solicitadas.":feedback;
                 for(std::size_t i=0;passed&&i<plan->size();++i) {
@@ -6120,7 +6197,7 @@ bool execute_private_input_phases(const CppRunRequest& request,CppRunResult& res
         const std::filesystem::path& compiler,const std::vector<wchar_t>& environment,
         std::string_view initial_toolchain,std::size_t count,
         MakeSource&& make_source,Observe&& observe,std::stop_token stop,
-        const curriculum::CppProjectFiles* units=nullptr) {
+        const curriculum::CppProjectFiles* units=nullptr,bool compile_only=false) {
     const auto& directory=result.run_directory;
     const auto executable=directory/L"program.exe";
     const auto source=directory/L"main.cpp";
@@ -6150,7 +6227,7 @@ bool execute_private_input_phases(const CppRunRequest& request,CppRunResult& res
                 L"compilation",request.compile_timeout,request.output_limit_bytes,true,
                 stop,true,&environment);
             CppPhaseResult execution;
-            if(compilation.succeeded()&&!stop.stop_requested()) {
+            if(!compile_only&&compilation.succeeded()&&!stop.stop_requested()) {
                 // No source, object or previous phase output is visible.
                 // The executable path, argv, cwd, stdin and environment
                 // remain identical to the original public execution.
@@ -6228,6 +6305,20 @@ void complete_input_references(const CppRunRequest& request,CppRunResult& result
             if(!run.succeeded()||!curriculum::cpp_input_expected_output(run.stdout_bytes,inputs[i]))return;
         }
     }
+    if(requires_interface_build(request)){
+        const auto probe=interface_probe(request);
+        if(probe.clients.empty())return;
+        auto test=request;
+        test.source_files=probe.sources;
+        const auto digest=interface_digest(probe);
+        if(!execute_private_input_phases(test,result,compiler,environment,initial_toolchain,1,
+            [&](std::size_t){return std::optional<std::string>{digest};},
+            [&](std::size_t,const CppPhaseResult& compilation,const CppPhaseResult& execution){
+                result.input_interface_evidence=CppInputFunctionEvidence{input_source_digest(request),digest,
+                    compilation,execution};
+            },stop,&probe.files,true))return;
+    }
+    if(check_interface(request,result,true).verdict!=curriculum::ProcedureVerdict::not_applicable)return;
     const auto plan=input_reference_plan(request);
     if(!plan)return;
     bool first=true,native_int=false;

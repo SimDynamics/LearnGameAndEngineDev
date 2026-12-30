@@ -72,7 +72,9 @@ def _affine(item, name):
 
 def _signatures(spec, evidence):
     functions = {}
-    _list(spec["functions"], "functions", 12, 0 if spec["preserve"] == "program" and "cases" not in spec else 1)
+    standalone = spec["preserve"] == "program" or (
+        spec["preserve"] == "none" and ("headers" in spec or "fixedFiles" in spec))
+    _list(spec["functions"], "functions", 12, 0 if standalone and "cases" not in spec else 1)
     for fn in spec["functions"]:
         _fields(fn, "functions", ("name", "returnType", "parameters"),
                 ("preserve", "constexpr", "loop", "assertions", "constantCalls", "file", "localUsing",
@@ -552,10 +554,54 @@ def _output_fields(spec, evidence):
         _require(i in witnessed, f"localTotals[{i}] necesita una llamada desde main a {total['function']}")
 
 
+def _project_obligations(spec, functions, evidence):
+    if "headers" not in spec and "fixedFiles" not in spec:
+        return
+    import stable_state_layout as state
+
+    def distinct(paths, label, limit=256):
+        _list(paths, label, limit)
+        _require(all(type(path) is str for path in paths) and len(set(paths)) == len(paths),
+                 f"{label} requiere nombres de texto sin repetir")
+
+    if "fixedFiles" in spec:
+        distinct(spec["fixedFiles"], "fixedFiles")
+        _require(all(state._project_valid_path(path) for path in spec["fixedFiles"]),
+                 "fixedFiles requiere rutas válidas del proyecto")
+        evidence.add("fixedFiles")
+    if "headers" not in spec:
+        return
+    _list(spec["headers"], "headers", 256)
+    seen = set()
+    for i, header in enumerate(spec["headers"]):
+        label = f"headers[{i}]"
+        _fields(header, label, ("file",), ("declarations", "includedBy", "guard"))
+        path = header["file"]
+        _require(state._project_valid_path(path) and not state._project_is_source(path) and path not in seen,
+                 f"{label}.file requiere una cabecera válida sin repetir")
+        seen.add(path)
+        _require(len(header) > 1, f"{label} · {path} requiere declarations, includedBy o guard")
+        if "declarations" in header:
+            distinct(header["declarations"], f"{label}.declarations", 12)
+            for name in header["declarations"]:
+                _require(name in functions and not functions[name].get("matchBySignature"),
+                         f"{label}.declarations · {name} requiere una firma en functions con nombre fijo")
+            evidence.add("declarations")
+        if "includedBy" in header:
+            distinct(header["includedBy"], f"{label}.includedBy")
+            _require(all(state._project_valid_path(p) and state._project_is_source(p) for p in header["includedBy"]),
+                     f"{label}.includedBy requiere rutas de fuentes C++")
+            evidence.add("includedBy")
+        if "guard" in header:
+            _require(_identifier(header["guard"]), f"{label}.guard requiere el identificador de la macro")
+            evidence.add("guard")
+
+
 def features(spec):
     """Validate one plan independently and derive the exact set of observed facts."""
     _fields(spec, "procedure", ("kind", "id", "revision", "preserve", "functions"),
-            ("relations", "cases", "prohibitUsingNamespace", "catalogVersion", "callForms", "localTotals"))
+            ("relations", "cases", "prohibitUsingNamespace", "catalogVersion", "callForms", "localTotals",
+             "headers", "fixedFiles"))
     version = spec.get("catalogVersion", 1)
     _require(type(version) is int and 1 <= version <= catalog.VERSION,
              f"catalogVersion sin soporte. Usa una versión de 1 a {catalog.VERSION}")
@@ -567,6 +613,7 @@ def features(spec):
     if spec["preserve"] != "none":
         evidence.add(spec["preserve"])
     functions = _signatures(spec, evidence)
+    _project_obligations(spec, functions, evidence)
     if "prohibitUsingNamespace" in spec:
         _require(spec["prohibitUsingNamespace"] is True and "localUsing" in evidence,
                  "prohibitUsingNamespace requiere true y candidatos de localUsing")
@@ -600,6 +647,23 @@ def _flow_coverage(spec):
         fields.extend(("localTotals", total["function"], total["outputField"]))
         if "distinctGroup" in total:
             fields.extend(("distinctGroup", total["distinctGroup"]))
+    # Project paths can contain slashes and non-ASCII names. Frame each
+    # component by UTF-8 byte count, matching cpp_flow_coverage.
+    def path_field(path):
+        fields.extend((len(path.encode("utf8")), path))
+
+    for h in spec.get("headers", []):
+        fields.append("header")
+        path_field(h["file"])
+        fields.extend((len(h.get("declarations", [])), *h.get("declarations", [])))
+        fields.append(len(h.get("includedBy", [])))
+        for path in h.get("includedBy", []):
+            path_field(path)
+        fields.append(h.get("guard", ""))
+    if "fixedFiles" in spec:
+        fields.extend(("fixedFiles", len(spec["fixedFiles"])))
+        for path in spec["fixedFiles"]:
+            path_field(path)
     for i, fn in enumerate(spec["functions"]):
         if "functionCases" in fn:
             fields.extend(("functionCases", i, fn["name"], len(fn["functionCases"])))
@@ -651,7 +715,7 @@ def _flow_coverage(spec):
         return None
     # One bounded consistency marker per plan, independent of JSON formatting.
     checksum = 14695981039346656037
-    for byte in ("/".join(map(str, fields)) + "/").encode("ascii"):
+    for byte in ("/".join(map(str, fields)) + "/").encode("utf8"):
         checksum = ((checksum ^ byte) * 1099511628211) & 0xffffffffffffffff
     return f"flow_{checksum}"
 
@@ -665,8 +729,15 @@ def obligations(spec):
     return [prefix, *(prefix + ":" + name for name in sorted(features_present))]
 
 
-def validate_sources(spec, sources, require=_require):
-    """A header or an unselected cpp file cannot witness an implementation."""
+def validate_sources(spec, sources, require=_require, *, project_files=()):
+    """Bind each plan to its editor, including unselected header paths."""
+    files = {entry["path"] for entry in project_files}
+    for header in spec.get("headers", []):
+        require(header["file"] in files, f"headers · falta {header['file']} en projectFiles")
+        for path in header.get("includedBy", []):
+            require(path in sources, f"{header['file']} · includedBy exige {path} en sourceFiles")
+    for path in spec.get("fixedFiles", []):
+        require(path in files, f"fixedFiles · falta {path} en projectFiles")
     for fn in spec["functions"]:
         if "file" in fn:
             require(fn["file"] in sources,
@@ -827,6 +898,13 @@ def preview(document, expected=None):
                 continue
             lines.append(f"  Plan {ref['id']} · revisión {ref['revision']} · conservación {ref['preserve']} "
                          f"· catálogo {ref.get('catalogVersion', 1)}")
+            for header in ref.get("headers", []):
+                details = [key + " " + ", ".join(header[key]) for key in ("declarations", "includedBy") if key in header]
+                if "guard" in header:
+                    details.append("guard " + header["guard"])
+                lines.append(f"  Cabecera · {header['file']} · " + " · ".join(details))
+            if "fixedFiles" in ref:
+                lines.append("  fixedFiles · " + ", ".join(ref["fixedFiles"]))
             effects = [(call["function"], effect)
                        for case in ref.get("cases", []) for call in case["calls"]
                        for effect in call.get("effects", [])]
@@ -957,7 +1035,7 @@ def configure(source, mapping, *, new=False, baseline=None):
                 if spec != "outputOnly":
                     block = blocks[owner]
                     sources = state._validated_project_sources(block)[1] if "projectFiles" in block else []
-                    validate_sources(spec, sources)
+                    validate_sources(spec, sources, project_files=block.get("projectFiles", []))
             except ValueError as exc:
                 errors[str(exc)].append(owner)
     if errors:

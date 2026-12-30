@@ -17,7 +17,8 @@ python -B scripts/curriculum/procedure.py --catalog
 Elige `catalogVersion` por plan. Al omitirla se conserva el catálogo 1.
 La versión 2 incorpora `accumulation` y `outputField`. La versión 3 añade
 `callForms`, `preserveVectors` y `localTotals`. La versión 4 añade
-`distinctGroup` y `functions[].functionCases`. La versión del catálogo
+`distinctGroup` y `functions[].functionCases`. La versión 5 incorpora
+`headers` y `fixedFiles` en proyectos MSVC. La versión del catálogo
 determina qué capacidades admite el plan. Por separado, `revision` identifica
 la modificación de ese objetivo en el editor. Los planes existentes conservan
 su versión y sus requisitos hasta que se revisen explícitamente.
@@ -425,6 +426,87 @@ Antes de generar la lección, verifica con `--preflight` que aparezcan
 `functionCases · ensayos aislados 34` y los dos `distinctGroup recipientes`
 en cada editor revisado. Los 8 y 33 casos de las trazas se mantienen.
 El editor de observación de la página 10 conserva su revisión.
+
+## Versión 5. Interfaz compartida de un proyecto MSVC
+
+En un proyecto de compilación directa, añade las obligaciones al mismo
+plan que comprueba las llamadas. La plantilla del editor ya contiene
+`projectFiles` y `sourceFiles`. Las rutas se refieren a la raíz del
+proyecto y deben escribirse igual que en la plantilla. Por ejemplo, al
+preparar una práctica de trayectos se puede fijar el cliente y dejar que
+el estudiante escriba las dos implementaciones y sus cabeceras.
+
+```json
+{
+  "kind": "procedure",
+  "id": "trayecto",
+  "revision": 1,
+  "catalogVersion": 5,
+  "preserve": "none",
+  "functions": [
+    {"name": "Viaje::duracion", "file": "tramo.cpp", "returnType": "int",
+     "parameters": ["intValue", "intValue"]},
+    {"name": "Terminal::llegada", "file": "terminal.cpp", "returnType": "int",
+     "parameters": ["intValue", "intValue"]}
+  ],
+  "headers": [
+    {"file": "tramo.hpp", "declarations": ["Viaje::duracion"],
+     "includedBy": ["tramo.cpp", "main.cpp"], "guard": "RUTA_TRAMO_HPP"},
+    {"file": "terminal.h", "declarations": ["Terminal::llegada"],
+     "includedBy": ["terminal.cpp", "main.cpp"], "guard": "RUTA_TERMINAL_H"}
+  ],
+  "fixedFiles": ["main.cpp"]
+}
+```
+
+El [ejemplo completo](../scripts/curriculum/procedure_examples/headers/after.json)
+añade `cases` al plan para observar llamadas y sustituir un resultado.
+Su segundo editor exige únicamente la inclusión de una cabecera. Consulta
+también las [soluciones de contraste](../scripts/curriculum/procedure_examples/headers/samples.json).
+
+| Si la consigna pide… | Campo opcional | Qué comprueba el motor |
+| --- | --- | --- |
+| Ofrecer una operación a otros clientes | `headers[].declarations` | Un cliente independiente por cabecera debe poder tomar la dirección de cada función con el tipo descrito en `functions` y enlazar. El nombre puede ser cualificado. Los parámetros pueden renombrarse y las declaraciones pueden reordenarse. |
+| Incluir directamente una cabecera | `headers[].includedBy` | MSVC debe procesar una inclusión directa activa en cada fuente indicada antes de `main` o de las definiciones pedidas en esa cabecera. Si se piden declaraciones también se comprueban los tipos en ese contexto. |
+| Mantener una guarda con nombre | `headers[].guard` | La condición exterior debe proteger el contenido, definir esa macro y cerrarse. El cliente comprueba que la macro siga definida e incluye la cabecera dos veces. |
+| Conservar archivos completos | `fixedFiles` | Compara los tokens con los de la plantilla. Conserva los literales y directivas significativos. Admite cambios de formato y comentarios ordinarios. El archivo sigue siendo editable. |
+
+Para liberar el cliente elimina `fixedFiles`. Si el resto del proyecto se
+puede escribir desde cero, deja `preserve` en `none`. Usa `program` cuando
+todo el programa esté dado y el alumno solo vaya a cambiar la entrada.
+Para exigir solo una inclusión, una guarda o un archivo fijo se admite
+`"functions": []`. Omite las listas opcionales sin obligaciones. Cada
+cabecera debe pedir al menos una comprobación. Las declaraciones nombran
+funciones del plan con nombre obligatorio. La ubicación de la definición
+se pide por separado con `functions[].file`.
+
+Al cambiar un objetivo existente incrementa su `revision`, regenera el
+contrato con el mapa de autoría y revisa el cambio antes de integrarlo.
+Conserva los ensayos públicos y privados, los casos opcionales y los
+diagnósticos de reparación. Comprueba que un borrador guardado se pueda
+corregir, volver a verificar y reabrir. La nueva obligación requiere una
+nueva comprobación del editor afectado. Los planes de versiones anteriores
+conservan su formato de huella.
+
+### Alcance de la comprobación
+
+Se prueba la interfaz que ve el cliente con la configuración actual de
+MSVC. Una declaración reexportada por una cabecera puede estar disponible
+aunque su texto se encuentre en otro archivo. Una inclusión indirecta por
+sí sola no satisface `includedBy`. Las guardas admiten `#ifndef N` o
+`#if !defined(N)`, con o sin paréntesis en el operando de `defined`.
+Una directiva `#pragma once` por sí sola no prueba la macro solicitada.
+
+Las comprobaciones se realizan en copias privadas. Se compila y enlaza
+el cliente adicional sin ejecutarlo. Las pruebas de comportamiento usan
+sus propios ensayos. La observación admite condiciones alrededor de
+inclusiones y alias literales locales acotados. Las transformaciones
+arbitrarias con macros, las ramas con sentencias y las continuaciones
+de línea pueden impedir el análisis. El motor debe dejar la actividad
+sin acreditar y conservar el intento si falta evidencia. Un fallo de la
+herramienta privada o un tiempo agotado tampoco demuestran un error del
+estudiante. Estas pruebas no abarcan todas las configuraciones posibles
+del preprocesador, otros compiladores ni proyectos CMake.
 
 ## Componer mapas sin código adicional
 

@@ -25,6 +25,20 @@ def source():
             "pages": [{"blocks": [editor]}, {"blocks": [deepcopy(editor)]}]}
 
 
+def project():
+    lesson = source()
+    editor = lesson["pages"][0]["blocks"][0]
+    editor.pop("initialCode")
+    editor["projectFiles"] = [
+        dict(path="cálculo/api.h", initialCode="namespace ventas{int importe(int,int);}"),
+        dict(path="tasas.hpp", initialCode="namespace tasas{int importe(int);}"),
+        dict(path="totales.cpp", initialCode=""),
+        dict(path="inactivo.cpp", initialCode="#error"),
+        dict(path="cliente.cc", initialCode="int main(){}")]
+    editor["sourceFiles"] = ["cliente.cc", "totales.cpp"]
+    return lesson
+
+
 def plan():
     ordinary = {"standardInput": "", "outputs": ["8"], "mainWrites": "8", "calls": [
         {"function": "ventas::importe", "caller": "main", "arguments": [2, 3], "returns": 8},
@@ -765,6 +779,72 @@ class ProcedureTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "duplicado"):
             procedure.configure(source(), {FIRST: [plan(), plan()], SECOND: "outputOnly"}, new=True)
 
+    def test_independent_project_contracts_and_catalog_gate(self):
+        for feature, targets in (("fixedFiles", ["cálculo/api.h"]), ("guard", "CALCULO_API_H"),
+                                 ("includedBy", ["cliente.cc"]), ("declarations", ["ventas::importe"])):
+            spec = dict(kind="procedure", catalogVersion=5, id="api", revision=1, preserve="none", functions=[])
+            if feature == "declarations":
+                spec["functions"] = plan()["functions"][:1]
+            if feature == "fixedFiles":
+                spec[feature] = targets
+            else:
+                spec["headers"] = [{"file": "cálculo/api.h", feature: targets}]
+            with self.subTest(feature=feature):
+                self.assertEqual({feature}, procedure.features(spec))
+                doc = procedure.configure(project(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+                self.assertIn("procedure:api:" + feature, doc["compilerProcedureRequirements"][0]["requires"])
+                self.assertIn(feature, procedure.preview(doc))
+                with patch.object(procedure.catalog, "analyzer_available", return_value=False):
+                    procedure.preflight(doc)
+                with self.assertRaisesRegex(ValueError, "catalogVersion 5"):
+                    procedure.features(dict(spec, catalogVersion=4))
+                with self.assertRaisesRegex(ValueError, "projectFiles"):
+                    procedure.configure(source(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+
+    def test_project_seal_distinguishes_paths_roles_and_guards(self):
+        a = dict(file="cálculo/api.h", declarations=["ventas::importe"], guard="API_H",
+                 includedBy=["cliente.cc", "totales.cpp"])
+        b = dict(file="tasas.hpp", declarations=["tasas::importe"], includedBy=["totales.cpp"])
+        spec = dict(plan(), catalogVersion=5, headers=[a, b], fixedFiles=["cliente.cc"])
+        lesson = procedure.configure(project(), {FIRST: spec, SECOND: "outputOnly"}, new=True)
+        self.assertIn("cálculo/api.h · declarations ventas::importe", procedure.preview(lesson))
+        for changed in (dict(headers=[dict(a, guard="NUEVO_H"), b]),
+                        dict(headers=[dict(a, includedBy=["cliente.cc"]), b]),
+                        dict(headers=[dict(a, declarations=["tasas::importe"]), b]),
+                        dict(headers=[dict(a, file="otra.h"), b]), dict(fixedFiles=["tasas.hpp"])):
+            newer = dict(spec, **changed)
+            self.assertEqual(procedure.features(spec), procedure.features(newer))
+            self.assertNotEqual(procedure.obligations(spec), procedure.obligations(newer))
+            broken = deepcopy(lesson)
+            broken["compilerInputChecks"][0]["referenceChecks"][0] = newer
+            with self.assertRaises(state.LayoutError):
+                state.validate(broken)
+        updated = procedure.configure(lesson, {FIRST: dict(spec, revision=2, fixedFiles=["tasas.hpp"])})
+        self.assertEqual(lesson["pages"], updated["pages"])
+        self.assertEqual(lesson["compilerProcedureRequirements"][1], updated["compilerProcedureRequirements"][1])
+
+    def test_malformed_project_obligations(self):
+        header = dict(file="tasas.hpp", guard="TASAS_HPP")
+        base = dict(plan(), catalogVersion=5)
+        for entry in ({}, {"file": "tasas.hpp"}, {"guard": "API_H"}, dict(header, extra=True),
+                      dict(header, file="cliente.cc"), dict(header, file="../fuera.h"),
+                      *(dict(header, guard=g) for g in ("", None, 5, "3def", "A B", "__macro")),
+                      *(dict(header, includedBy=v) for v in ([], "c.cc", ["a.h"], ["a.cc", "a.cc"], [0])),
+                      *(dict(header, declarations=v) for v in ([], [None], ["fuera"], ["tasas::importe"] * 2))):
+            with self.subTest(entry=entry), self.assertRaisesRegex(ValueError, "headers"):
+                procedure.features(dict(base, headers=[entry]))
+        for extra in (dict(headers=[]), dict(headers=[header] * 2), dict(fixedFiles=[]),
+                      dict(fixedFiles=["../fuera"]), dict(fixedFiles=["cliente.cc"] * 2)):
+            with self.subTest(extra=extra), self.assertRaises(ValueError):
+                procedure.features(dict(base, **extra))
+        for extra in (dict(headers=[dict(header, file="TASAS.hpp")]), dict(fixedFiles=["Cliente.cc"]),
+                      dict(headers=[dict(header, includedBy=["inactivo.cpp"])])):
+            with self.subTest(extra=extra), self.assertRaisesRegex(ValueError, "projectFiles|sourceFiles"):
+                procedure.configure(project(), {FIRST: dict(base, **extra), SECOND: "outputOnly"}, new=True)
+        base["functions"][1]["matchBySignature"] = True
+        with self.assertRaisesRegex(ValueError, "nombre fijo"):
+            procedure.features(dict(base, headers=[dict(header, declarations=["tasas::importe"])]))
+
     def test_project_uses_exact_compiled_sources_and_revises_one_goal(self):
         first = source()
         editor = first["pages"][0]["blocks"][0]
@@ -885,7 +965,7 @@ class ProcedureTest(unittest.TestCase):
         examples = Path(__file__).resolve().with_name("procedure_examples")
         for folder in (examples / "nested", examples / "reuse", examples / "namespaces", examples / "projects",
                        examples / "flow", examples / "turns", examples / "hybrid",
-                       examples / "client", examples / "client_project", examples / "identities"):
+                       examples / "client", examples / "client_project", examples / "identities", examples / "headers"):
             lesson = state.load(folder / "after.json")
             samples = state.load(folder / "samples.json")
             with self.subTest(directory=folder.name):

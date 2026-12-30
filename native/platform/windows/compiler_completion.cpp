@@ -2022,7 +2022,12 @@ bool record_compiler_puzzle_review(state::StateData& data,const curriculum::Less
        block.local_int_check!=captured.local_int_check||block.local_string_check!=captured.local_string_check)return false;
     const auto evaluation=evaluate_cpp_output_check(*block.output_check,execution,captured.revision);
     const auto private_rules=private_review_rules(lesson,block);
-    const bool private_rejected=evaluation.verdict==curriculum::OutputVerdict::correct&&
+    // Restoring a specific file is guidance tied to this contract, even
+    // when the altered text also changes the student's public output.
+    const bool wrong_file=evaluation.verdict==curriculum::OutputVerdict::incorrect&&
+        execution.procedure_verdict==curriculum::ProcedureVerdict::contradicted&&
+        execution.procedure_reason=="FIXED_FILE";
+    const bool private_rejected=(evaluation.verdict==curriculum::OutputVerdict::correct||wrong_file)&&
         !private_rules.empty()&&!compiler_independent_checks_satisfied(block,execution);
     if(private_rejected&&execution.procedure_verdict==curriculum::ProcedureVerdict::insufficient)return false;
     if(evaluation.verdict!=curriculum::OutputVerdict::incorrect&&!private_rejected)return false;
